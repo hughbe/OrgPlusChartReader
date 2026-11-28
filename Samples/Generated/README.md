@@ -1,12 +1,14 @@
 # Generated samples
 
-Charts written by Microsoft Organization Chart's own save code: the 1995 build of `ORGCHART.EXE` from `Samples/msoc2.exe`, run in the harness (`Harness/`). Each one starts from a sample in `Samples`, has one feature applied through the program's own menus, dialogs and mouse tools, and is saved by the program.
+Charts written by Microsoft Organization Chart's own save code: the 1995 build of `ORGCHART.EXE` from `Samples/msoc2.exe`, run in the harness (`Harness/`). Each one starts from a sample in `Samples`, has one feature applied through the program's own menus, dialogs, mouse tools and clipboard, and is saved by the program.
 
 `manifest.json` says how each file was made:
 - `base`: the sample it started from;
 - `commands`: the menu commands and mouse steps;
 - `note`: what the steps did;
 - `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
+
+The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again: it writes picture chunks of up to 65 000 bytes but reads their length as a signed 16-bit number (see `0x0085` in `Notes.md`).
 
 | Folder | What changes |
 |---|---|
@@ -21,6 +23,7 @@ Charts written by Microsoft Organization Chart's own save code: the 1995 build o
 | `Structure` | subordinates, co-workers, managers, assistants and co-managers |
 | `Draw` | straight and diagonal lines and rectangles |
 | `Connector` | connectors between every pair of anchor sides |
+| `Picture` | bitmaps of 1, 4, 8 and 24 bits pasted from the clipboard, including one stored in two chunks and one scaled down to fit |
 
 Unlike the other samples, these come from the same build as the open and save code described in `Notes.md`. They begin with the banner record `0x0D0A` and write `0x0089` (DevMode).
 

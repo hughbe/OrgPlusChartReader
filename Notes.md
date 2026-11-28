@@ -632,7 +632,7 @@ So `#` means "show this box's branch head count here", and `#S` means "without t
 | Offset | Type | Field | Value |
 |---|---|---|---|
 | 0 | u16 | cb | 8 |
-| 2 | u16 | ❓ | 0 |
+| 2 | u16 | ✅ unused | Never read, and always written as 0: no value of it changes the program's drawing or saved file. |
 | 4 | u16 | base units per inch | 144 |
 | 6 | u16 | percentage scale | 100 |
 
@@ -646,8 +646,8 @@ Units per inch = offset 4 × offset 6 / 100. The program always writes `{8, 0, 1
 | `0x0024` | ✅ `u16`: the **id of the root group** (`0x0041` offset 2). The writer starts the groups section from the group with this id, and the reader stores it back. When part of a chart is saved (a copy), it is the id of the group the copy starts from. | ✅ 0 in every sample |
 | `0x0052` | ✅ `u16`: the layout style (§5.6) of the **starting group**, the group named by `0x0024`. Ignored on read. | ✅ 0 in the samples, except in `Samples/Generated` after a style is applied to the whole chart: 2, 3, 4, 5, 6 or 25, the new style's file code |
 | `0x009B` | ✅ **Fit to pages** when printing: `{cb = 10, enabled, scale, pages across, pages down}`. The print layout makes the chart cover pages-across × pages-down pages, allowing for overlaps, and writes the resulting scale back to offset 4 in thousandths (0 = none). `0a 00 00 00 00 00 01 00 01 00` (off, one page by one page) in every sample. | |
-| `0x0090` | ✅ program only: the chart's **colour palette**, the colours offered by the Color dialog. `{cb = 4 + 4n, n}` then *n* RBG4 colours. An entry that is still one of the program's 16 standard colours is written from its built-in table with the flag byte set to 1. | |
-| `0x0091` | ✅ program only: `{cb = 6, x, y}`, two measurements. Only written when the chart is saved for **embedding in another document** (OLE): the program then saves to a temporary file. 🟡 The size of the embedded object. | |
+| `0x0090` | ✅ program only: the chart's **colour palette**, the colours offered by the Color dialog. `{cb = 4 + 4n, n}` then *n* RBG4 colours. An entry that is still one of the program's 16 standard colours is written from its built-in table with the flag byte set to 1. ✅ The entries **replace the Color dialog's swatches** in order: entry 0 is the top-left swatch, entry 8 the first of the second row. A chart with a palette whose entry 0 is `12 34 56` gets that colour when the top-left swatch is picked. ✅ The program writes the palette back only when the chart was read with one; a chart without one is saved without it, and the dialog shows the standard colours. | |
+| `0x0091` | ✅ program only: `{cb = 6, x, y}`, two measurements. Only written when the chart is saved for **embedding in another document** (OLE): the program then saves to a temporary file. 🟡 The size of the embedded object. ✅ Read into memory (offsets 2–5 are copied) but **never used** by the open, the drawing or the printed (metafile) output: every value from 0 to 4000 gives the same result. ✅ An ordinary save **drops** it. A reader can skip it. | |
 
 #### `0x0022` PageSetup
 
@@ -658,7 +658,7 @@ Units per inch = offset 4 × offset 6 / 100. The program always writes `{8, 0, 1
 | 0 | u16 | cb of the fixed part = 44 | ✅ |
 | 2 | u16 | layout direction | ✅ must be 0, top to bottom. Other values: "MS Organization Chart can only import charts that are formatted from top to bottom." |
 | 4 | u16 | orientation | ✅ 0 portrait, 1 landscape (from the printer's `dmOrientation`) |
-| 6 | u16 | ❓ | 0 |
+| 6 | u16 | ✅ unused | Never read, and always written as 0: no value of it changes the program's drawing or saved file. |
 | 8 | u16 | ✅ **centre the chart vertically** on its pages (document flag `0x00040000`) | When set, the pagination routine places the chart midway between the top and bottom margins; when clear, the chart keeps its own y position (offset 40), moved only as far as needed to stay inside the margins. 0 in the samples. Cleared in charts from another edition. |
 | 10 | u16 | ✅ **centre the chart horizontally** on its pages (document flag `0x00020000`) | As offset 8, for the x position (offset 36) and the left and right margins. 1 in the samples. Set in charts from another edition. |
 | 12 | u32[4] | ✅ page margins: left, right, top, bottom | The page-break drawing tests offset 12 against the clip rectangle's left and right edges and offset 20 against its top, and draws the right and bottom margins at page size minus offsets 16 and 24. 0, 72, or 37/37/27/27 (`TEMPLATE.MSO`). |
@@ -856,7 +856,7 @@ The program resets all six when it opens a chart from another edition, with the 
 | 4 | i16 | vertical offset | ✅ + down, − up (Top = −4); view units |
 | 6 | i16 | horizontal offset | ✅ + right, − left (LeftBottom = −4); view units |
 | 8 | RBG4 | shadow colour | ✅ flag byte always 0 |
-| 12 | RBG4 | secondary colour | ✅ white in the samples; 🟡 a bevel highlight |
+| 12 | RBG4 | secondary colour | ✅ The highlight. For type 5 (raised) and 7 (raised frame) it colours the outlines stepped towards (−h, −v), the shadow colour the ones towards (+h, +v); types 6 and 8 swap them. For type 9 it colours a double border's inner line. Types 1–4 don't use it. White in the samples. |
 
 ✅ `0x0093` is a **line shadow**. The program writes it alongside a `0x0056` line for the canvas default, groups, connectors and drawn lines. ✅ `0x0095` and `0x0096` are the border and shadow of the **chart frame**: a border the program can draw around the chart at the page margins. Its rectangle runs from the left and top margins to the page width and height less the right and bottom margins (`0x0022` offsets 12–27), enlarged by the border's own widths, and it is drawn with the same painters as a box border and shadow. It isn't drawn when the border style is 0, as in every sample, or when it would fall outside the printer's printable area. Microsoft's edition has no command for it.
 
@@ -884,6 +884,12 @@ The program resets all six when it opens a chart from another edition, with the 
 | 12 | u16 | item index, as in `0x0056`. Used only in a lines section, where the reader also requires cb ≥ 14. |
 
 ✅ The reader uses only offsets 8 and 12.
+
+✅ **How the program draws an arrowhead**, seen by adding `0x0094` records to lines and connectors the program drew:
+- End 0 is the start of the line as drawn: the first point of a drawn line, or the start box of a connector (`0x0055` offset 2). End 1 is the other end.
+- The head is a filled triangle with its tip on the line's end point. Its length is 4.25 × the line thickness and its half-width 2.5 × the thickness, in view units, with the thickness taken as at least 2. So a 1 pt line (thickness 2) gets a head 8 long and 10 wide, and a 6 pt line (12) one 51 long and 60 wide.
+- The line itself stops inside the head rather than at the tip.
+- The program keeps the arrowheads when it saves the chart.
 
 #### `0x4010` / `0x0061` TextStyle
 
@@ -1023,7 +1029,7 @@ The pixel data of all the chunks, in order, is the bitmap file's pixel data from
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u16 | picture id + 1 (ignored on read) |
-| 2 | u16 | ✅ length of the data at offset 16 |
+| 2 | u16 | ✅ length of the data at offset 16. ⚠️ The reader (`0x4911BF`) reads it as a **signed** 16-bit number, so a chunk of 32 768 bytes or more becomes negative and the file is refused (code 13, "Unable to open file"). The program itself writes chunks of up to 65 000 bytes (see *Pasting a bitmap*), so it can't reopen its own larger pictures. A writer should keep each chunk's data to 32 767 bytes or fewer; a reader should treat the field as unsigned. |
 | 4 | u16 | ✅ in the first chunk, the number of chunks (including this one); otherwise 0 |
 | 6 | u16 | ✅ picture kind: 1 for picture class `0x6D`, 0 for class `0x6E`. The reader rejects other values. |
 | 8 | i16[4] | ✅ a rectangle: left, top, right, bottom. For kind 1 the picture's size is its width and height. For kind 0 the size is instead taken from the `u32`s at offsets 4 and 8 of the first chunk's data. |
@@ -1051,6 +1057,13 @@ The pixel data of all the chunks, in order, is the bitmap file's pixel data from
 ✅ **Where pictures come from.** The program imports Windows bitmaps (`.BMP`, checked for the `BM` signature) and Aldus placeable metafiles (`.WMF`, checked for `0x9AC6CDD7`):
 - **Bitmaps** become `0x0081`/`0x0082` pictures. The loader reads the `BITMAPINFOHEADER`, rejects images wider or taller than 32767 pixels, and accepts 1-, 4-, 8- and 24-bit images. The data is the bitmap's pixel rows; each row is `ceil(width × bits / 32) × 4` bytes, as in a Windows device-independent bitmap.
 - **Metafiles** are stored as `0x0085` chunks.
+
+✅ **Pasting a bitmap.** Edit > Paste with a bitmap (`CF_DIB`) on the clipboard and nothing selected makes a picture shape, seen in `Samples/Generated/Picture`. Its records, in order:
+- `0x0083` type 8, then `0x0053` (border style 0, no border) and `0x0092`;
+- `0x0085` chunks of **kind 0**, not `0x0081`/`0x0082`, holding the clipboard's packed bitmap exactly: the `BITMAPINFOHEADER`, the colour table and the pixel rows, for 1-, 4-, 8- and 24-bit images. Each chunk has up to 65 000 bytes of data. ⚠️ Because the reader takes the length as signed, the program refuses to reopen a pasted picture whose packed bitmap is 32 768 bytes or more: in the samples, `PasteLarge` and `PasteScaled`. Offset 0 is 1, the first chunk's offset 4 is the number of chunks, and the rectangle at offset 8 is zero. The size comes from the header's `biWidth` and `biHeight`, at offsets 4 and 8 of the data, as for any kind 0 picture;
+- `0x0080` with scale to fit area 1, allow distortion 0 and alignment 0.
+
+One pixel becomes one view unit, whatever resolution the bitmap declares. A picture larger than 720 × 576 view units (5 × 4 inches) is scaled down to fit, keeping its proportions. The program draws the bitmap with `StretchDIBits` at that size, 4 view units inside the shape's rectangle, so the rectangle is the picture plus 8 each way. The sizes in `0x0080` are the picture plus 20.
 
 #### `0x0088` Selected
 
@@ -1244,7 +1257,7 @@ A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) b
 
 | Id | Kind | Meaning | Value | Canvas default |
 |---|---|---|---|---|
-| `0x01` | run | font style | bit 0 bold, bit 1 italic. ✅ Bit 2 is a style this edition lacks (🟡 underline): it is cleared in charts from another edition, with "Change the style of some of your text". | 0 |
+| `0x01` | run | font style | bit 0 bold, bit 1 italic, ✅ bit 2 underline. This edition draws underlined text and keeps the bit when it saves, but its Font dialog doesn't offer underline, so it never sets it. It clears the bit in charts from another edition, with "Change the style of some of your text". | 0 |
 | `0x02` | run | font | index into the font table (`0x0025` offset 0). The UI's "Narrow" and "Black" are separate fonts ("Arial Narrow", "Arial Black"). An index with no font is read as the first font that exists. | 0 |
 | `0x03` | run | text colour | RGB4 | black |
 | `0x04` | – | ✅ **date code** (read only in practice) | When the low byte of the value is `%`, the reader appends today's date to the text, formatted by the next byte: `1` = `%B %d, %Y`, `2` = `%d %B %Y`, `4` = `%d/%m/%y`, `5` = `%m-%d-%y`, anything else `%d-%m-%y` (C `strftime` formats). The writer only emits this property with the value `0x29`, which the reader ignores, for a hidden box in a group of file layout style 6. | – |
@@ -1334,7 +1347,7 @@ In the samples:
 | 5 | Free (diagonal) line | ✅ `0x0083` offset 20 says which diagonal of the rectangle it is |
 | 6 | ✅ Picture (image), written with border, shadow and picture records. It shares its editing code with type 8. | program only |
 | 7 | Aux line (connector). Stored with the drawing objects but written to `0x4012` as `0x0055`, not here. | ✅ |
-| 8 | 🟡 Picture | program only |
+| 8 | ✅ Picture | program only: what pasting a bitmap makes |
 
 ### 5.8 Box type (`0x0051` offset 2)
 
@@ -1350,11 +1363,24 @@ In the samples:
 
 ### 5.9 Name formats (text-style property `0x08`)
 
-✅ When a name is typed into a field with a name format, the box editor (`0x444E40`) rewrites it. The steps below come from the editor code; the program has no names for the formats, so the ones given here describe what each produces.
+✅ **The name is stored as typed; the format is applied when the box is drawn.** A field's text (`0x0060`) holds the name exactly as it was typed. Each time the box is laid out, the box-sizing routine (`0x440DAD`) passes the text through the name formatter (`0x444E40`). That builds the text shown on screen and in the metafile from the format. So a reader that displays boxes must apply the format itself. The steps below come from the formatter's code, and every example in this section is what the program draws. The program has no names for the formats, so the ones given here describe what each produces.
 
-**Splitting the name.** The text before the first comma is split into words at spaces. Words between `\` characters count as one word, so `Mary\Ann` stays together.
+✅ **Where the format is kept.** In Microsoft's edition the name format is chart-wide. When a chart is saved, the format is written in the canvas default text style (`0x4003`/`0x4010` property 8), and every other text style gets an explicit property 8 of 0, so only Name fields inherit the format. The field's label type doesn't matter here: the first Text field becomes the Name field (§4.3).
+
+**Splitting the name.** The text before the first comma is split into words at spaces. A backslash groups words, but not simply. The program's results:
+
+| Typed | Format 15 (Last, First Middle Suffix) |
+|---|---|
+| `Mary \Ann Lee\` | Ann Lee, Mary: the group is the last name |
+| `Mary\Ann Lee` | Ann Lee, Mary: the group runs from the backslash to the end |
+| `Mary\Ann\ Lee` | Lee, Mary: "Ann" is lost |
+| `\Mary Ann\ Lee` | Lee: everything in the group is lost |
+| `\Mary Ann Lee` | Mary Ann Lee, unchanged by every format |
+| `Mary \van Dyke\ Jones` | van Dyke\ Jones, Mary: a backslash is left in |
+
+So a group reliably works only as the last name, closed at the end of the text.
 - A trailing word made only of `I` and `V` (II, III, IV) is set aside as a suffix.
-- The **last name** is the final word, together with any particle in front of it. The single-word particles are D', Da, Dal, De, Del, Dela, Delos, Des, Den, Di, Du, La, Le, Los, O', Mc, Mac, St, St., San, Santa, Saint, Van and Von. Some of these (Del, Mac, Santa, Van) only count when the name has three or more words. The two-word particles are "de la", "de los" and "van"/"von" followed by "de", "den" or "der". Letters are compared ignoring case.
+- The **last name** is the final word, together with any particle in front of it. The single-word particles are D', Da, Dal, De, Del, Dela, Delos, Des, Den, Di, Du, La, Le, Los, O', Mc, Mac, St, St., San, Santa, Saint, Van and Von. Some of these (Del, Mac, Santa, Van) only count when the name has three or more words. So "Van Gogh" is first name Van and last name Gogh, while "Vincent Van Gogh" is Vincent and Van Gogh. A two-word name starting with one of the others, such as "De Niro" or "Von Trapp", is all last name, with no first name. The two-word particles are "de la", "de los" and "van"/"von" followed by "de", "den" or "der". Letters are compared ignoring case.
 - The **first name** is the first word before the last name, and the **middle** is any words between them.
 - The **suffix** is everything from the comma on, including the comma, or the Roman-numeral word.
 - A name already typed as "Last, First Middle" (one word before the comma) is read that way round.
@@ -1362,7 +1388,7 @@ In the samples:
 **Rebuilding it.** Each format lists the parts in its order and appends them after the typed text; the typed text is then deleted. A space goes between parts, but not before one that starts with a comma, such as a suffix with a comma. A format can also:
 - put a comma after one part
 - reduce a part to its first letter followed by `.`
-- reduce a part to an initial only if it starts with a capital letter, dropping it if it doesn't, so lower-case particles in a middle name disappear
+- reduce a part to an initial only if it starts with a capital letter, dropping it if it doesn't. The middle name is one part however many words it has: "Ann Juan Dios Gomez" becomes "Ann J. Gomez", and "Ann juan Dios Gomez" becomes "Ann Gomez".
 
 Formats 8–14 and 22–28 are 1–7 and 15–21 with the **last name in capitals**.
 
@@ -1383,7 +1409,19 @@ Formats 8–14 and 22–28 are 1–7 and 15–21 with the **last name in capital
 | 20 | 27 | Last Suffix | Public, Jr. |
 | 21 | 28 | Last (the same code as 7) | Public |
 
-🟡 The example outputs were worked out by following the code, not by running the program.
+✅ Every output above is what the program draws for "John Quincy Public, Jr." in a box with that format. More examples, from the program:
+
+| Typed | Format 2 | Format 7 | Format 18 |
+|---|---|---|---|
+| Ludwig van Beethoven | Ludwig van Beethoven | van Beethoven | van Beethoven, L. |
+| Maria de la Cruz | Maria de la Cruz | de la Cruz | de la Cruz, M. |
+| Hans von der Heide | Hans von der Heide | von der Heide | von der Heide, H. |
+| Patrick O'Brien | Patrick O'Brien | O'Brien | O'Brien, P. |
+| Mary Ann McCarthy | Mary A. McCarthy | McCarthy | McCarthy, M. A. |
+| John Paul Jones III | John P. Jones III | Jones | Jones, J. P. III |
+| Smith, John Robert | John R. Smith | Smith | Smith, J. R. |
+| Ron St. John | Ron St. John | St. John | St. John, R. |
+| Cher | Cher | Cher | Cher |
 
 ### 5.10 Box shape (`0x0053` offset 4)
 
@@ -1447,7 +1485,7 @@ The corner size is rounded up to an even number, and a factor above 0.4 is treat
 | Exclude some of the fields in your chart | only four fields are kept |
 | Change the arrangement of fields in boxes; Remove lines inside boxes | box templates: every box gets template 0 |
 | Exclude some of your titles and footers | title parts other than 1 |
-| Change the style of some of your text | font style bit 2 (🟡 underline) is cleared |
+| Change the style of some of your text | font style bit 2 (underline) is cleared |
 
 It also clears `0x0022` offset 8, sets offset 10, zeroes the guide insets and sets the default styles to 0 and 25. Group styles outside this edition's eight are replaced as listed in §5.6.
 

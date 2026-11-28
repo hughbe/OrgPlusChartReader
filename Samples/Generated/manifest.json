@@ -2112,6 +2112,78 @@
     "file": "Lines/ThicknessNone.opx"
   },
   {
+    "name": "Picture/Paste1Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 1-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 1-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste1Bit.opx"
+  },
+  {
+    "name": "Picture/Paste24Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 24-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 24-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste24Bit.opx"
+  },
+  {
+    "name": "Picture/Paste4Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 4-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 4-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste4Bit.opx"
+  },
+  {
+    "name": "Picture/Paste8Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 8-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 8-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste8Bit.opx"
+  },
+  {
+    "name": "Picture/PasteLarge",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 400 x 100 bitmap, stored in two chunks",
+    "commands": [
+      "paste a 400 x 100 24-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteLarge.opx"
+  },
+  {
+    "name": "Picture/PasteScaled",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 1000 x 800 bitmap, scaled to fit 720 x 576",
+    "commands": [
+      "paste a 1000 x 800 8-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteScaled.opx"
+  },
+  {
     "name": "Shadow/Shadow1",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Boxes > Shadow > 1",
