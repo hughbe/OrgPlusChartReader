@@ -372,7 +372,7 @@ Readers should start from the canvas defaults and apply per-object records over 
 | `0x0042` | GroupLayout | 18 | `4006` | |
 | `0x0050` | BoxIndex | 2 | `4007` | |
 | `0x0051` | Box | 36 | `4007` | |
-| `0x0052` | ❓ | 2 | `4003` | ignored on read |
+| `0x0052` | StartGroupStyle | 2 | `4003` | ignored on read |
 | `0x0053` | Border | 16 | `4003`, `4007`, `400E` | |
 | `0x0054` | BoxLayout | 20 | `4003`, `4007` | |
 | `0x0055` | Connector | 26 | `4012` | |
@@ -559,10 +559,10 @@ So a trailing `i` means the box itself is included and `e` that it is excluded. 
 
 | Offset | Type | Field | Samples |
 |---|---|---|---|
-| 0 | u16 | ❓ record version? | 4 (1995 program, `.ops`, `TEMPLATE.MSO`); 8 (`.opx` samples) |
+| 0 | u16 | ✅ a constant: the 1995 writer (`0x469770`) always stores 4. Ignored on read: no value from 0 to 16 changes the open, the drawing or the save. 🟡 A record version, raised to 8 by later Org Plus editions. | 4 (1995 program, `.ops`, `TEMPLATE.MSO`); 8 (`.opx` samples) |
 | 2 | u16 | ✅ **show branch markers**: document flag `0x02000000` is **clear** | When shown, the box painter draws a 9 × 9 marker in the bottom-right corner of every box that has boxes below it, and a click on it is hit-tested separately from the box. Markers are also hidden when the magnification is set below 50%, and when printing. Microsoft's edition forces the flag on (markers hidden): 0 in every sample. |
 | 4 | u16 | ✅ show page breaks: document flag `0x04000000` is **clear** | When the flag is set, the paint routine skips the page-break and guide lines. Picture export sets it so they don't appear in the exported image. |
-| 6 | u16 | boolean: document flag `0x00100000` | ❓ The program exposes this flag to other applications as property `0x74` of its external property interface; it isn't used anywhere else. |
+| 6 | u16 | boolean: document flag `0x00100000` | ❓ The program exposes this flag to other applications as property `0x74` of its external property interface; it isn't used anywhere else. ✅ No menu command or dialog of this edition changes it. |
 | 8 | u16 | ✅ include the chart title in exported pictures | When the chart is copied as a picture, the title parts (other than the placeholder "Chart Title") are included in its bounds. 1 |
 | 10 | u16 | ✅ include drawing objects in exported pictures | Drawing shapes (not connectors) are included in the exported picture's bounds. 1 |
 | 12 | i16 | ✅ magnification | In tenths of a percent. 0 = Actual Size (100%); +N = a fixed zoom of N/10 % (500 = 50%, 2000 = 200%); −N = Size to Window, currently at N/10 %. The −564 in the samples is Size to Window at 56.4%. |
@@ -712,7 +712,7 @@ The `0x400A` section holds every template in use. The canvas-level `0x0023` is t
 
 #### `0x400B` Font table
 
-Each font is an optional `0x009C` FontInfo followed by a `0x0025` FontName. ✅ The program only writes `0x009C` when a program-wide version word is at least 4, probably Windows 95 or later, which is why the `.ops` sample has none. Text styles refer to fonts by index (§5.5, property `0x02`).
+Each font is an optional `0x009C` FontInfo followed by a `0x0025` FontName. ✅ The program only writes `0x009C` when the **Windows major version** is at least 4 (Windows 95 or NT 4.0): it stores `dwMajorVersion` from `GetVersionExA` at start-up (`0x533698`) and both the writer (`0x46AA85`) and the reader check it. That is why the `.ops` sample, saved under an older Windows, has none. Text styles refer to fonts by index (§5.5, property `0x02`).
 
 ✅ **Reading.** A `0x009C` applies to the `0x0025` that follows it, and only when both carry the same font index (and the version word is at least 4). The reader looks the face name up among the installed fonts, with the character set if it has one, then by name alone, and otherwise substitutes a font. Font indexes may have gaps. A text style that names a missing index gets the first font that exists.
 
@@ -730,6 +730,8 @@ Each font is an optional `0x009C` FontInfo followed by a `0x0025` FontName. ✅ 
 ✅ There are always six parts (indexes 0–5) laid out as two rows of three. The default alignments are left, centre, right, left, centre, right (text-style property `0x07`). Part 1, top centre, holds the main title ("Organization Chart Title"). Unused parts have empty text.
 
 ✅ The program calls the parts "titles and footers". Microsoft's edition only supports part 1: when it opens a chart from another edition it empties any other part that has text and reports "Exclude some of your titles and footers" (§6.1). 🟡 So parts 0–2 are the left, centre and right titles and parts 3–5 the footers. A part index of 30 or more is ignored on read.
+
+✅ The emptying is only done for charts from other editions, and it is needed: this edition lays out only part 1. Every other part gets an empty rectangle, which leaves a text width of −8 once the 4-unit insets are taken off. A chart of this edition with text in part 0, 2, 3 or 5 **hangs the program while opening**: the word-wrap loop (`0x4E7BE0`) can never fit a character, so it measures the same text forever. Text in part 4 is read and saved back but never drawn. Writers must leave every part except 1 empty.
 
 Each part is a `0x0026` TitlePartIndex (`u16`), a `0x0060` Text and an optional `0x4010` style section.
 
@@ -785,7 +787,7 @@ A file group with no boxes creates no group, so the records after it are an erro
 | 4 | u16 | 0 | ✅ ignored on read |
 | 6 | u16 | ✅ **hidden box** (box flag `0x04`) | The flag set by the exported `_PGShowPos` (Hide Box / Show Box) on each selected box. A box of type 3 is also read as hidden. A chart from another edition with hidden boxes gets "Exclude hidden boxes" (§6.1). 0 in the samples. |
 | 8 | u16 | ✅ **hidden branch** (box flag `0x10`) | Everything below the box is hidden (`_PGShowBr`, Hide Branch / Show Branch). When the program opens a chart from another edition it deletes the groups below such a box, clears the flag and reports "Exclude hidden branches". |
-| 10 | u16 | box flag `0x01` | ✅ 1 on every visible box in the samples, 0 on the silent position. Both this flag and the next must be set on every ordinary box in Microsoft's edition: when it opens a chart from another edition it sets any that are clear and reports "Change the size of some boxes". 🟡 So they are the two halves (width and height) of "size the box to fit its text". |
+| 10 | u16 | box flag `0x01` | ✅ 1 on every visible box in the samples, 0 on the silent position. Both this flag and the next must be set on every ordinary box in Microsoft's edition: when it opens a chart from another edition it sets any that are clear and reports "Change the size of some boxes". ✅ They aren't separate width and height switches: see *The size drawn* under `0x0054`. |
 | 12 | u16 | box flag `0x02` | ✅ See offset 10; 1 on every visible box, 0 on the silent position. |
 | 14 | u16 | box flag `0x800` | ✅ The program writes 0, but its reader sets box flag `0x800` from it. When the chart is opened, `OPACountFn` turns that flag into "this box's amounts aren't counted" (it clears field flag `0x02`, §4.3), then clears the box flag. 🟡 A setting written by the full Org Plus. |
 | 16 | u16 | 0 | ✅ ignored on read |
@@ -815,7 +817,13 @@ A file group with no boxes creates no group, so the records after it are an erro
 | 16 | u16 | ✅ **vertical gap between stacked boxes** | 14 |
 | 18 | u16 | ✅ never written: leftover stack data | 22. Ignored on read, but the writer does include it when it compares a box's record with the default. |
 
-✅ **Box size.** The program builds a box's starting rectangle as (0, 0, width, height) from offsets 6 and 8. ✅ The box-sizing routine (`0x440DAD`) then makes the box at least as large as its text. The stored width, less the box's insets, is the smallest the text area may be, except in one sizing mode where a box with either of `0x0051` offsets 10 and 12 set may shrink to 18 units. 🟡 So those two flags mean "fit the box to its text", one for each direction. A chart from another edition whose boxes don't have the program's default pair gets them reset, with the message "Change the size of some boxes".
+✅ **Box size.** The program builds a box's starting rectangle as (0, 0, width, height) from offsets 6 and 8. ✅ The box-sizing routine (`0x440DAD`) then makes the box at least as large as its text. The stored width, less the box's insets, is the smallest the text area may be, except in one sizing mode where a box with either of `0x0051` offsets 10 and 12 set may shrink to 18 units. A chart from another edition whose boxes don't have the program's default pair gets them reset, with the message "Change the size of some boxes".
+
+✅ **The size drawn**, measured from the program's printed output with the flags this edition always writes (`0x0051` offsets 10 and 12 both 1) and 12-point Arial text:
+- width: the stored width, or the text's width plus the insets if that is wider (at least 34);
+- height: for a box with text, 16 + 33 per line of text (49, 82, 115, 148 for one to four lines), **whatever the stored height**; for a box whose fields are all empty, the stored height (at least 25).
+
+So the stored height only matters for empty boxes. ✅ Clearing the flags doesn't split into a width flag and a height flag: it changes the sizing of other boxes too. With the top box's pair clear, its subordinate was drawn at the stored size; with offset 10 clear and 12 set, at its text size; and with offset 10 set, the subordinate's own offset 10 decided whether its width followed the stored width. ❓ What the combinations mean. Files from this edition always have both set.
 
 ✅ **Spacing.** The names come from the two layout routines (the column routine `0x41D011` and the row routine `0x421E72`, chosen by layout style, §5.6):
 - The distance from the bottom of the parent box to the top of the group is offset 10 + offset 12 + the group's `0x0042` offset 6. The horizontal connecting line is drawn offset 12 above the group's boxes.
@@ -1042,13 +1050,13 @@ The pixel data of all the chunks, in order, is the bitmap file's pixel data from
 | 0 | u16 | cb = 40 |
 | 2 | u32[2] | ✅ displayed (width, height), view units |
 | 10 | u32[2] | (width, height) again; ignored on read |
-| 18 | u32[2] | (0, 0): 🟡 a crop offset; ignored on read |
+| 18 | u32[2] | (0, 0): 🟡 a crop offset; ignored on read. ✅ Always 0 in this edition, whatever the Picture Sizing dialog is given. |
 | 26 | u32[2] | (width, height) again; ignored on read |
 | 34 | u16 | ✅ **scale to fit area**: 1 when the picture is scaled to the size at offset 2, 0 when it is shown at full size. For a picture shape it is always 1. |
 | 36 | u16 | ✅ **allow distortion**: when 0, scaling keeps the picture's proportions. For a picture shape it is the shape's flag `0x04`. |
 | 38 | u16 | ✅ alignment: 0 left, 1 centre, 2 right (as text-style property 7). For a picture shape, 0. |
 
-✅ The settings are those of the "Picture Sizing" dialog: Full size, Scale to fit area (with a height and width) and Allow distortion. 🟡 The repeated sizes are an original size and a current size. The reader only uses the first pair. In box text, `0x0080` is only accepted on a Picture field with no text; elsewhere it is "File has a bad data record format."
+✅ The settings are those of the "Picture Sizing" dialog: Full size, Scale to fit area (with a height and width) and Allow distortion. ✅ Double-clicking a picture shape opens the dialog (`PICTSIZE`). It shows the size in inches, at 144 view units to the inch, and with Allow distortion off it changes the other dimension to keep the proportions. When the size is changed, the picture is drawn at that size, the shape's `0x0083` rectangle becomes the picture plus 4 on each side, and all three size pairs here become the picture plus 20 (a 2 × 1 inch picture: 308 × 164). 🟡 The repeated sizes are an original size and a current size, but this edition always writes them equal. The reader only uses the first pair. In box text, `0x0080` is only accepted on a Picture field with no text; elsewhere it is "File has a bad data record format."
 
 ✅ A picture shape's `0x0083` flag (offset 20) is 1 for a type-8 picture of class `0x6D` and 0 otherwise.
 
