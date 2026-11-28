@@ -941,6 +941,8 @@ The reader accepts them in any order, and starts each connector from the canvas 
 | 12 | u16 | to: anchor side | ✅ As offset 6, for the end box. In the samples Co6 runs from box 1's right side to box 5's right side. |
 | 14 | u32[3] | ✅ **segment offsets**, view units | 18, 18, 18 (1/8 inch). The connector is an angled (elbow) line of up to three movable middle segments, drawn by the angled-line tool (`DP_AnglHandler`). Each value places one of those segments: it is the distance of the segment from the edge it is measured from (added to, or subtracted from, a left or top coordinate depending on the anchor side). The first is how far the line runs out from the start box before its first bend. Dragging a segment's handle changes its value. When reading a file with `0x0FFC`, the program replaces 0 values with 10. |
 
+✅ Any pair of anchor sides can be stored, in either order: the record keeps the ends as they were drawn, start first. When both ends use the same side, though, the program only draws the connector outward. Left to left must run from a box to one further left, and right to right from a box to one further right. A connector drawn the other way is refused ("Drag FROM the edge of one box TO the edge of another box…"), so the program never writes one.
+
 ### 4.8 Drawing shapes
 
 #### `0x0083` Shape
