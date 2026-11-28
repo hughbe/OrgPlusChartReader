@@ -69,10 +69,16 @@ public class TextStyleRecord : OrganizationChartRecord
         /// </summary>
         DateCode = 0x04,
 
-        /// <summary>Paragraph: whether the field's label is shown with its text (text flag 0x1000).</summary>
+        /// <summary>
+        /// Paragraph: whether the field's label is shown with its text (text flag 0x1000). When set, the line is drawn as
+        /// the field definition's label and ": " at the left, then the value aligned in the rest of the line.
+        /// </summary>
         ShowFieldLabel = 0x05,
 
-        /// <summary>Paragraph: whether the text wraps (text flag 0x02).</summary>
+        /// <summary>
+        /// Paragraph: whether the text wraps (text flag 0x02). A wrapping field adds only its longest word to the box's
+        /// width, and its text is word-wrapped to the box's final width. Each field's own style overrides the canvas default.
+        /// </summary>
         WrapText = 0x06,
 
         /// <summary>Paragraph: the alignment. See <see cref="TextAlignment"/>.</summary>
@@ -107,8 +113,11 @@ public class TextStyleRecord : OrganizationChartRecord
         Bold = 0x01,
         Italic = 0x02,
 
-        /// <summary>A style Microsoft Organization Chart lacks (probably underline); it clears it in charts from other editions.</summary>
-        Unsupported0x04 = 0x04,
+        /// <summary>
+        /// Underline. Microsoft Organization Chart draws and keeps it, but its Font dialog can't set it, and it clears it
+        /// in charts from other editions.
+        /// </summary>
+        Underline = 0x04,
     }
 
     /// <summary>

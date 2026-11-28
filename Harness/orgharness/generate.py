@@ -1,0 +1,378 @@
+"""Make sample charts by having the program edit and save them.
+
+Each recipe starts from a sample, runs menu commands through orgharness.ui
+(optionally answering dialogs), and saves with the program's own save code.
+The files are what the 1995 program writes for each feature, so they
+document the format and give the C# reader real files to test against.
+
+    python -m orgharness.generate OUTDIR [--only NAME ...]
+
+OUTDIR gets one .opx per recipe and manifest.json, which records what made
+each file, the program's messages and which commands it refused.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Sequence
+
+from . import mutate
+from .app import OrgChart
+from .binary import REPO_DIR
+from .emu import EmuError
+from .ui import UI, CommandDisabled
+
+SELECT_ALL = 1101
+SELECT_LINES = 1109
+
+
+@dataclass
+class Recipe:
+    name: str
+    base: str  # path relative to the repository
+    commands: Sequence  # menu command ids, or functions of the UI (mouse and tool steps)
+    dialogs: Dict[str, Callable] = field(default_factory=dict)
+    note: str = ""
+    edits: Sequence[str] = ()  # mutate operations applied to the base before the program opens it
+
+
+def _menu_recipes() -> List[Recipe]:
+    lots = "Samples/Lots.opx"
+    one = "Samples/Layout/OneBox.opx"
+    out: List[Recipe] = []
+    styles = {300: "2", 303: "5", 306: "23", 313: "22", 305: "25", 314: "26", 325: "28", 334: "40"}
+    for ident, label in styles.items():
+        out.append(Recipe(f"Style/Style{label}", lots, [SELECT_ALL, ident], note=f"Styles > {label}"))
+    for n in range(1, 9):
+        out.append(Recipe(f"Shadow/Shadow{n}", one, [SELECT_ALL, 1600 + n], note=f"Boxes > Shadow > {n}"))
+    borders = [1500, 1502, 1506, 1542, 1562, 1582, 1501, 1504, 1508, 1524, 1526, 1528]
+    for n, ident in enumerate(borders, 1):
+        out.append(Recipe(f"Border/Border{n}", one, [SELECT_ALL, ident], note=f"Boxes > Border Style > {n}"))
+    for ident, label in ((2101, "Solid"), (2102, "Dotted"), (2103, "Dashed")):
+        out.append(Recipe(f"Border/BorderLine{label}", one, [SELECT_ALL, ident],
+                          note=f"Boxes > Border Line Style > {label}"))
+    for ident, label in ((1700, "None"), (1701, "Hairline"), (1702, "1pt"), (1704, "2pt"), (1706, "3pt"),
+                         (1708, "4pt"), (1710, "5pt"), (1712, "6pt")):
+        out.append(Recipe(f"Lines/Thickness{label}", lots, [SELECT_LINES, ident], note=f"Lines > Thickness > {label}"))
+    for ident, label in ((1801, "Solid"), (1802, "Dotted"), (1803, "Dashed")):
+        out.append(Recipe(f"Lines/Style{label}", lots, [SELECT_LINES, ident], note=f"Lines > Style > {label}"))
+    for ident, label in ((407, "Left"), (408, "Right"), (409, "Center")):
+        out.append(Recipe(f"Text/Align{label}", one, [SELECT_ALL, ident], note=f"Text > {label}"))
+    for ident, label in ((902, "SizeToWindow"), (903, "Half"), (904, "Actual"), (912, "Double")):
+        out.append(Recipe(f"View/{label}", lots, [ident], note=f"View > {label}"))
+    return out
+
+
+# The colour dialog's swatch grid (COLORMENU_CONTROL, 115 x 45): two rows of eight
+# 12-pixel swatches (the 16 colours of the standard palette), and "default" at the
+# end of the bottom row. Found by clicking every position.
+SWATCH_X = [6 + 12 * i for i in range(8)]
+SWATCH_Y = [6, 18]
+DEFAULT_SWATCH = (102, 18)
+
+
+def _pick(x: int, y: int):
+    def script(dialog):
+        dialog.click_at(1023, x, y)
+        dialog.ok()
+    return script
+
+
+def _colour_recipes() -> List[Recipe]:
+    lots = "Samples/Lots.opx"
+    one = "Samples/Layout/OneBox.opx"
+    targets = [  # (name, menu command, selection command, base)
+        ("Text", 404, SELECT_ALL, one),
+        ("Box", 511, SELECT_ALL, one),
+        ("Border", 513, SELECT_ALL, one),
+        ("Line", 512, SELECT_LINES, lots),
+        ("Background", 611, None, one),
+    ]
+    out = []
+    for name, command, select, base in targets:
+        commands = ([select] if select else []) + [command]
+        for row, y in enumerate(SWATCH_Y):
+            for column, x in enumerate(SWATCH_X):
+                out.append(Recipe(f"Colour/{name}{row * 8 + column:02}", base, commands, {"ColorDlgName": _pick(x, y)},
+                                  note=f"{name} colour, swatch {row * 8 + column} (row {row}, column {column})"))
+        out.append(Recipe(f"Colour/{name}Default", base, commands, {"ColorDlgName": _pick(*DEFAULT_SWATCH)},
+                          note=f"{name} colour, the default swatch"))
+    return out
+
+
+def _font_recipes() -> List[Recipe]:
+    one = "Samples/Layout/OneBox.opx"
+    out = []
+
+    def font(**choice):
+        return {"CHOOSEFONT": lambda current: dict(choice)}
+
+    for face in ("Arial", "Times New Roman", "Courier New", "Arial Narrow", "Wingdings", "Verdana"):
+        out.append(Recipe(f"Font/Face{face.replace(' ', '')}", one, [SELECT_ALL, 401], font(face=face, points=12),
+                          note=f"Text > Font: {face} 12"))
+    for points in (6, 8, 10, 14, 18, 24, 36, 72):
+        out.append(Recipe(f"Font/Size{points}", one, [SELECT_ALL, 401], font(face="Arial", points=points),
+                          note=f"Text > Font: Arial {points}"))
+    for label, style in (("Bold", dict(bold=True)), ("Italic", dict(italic=True)), ("Underline", dict(underline=True)),
+                         ("Strikeout", dict(strikeout=True)), ("BoldItalic", dict(bold=True, italic=True))):
+        out.append(Recipe(f"Font/Style{label}", one, [SELECT_ALL, 401], font(face="Arial", points=12, **style),
+                          note=f"Text > Font: Arial 12 {label}"))
+    return out
+
+
+def _on_box(tool: int, index: int = 0):
+    def step(ui):
+        (x, y) = ui.box_centres()[index]
+        ui.tool(tool)
+        ui.click(ui.chart_window, x, y)
+    step.__doc__ = f"tool {tool} on box {index}"
+    return step
+
+
+def _drag(tool: int, start, end):
+    def step(ui):
+        ui.actual_size()
+        ui.tool(tool)
+        ui.drag(ui.chart_window, start, end)
+    step.__doc__ = f"tool {tool} drag {start}->{end}"
+    return step
+
+
+def _connect(first_edge: str, second_edge: str, pairs=((0, 1),)):
+    """Connectors between boxes of the second row (sorted left to right)."""
+    def step(ui):
+        rects = ui.box_rects()
+        top = min(r[1] for r in rects)
+        row = sorted((r for r in rects if r[1] > top), key=lambda r: r[0]) or sorted(rects, key=lambda r: r[0])
+        for a, b in pairs:
+            ui.connect(row[a], row[b], first_edge, second_edge)
+    step.__doc__ = f"connector {first_edge} to {second_edge} between boxes {pairs}"
+    return step
+
+
+def _select_lowest():
+    """The select tool on the lowest box (the bottom of the chart)."""
+    def step(ui):
+        x, y = max(ui.box_centres(), key=lambda c: (c[1], -c[0]))
+        ui.tool(3001)
+        ui.click(ui.chart_window, x, y)
+    step.__doc__ = "select the lowest box"
+    return step
+
+
+def _on_lowest(tool: int):
+    def step(ui):
+        x, y = max(ui.box_centres(), key=lambda c: (c[1], -c[0]))
+        ui.tool(tool)
+        ui.click(ui.chart_window, x, y)
+    step.__doc__ = f"tool {tool} on the lowest box"
+    return step
+
+
+def _on_top(tool: int):
+    def step(ui):
+        x, y = min(ui.box_centres(), key=lambda c: (c[1], c[0]))
+        ui.tool(tool)
+        ui.click(ui.chart_window, x, y)
+    step.__doc__ = f"tool {tool} on the top box"
+    return step
+
+
+TOOLS = {3004: "Subordinate", 3005: "CoWorkerLeft", 3006: "CoWorkerRight", 3007: "Manager", 3008: "Assistant"}
+
+
+def _structure_recipes() -> List[Recipe]:
+    one = "Samples/Layout/OneBox.opx"
+    lots = "Samples/Lots.opx"
+    out = [Recipe(f"Structure/{name}", one, [_on_box(tool)], note=f"the {name} tool on the box")
+           for tool, name in TOOLS.items()]
+    out += [
+        Recipe("Structure/ThreeSubordinates", one, [_on_top(3004), _on_top(3004), _on_top(3004)],
+               note="three subordinates under the top box"),
+        Recipe("Structure/AssistantAndSubordinate", one, [_on_top(3008), _on_top(3004)],
+               note="an assistant and a subordinate of the top box"),
+        Recipe("Structure/SubordinateOfSubordinate", one, [_on_top(3004), _on_lowest(3004)],
+               note="a subordinate of a subordinate"),
+        Recipe("Structure/CoManagers", one, [_on_top(3004), _on_lowest(3005), _select_lowest(), 1106, 334],
+               note="two co-workers, the group selected (Select > Group) and made co-managers (Styles > 40)"),
+        Recipe("Draw/LineStraight", one, [_drag(3009, (100, 300), (400, 300))], note="the straight line tool"),
+        Recipe("Draw/LineDiagonal", one, [_drag(3010, (100, 300), (400, 450))], note="the diagonal line tool"),
+        Recipe("Draw/Rectangle", one, [_drag(3012, (100, 300), (400, 450))], note="the rectangle tool"),
+        Recipe("Connector/BottomToBottom", lots, [_connect("bottom", "bottom")], note="a connector, bottom edge to bottom edge"),
+        Recipe("Connector/TopToTop", lots, [_connect("top", "top")], note="a connector, top edge to top edge"),
+        Recipe("Connector/TopToBottom", lots, [_connect("top", "bottom")], note="a connector, top edge to bottom edge"),
+        Recipe("Connector/BottomToTop", lots, [_connect("bottom", "top")], note="a connector, bottom edge to top edge"),
+        *[Recipe(f"Connector/{a.title()}To{b.title()}", lots, [_connect(a, b)], note=f"a connector, {a} side to {b} side")
+          for a in ("left", "right") for b in ("left", "right", "top", "bottom") if a != b],
+        # A connector between two sides of the same kind runs outward: left to left only
+        # towards a box further left, right to right only towards a box further right.
+        # The other direction is refused, and those two recipes record the refusal.
+        Recipe("Connector/LeftToLeft", lots, [_connect("left", "left", pairs=((1, 0),))],
+               note="a connector, left side to left side, from the right box to the left one"),
+        Recipe("Connector/RightToRight", lots, [_connect("right", "right")],
+               note="a connector, right side to right side, from the left box to the right one"),
+        Recipe("Connector/LeftToLeftRefused", lots, [_connect("left", "left")],
+               note="left side to left side towards a box further right: the program refuses it"),
+        Recipe("Connector/RightToRightRefused", lots, [_connect("right", "right", pairs=((1, 0),))],
+               note="right side to right side towards a box further left: the program refuses it"),
+        *[Recipe(f"Connector/{a.title()}To{b.title()}", lots, [_connect(a, b)], note=f"a connector, {a} to {b} side")
+          for a in ("top", "bottom") for b in ("left", "right")],
+        Recipe("Connector/Two", lots, [_connect("bottom", "bottom"), _connect("top", "top")],
+               note="two connectors between the same boxes"),
+    ]
+    return out
+
+
+def _dib(width: int, height: int, bpp: int = 24) -> bytes:
+    """A packed bitmap (CF_DIB) with a recognisable pattern: stripes of the colour table, or of red, green, blue."""
+    import struct
+
+    row = ((width * bpp + 31) // 32) * 4
+    colours = {1: 2, 4: 16, 8: 256}.get(bpp, 0)
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, bpp, 0, row * height, 2835, 2835, colours, 0)
+    table = b"".join(bytes([(i * 37) % 256, (i * 91) % 256, (i * 151) % 256, 0]) for i in range(colours))
+    pixels = bytearray()
+    for y in range(height):
+        line = bytearray(row)
+        for x in range(width):
+            index = (x * 3 // width) if bpp == 24 else (x * colours // width)
+            if bpp == 24:
+                line[3 * x:3 * x + 3] = (b"\x00\x00\xff", b"\x00\xff\x00", b"\xff\x00\x00")[index]
+            elif bpp == 8:
+                line[x] = index
+            elif bpp == 4:
+                line[x // 2] |= index << (4 if x % 2 == 0 else 0)
+            elif index:
+                line[x // 8] |= 0x80 >> (x % 8)
+        pixels += line
+    return header + table + bytes(pixels)
+
+
+def _paste(width: int, height: int, bpp: int = 24):
+    def step(ui):
+        ui.set_clipboard(8, _dib(width, height, bpp))  # CF_DIB
+        ui.command(205)  # Edit > Paste, with nothing selected
+    step.__doc__ = f"paste a {width} x {height} {bpp}-bit bitmap"
+    return step
+
+
+def _arrow(end: int) -> str:
+    return f"0e000000000000000{end}0000000000"  # 0x0094: cb 14, end, item 0
+
+
+def _edited_recipes() -> List[Recipe]:
+    """Records the menus can't make, added to a sample before the program opens and saves it."""
+    line = "Samples/Generated/Draw/LineStraight.opx"
+    connector = "Samples/Generated/Connector/BottomToBottom.opx"
+    one = "Samples/Layout/OneBox.opx"
+    out = []
+    for name, ends in (("Start", [0]), ("End", [1]), ("Both", [0, 1])):
+        out.append(Recipe(f"Arrow/Line{name}", line, [], edits=[f"insert=0x0083:0x0094:{_arrow(e)}" for e in reversed(ends)],
+                          note=f"an arrowhead at {' and '.join(('the start', 'the end')[e] for e in ends)} of a drawn line"))
+        out.append(Recipe(f"Arrow/Connector{name}", connector, [],
+                          edits=[f"insert=0x0056#1:0x0094:{_arrow(e)}" for e in reversed(ends)],
+                          note=f"an arrowhead at {' and '.join(('the start', 'the end')[e] for e in ends)} of a connector"))
+    # A palette whose first entry is 12 34 56, then the box filled with the dialog's first swatch
+    palette = "4400" + "1000" + "12345600" + "80000000" * 15
+    out.append(Recipe("Palette/FirstSwatch", one, [SELECT_ALL, 511], {"ColorDlgName": _pick(SWATCH_X[0], SWATCH_Y[0])},
+                      edits=[f"insert=0x0020:0x0090:{palette}"],
+                      note="a 16-colour palette whose first entry is 12 34 56; the box filled with the first swatch"))
+    return out
+
+
+def _picture_recipes() -> List[Recipe]:
+    one = "Samples/Layout/OneBox.opx"
+    return [
+        Recipe("Picture/Paste24Bit", one, [_paste(64, 32, 24)], note="a 64 x 32 24-bit bitmap pasted"),
+        Recipe("Picture/Paste8Bit", one, [_paste(64, 32, 8)], note="a 64 x 32 8-bit bitmap pasted"),
+        Recipe("Picture/Paste4Bit", one, [_paste(64, 32, 4)], note="a 64 x 32 4-bit bitmap pasted"),
+        Recipe("Picture/Paste1Bit", one, [_paste(64, 32, 1)], note="a 64 x 32 1-bit bitmap pasted"),
+        Recipe("Picture/PasteLarge", one, [_paste(400, 100, 24)], note="a 400 x 100 bitmap, stored in two chunks"),
+        Recipe("Picture/PasteScaled", one, [_paste(1000, 800, 8)], note="a 1000 x 800 bitmap, scaled to fit 720 x 576"),
+    ]
+
+
+RECIPES: List[Recipe] = (_menu_recipes() + _colour_recipes() + _font_recipes() + _structure_recipes()
+                         + _picture_recipes() + _edited_recipes())
+
+
+def make(chart: OrgChart, recipe: Recipe) -> dict:
+    with open(os.path.join(REPO_DIR, recipe.base), "rb") as f:
+        data = f.read()
+    if recipe.edits:
+        data = mutate.edit(data, list(recipe.edits))
+    verdict = chart.open(data)
+    result = {"name": recipe.name, "base": recipe.base, "note": recipe.note,
+              "commands": [getattr(c, "__doc__", None) or repr(c) if callable(c) else c for c in recipe.commands]}
+    if recipe.edits:
+        result["edits"] = list(recipe.edits)
+    if not verdict.accepted:
+        result["error"] = f"base not accepted: {verdict}"
+        return result
+    ui = UI(chart)
+    for name, script in recipe.dialogs.items():
+        ui.answer(name, script)
+    refused = []
+    try:
+        for step in recipe.commands:
+            try:
+                if callable(step):
+                    step(ui)
+                else:
+                    ui.command(step)
+            except CommandDisabled as exc:
+                refused.append(str(exc))
+        ui.restore_view()
+        saved = chart.save()
+    except EmuError as exc:
+        result["error"] = str(exc)
+        return result
+    result.update(refused=refused, messages=list(chart.emu.messages), saved=saved,
+                  dialogs=[d[0] for d in chart.emu.state.get("dialogs_run", [])])
+    return result
+
+
+def main(argv: Sequence[str] = None) -> int:
+    ap = argparse.ArgumentParser(prog="orgharness.generate", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("outdir")
+    ap.add_argument("--only", action="append", help="recipe name prefix (repeatable)")
+    args = ap.parse_args(argv)
+    chart = OrgChart()
+    manifest_path = os.path.join(args.outdir, "manifest.json")
+    previous = []
+    if args.only and os.path.exists(manifest_path):
+        with open(manifest_path) as f:
+            previous = json.load(f)  # keep the entries of recipes not run this time
+    manifest = []
+    failed = 0
+    for recipe in RECIPES:
+        if args.only and not any(recipe.name.startswith(p) for p in args.only):
+            continue
+        result = make(chart, recipe)
+        saved = result.pop("saved", None)
+        if saved:
+            path = os.path.join(args.outdir, recipe.name + ".opx")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(saved)
+            result["file"] = os.path.relpath(path, args.outdir)
+        else:
+            failed += 1
+        manifest.append(result)
+        status = result.get("error") or ("refused: " + "; ".join(result["refused"]) if result.get("refused") else "ok")
+        print(f"{recipe.name:28} {status}")
+    os.makedirs(args.outdir, exist_ok=True)
+    done = {m["name"] for m in manifest}
+    manifest = [m for m in previous if m["name"] not in done] + manifest
+    with open(manifest_path, "w") as f:
+        json.dump(sorted(manifest, key=lambda m: m["name"]), f, indent=2)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

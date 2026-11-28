@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Drawing;
 
 namespace OrgPlusChartReader;
@@ -6,9 +6,6 @@ namespace OrgPlusChartReader;
 public class ShapeColorRecord : OrganizationChartRecord
 {
     public ushort Size { get; set; }
-
-    /// <summary>Always 0. The program ignores it when reading.</summary>
-    public ushort Reserved { get; set; }
 
     public Color Color { get; set; }
 
@@ -24,7 +21,7 @@ public class ShapeColorRecord : OrganizationChartRecord
         int offset = 0;
         Size = ReadUInt16(offset);
         offset += 2;
-        Reserved = ReadUInt16(offset);
+        // Offset 2 is always 0 and ignored on read.
         offset += 2;
         Color = ReadColor(offset);
         offset += 4;

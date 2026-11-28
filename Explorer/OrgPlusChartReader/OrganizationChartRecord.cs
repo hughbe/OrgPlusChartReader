@@ -42,8 +42,8 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.Formula => new FormulaRecord(id, bytes),
             OrganizationChartRecordId.NumericValue => new NumericValueRecord(id, bytes),
             OrganizationChartRecordId.ColorPalette => new ColorPaletteRecord(id, bytes),
-            OrganizationChartRecordId.Unknown0x0002 => new Unknown0x0002Record(id, bytes),
-            OrganizationChartRecordId.Unknown0x0003 => new Unknown0x0003Record(id, bytes),
+            OrganizationChartRecordId.VersionB => new VersionBRecord(id, bytes),
+            OrganizationChartRecordId.VersionA => new VersionARecord(id, bytes),
             OrganizationChartRecordId.BoxTextPartCount => new BoxTextPartCountRecord(id, bytes),
             OrganizationChartRecordId.BoxTextPartIndex => new BoxTextPartIndexRecord(id, bytes),
             OrganizationChartRecordId.BoxTextPartType => new BoxTextPartTypeRecord(id, bytes),
@@ -76,9 +76,21 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.Text => new TextRecord(id, bytes),
             OrganizationChartRecordId.GlobalInfo => new GlobalInfoRecord(id, bytes),
             OrganizationChartRecordId.Footer => new FooterRecord(id, bytes),
+            OrganizationChartRecordId.StartGroupStyle => new StartGroupStyleRecord(id, bytes),
+            OrganizationChartRecordId.PictureSize => new PictureSizeRecord(id, bytes),
+            OrganizationChartRecordId.BitmapHeader => new BitmapHeaderRecord(id, bytes),
+            OrganizationChartRecordId.BitmapData => new BitmapDataRecord(id, bytes),
+            OrganizationChartRecordId.PictureData => new PictureDataRecord(id, bytes),
+            OrganizationChartRecordId.PictureBox => new PictureBoxRecord(id, bytes),
+            OrganizationChartRecordId.DevMode => new DevModeRecord(id, bytes),
+            OrganizationChartRecordId.EmbeddedSize => new EmbeddedSizeRecord(id, bytes),
+            OrganizationChartRecordId.Recalculation => new RecalculationRecord(id, bytes),
+            OrganizationChartRecordId.FieldFlags => new FieldFlagsRecord(id, bytes),
+            OrganizationChartRecordId.ExcludeFromCalculations => new ExcludeFromCalculationsRecord(id, bytes),
+            OrganizationChartRecordId.FitToPages => new FitToPagesRecord(id, bytes),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
-            // Known IDs that are not yet specialized use the base record.
+            // Any other known ID uses the base record.
             _ when Enum.IsDefined(typeof(OrganizationChartRecordId), id) => new OrganizationChartRecord(id, bytes),
             // Preserved records: Org Plus writes its object n (0 to 999) back as record 0x1000 + n.
             _ when (ushort)id is >= 0x1000 and <= 0x13E7 => new OrganizationChartRecord(id, bytes),
@@ -105,6 +117,12 @@ public class OrganizationChartRecord
     {
         EnsureAvailable(offset, 2);
         return BitConverter.ToUInt16(Bytes, offset);
+    }
+
+    protected byte[] ReadBytes(int offset, int count)
+    {
+        EnsureAvailable(offset, count);
+        return Bytes.AsSpan(offset, count).ToArray();
     }
 
     protected short ReadInt16(int offset)

@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 
 namespace OrgPlusChartReader;
 
@@ -25,9 +25,11 @@ public class ShadowRecord : OrganizationChartRecord
     public Color Color { get; set; }
 
     /// <summary>
-    /// A second colour, white in every sample: the highlight of shadow types 5 to 9.
+    /// The highlight colour, white in every sample. Shadow types 5 and 7 draw the outline towards the shadow in
+    /// <see cref="Color"/> and the other way in this colour; types 6 and 8 swap them; type 9 uses it for the inner line.
+    /// Types 1 to 4 don't use it.
     /// </summary>
-    public Color SecondaryColor { get; set; }
+    public Color HighlightColor { get; set; }
 
     internal ShadowRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
@@ -48,7 +50,7 @@ public class ShadowRecord : OrganizationChartRecord
         Color = ReadColor(offset);
         offset += 4;
 
-        SecondaryColor = ReadColor(offset);
+        HighlightColor = ReadColor(offset);
     }
 
     /// <summary>

@@ -17,9 +17,6 @@ public class PageSetupRecord : OrganizationChartRecord
 
     public PageOrientation Orientation { get; set; }
 
-    [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Unknown1 { get; set; }
-
     /// <summary>Whether the chart is centred vertically between the top and bottom margins of its pages.</summary>
     public bool CenterVertically { get; set; }
 
@@ -66,7 +63,7 @@ public class PageSetupRecord : OrganizationChartRecord
         Size = ReadUInt16(0);
         LayoutDirection = ReadUInt16(2);
         Orientation = (PageOrientation)ReadUInt16(4);
-        Unknown1 = ReadUInt16(6);
+        // Offset 6 is unused: never read, and always written as 0.
         CenterVertically = ReadUInt16(8) != 0;
         CenterHorizontally = ReadUInt16(10) != 0;
         LeftMargin = ReadUInt32(12);

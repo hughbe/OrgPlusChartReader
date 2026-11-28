@@ -48,7 +48,7 @@ public class GroupRecord : OrganizationChartRecord
     /// <summary>
     /// Group flag 0x20. When set, a silent position is allowed anywhere in the group.
     /// </summary>
-    public bool Flag0x20 { get; set; }
+    public bool AllowsSilentPositionAnywhere { get; set; }
 
     /// <summary>
     /// Group flag 0x40. The program ignores it when reading.
@@ -69,7 +69,7 @@ public class GroupRecord : OrganizationChartRecord
         ParentBoxNumber = ReadUInt16(8);
         Count = ReadUInt16(10);
         AssistantCount = ReadUInt16(12);
-        Flag0x20 = ReadByte(14) != 0;
+        AllowsSilentPositionAnywhere = ReadByte(14) != 0;
         Flag0x40 = ReadByte(15) != 0;
         IsCoManager = ReadByte(16) != 0;
     }

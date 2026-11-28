@@ -1,5 +1,3 @@
-using System.ComponentModel;
-
 namespace OrgPlusChartReader;
 
 /// <summary>
@@ -9,9 +7,6 @@ namespace OrgPlusChartReader;
 public class ViewUnitsRecord : OrganizationChartRecord
 {
     public ushort Size { get; set; }
-
-    [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Unknown { get; set; }
 
     /// <summary>The base number of units per inch (144).</summary>
     public ushort BaseUnits { get; set; }
@@ -27,7 +22,7 @@ public class ViewUnitsRecord : OrganizationChartRecord
     internal ViewUnitsRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
-        Unknown = ReadUInt16(2);
+        // Offset 2 is unused: never read, and always written as 0.
         BaseUnits = ReadUInt16(4);
         Scale = ReadUInt16(6);
     }

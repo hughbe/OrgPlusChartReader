@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Drawing;
 
 namespace OrgPlusChartReader;
@@ -88,7 +88,8 @@ public class BorderRecord : OrganizationChartRecord
     /// Border styles. A border is an outer line, a gap and an inner line, with widths in view units (half
     /// points). The program computes the value from a pen code (1500 + outer width + 10 x inner width):
     /// 0 for no border, 0x0A for a hairline, 1 for the default width, otherwise 10 + (code - 1500) / 2.
-    /// When reading it also accepts 2 (as 1), 3 (1 with a dashed line) and 4 or 5 (as 0x16).
+    /// When reading it also accepts 2 (as 1), 3 (1 with a dashed line) and 4 or 5 (as 0x16). Microsoft Organization
+    /// Chart reads any value outside this list as <see cref="Single1"/>, including ones it can write itself (0x0B, 0x3B).
     /// </summary>
     public enum BorderStyle : ushort
     {

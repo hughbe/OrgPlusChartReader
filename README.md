@@ -33,6 +33,8 @@ Other projects in [Explorer](Explorer):
 - `OrgPlusChartExplorer` is a Windows Forms app that shows a file as a tree and diffs two files.
 - `OrgPlusChartReader.Tests` runs the reader over every file in [Samples](Samples): `dotnet test Explorer/OrgPlusChartReader.Tests`
 
+[Harness](Harness) holds Python tools for experiments: a mutator that edits files and keeps their checksums valid, and an emulator that runs the original program's code headless.
+
 ## Swift usage
 
 Add the following line to your project's SwiftPM dependencies:

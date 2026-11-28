@@ -1,11 +1,12 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 
 namespace OrgPlusChartReader;
 
 /// <summary>
-/// A version record (0x0002). The program writes version 1010 and the date 26 December 1992.
+/// The second version record (0x0002, VersionB). The program writes version 1010 and the date 26 December 1992.
+/// Only <see cref="Kind"/> is read; the version and date aren't checked.
 /// </summary>
-public class Unknown0x0002Record : OrganizationChartRecord
+public class VersionBRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
     public ushort Size { get; set; }
@@ -25,7 +26,7 @@ public class Unknown0x0002Record : OrganizationChartRecord
     /// <summary>The year, as two digits (92).</summary>
     public ushort Year { get; set; }
 
-    internal Unknown0x0002Record(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal VersionBRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
         Kind = (DocumentKind)ReadUInt16(2);

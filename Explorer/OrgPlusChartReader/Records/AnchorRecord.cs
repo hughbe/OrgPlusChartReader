@@ -2,7 +2,8 @@ namespace OrgPlusChartReader;
 
 /// <summary>
 /// Anchors a drawing shape to a box (0x0097), so the shape moves with the box. It follows the shape's
-/// other records. No sample contains one; the layout comes from the program's save code.
+/// other records. The program draws an anchored shape centred on the box's centre plus <see cref="OffsetX"/> and
+/// <see cref="OffsetY"/>. A group or box that doesn't exist makes the program refuse the file.
 /// </summary>
 public class AnchorRecord : OrganizationChartRecord
 {

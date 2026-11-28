@@ -1,0 +1,2697 @@
+[
+  {
+    "name": "Arrow/ConnectorBoth",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the start and the end of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000",
+      "insert=0x0056#1:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorBoth.opx"
+  },
+  {
+    "name": "Arrow/ConnectorEnd",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the end of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorEnd.opx"
+  },
+  {
+    "name": "Arrow/ConnectorStart",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the start of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorStart.opx"
+  },
+  {
+    "name": "Arrow/LineBoth",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the start and the end of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000",
+      "insert=0x0083:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineBoth.opx"
+  },
+  {
+    "name": "Arrow/LineEnd",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the end of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineEnd.opx"
+  },
+  {
+    "name": "Arrow/LineStart",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the start of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineStart.opx"
+  },
+  {
+    "name": "Border/Border1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 1",
+    "commands": [
+      1101,
+      1500
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border1.opx"
+  },
+  {
+    "name": "Border/Border10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 10",
+    "commands": [
+      1101,
+      1524
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border10.opx"
+  },
+  {
+    "name": "Border/Border11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 11",
+    "commands": [
+      1101,
+      1526
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border11.opx"
+  },
+  {
+    "name": "Border/Border12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 12",
+    "commands": [
+      1101,
+      1528
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border12.opx"
+  },
+  {
+    "name": "Border/Border2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 2",
+    "commands": [
+      1101,
+      1502
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border2.opx"
+  },
+  {
+    "name": "Border/Border3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 3",
+    "commands": [
+      1101,
+      1506
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border3.opx"
+  },
+  {
+    "name": "Border/Border4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 4",
+    "commands": [
+      1101,
+      1542
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border4.opx"
+  },
+  {
+    "name": "Border/Border5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 5",
+    "commands": [
+      1101,
+      1562
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border5.opx"
+  },
+  {
+    "name": "Border/Border6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 6",
+    "commands": [
+      1101,
+      1582
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border6.opx"
+  },
+  {
+    "name": "Border/Border7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 7",
+    "commands": [
+      1101,
+      1501
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border7.opx"
+  },
+  {
+    "name": "Border/Border8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 8",
+    "commands": [
+      1101,
+      1504
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border8.opx"
+  },
+  {
+    "name": "Border/Border9",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Style > 9",
+    "commands": [
+      1101,
+      1508
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/Border9.opx"
+  },
+  {
+    "name": "Border/BorderLineDashed",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Line Style > Dashed",
+    "commands": [
+      1101,
+      2103
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/BorderLineDashed.opx"
+  },
+  {
+    "name": "Border/BorderLineDotted",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Line Style > Dotted",
+    "commands": [
+      1101,
+      2102
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/BorderLineDotted.opx"
+  },
+  {
+    "name": "Border/BorderLineSolid",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Border Line Style > Solid",
+    "commands": [
+      1101,
+      2101
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/BorderLineSolid.opx"
+  },
+  {
+    "name": "Colour/Background00",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 0 (row 0, column 0)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background00.opx"
+  },
+  {
+    "name": "Colour/Background01",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 1 (row 0, column 1)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background01.opx"
+  },
+  {
+    "name": "Colour/Background02",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 2 (row 0, column 2)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background02.opx"
+  },
+  {
+    "name": "Colour/Background03",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 3 (row 0, column 3)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background03.opx"
+  },
+  {
+    "name": "Colour/Background04",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 4 (row 0, column 4)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background04.opx"
+  },
+  {
+    "name": "Colour/Background05",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 5 (row 0, column 5)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background05.opx"
+  },
+  {
+    "name": "Colour/Background06",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 6 (row 0, column 6)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background06.opx"
+  },
+  {
+    "name": "Colour/Background07",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 7 (row 0, column 7)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background07.opx"
+  },
+  {
+    "name": "Colour/Background08",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 8 (row 1, column 0)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background08.opx"
+  },
+  {
+    "name": "Colour/Background09",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 9 (row 1, column 1)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background09.opx"
+  },
+  {
+    "name": "Colour/Background10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 10 (row 1, column 2)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background10.opx"
+  },
+  {
+    "name": "Colour/Background11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 11 (row 1, column 3)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background11.opx"
+  },
+  {
+    "name": "Colour/Background12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 12 (row 1, column 4)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background12.opx"
+  },
+  {
+    "name": "Colour/Background13",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 13 (row 1, column 5)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background13.opx"
+  },
+  {
+    "name": "Colour/Background14",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 14 (row 1, column 6)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background14.opx"
+  },
+  {
+    "name": "Colour/Background15",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, swatch 15 (row 1, column 7)",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Background15.opx"
+  },
+  {
+    "name": "Colour/BackgroundDefault",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Background colour, the default swatch",
+    "commands": [
+      611
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/BackgroundDefault.opx"
+  },
+  {
+    "name": "Colour/Border00",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 0 (row 0, column 0)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border00.opx"
+  },
+  {
+    "name": "Colour/Border01",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 1 (row 0, column 1)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border01.opx"
+  },
+  {
+    "name": "Colour/Border02",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 2 (row 0, column 2)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border02.opx"
+  },
+  {
+    "name": "Colour/Border03",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 3 (row 0, column 3)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border03.opx"
+  },
+  {
+    "name": "Colour/Border04",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 4 (row 0, column 4)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border04.opx"
+  },
+  {
+    "name": "Colour/Border05",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 5 (row 0, column 5)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border05.opx"
+  },
+  {
+    "name": "Colour/Border06",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 6 (row 0, column 6)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border06.opx"
+  },
+  {
+    "name": "Colour/Border07",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 7 (row 0, column 7)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border07.opx"
+  },
+  {
+    "name": "Colour/Border08",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 8 (row 1, column 0)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border08.opx"
+  },
+  {
+    "name": "Colour/Border09",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 9 (row 1, column 1)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border09.opx"
+  },
+  {
+    "name": "Colour/Border10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 10 (row 1, column 2)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border10.opx"
+  },
+  {
+    "name": "Colour/Border11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 11 (row 1, column 3)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border11.opx"
+  },
+  {
+    "name": "Colour/Border12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 12 (row 1, column 4)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border12.opx"
+  },
+  {
+    "name": "Colour/Border13",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 13 (row 1, column 5)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border13.opx"
+  },
+  {
+    "name": "Colour/Border14",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 14 (row 1, column 6)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border14.opx"
+  },
+  {
+    "name": "Colour/Border15",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, swatch 15 (row 1, column 7)",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Border15.opx"
+  },
+  {
+    "name": "Colour/BorderDefault",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Border colour, the default swatch",
+    "commands": [
+      1101,
+      513
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/BorderDefault.opx"
+  },
+  {
+    "name": "Colour/Box00",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 0 (row 0, column 0)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box00.opx"
+  },
+  {
+    "name": "Colour/Box01",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 1 (row 0, column 1)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box01.opx"
+  },
+  {
+    "name": "Colour/Box02",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 2 (row 0, column 2)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box02.opx"
+  },
+  {
+    "name": "Colour/Box03",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 3 (row 0, column 3)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box03.opx"
+  },
+  {
+    "name": "Colour/Box04",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 4 (row 0, column 4)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box04.opx"
+  },
+  {
+    "name": "Colour/Box05",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 5 (row 0, column 5)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box05.opx"
+  },
+  {
+    "name": "Colour/Box06",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 6 (row 0, column 6)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box06.opx"
+  },
+  {
+    "name": "Colour/Box07",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 7 (row 0, column 7)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box07.opx"
+  },
+  {
+    "name": "Colour/Box08",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 8 (row 1, column 0)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box08.opx"
+  },
+  {
+    "name": "Colour/Box09",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 9 (row 1, column 1)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box09.opx"
+  },
+  {
+    "name": "Colour/Box10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 10 (row 1, column 2)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box10.opx"
+  },
+  {
+    "name": "Colour/Box11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 11 (row 1, column 3)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box11.opx"
+  },
+  {
+    "name": "Colour/Box12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 12 (row 1, column 4)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box12.opx"
+  },
+  {
+    "name": "Colour/Box13",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 13 (row 1, column 5)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box13.opx"
+  },
+  {
+    "name": "Colour/Box14",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 14 (row 1, column 6)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box14.opx"
+  },
+  {
+    "name": "Colour/Box15",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, swatch 15 (row 1, column 7)",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Box15.opx"
+  },
+  {
+    "name": "Colour/BoxDefault",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Box colour, the default swatch",
+    "commands": [
+      1101,
+      511
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/BoxDefault.opx"
+  },
+  {
+    "name": "Colour/Line00",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 0 (row 0, column 0)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line00.opx"
+  },
+  {
+    "name": "Colour/Line01",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 1 (row 0, column 1)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line01.opx"
+  },
+  {
+    "name": "Colour/Line02",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 2 (row 0, column 2)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line02.opx"
+  },
+  {
+    "name": "Colour/Line03",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 3 (row 0, column 3)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line03.opx"
+  },
+  {
+    "name": "Colour/Line04",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 4 (row 0, column 4)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line04.opx"
+  },
+  {
+    "name": "Colour/Line05",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 5 (row 0, column 5)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line05.opx"
+  },
+  {
+    "name": "Colour/Line06",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 6 (row 0, column 6)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line06.opx"
+  },
+  {
+    "name": "Colour/Line07",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 7 (row 0, column 7)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line07.opx"
+  },
+  {
+    "name": "Colour/Line08",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 8 (row 1, column 0)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line08.opx"
+  },
+  {
+    "name": "Colour/Line09",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 9 (row 1, column 1)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line09.opx"
+  },
+  {
+    "name": "Colour/Line10",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 10 (row 1, column 2)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line10.opx"
+  },
+  {
+    "name": "Colour/Line11",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 11 (row 1, column 3)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line11.opx"
+  },
+  {
+    "name": "Colour/Line12",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 12 (row 1, column 4)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line12.opx"
+  },
+  {
+    "name": "Colour/Line13",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 13 (row 1, column 5)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line13.opx"
+  },
+  {
+    "name": "Colour/Line14",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 14 (row 1, column 6)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line14.opx"
+  },
+  {
+    "name": "Colour/Line15",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, swatch 15 (row 1, column 7)",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Line15.opx"
+  },
+  {
+    "name": "Colour/LineDefault",
+    "base": "Samples/Lots.opx",
+    "note": "Line colour, the default swatch",
+    "commands": [
+      1109,
+      512
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/LineDefault.opx"
+  },
+  {
+    "name": "Colour/Text00",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 0 (row 0, column 0)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text00.opx"
+  },
+  {
+    "name": "Colour/Text01",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 1 (row 0, column 1)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text01.opx"
+  },
+  {
+    "name": "Colour/Text02",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 2 (row 0, column 2)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text02.opx"
+  },
+  {
+    "name": "Colour/Text03",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 3 (row 0, column 3)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text03.opx"
+  },
+  {
+    "name": "Colour/Text04",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 4 (row 0, column 4)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text04.opx"
+  },
+  {
+    "name": "Colour/Text05",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 5 (row 0, column 5)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text05.opx"
+  },
+  {
+    "name": "Colour/Text06",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 6 (row 0, column 6)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text06.opx"
+  },
+  {
+    "name": "Colour/Text07",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 7 (row 0, column 7)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text07.opx"
+  },
+  {
+    "name": "Colour/Text08",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 8 (row 1, column 0)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text08.opx"
+  },
+  {
+    "name": "Colour/Text09",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 9 (row 1, column 1)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text09.opx"
+  },
+  {
+    "name": "Colour/Text10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 10 (row 1, column 2)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text10.opx"
+  },
+  {
+    "name": "Colour/Text11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 11 (row 1, column 3)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text11.opx"
+  },
+  {
+    "name": "Colour/Text12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 12 (row 1, column 4)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text12.opx"
+  },
+  {
+    "name": "Colour/Text13",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 13 (row 1, column 5)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text13.opx"
+  },
+  {
+    "name": "Colour/Text14",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 14 (row 1, column 6)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text14.opx"
+  },
+  {
+    "name": "Colour/Text15",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, swatch 15 (row 1, column 7)",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/Text15.opx"
+  },
+  {
+    "name": "Colour/TextDefault",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text colour, the default swatch",
+    "commands": [
+      1101,
+      404
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Colour/TextDefault.opx"
+  },
+  {
+    "name": "Connector/BottomToBottom",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, bottom edge to bottom edge",
+    "commands": [
+      "connector bottom to bottom between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/BottomToBottom.opx"
+  },
+  {
+    "name": "Connector/BottomToLeft",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, bottom to left side",
+    "commands": [
+      "connector bottom to left between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/BottomToLeft.opx"
+  },
+  {
+    "name": "Connector/BottomToRight",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, bottom to right side",
+    "commands": [
+      "connector bottom to right between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/BottomToRight.opx"
+  },
+  {
+    "name": "Connector/BottomToTop",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, bottom edge to top edge",
+    "commands": [
+      "connector bottom to top between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/BottomToTop.opx"
+  },
+  {
+    "name": "Connector/LeftToBottom",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, left side to bottom side",
+    "commands": [
+      "connector left to bottom between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/LeftToBottom.opx"
+  },
+  {
+    "name": "Connector/LeftToLeft",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, left side to left side, from the right box to the left one",
+    "commands": [
+      "connector left to left between boxes ((1, 0),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/LeftToLeft.opx"
+  },
+  {
+    "name": "Connector/LeftToLeftRefused",
+    "base": "Samples/Lots.opx",
+    "note": "left side to left side towards a box further right: the program refuses it",
+    "commands": [
+      "connector left to left between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [
+      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
+    ],
+    "dialogs": [],
+    "file": "Connector/LeftToLeftRefused.opx"
+  },
+  {
+    "name": "Connector/LeftToRight",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, left side to right side",
+    "commands": [
+      "connector left to right between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/LeftToRight.opx"
+  },
+  {
+    "name": "Connector/LeftToTop",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, left side to top side",
+    "commands": [
+      "connector left to top between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/LeftToTop.opx"
+  },
+  {
+    "name": "Connector/RightToBottom",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, right side to bottom side",
+    "commands": [
+      "connector right to bottom between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/RightToBottom.opx"
+  },
+  {
+    "name": "Connector/RightToLeft",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, right side to left side",
+    "commands": [
+      "connector right to left between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/RightToLeft.opx"
+  },
+  {
+    "name": "Connector/RightToRight",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, right side to right side, from the left box to the right one",
+    "commands": [
+      "connector right to right between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/RightToRight.opx"
+  },
+  {
+    "name": "Connector/RightToRightRefused",
+    "base": "Samples/Lots.opx",
+    "note": "right side to right side towards a box further left: the program refuses it",
+    "commands": [
+      "connector right to right between boxes ((1, 0),)"
+    ],
+    "refused": [],
+    "messages": [
+      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
+    ],
+    "dialogs": [],
+    "file": "Connector/RightToRightRefused.opx"
+  },
+  {
+    "name": "Connector/RightToTop",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, right side to top side",
+    "commands": [
+      "connector right to top between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/RightToTop.opx"
+  },
+  {
+    "name": "Connector/TopToBottom",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, top edge to bottom edge",
+    "commands": [
+      "connector top to bottom between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/TopToBottom.opx"
+  },
+  {
+    "name": "Connector/TopToLeft",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, top to left side",
+    "commands": [
+      "connector top to left between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/TopToLeft.opx"
+  },
+  {
+    "name": "Connector/TopToRight",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, top to right side",
+    "commands": [
+      "connector top to right between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/TopToRight.opx"
+  },
+  {
+    "name": "Connector/TopToTop",
+    "base": "Samples/Lots.opx",
+    "note": "a connector, top edge to top edge",
+    "commands": [
+      "connector top to top between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/TopToTop.opx"
+  },
+  {
+    "name": "Connector/Two",
+    "base": "Samples/Lots.opx",
+    "note": "two connectors between the same boxes",
+    "commands": [
+      "connector bottom to bottom between boxes ((0, 1),)",
+      "connector top to top between boxes ((0, 1),)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/Two.opx"
+  },
+  {
+    "name": "Draw/LineDiagonal",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the diagonal line tool",
+    "commands": [
+      "tool 3010 drag (100, 300)->(400, 450)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/LineDiagonal.opx"
+  },
+  {
+    "name": "Draw/LineStraight",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the straight line tool",
+    "commands": [
+      "tool 3009 drag (100, 300)->(400, 300)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/LineStraight.opx"
+  },
+  {
+    "name": "Draw/Rectangle",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the rectangle tool",
+    "commands": [
+      "tool 3012 drag (100, 300)->(400, 450)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/Rectangle.opx"
+  },
+  {
+    "name": "Font/FaceArial",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceArial.opx"
+  },
+  {
+    "name": "Font/FaceArialNarrow",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial Narrow 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceArialNarrow.opx"
+  },
+  {
+    "name": "Font/FaceCourierNew",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Courier New 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceCourierNew.opx"
+  },
+  {
+    "name": "Font/FaceTimesNewRoman",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Times New Roman 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceTimesNewRoman.opx"
+  },
+  {
+    "name": "Font/FaceVerdana",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Verdana 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceVerdana.opx"
+  },
+  {
+    "name": "Font/FaceWingdings",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Wingdings 12",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/FaceWingdings.opx"
+  },
+  {
+    "name": "Font/Size10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 10",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size10.opx"
+  },
+  {
+    "name": "Font/Size14",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 14",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size14.opx"
+  },
+  {
+    "name": "Font/Size18",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 18",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size18.opx"
+  },
+  {
+    "name": "Font/Size24",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 24",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size24.opx"
+  },
+  {
+    "name": "Font/Size36",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 36",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size36.opx"
+  },
+  {
+    "name": "Font/Size6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 6",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size6.opx"
+  },
+  {
+    "name": "Font/Size72",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 72",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size72.opx"
+  },
+  {
+    "name": "Font/Size8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 8",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/Size8.opx"
+  },
+  {
+    "name": "Font/StyleBold",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12 Bold",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/StyleBold.opx"
+  },
+  {
+    "name": "Font/StyleBoldItalic",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12 BoldItalic",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/StyleBoldItalic.opx"
+  },
+  {
+    "name": "Font/StyleItalic",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12 Italic",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/StyleItalic.opx"
+  },
+  {
+    "name": "Font/StyleStrikeout",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12 Strikeout",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/StyleStrikeout.opx"
+  },
+  {
+    "name": "Font/StyleUnderline",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Font: Arial 12 Underline",
+    "commands": [
+      1101,
+      401
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Font/StyleUnderline.opx"
+  },
+  {
+    "name": "Lines/StyleDashed",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Style > Dashed",
+    "commands": [
+      1109,
+      1803
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/StyleDashed.opx"
+  },
+  {
+    "name": "Lines/StyleDotted",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Style > Dotted",
+    "commands": [
+      1109,
+      1802
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/StyleDotted.opx"
+  },
+  {
+    "name": "Lines/StyleSolid",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Style > Solid",
+    "commands": [
+      1109,
+      1801
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/StyleSolid.opx"
+  },
+  {
+    "name": "Lines/Thickness1pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 1pt",
+    "commands": [
+      1109,
+      1702
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness1pt.opx"
+  },
+  {
+    "name": "Lines/Thickness2pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 2pt",
+    "commands": [
+      1109,
+      1704
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness2pt.opx"
+  },
+  {
+    "name": "Lines/Thickness3pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 3pt",
+    "commands": [
+      1109,
+      1706
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness3pt.opx"
+  },
+  {
+    "name": "Lines/Thickness4pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 4pt",
+    "commands": [
+      1109,
+      1708
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness4pt.opx"
+  },
+  {
+    "name": "Lines/Thickness5pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 5pt",
+    "commands": [
+      1109,
+      1710
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness5pt.opx"
+  },
+  {
+    "name": "Lines/Thickness6pt",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > 6pt",
+    "commands": [
+      1109,
+      1712
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/Thickness6pt.opx"
+  },
+  {
+    "name": "Lines/ThicknessHairline",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > Hairline",
+    "commands": [
+      1109,
+      1701
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ThicknessHairline.opx"
+  },
+  {
+    "name": "Lines/ThicknessNone",
+    "base": "Samples/Lots.opx",
+    "note": "Lines > Thickness > None",
+    "commands": [
+      1109,
+      1700
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ThicknessNone.opx"
+  },
+  {
+    "name": "Palette/FirstSwatch",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 16-colour palette whose first entry is 12 34 56; the box filled with the first swatch",
+    "commands": [
+      1101,
+      511
+    ],
+    "edits": [
+      "insert=0x0020:0x0090:4400100012345600800000008000000080000000800000008000000080000000800000008000000080000000800000008000000080000000800000008000000080000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Palette/FirstSwatch.opx"
+  },
+  {
+    "name": "Picture/Paste1Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 1-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 1-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste1Bit.opx"
+  },
+  {
+    "name": "Picture/Paste24Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 24-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 24-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste24Bit.opx"
+  },
+  {
+    "name": "Picture/Paste4Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 4-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 4-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste4Bit.opx"
+  },
+  {
+    "name": "Picture/Paste8Bit",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 8-bit bitmap pasted",
+    "commands": [
+      "paste a 64 x 32 8-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/Paste8Bit.opx"
+  },
+  {
+    "name": "Picture/PasteLarge",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 400 x 100 bitmap, stored in two chunks",
+    "commands": [
+      "paste a 400 x 100 24-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteLarge.opx"
+  },
+  {
+    "name": "Picture/PasteScaled",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 1000 x 800 bitmap, scaled to fit 720 x 576",
+    "commands": [
+      "paste a 1000 x 800 8-bit bitmap"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteScaled.opx"
+  },
+  {
+    "name": "Shadow/Shadow1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 1",
+    "commands": [
+      1101,
+      1601
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow1.opx"
+  },
+  {
+    "name": "Shadow/Shadow2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 2",
+    "commands": [
+      1101,
+      1602
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow2.opx"
+  },
+  {
+    "name": "Shadow/Shadow3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 3",
+    "commands": [
+      1101,
+      1603
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow3.opx"
+  },
+  {
+    "name": "Shadow/Shadow4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 4",
+    "commands": [
+      1101,
+      1604
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow4.opx"
+  },
+  {
+    "name": "Shadow/Shadow5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 5",
+    "commands": [
+      1101,
+      1605
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow5.opx"
+  },
+  {
+    "name": "Shadow/Shadow6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 6",
+    "commands": [
+      1101,
+      1606
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow6.opx"
+  },
+  {
+    "name": "Shadow/Shadow7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 7",
+    "commands": [
+      1101,
+      1607
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow7.opx"
+  },
+  {
+    "name": "Shadow/Shadow8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Boxes > Shadow > 8",
+    "commands": [
+      1101,
+      1608
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shadow/Shadow8.opx"
+  },
+  {
+    "name": "Structure/Assistant",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the Assistant tool on the box",
+    "commands": [
+      "tool 3008 on box 0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/Assistant.opx"
+  },
+  {
+    "name": "Structure/AssistantAndSubordinate",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "an assistant and a subordinate of the top box",
+    "commands": [
+      "tool 3008 on the top box",
+      "tool 3004 on the top box"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/AssistantAndSubordinate.opx"
+  },
+  {
+    "name": "Structure/CoManagers",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "two co-workers, the group selected (Select > Group) and made co-managers (Styles > 40)",
+    "commands": [
+      "tool 3004 on the top box",
+      "tool 3005 on the lowest box",
+      "select the lowest box",
+      1106,
+      334
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/CoManagers.opx"
+  },
+  {
+    "name": "Structure/CoWorkerLeft",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the CoWorkerLeft tool on the box",
+    "commands": [
+      "tool 3005 on box 0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/CoWorkerLeft.opx"
+  },
+  {
+    "name": "Structure/CoWorkerRight",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the CoWorkerRight tool on the box",
+    "commands": [
+      "tool 3006 on box 0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/CoWorkerRight.opx"
+  },
+  {
+    "name": "Structure/Manager",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the Manager tool on the box",
+    "commands": [
+      "tool 3007 on box 0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/Manager.opx"
+  },
+  {
+    "name": "Structure/Subordinate",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the Subordinate tool on the box",
+    "commands": [
+      "tool 3004 on box 0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/Subordinate.opx"
+  },
+  {
+    "name": "Structure/SubordinateOfSubordinate",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a subordinate of a subordinate",
+    "commands": [
+      "tool 3004 on the top box",
+      "tool 3004 on the lowest box"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SubordinateOfSubordinate.opx"
+  },
+  {
+    "name": "Structure/ThreeSubordinates",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "three subordinates under the top box",
+    "commands": [
+      "tool 3004 on the top box",
+      "tool 3004 on the top box",
+      "tool 3004 on the top box"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/ThreeSubordinates.opx"
+  },
+  {
+    "name": "Style/Style2",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2",
+    "commands": [
+      1101,
+      300
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style2.opx"
+  },
+  {
+    "name": "Style/Style22",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 22",
+    "commands": [
+      1101,
+      313
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style22.opx"
+  },
+  {
+    "name": "Style/Style23",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 23",
+    "commands": [
+      1101,
+      306
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style23.opx"
+  },
+  {
+    "name": "Style/Style25",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 25",
+    "commands": [
+      1101,
+      305
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style25.opx"
+  },
+  {
+    "name": "Style/Style26",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 26",
+    "commands": [
+      1101,
+      314
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style26.opx"
+  },
+  {
+    "name": "Style/Style28",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 28",
+    "commands": [
+      1101,
+      325
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style28.opx"
+  },
+  {
+    "name": "Style/Style40",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 40",
+    "commands": [
+      1101,
+      334
+    ],
+    "refused": [],
+    "messages": [
+      "Co-managers must have the same manager and be adjacent within their own group.\nPress F1 for Help."
+    ],
+    "dialogs": [],
+    "file": "Style/Style40.opx"
+  },
+  {
+    "name": "Style/Style5",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 5",
+    "commands": [
+      1101,
+      303
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style5.opx"
+  },
+  {
+    "name": "Text/AlignCenter",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Center",
+    "commands": [
+      1101,
+      409
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/AlignCenter.opx"
+  },
+  {
+    "name": "Text/AlignLeft",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Left",
+    "commands": [
+      1101,
+      407
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/AlignLeft.opx"
+  },
+  {
+    "name": "Text/AlignRight",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Text > Right",
+    "commands": [
+      1101,
+      408
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/AlignRight.opx"
+  },
+  {
+    "name": "View/Actual",
+    "base": "Samples/Lots.opx",
+    "note": "View > Actual",
+    "commands": [
+      904
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "View/Actual.opx"
+  },
+  {
+    "name": "View/Double",
+    "base": "Samples/Lots.opx",
+    "note": "View > Double",
+    "commands": [
+      912
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "View/Double.opx"
+  },
+  {
+    "name": "View/Half",
+    "base": "Samples/Lots.opx",
+    "note": "View > Half",
+    "commands": [
+      903
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "View/Half.opx"
+  },
+  {
+    "name": "View/SizeToWindow",
+    "base": "Samples/Lots.opx",
+    "note": "View > SizeToWindow",
+    "commands": [
+      902
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "View/SizeToWindow.opx"
+  }
+]

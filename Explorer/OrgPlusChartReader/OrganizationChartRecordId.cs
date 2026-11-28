@@ -1,10 +1,10 @@
-﻿namespace OrgPlusChartReader;
+namespace OrgPlusChartReader;
 
 public enum OrganizationChartRecordId : ushort
 {
     Password = 0x0001,
-    Unknown0x0002 = 0x0002,
-    Unknown0x0003 = 0x0003,
+    VersionB = 0x0002,
+    VersionA = 0x0003,
     BoxTextPartCount = 0x0010,
     BoxTextPartIndex = 0x0011,
     /// <summary>The field's label type: 1 Name, 2 Text, 3 Amount, 4 Picture.</summary>
@@ -24,7 +24,7 @@ public enum OrganizationChartRecordId : ushort
     BoxIndex = 0x0050,
     Box = 0x0051,
     /// <summary>A program-wide setting. The program ignores it when reading.</summary>
-    Unknown0x0052 = 0x0052,
+    StartGroupStyle = 0x0052,
     Border = 0x0053,
     BoxLayout = 0x0054,
     Connector = 0x0055,
@@ -71,7 +71,7 @@ public enum OrganizationChartRecordId : ushort
     /// The first preserved record. Records 0x1000 to 0x13E7 are written back unchanged by Org Plus;
     /// Microsoft Organization Chart drops them.
     /// </summary>
-    Unknown0x1000 = 0x1000,
+    PreservedObject = 0x1000,
 
     ParentSection = 0x4001,
     ContainerSection = 0x4002,
