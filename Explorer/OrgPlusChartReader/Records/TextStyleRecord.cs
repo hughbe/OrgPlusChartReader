@@ -76,8 +76,8 @@ public class TextStyleRecord : OrganizationChartRecord
         ShowFieldLabel = 0x05,
 
         /// <summary>
-        /// Paragraph: whether the text wraps (text flag 0x02). Microsoft Organization Chart then puts every word on a line
-        /// of its own. Each field's own style overrides the canvas default.
+        /// Paragraph: whether the text wraps (text flag 0x02). A wrapping field adds only its longest word to the box's
+        /// width, and its text is word-wrapped to the box's final width. Each field's own style overrides the canvas default.
         /// </summary>
         WrapText = 0x06,
 

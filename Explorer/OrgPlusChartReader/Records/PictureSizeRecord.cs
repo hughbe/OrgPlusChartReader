@@ -9,8 +9,8 @@ public class PictureSizeRecord : OrganizationChartRecord
     public ushort Size { get; set; }
 
     /// <summary>
-    /// The displayed width. For a picture shape the program draws from the shape's rectangle instead and rewrites this
-    /// record from it on save.
+    /// The displayed width. A picture in box text is drawn at exactly this size; for a picture shape the program draws
+    /// from the shape's rectangle instead and rewrites this record from it on save.
     /// </summary>
     public uint Width { get; set; }
 
@@ -23,7 +23,7 @@ public class PictureSizeRecord : OrganizationChartRecord
     /// <summary>A second height; equal to <see cref="Height"/>.</summary>
     public uint Height2 { get; set; }
 
-    /// <summary>Probably a crop offset. Always 0, and ignored on read.</summary>
+    /// <summary>Probably a crop offset. Always 0: ignored on read, and written back as 0.</summary>
     public uint CropX { get; set; }
 
     /// <summary>See <see cref="CropX"/>.</summary>

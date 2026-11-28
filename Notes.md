@@ -358,7 +358,7 @@ Readers should start from the canvas defaults and apply per-object records over 
 
 **Text.** Each line is centred (or aligned as text-style property `0x07` says) between the insets, and drawn on its baseline. The first baseline is *o*/2 + 8 + the font's ascent below the box's outline (34 at 14 points, 20 at 6, 139 at 72), and each further line one line height lower.
 
-**Wrapping** (text-style property `0x06`, set on the field: each field's own style section overrides the canvas default, and the samples' fields have it off): with it on, every word goes on a line of its own, whatever the stored width, and an empty field still takes a line's height. ❓ Why the wrap width is effectively zero.
+**Wrapping** (text-style property `0x06`, set on the field: each field's own style section overrides the canvas default, and the samples' fields have it off): a wrapping field adds only its **longest word** to the box's natural width, and its text is then word-wrapped to the box's final width, after the level's widths are shared. So a box alone at its level wraps one word per line, a box beside a 180-wide sibling wraps "The quick / brown fox / jumps", and a box beside a wide sibling fits it all on one line. An empty field still takes a line's height when wrapping.
 
 **Title.** Part 1 of the chart title (§4.4 `0x4009`) is centred between the left and right page margins (`0x0022` offsets 12 and 16), with its baseline 4 + its font's ascent below the top margin (offset 20). It doesn't move with the chart's anchor.
 
@@ -374,7 +374,7 @@ Readers should start from the canvas defaults and apply per-object records over 
 
 **Connecting lines.** A parent with one child has a single vertical line from the middle of its bottom edge to the middle of the child's top edge. With more children: a vertical stem from the parent down to the joining line, the joining line from the first child's centre to the last child's, and a short vertical drop to the top of each child.
 
-**Stem position** (`0x0042` offset 16, measured on a group of three): 1 puts the parent over its first child, and 2 over its last, each kept 10 inside that child's centre as above. ❓ With `0xFFFF` the stem stayed at the same place, between the boxes, whether offset 2 was 30, 150 or 5000.
+**Stem position** (`0x0042` offset 16, measured on a group of three): 1 puts the parent over its first child, and 2 over its last, each kept 10 inside that child's centre as above. ✅ Org Plus offers these as style variants: commands 340 and 350, which aren't on this edition's menu, apply style 0 with stem 1 and 2, and 342 and 352 do the same for style 1. ✅ With `0xFFFF` the program doesn't use offset 2 (it only copies it and writes it back): the stem always comes down 21 units left of the last box's outline, for any number of boxes, width and gap measured.
 
 **Columns** (styles 2, 3 and 4, measured with six children):
 - Each column hangs from a vertical line, and each box's near edge is `0x0054` offset 14 + *o*/2 from it, joined by a short horizontal line at the box's middle.
@@ -385,7 +385,7 @@ Readers should start from the canvas defaults and apply per-object records over 
 
 **Assistants and co-managers**, measured from `Samples/Generated/Structure`:
 - An assistant (style 25) hangs beside the parent's stem: its near edge is offset 14 + *o*/2 from the stem, and a short horizontal line joins the stem at the assistant's middle. Its top is 24 below the parent. The parent's group continues below it as usual.
-- Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges. 🟡 The boxes they share hang from it.
+- Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges. ✅ A group below the co-managers hangs from the middle of this line, whichever co-manager (or the silent position) the file names as its parent: its stem drops offset 10 + *o*/2 to its own joining line.
 
 **Style 5** (file code 5, §5.6) lays a group out as a column of text without outlines. It shows only the template lines between the markers `04` and `05`, and joins each box at the middle of its first line shown.
 
@@ -399,7 +399,7 @@ Readers should start from the canvas defaults and apply per-object records over 
 | `CF_METAFILEPICT` | metafile | the chart as a picture: mapping mode 8 (`MM_ANISOTROPIC`) and its size in HIMETRIC (0.01 mm) |
 | `Object Descriptor`, `Link Source Descriptor` | global memory | the standard OLE descriptors (class id, size, names) |
 
-The program also registers `Embed Source`, `Link Source`, `STDSCALE` and `Rich Text Format`, and three formats of its own, `MSOB32`, `MSOL32` and `MSOD32`, which, with `CF_TEXT`, `CF_DIB` and `CF_BITMAP`, are the formats it checks the clipboard for when it updates its menus (to enable Paste). ❓ What those three hold.
+The program also registers `Embed Source`, `Link Source`, `STDSCALE` and `Rich Text Format`, and three formats of its own, `MSOB32`, `MSOL32` and `MSOD32`, which, with `CF_TEXT`, `CF_DIB` and `CF_BITMAP`, are the formats it checks the clipboard for when it updates its menus (to enable Paste). ✅ They are **markers**: copying boxes puts `MSOB32` on the clipboard, Copy Setup (a box's label setup) `MSOL32`, and copying drawing objects `MSOD32`, each as a 2-byte block the program allocates and never writes. The copied data itself stays inside the program, which pastes it from its own memory.
 
 The OPX on the clipboard is written by the same code as a saved file:
 - Copying the whole chart gives the saved chart, with the copied boxes and line segments marked selected (`0x0088`), magnification 0 and no current box (`0x0FFD` offset 20 = −1).
@@ -680,6 +680,10 @@ GLOBALINFO must come before the first view, otherwise "The GLOBALINFO section of
 
 So `#` means "show this box's branch head count here", and `#S` means "without the manager". The same routine also clears flag `0x02` (counts in calculations) on the amount fields of any box with box flag `0x800` (`0x0051` offset 14), then clears that box flag. It also runs when any box had `0x0051` offset 14 set.
 
+✅ **In this edition the counts never appear.** Two things stop them, both seen in the harness:
+- The conversion routine (`0x498AE4`) ends by showing "Print time codes were encountered in your file, and their fields have been replaced by counts." and then returns **without reloading its result**, so the open's result is whatever the message helper (`0x49C6F9`) last left in `eax`: the return value of `ReleaseCapture`. When that is non-zero (success, in the harness), the open fails with "Unable to open file. You may be out of memory…" (code 1). Whether a real Windows 95 returns 0 there isn't known.
+- With that returning 0, the chart opens, the coded fields are emptied and their boxes switched to the clones, but nothing computes the counts: the **recalculation routine (`0x50763A`) is disabled in this build**. Its first instructions clear its output, set its result to 0 and jump straight to its exit. The count fields aren't saved either, so the box text is simply lost.
+
 ### 4.4 Canvas records
 
 #### `0x0020` PageInfo
@@ -806,7 +810,7 @@ Each font is an optional `0x009C` FontInfo followed by a `0x0025` FontName. ✅ 
 
 ✅ There are always six parts (indexes 0–5) laid out as two rows of three. The default alignments are left, centre, right, left, centre, right (text-style property `0x07`). Part 1, top centre, holds the main title ("Organization Chart Title"). Unused parts have empty text.
 
-✅ The program calls the parts "titles and footers". Microsoft's edition only supports part 1: when it opens a chart from another edition it empties any other part that has text and reports "Exclude some of your titles and footers" (§6.1). 🟡 So parts 0–2 are the left, centre and right titles and parts 3–5 the footers. A part index of 30 or more is ignored on read.
+✅ The program calls the parts "titles and footers". Microsoft's edition only supports part 1: when it opens a chart from another edition it empties any other part that has text and reports "Exclude some of your titles and footers" (§6.1). ✅ Parts 0–2 are the left, centre and right **titles** and parts 3–5 the left, centre and right **footers**: the title layout (`0x4D3558`) gives part 1 the page width less the side parts' width *w* on each side, parts 0 and 2 the *w* at each side, and puts parts 3–5 at the bottom of the page area (its top + page height − their height − 4). In this edition *w* is 0 and the side parts' height is forced to 0. A part index of 30 or more is ignored on read.
 
 ✅ The emptying is only done for charts from other editions, and it is needed: this edition lays out only part 1. Every other part gets an empty rectangle, which leaves a text width of −8 once the 4-unit insets are taken off. A chart of this edition with text in part 0, 2, 3 or 5 **hangs the program while opening**: the word-wrap loop (`0x4E7BE0`) can never fit a character, so it measures the same text forever. Text in part 4 is read and saved back but never drawn. Writers must leave every part except 1 empty.
 
@@ -864,8 +868,8 @@ A file group with no boxes creates no group, so the records after it are an erro
 | 4 | u16 | 0 | ✅ ignored on read |
 | 6 | u16 | ✅ **hidden box** (box flag `0x04`) | The flag set by the exported `_PGShowPos` (Hide Box / Show Box) on each selected box. A box of type 3 is also read as hidden. A chart from another edition with hidden boxes gets "Exclude hidden boxes" (§6.1). 0 in the samples. |
 | 8 | u16 | ✅ **hidden branch** (box flag `0x10`) | Everything below the box is hidden (`_PGShowBr`, Hide Branch / Show Branch). When the program opens a chart from another edition it deletes the groups below such a box, clears the flag and reports "Exclude hidden branches". |
-| 10 | u16 | box flag `0x01` | ✅ 1 on every visible box in the samples, 0 on the silent position. Both this flag and the next must be set on every ordinary box in Microsoft's edition: when it opens a chart from another edition it sets any that are clear and reports "Change the size of some boxes". ✅ They aren't separate width and height switches: see *The size drawn* under `0x0054`. |
-| 12 | u16 | box flag `0x02` | ✅ See offset 10; 1 on every visible box, 0 on the silent position. |
+| 10 | u16 | box flag `0x01` | ✅ 1 on every visible box in the samples, 0 on the silent position. Both this flag and the next must be set on every ordinary box in Microsoft's edition: when it opens a chart from another edition it sets any that are clear and reports "Change the size of some boxes". ✅ Set: the box joins the shared width (see *The sizing flags* under `0x0054`). |
+| 12 | u16 | box flag `0x02` | ✅ Set: the box joins the height shared across its level (see offset 10). 1 on every visible box, 0 on the silent position. |
 | 14 | u16 | box flag `0x800` | ✅ The program writes 0, but its reader sets box flag `0x800` from it. When the chart is opened, `OPACountFn` turns that flag into "this box's amounts aren't counted" (it clears field flag `0x02`, §4.3), then clears the box flag. 🟡 A setting written by the full Org Plus. |
 | 16 | u16 | 0 | ✅ ignored on read |
 | 18 | u16 | box flag `0x200` | ✅ The program writes 0, but its reader sets box flag `0x200` (excluded from calculations, the same flag as `0x009A`) from it. |
@@ -896,7 +900,12 @@ A file group with no boxes creates no group, so the records after it are an erro
 
 ✅ **Box size.** The program builds a box's starting rectangle as (0, 0, width, height) from offsets 6 and 8. ✅ The box-sizing routine (`0x440DAD`) then makes the box at least as large as its text. 🟡 From the code, the stored width less the box's insets looked like the smallest the text area may be, except in one sizing mode where a box with either of `0x0051` offsets 10 and 12 set may shrink to 18 units. ✅ Measured with the flags this edition writes, a box with text isn't widened to the stored width: only empty boxes use it (§3.6), so that sizing mode is the default one. A chart from another edition whose boxes don't have the program's default pair gets them reset, with the message "Change the size of some boxes".
 
-✅ **The size drawn** (§3.6): a box with text is sized by its text, and only an empty box uses offsets 6 and 8. Boxes then share sizes by level: the tallest height at their level, and the widest width at their level or below. ✅ Clearing the flags doesn't split into a width flag and a height flag: it changes the sizing of other boxes too. With the top box's pair clear, its subordinate was drawn at the stored size; with offset 10 clear and 12 set, at its text size; and with offset 10 set, the subordinate's own offset 10 decided whether its width followed the stored width. ❓ What the combinations mean. Files from this edition always have both set.
+✅ **The size drawn** (§3.6): a box with text is sized by its text, and only an empty box uses offsets 6 and 8. Boxes then share sizes by level: the tallest height at their level, and the widest width at their level or below. ✅ **The sizing flags** (offsets 10 and 12) choose, box by box, which shared sizes a box joins:
+- offset 10 set: the box both takes and contributes to the shared width (the widest at its level or any level below); clear: it keeps its own natural width and no longer widens others;
+- offset 12 set: the same for the height shared across its level;
+- both clear: the box keeps to itself, and the stored size (`0x0054` offsets 6 and 8) becomes its **minimum**, text boxes included. In every other case the stored size only sizes empty boxes.
+
+Measured on a root with a text box and an empty box below it: clearing offset 10 on the text box let its sibling shrink to its own width, and clearing both made the text box the stored 300 × 200. Files from this edition always have both set.
 
 ✅ **Spacing.** The names come from the two layout routines (the column routine `0x41D011` and the row routine `0x421E72`, chosen by layout style, §5.6):
 - The distance from the bottom of the parent box to the top of the group is offset 10 + offset 12 + the group's `0x0042` offset 6. The horizontal connecting line is drawn offset 12 above the group's boxes.
@@ -1124,15 +1133,15 @@ The pixel data of all the chunks, in order, is the bitmap file's pixel data from
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u16 | cb = 40 |
-| 2 | u32[2] | ✅ displayed (width, height), view units. ✅ For a picture shape this is only kept and written back: the picture is drawn from the shape's `0x0083` rectangle, and the save rewrites this record from that rectangle. Changing offsets 2–9, 34 or 36 changed neither the drawing nor the saved values. 🟡 It is used for a picture in box text, which no sample has. |
+| 2 | u32[2] | ✅ displayed (width, height), view units. ✅ For a picture shape this is only kept and written back: the picture is drawn from the shape's `0x0083` rectangle, and the save rewrites this record from that rectangle. Changing offsets 2–9, 34 or 36 changed neither the drawing nor the saved values. ✅ For a picture in **box text** it is used: the picture is drawn at exactly this width and height, and the box grows to fit it (measured with 84 × 52, 200 × 100, 200 × 200 and 300 × 100). |
 | 10 | u32[2] | (width, height) again; ignored on read |
-| 18 | u32[2] | (0, 0): 🟡 a crop offset; ignored on read. ✅ Always 0 in this edition, whatever the Picture Sizing dialog is given. |
+| 18 | u32[2] | (0, 0): 🟡 a crop offset; ignored on read. ✅ Always 0 in this edition, whatever the Picture Sizing dialog is given, and a non-zero value in a box picture neither changes the drawing nor survives a save. |
 | 26 | u32[2] | (width, height) again; ignored on read |
 | 34 | u16 | ✅ **scale to fit area**: 1 when the picture is scaled to the size at offset 2, 0 when it is shown at full size. For a picture shape it is always 1. |
 | 36 | u16 | ✅ **allow distortion**: when 0, scaling keeps the picture's proportions. For a picture shape it is the shape's flag `0x04`. |
 | 38 | u16 | ✅ alignment: 0 left, 1 centre, 2 right (as text-style property 7). For a picture shape, 0. |
 
-✅ The settings are those of the "Picture Sizing" dialog: Full size, Scale to fit area (with a height and width) and Allow distortion. ✅ Double-clicking a picture shape opens the dialog (`PICTSIZE`). It shows the size in inches, at 144 view units to the inch, and with Allow distortion off it changes the other dimension to keep the proportions. When the size is changed, the picture is drawn at that size, the shape's `0x0083` rectangle becomes the picture plus 4 on each side, and all three size pairs here become the picture plus 20 (a 2 × 1 inch picture: 308 × 164). 🟡 The repeated sizes are an original size and a current size, but this edition always writes them equal. The reader only uses the first pair. In box text, `0x0080` is only accepted on a Picture field with no text; elsewhere it is "File has a bad data record format."
+✅ The settings are those of the "Picture Sizing" dialog: Full size, Scale to fit area (with a height and width) and Allow distortion. ✅ Double-clicking a picture shape opens the dialog (`PICTSIZE`). It shows the size in inches, at 144 view units to the inch, and with Allow distortion off it changes the other dimension to keep the proportions. When the size is changed, the picture is drawn at that size, the shape's `0x0083` rectangle becomes the picture plus 4 on each side, and all three size pairs here become the picture plus 20 (a 2 × 1 inch picture: 308 × 164). 🟡 The repeated sizes are an original size and a current size, but this edition always writes them equal. The reader only uses the first pair. In box text, `0x0080` is only accepted on a Picture field with no text; elsewhere it is "File has a bad data record format." ✅ This edition can't put a picture in a box itself (Paste is greyed out while a box is selected), but it reads and draws one: a field definition of label type 4, then, in a box's text, that field's `0x0011` followed by the `0x0085` chunks and `0x0080`, with no `0x0060`. Every box's copy of a Picture field must lack text, or the file is refused. On save the program also gives the field definition its own `0x0080` (50 × 50). Scale to fit, distortion and alignment made no difference to a box picture.
 
 ✅ A picture shape's `0x0083` flag (offset 20) is 1 for a type-8 picture of class `0x6D` and 0 otherwise.
 
@@ -1209,6 +1218,8 @@ One pixel becomes one view unit, whatever resolution the bitmap declares. A pict
 | `0x0C`, `0x0D`, `0x0E` | 4, 6, 8 | – | – | 2, 3, 4 pt single |
 | `0x16`, `0x17`, `0x18` | 4, 6, 8 | 2 | 2 | double, thick line outside |
 | `0x1F`, `0x29`, `0x33` | 2 | 2 | 4, 6, 8 | double, thick line inside |
+
+✅ **Any pen code.** The program applies any pen code from 1500 to 1599 when the command is sent directly, not just the twelve on its menu, and stores `10 + outer / 2 + 5 × inner` (integer halves, so odd widths round down: pen code 1505 is stored as `0x0C`, the same as 1504). ⚠️ A stored value outside the reader's table is lost on the next open: pen code 1503 is stored as `0x0B` and 1599 as `0x3B`, and both read back as the 1 pt default. A writer should only use the values in the table above.
 
 ✅ Read only: the reader also accepts 2 (the same as 1), 3 (1 pt single with a dashed line style) and 4 or 5 (the same as `0x16`). Any other value leaves the border at the 1 pt default. The program's own limit is 4 points: "The maximum border thickness for a box is 4 points."
 
@@ -1322,7 +1333,7 @@ A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) b
 
 ### 5.4 Line thickness (`0x0056` offset 4)
 
-✅ The pen width in half points. The Lines > Thickness menu's command ids are `0x6A4` + the stored value:
+✅ The pen width in half points. The Lines > Thickness menu's command ids are `0x6A4` + the stored value. ✅ The commands beyond the menu (`0x6A4` + 13 to 99) store thicknesses of 13 to 99 too, and the reader keeps them:
 
 | Menu | Stored |
 |---|---|
@@ -1405,6 +1416,36 @@ A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) b
 ✅ **Left and right.** The column routine keeps, for each box, the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line; the Org Plus-only single-column styles without the flag (such as internal 16) are their mirror images, with the boxes to the left.
 
 The other assistant styles are laid out as an ordinary style too: internal 23 as 16, 28 as 19, 29 as 6 and 33 as 14. Internal styles 1, 2, 24, 26 and 32 use the row routine; the row routine itself sets a group below to 24 or 32 depending on which side of its parent it falls.
+
+✅ **The Org Plus styles, as drawn.** Microsoft's edition greys these out on its Styles menu and replaces them in charts from other editions, but it can still lay them out: a chart of its own edition keeps any file code, and the menu commands that aren't on the menu still apply them (for example command 302 sets file code 1, 304 sets 9, 308 sets 8 and 309 sets 7; the greyed items Styles > 1, 7, 10, 11, 17 and 20 crash with a null pointer when sent directly). Drawn by the program for a root with four children, the first two with two children of their own:
+
+| File code | Internal | Arrangement |
+|---|---|---|
+| 1 | 2 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width |
+| 7 | 9 | **enclosed list, joined on the right**: the children are lines of text inside one shared outline, right-aligned; the parent's line comes down on the right and joins each one at its text. A child's own children are a smaller enclosed list to its left, joined from under the child's text |
+| 8 | 8 | **split row**: a row like style 0, split into two halves (2 + 1 for three children, 2 + 2 for four) with an extra gap of offset 14 between them, and the parent's stem comes down through the gap |
+| 9 | 4 | as 7, mirrored: text left-aligned, joined on the left |
+| 12 | 12 | a column to the **right** of a vertical line, like style 2, but the line hangs from the middle of the parent's bottom edge by a short horizontal line |
+| 15 | 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next; each child's own children come below it before the next pair |
+| 16 | 16 | a column to the **left** of a vertical line that comes down from the parent's right side (style 2 mirrored) |
+| 18 | 18 | a **text list** without outlines, right-aligned, to the left of the line (style 5 mirrored) |
+| 19 | 19 | **stacked**: the children are stacked directly under the parent with no lines, sharing outlines; a child's own children stack under it inside one outline |
+| 22 | 22 | a column to the left of a vertical line hung from the middle of the parent's bottom edge (style 12 mirrored) |
+
+The assistant styles, drawn for four assistants (each needs an assistant group: on an ordinary group the program refuses the file with "Unable to complete operation"):
+
+| File code | Arrangement |
+|---|---|
+| 25 | in pairs, one on each side of the manager's stem (the default) |
+| 23 | a column to the left of the stem |
+| 29 | a column to the right of the stem |
+| 24 | a chain to the left of the manager, at its level, each joined to the next by a short line |
+| 32 | the same chain to the right of the manager |
+| 26 | half the chain on each side of the manager |
+| 28 | stacked directly under the manager (as style 6) |
+| 33 | stacked under the manager inside its outline (as style 19) |
+
+File codes 10, 11, 13, 14, 17, 20, 21, 27, 30 and 31 aren't styles: the reader turns them into 0.
 
 In the samples:
 
@@ -1576,17 +1617,13 @@ It also clears `0x0022` offset 8, sets offset 10, zeroes the guide insets and se
 
 ## 7. Open questions
 
-- A few values the program stores but never uses: `0x0042` offset 2 (when offset 16 isn't `0xFFFF`), `0x0051` offset 24, the spacing value in `0x0020` offset 20 (every instruction that touches it only sets, copies, saves or loads it) and `0x0FFD` offset 6 (only read by property `0x74`, which nothing asks for). 🟡 They are probably used by the full Org Plus.
-- The appearance of the Org Plus-only layout styles (file codes 1, 7–9, 12, 15–19, 22–24, 26, 28, 29, 32, 33) beyond what §5.6 says. Microsoft's edition replaces them on open.
+- A few values the program stores but never uses (✅ none of the 4,803 menu command ids sets them either): `0x0042` offset 2 (when offset 16 isn't `0xFFFF`), `0x0051` offset 24, the spacing value in `0x0020` offset 20 (every instruction that touches it only sets, copies, saves or loads it) and `0x0FFD` offset 6 (only read by property `0x74`, which nothing asks for). 🟡 They are probably used by the full Org Plus.
 - The print time codes other than `#` that Org Plus may store in `0x0FFC`. This program ignores them.
 - What a preserved record (`0x1000`) holds.
 - How a password is stored in `0x0001`. ✅ This can't be recovered from this program: its only password code is the single check that refuses the file.
 - The labels of the two lists in the exclude-amounts dialog. The `IDD_EXCLAMOUNTS` dialog template doesn't survive in this build. The help file (decompressed from `ORGCHART.HLP`) describes Microsoft's cut-down edition and doesn't cover these Org Plus features.
-- What the `0x0051` box sizing flags (offsets 10 and 12) mean in combination: clearing them changes how other boxes are sized, not just one direction (§4.5). Every file this edition writes has both set.
-- Why wrapping text (property `0x06`) puts every word on its own line in this edition (§3.6), and what the stored stem position (`0x0042` offset 2 with offset 16 = `0xFFFF`) is measured from: values of 30, 150 and 5000 gave the same stem.
-- What the program's own clipboard formats `MSOB32`, `MSOL32` and `MSOD32` hold (§3.7).
-- How the head-count formulas behave. Opening another edition's chart with a `#` code on a box fails in the harness with "Unable to open file" during the conversion, so the counts couldn't be observed; whether the real program does the same isn't known.
-- **The older Org Plus formats.** The program also opens "Org Plus 3.1, 4.0, 5.0, 6.0" files through its `IOP*` routines and delimited text through its `IA*` routines. Those are different formats and aren't covered here. ✅ All that was checked is how an old file is recognised: it is delimited text whose first field is `ORG` and whose second is a version number from 300 to 499; older versions get "MS Organization Chart can only open files from Org Plus versions 3.0 and above." The program refuses Org Plus Advanced drawing board files (`.DWG`).
+- How the formula scopes evaluate. The recalculation routine is disabled in this build (§4.3), so the expansions in §4.3 come from reading the walkers, not from running them.
+- **The older Org Plus formats and text import.** The program also opens "Org Plus 3.1, 4.0, 5.0, 6.0" files through its `IOP*` routines and delimited text through its `IA*` routines. Those are different formats and aren't covered here. ✅ `OEMOpenChart` picks the reader by the file's **extension**: `OPX` and `OPS` are read as described in this document, `ORG` by the old Org Plus reader (`IOP*`), `TXT` and `TAB` by the text importer (`IA*`), and `OPW` by an Org Plus for Windows reader; the `IOP*`/`IA*` routines are installed as a table of seven function pointers (`0x4BF56D`). ✅ The **text importer** asks "Does each text record contain the name of its manager?"; on Yes it shows the `PASTEDLG` dialog ("Drag data up to match:", a custom `OPWPASTELIST` control) to match the file's columns to the chart's fields, and on No it skips it. Each line is a record and each comma separates a field (tabs don't). With the default matching, a line's first two fields became the box's Name and Title, and a fifth field naming a manager attached the boxes below the first one. ✅ An `.ORG` file starts with the fields `ORG` and a version, each ended by a NUL (`ORG\0400\0`, 8 bytes, split by `0x4852E0`); only the versions **300, 400 and 499** are accepted (350 and 299 get "can only open files from Org Plus versions 3.0 and above"). With nothing after the header the file is "Unable to open file. It has no data records."; with 400 zero bytes after it the reader goes on to read records and stops at "Consolidated amounts need to be recalculated. You cannot do this in MS Organization Chart." ❓ The `.ORG` records that follow, the `OPW` format, and the rest of the text importer's column matching (it needs a drag in the `OPWPASTELIST` control). ✅ All that was checked at first is how an old file is recognised: it is delimited text whose first field is `ORG` and whose second is a version number; older versions get "MS Organization Chart can only open files from Org Plus versions 3.0 and above." The program refuses Org Plus Advanced drawing board files (`.DWG`).
 
 ## 8. Methodology
 

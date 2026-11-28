@@ -10,8 +10,9 @@ public class GroupLayoutRecord : OrganizationChartRecord
     public ushort Size { get; set; }
 
     /// <summary>
-    /// In view units. The position of the group's stem when <see cref="StemPosition"/> is 0xFFFF; otherwise
-    /// a value the program stores but its layout code does not use. Reset to 0 when the style changes.
+    /// In view units. Meant as the position of the group's stem when <see cref="StemPosition"/> is 0xFFFF, but
+    /// Microsoft Organization Chart only copies it and writes it back: with 0xFFFF its stem comes down 21 units left of
+    /// the last box's outline. Reset to 0 when the style changes.
     /// </summary>
     public uint StemOffset { get; set; }
 
@@ -28,7 +29,9 @@ public class GroupLayoutRecord : OrganizationChartRecord
     public ushort LineSegmentCount { get; set; }
 
     /// <summary>
-    /// The group's layout style, using the same codes as <see cref="GlobalInfoRecord.GroupsStyle"/>.
+    /// The group's layout style, as a file style code (the same codes as <see cref="GlobalInfoRecord.GroupsStyle"/>).
+    /// Besides Microsoft Organization Chart's eight, the Org Plus styles 1, 7-9, 12, 15, 16, 18, 19 and 22, and the
+    /// assistant styles 23-26, 28, 29, 32 and 33, are valid; other values read as 0. Notes.md §5.6 describes each.
     /// </summary>
     public ushort Style { get; set; }
 
