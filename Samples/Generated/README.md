@@ -1,0 +1,32 @@
+# Generated samples
+
+Charts written by Microsoft Organization Chart's own save code: the 1995 build of `ORGCHART.EXE` from `Samples/msoc2.exe`, run in the harness (`Harness/`). Each one starts from a sample in `Samples`, has one feature applied through the program's own menus, dialogs and mouse tools, and is saved by the program.
+
+`manifest.json` says how each file was made:
+- `base`: the sample it started from;
+- `commands`: the menu commands and mouse steps;
+- `note`: what the steps did;
+- `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
+
+| Folder | What changes |
+|---|---|
+| `Style` | each layout style on the Styles menu |
+| `Shadow` | the eight box shadows |
+| `Border` | the twelve border styles and three border line styles |
+| `Lines` | line thickness and line style of the connecting lines |
+| `Text` | text alignment |
+| `View` | the zoom |
+| `Colour` | every colour swatch, for text, box fill, border, line and background |
+| `Font` | font faces, sizes and styles |
+| `Structure` | subordinates, co-workers, managers, assistants and co-managers |
+| `Draw` | straight and diagonal lines and rectangles |
+| `Connector` | connectors between every pair of anchor sides |
+
+Unlike the other samples, these come from the same build as the open and save code described in `Notes.md`. They begin with the banner record `0x0D0A` and write `0x0089` (DevMode).
+
+To make them again:
+
+```bash
+cd Harness
+.venv/bin/python -m orgharness.generate out/generated
+```

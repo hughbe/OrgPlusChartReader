@@ -6,8 +6,9 @@ Nothing here comes from official documentation. It was worked out from two sourc
 
 - **The samples**: 109 files in [`Samples`](Samples) and [`Tests`](Tests), plus `TEMPLATE.MSO`, the template new charts start from.
 - **The program**: the save and open code in `ORGCHART.EXE` (internal name `MSOCht32.EXE`, built 17 October 1995), extracted from [`Samples/msoc2.exe`](Samples/msoc2.exe). See §8.
+- **Charts the program wrote**: 184 files in [`Samples/Generated`](Samples/Generated), each a sample with one feature applied through the 1995 program's own menus, dialogs and mouse tools and saved by it. Its `manifest.json` says how each was made.
 
-The sample `.opx` files were saved by a **different build** of Org Chart from that executable. That build writes no banner (§4.2), puts 8 rather than 4 at `0x0FFD` offset 0, and only writes `0x0089` when a printer has been set up. None of these differences matters to the 1995 program when it opens a file. Everything else in the samples matches what the 1995 code writes.
+Apart from `Samples/Generated`, the sample `.opx` files were saved by a **different build** of Org Chart from that executable. That build writes no banner (§4.2), puts 8 rather than 4 at `0x0FFD` offset 0, and only writes `0x0089` when a printer has been set up. None of these differences matters to the 1995 program when it opens a file. Everything else in the samples matches what the 1995 code writes.
 
 ### How to read this document
 
@@ -570,7 +571,7 @@ So a trailing `i` means the box itself is included and `e` that it is excluded. 
 | 18 | u16 | ✅ default assistant style | Same codes as offset 14. Choosing an assistant style (internal 23–33) on the Styles menu stores it here instead of at offset 14. 25 (`.opx`), 29 (`.ops`). |
 | 20 | i16 | ✅ current box: group id | The group id (`0x0041` offset 2) of the box the cursor is on; −1 when there is none. |
 | 22 | i16 | ✅ current box: position in group | The zero-based position of that box within its group. (0, 0) is the first box of the root group. |
-| 24 | u16 | 🟡 selection kind | 1 exactly when a box is selected (18 of 18 samples) |
+| 24 | u16 | ✅ number of selected boxes | The count of the boxes that have a `0x0088` Selected record: 0, 1, 2 or 5 in the samples, always matching. Selected lines and shapes aren't counted. |
 | 26 | u8[4] | leftover data | ✅ never written (§6); "r Bl" in the `.ops` sample |
 | 30 | u16 | ✅ horizontal scroll position | from `GetScrollPos` on the chart window; 0, 133 (`.ops`), 219 (`TEMPLATE.MSO`) |
 | 32 | u16 | ✅ vertical scroll position | 0 |
@@ -643,7 +644,7 @@ Units per inch = offset 4 × offset 6 / 100. The program always writes `{8, 0, 1
 |---|---|---|
 | `0x0098` | `{4, v}`: v = 1 unless document flag `0x08000000` is set. ✅ When that flag is set, the program **recalculates every formula** (`0x50763A`, which runs the evaluator for each formula scope) after several kinds of edit (including editing box text). So v = 0 means automatic recalculation is on. ✅ The only thing that sets the flag is reading this record: the global-info reader sets it when v is 0. This edition then turns it off again: the open routine clears it before its own "recalculate on open" check, so that check can never fire, and nothing in the UI turns it back on. The program therefore always saves v = 1, as every sample has. A file from the full Org Plus with v = 0 would be read correctly but would lose the setting when saved. | ✅ |
 | `0x0024` | ✅ `u16`: the **id of the root group** (`0x0041` offset 2). The writer starts the groups section from the group with this id, and the reader stores it back. When part of a chart is saved (a copy), it is the id of the group the copy starts from. | ✅ 0 in every sample |
-| `0x0052` | ✅ `u16`: the layout style (§5.6) of the **starting group**, the group named by `0x0024`. Ignored on read. | ✅ 0 in every sample |
+| `0x0052` | ✅ `u16`: the layout style (§5.6) of the **starting group**, the group named by `0x0024`. Ignored on read. | ✅ 0 in the samples, except in `Samples/Generated` after a style is applied to the whole chart: 2, 3, 4, 5, 6 or 25, the new style's file code |
 | `0x009B` | ✅ **Fit to pages** when printing: `{cb = 10, enabled, scale, pages across, pages down}`. The print layout makes the chart cover pages-across × pages-down pages, allowing for overlaps, and writes the resulting scale back to offset 4 in thousandths (0 = none). `0a 00 00 00 00 00 01 00 01 00` (off, one page by one page) in every sample. | |
 | `0x0090` | ✅ program only: the chart's **colour palette**, the colours offered by the Color dialog. `{cb = 4 + 4n, n}` then *n* RBG4 colours. An entry that is still one of the program's 16 standard colours is written from its built-in table with the flag byte set to 1. | |
 | `0x0091` | ✅ program only: `{cb = 6, x, y}`, two measurements. Only written when the chart is saved for **embedding in another document** (OLE): the program then saves to a temporary file. 🟡 The size of the embedded object. | |
@@ -1195,7 +1196,20 @@ It is 0 when there is no shadow. The writer puts 1 in the base for shadow types 
 
 The secondary colour (`0x0092` offset 12) is the highlight of types 5–9; types 1–4 don't use it. The outlines of types 2–8 are drawn with the border's own widths and line style. The "edges" column is the space the program reserves around the box, and is what border offset 6 summarises.
 
-The Boxes > Shadow menu offers 8 presets (command ids `0x641`–`0x648`). In the samples:
+The Boxes > Shadow menu offers 8 presets (command ids `0x641`–`0x648`). Each writes one of the reader's presets, for a box with the default border:
+
+| Menu item | Type | Offsets (v, h) | Border offset 6 | Edges |
+|---|---|---|---|---|
+| 1 | 0 | 0, 0 | 0 | none |
+| 2 | 1 | 4, −4 | 92 | left, bottom |
+| 3 | 2 | 4, −4 | 91 | left, bottom |
+| 4 | 3 | 4, 4 | 81 | bottom |
+| 5 | 4 | 4, 4 | 111 | left, right, bottom |
+| 6 | 1 | 4, 4 | 102 | right, bottom |
+| 7 | 2 | 4, 4 | 101 | right, bottom |
+| 8 | 3 | −4, 4 | 41 | top |
+
+A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) by 2. In the samples:
 
 | Type (`0x0092` offset 2) | Offsets (v, h) | Border offset 6 | Edges | Sample |
 |---|---|---|---|---|
