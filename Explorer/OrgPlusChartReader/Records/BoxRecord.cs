@@ -26,7 +26,7 @@ public class BoxRecord : OrganizationChartRecord
     /// Organization Chart, which sets them ("Change the size of some boxes") on charts from other editions; both are
     /// clear on a silent position. They aren't separate width and height switches: clearing them changes how
     /// other boxes are sized too. With both set, see <see cref="BoxLayoutRecord.BoxWidth"/> and
-    /// <see cref="BoxLayoutRecord.BoxHeight"/>.
+    /// <see cref="BoxLayoutRecord.BoxHeight"/> for how boxes are sized.
     /// </summary>
     public bool SizingFlag0x01 { get; set; }
 
@@ -48,8 +48,11 @@ public class BoxRecord : OrganizationChartRecord
     /// <summary>Extra horizontal space before the box, in view units. Reset to 0 when the group's style changes.</summary>
     public uint SpaceBefore { get; set; }
 
-    /// <summary>A second layout parameter of the group's style for this box, in view units. Reset with <see cref="SpaceBefore"/>.</summary>
-    public uint LayoutParameter2 { get; set; }
+    /// <summary>
+    /// A value kept with the box, in view units (0 in the samples). Reset with <see cref="SpaceBefore"/>, but neither
+    /// layout routine uses it.
+    /// </summary>
+    public uint UnusedLayoutValue { get; set; }
 
     public Color FillColor { get; set; }
 
@@ -77,7 +80,7 @@ public class BoxRecord : OrganizationChartRecord
         AmountsNotCounted = ReadUInt16(14) != 0;
         ExcludedFromCalculations = ReadUInt16(18) != 0;
         SpaceBefore = ReadUInt32(20);
-        LayoutParameter2 = ReadUInt32(24);
+        UnusedLayoutValue = ReadUInt32(24);
         FillColor = ReadColor(28);
         TemplateId = ReadUInt16(32);
         ColorHighByte = ReadUInt16(34);

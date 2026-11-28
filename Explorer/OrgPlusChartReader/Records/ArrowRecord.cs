@@ -13,7 +13,8 @@ public class ArrowRecord : OrganizationChartRecord
     public ArrowEnd End { get; set; }
 
     /// <summary>
-    /// The item the line belongs to, as in <see cref="LineRecord.ItemIndex"/>.
+    /// The item the line belongs to, as in <see cref="LineRecord.ItemIndex"/>. In a group's lines section it names a
+    /// segment of the connecting lines: 0 is the stem below the parent, 1, 2, 3... the drops to each child in order.
     /// </summary>
     public ushort ItemIndex { get; set; }
 

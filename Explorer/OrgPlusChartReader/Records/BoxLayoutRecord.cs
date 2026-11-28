@@ -9,14 +9,16 @@ public class BoxLayoutRecord : OrganizationChartRecord
     public ushort Size { get; set; }
 
     /// <summary>
-    /// The box's width (180, 1.25 inch, in the samples). A minimum: the box is drawn at this width or the width
-    /// of its text plus its insets, whichever is wider.
+    /// The box's width (180, 1.25 inch, in the samples). Only used for a box with no text (at least 34); a box with
+    /// text is as wide as its widest line plus 16. Boxes then share widths: each takes the widest width at its level
+    /// of the tree or any level below it (Notes.md §3.6).
     /// </summary>
     public ushort BoxWidth { get; set; }
 
     /// <summary>
-    /// The box's height (36, 0.25 inch, or 180 in the samples). Only used for a box with no text, and at least 25;
-    /// a box with text is drawn 16 + 33 view units per line of 12-point text high, whatever this says.
+    /// The box's height (36, 0.25 inch, or 180 in the samples). Only used for a box with no text (at least 25); a box
+    /// with text is 16 plus one line height per line: the font's cell height plus 2, which is 33 view units for the
+    /// samples' 14-point Arial. Each box takes the tallest height at its level.
     /// </summary>
     public ushort BoxHeight { get; set; }
 

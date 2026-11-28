@@ -59,6 +59,7 @@ Details and evidence are in `Notes.md`.
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
 - `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `orgharness.disasm` disassembles the program with its imports and exports named.
+- `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`Notes.md` §3.6). `orgharness.svg` draws a chart as the program prints it.
 - Each emulated call has an instruction budget (200 million by default, shared by nested calls), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging.
 
 ## Working in this repo

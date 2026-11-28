@@ -13,7 +13,7 @@ public class GroupLayoutRecord : OrganizationChartRecord
     /// In view units. The position of the group's stem when <see cref="StemPosition"/> is 0xFFFF; otherwise
     /// a value the program stores but its layout code does not use. Reset to 0 when the style changes.
     /// </summary>
-    public uint Measurement1 { get; set; }
+    public uint StemOffset { get; set; }
 
     /// <summary>
     /// An extra drop, in view units: added to the vertical distance between the parent box and the group,
@@ -39,14 +39,14 @@ public class GroupLayoutRecord : OrganizationChartRecord
 
     /// <summary>
     /// Where the line from the parent box meets the group: 0 centred, 1 at the first box, 2 at the last
-    /// box, 0xFFFF at the position in <see cref="Measurement1"/> (measured from the left of the group).
+    /// box, 0xFFFF at the position in <see cref="StemOffset"/> (measured from the left of the group).
     /// </summary>
     public ushort StemPosition { get; set; }
 
     internal GroupLayoutRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
-        Measurement1 = ReadUInt32(2);
+        StemOffset = ReadUInt32(2);
         ExtraDrop = ReadUInt32(6);
         LineSegmentCount = ReadUInt16(10);
         Style = ReadUInt16(12);

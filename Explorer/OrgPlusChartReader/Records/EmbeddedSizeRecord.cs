@@ -1,8 +1,9 @@
 namespace OrgPlusChartReader;
 
 /// <summary>
-/// Two measurements (0x0091), probably the size of the chart as an object embedded in another document. Only written
-/// when the chart is saved for embedding. Microsoft Organization Chart never uses it, and drops it on an ordinary save.
+/// The size a host document gave the chart as an embedded object (0x0091): the extent from IOleObject::SetExtent,
+/// converted from HIMETRIC to view units. Only written when the chart is saved into the host. Microsoft Organization
+/// Chart never uses it on read, and drops it on an ordinary save.
 /// </summary>
 public class EmbeddedSizeRecord : OrganizationChartRecord
 {

@@ -8,7 +8,10 @@ public class PictureSizeRecord : OrganizationChartRecord
 {
     public ushort Size { get; set; }
 
-    /// <summary>The displayed width. The only size the program reads.</summary>
+    /// <summary>
+    /// The displayed width. For a picture shape the program draws from the shape's rectangle instead and rewrites this
+    /// record from it on save.
+    /// </summary>
     public uint Width { get; set; }
 
     /// <summary>The displayed height.</summary>

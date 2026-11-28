@@ -69,10 +69,16 @@ public class TextStyleRecord : OrganizationChartRecord
         /// </summary>
         DateCode = 0x04,
 
-        /// <summary>Paragraph: whether the field's label is shown with its text (text flag 0x1000).</summary>
+        /// <summary>
+        /// Paragraph: whether the field's label is shown with its text (text flag 0x1000). When set, the line is drawn as
+        /// the field definition's label and ": " at the left, then the value aligned in the rest of the line.
+        /// </summary>
         ShowFieldLabel = 0x05,
 
-        /// <summary>Paragraph: whether the text wraps (text flag 0x02).</summary>
+        /// <summary>
+        /// Paragraph: whether the text wraps (text flag 0x02). Microsoft Organization Chart then puts every word on a line
+        /// of its own. Each field's own style overrides the canvas default.
+        /// </summary>
         WrapText = 0x06,
 
         /// <summary>Paragraph: the alignment. See <see cref="TextAlignment"/>.</summary>

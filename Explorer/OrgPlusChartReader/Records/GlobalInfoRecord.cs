@@ -21,10 +21,10 @@ public class GlobalInfoRecord : OrganizationChartRecord
     public bool ShowPageBreaks { get; set; }
 
     /// <summary>
-    /// Document flag 0x00100000. The program only exposes it to other applications, as property 0x74 of its
-    /// external property interface; nothing in Microsoft Organization Chart sets or uses it.
+    /// Document flag 0x00100000, meaning unknown. The only code that reads it is property 0x74 of the program's
+    /// internal property interface, which nothing in Microsoft Organization Chart asks for; nothing sets it either.
     /// </summary>
-    public bool ExternalPropertyFlag { get; set; }
+    public bool DocumentFlag0x00100000 { get; set; }
 
     /// <summary>
     /// Whether the chart's title parts are included in a picture of the chart copied to another application.
@@ -77,7 +77,7 @@ public class GlobalInfoRecord : OrganizationChartRecord
         Version = ReadUInt16(0);
         ShowBranchMarkers = ReadUInt16(2) != 0;
         ShowPageBreaks = ReadUInt16(4) != 0;
-        ExternalPropertyFlag = ReadUInt16(6) != 0;
+        DocumentFlag0x00100000 = ReadUInt16(6) != 0;
         IncludeTitleInExportedPictures = ReadUInt16(8) != 0;
         IncludeDrawingObjectsInExportedPictures = ReadUInt16(10) != 0;
         Magnification = ReadInt16(12);

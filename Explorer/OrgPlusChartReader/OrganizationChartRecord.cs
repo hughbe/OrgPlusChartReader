@@ -90,7 +90,7 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.FitToPages => new FitToPagesRecord(id, bytes),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
-            // Known IDs that are not yet specialized use the base record.
+            // Any other known ID uses the base record.
             _ when Enum.IsDefined(typeof(OrganizationChartRecordId), id) => new OrganizationChartRecord(id, bytes),
             // Preserved records: Org Plus writes its object n (0 to 999) back as record 0x1000 + n.
             _ when (ushort)id is >= 0x1000 and <= 0x13E7 => new OrganizationChartRecord(id, bytes),
