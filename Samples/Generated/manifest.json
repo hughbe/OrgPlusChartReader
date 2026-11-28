@@ -1,5 +1,85 @@
 [
   {
+    "name": "Arrow/ConnectorBoth",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the start and the end of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000",
+      "insert=0x0056#1:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorBoth.opx"
+  },
+  {
+    "name": "Arrow/ConnectorEnd",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the end of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorEnd.opx"
+  },
+  {
+    "name": "Arrow/ConnectorStart",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the start of a connector",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorStart.opx"
+  },
+  {
+    "name": "Arrow/LineBoth",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the start and the end of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000",
+      "insert=0x0083:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineBoth.opx"
+  },
+  {
+    "name": "Arrow/LineEnd",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the end of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineEnd.opx"
+  },
+  {
+    "name": "Arrow/LineStart",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the start of a drawn line",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000000000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineStart.opx"
+  },
+  {
     "name": "Border/Border1",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Boxes > Border Style > 1",
@@ -2110,6 +2190,24 @@
     "messages": [],
     "dialogs": [],
     "file": "Lines/ThicknessNone.opx"
+  },
+  {
+    "name": "Palette/FirstSwatch",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 16-colour palette whose first entry is 12 34 56; the box filled with the first swatch",
+    "commands": [
+      1101,
+      511
+    ],
+    "edits": [
+      "insert=0x0020:0x0090:4400100012345600800000008000000080000000800000008000000080000000800000008000000080000000800000008000000080000000800000008000000080000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [
+      "ColorDlgName"
+    ],
+    "file": "Palette/FirstSwatch.opx"
   },
   {
     "name": "Picture/Paste1Bit",

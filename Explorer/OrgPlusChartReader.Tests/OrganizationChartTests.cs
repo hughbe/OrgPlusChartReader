@@ -16,6 +16,8 @@ public class OrganizationChartTests
         var extensions = new[] { ".opx", ".ops" };
         return Directory.GetFiles(SamplesRoot, "*", SearchOption.AllDirectories)
             .Where(path => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            // Folder-sync services copy files in the build output as "Name 2.opx"; no real sample is named like that.
+            .Where(path => !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileNameWithoutExtension(path), @" \d+$"))
             .Select(path => Path.GetRelativePath(SamplesRoot, path))
             .OrderBy(path => path, StringComparer.Ordinal)
             .Select(path => new object[] { path });
@@ -289,7 +291,7 @@ public class OrganizationChartTests
         Assert.True(setup.CenterHorizontally);
         Assert.False(setup.CenterVertically);
 
-        Assert.Equal(0, Flatten(chart.Records).OfType<GlobalInfoRecord>().Single().ShowBranchMarkers);
+        Assert.False(Flatten(chart.Records).OfType<GlobalInfoRecord>().Single().ShowBranchMarkers);
         Assert.All(Flatten(chart.Records).OfType<GroupLayoutRecord>(), x => Assert.Equal(0, x.StemPosition));
     }
 
@@ -383,10 +385,10 @@ public class OrganizationChartTests
     public void Ctor_StyleFile_IsIdentified()
     {
         var style = new OrganizationChart(ReadSample("OPS/3DGOLD.OPS"));
-        Assert.Equal(Unknown0x0002Record.DocumentKind.Style, Flatten(style.Records).OfType<Unknown0x0002Record>().Single().Kind);
+        Assert.Equal(VersionBRecord.DocumentKind.Style, Flatten(style.Records).OfType<VersionBRecord>().Single().Kind);
 
         var chart = new OrganizationChart(ReadSample("Lots.opx"));
-        Assert.Equal(Unknown0x0002Record.DocumentKind.Chart, Flatten(chart.Records).OfType<Unknown0x0002Record>().Single().Kind);
+        Assert.Equal(VersionBRecord.DocumentKind.Chart, Flatten(chart.Records).OfType<VersionBRecord>().Single().Kind);
     }
 
     [Fact]
@@ -429,8 +431,8 @@ public class OrganizationChartTests
     public void Ctor_VersionRecords_HaveVersionAndDate()
     {
         var records = Flatten(new OrganizationChart(ReadSample("Lots.opx")).Records).ToList();
-        var a = records.OfType<Unknown0x0003Record>().Single();
-        var b = records.OfType<Unknown0x0002Record>().Single();
+        var a = records.OfType<VersionARecord>().Single();
+        var b = records.OfType<VersionBRecord>().Single();
         Assert.Equal((1001, 26, 12, 92), ((int)a.Version, (int)a.Day, (int)a.Month, (int)a.Year));
         Assert.Equal((1010, 26, 12, 92), ((int)b.Version, (int)b.Day, (int)b.Month, (int)b.Year));
     }
@@ -466,7 +468,7 @@ public class OrganizationChartTests
             new byte[] { 22, 0, 1, 0, 5, 0, 0xFF, 0xFF, 0xFF, 0xFF, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0 }));
         Assert.Equal((1, 5, -1, 2, 3, 4), ((int)anchor.GroupId, (int)anchor.BoxIndex, anchor.OffsetX, anchor.OffsetY, anchor.BoxWidth, anchor.BoxHeight));
 
-        Assert.IsType<OrganizationChartRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.PictureSize, new byte[40]));
+        Assert.IsType<PictureSizeRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.PictureSize, new byte[40]));
     }
 
     [Fact]
@@ -714,6 +716,77 @@ public class OrganizationChartTests
     {
         var record = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxIndex, new byte[] { 2, 0 });
         Assert.Equal(2, Assert.IsType<BoxIndexRecord>(record).Index);
+    }
+
+    [Fact]
+    public void Create_BitmapHeader_IsDecoded()
+    {
+        // A 2 x 1 1-bit bitmap: the header, a two-entry LOGPALETTE, then BITMAPINFOHEADER + colour table + 14 pixel bytes.
+        var bytes = new byte[0x41C + 62];
+        void Put16(int offset, int value) => BitConverter.GetBytes((ushort)value).CopyTo(bytes, offset);
+        Put16(0, 3);            // picture id
+        Put16(2, 62);           // length of the data at 0x41C
+        Put16(4, 1);            // one BitmapData record follows
+        Put16(8, 1);            // height
+        Put16(10, 2);           // width
+        Put16(12, 5000);        // rows per chunk
+        Put16(14, 2);           // colours
+        BitConverter.GetBytes(4u).CopyTo(bytes, 16);
+        Put16(20, 0x300);       // palVersion
+        Put16(22, 2);           // palNumEntries
+        bytes[24] = 0x10; bytes[25] = 0x20; bytes[26] = 0x30;
+        bytes[28] = 0xFF; bytes[29] = 0xFF; bytes[30] = 0xFF;
+        bytes[0x41C] = 40;
+
+        var header = Assert.IsType<BitmapHeaderRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.BitmapHeader, bytes));
+        Assert.Equal((3, 1, 1, 2, 5000, 2, 4u), ((int)header.PictureId, (int)header.ChunkCount, (int)header.PixelHeight,
+            (int)header.PixelWidth, (int)header.RowsPerChunk, (int)header.ColorCount, header.PixelDataSize));
+        Assert.Equal(new[] { Color.FromArgb(0x10, 0x20, 0x30).ToArgb(), Color.White.ToArgb() }, header.Palette.Select(x => x.ToArgb()));
+        Assert.Equal(62, header.BitmapStart.Length);
+        Assert.Equal(40, header.BitmapStart[0]);
+    }
+
+    [Fact]
+    public void Create_BitmapData_IsDecoded()
+    {
+        byte[] bytes = { 0, 0, 1, 0, 2, 0, 4, 0, 0, 0, 4, 0, 0xC0, 0, 0, 0 };
+        var data = Assert.IsType<BitmapDataRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.BitmapData, bytes));
+        Assert.Equal((0, 1, 2, 4u), ((int)data.RowsRemaining, (int)data.RowCount, (int)data.PixelWidth, data.ByteCount));
+        Assert.Equal(new byte[] { 0xC0, 0, 0, 0 }, data.Data);
+    }
+
+    [Fact]
+    public void Create_PictureData_ReadsLengthsAbove32767()
+    {
+        // The program itself refuses a chunk this long, because it reads the length as signed.
+        var bytes = new byte[16 + 40000];
+        BitConverter.GetBytes((ushort)40000).CopyTo(bytes, 2);
+        BitConverter.GetBytes((ushort)1).CopyTo(bytes, 6);
+        BitConverter.GetBytes((short)100).CopyTo(bytes, 12);
+        var picture = Assert.IsType<PictureDataRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.PictureData, bytes));
+        Assert.Equal(40000, picture.Data.Length);
+        Assert.Equal(PictureDataRecord.PictureKind.Metafile, picture.Kind);
+        Assert.Equal((short)100, picture.Bounds.Right);
+    }
+
+    [Fact]
+    public void Create_BoxAndFieldExtras_AreDecoded()
+    {
+        Assert.IsType<PictureBoxRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.PictureBox, new byte[] { 0x24, 0 }));
+
+        var size = Assert.IsType<EmbeddedSizeRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.EmbeddedSize,
+            new byte[] { 6, 0, 0xD0, 2, 0x1C, 2 }));
+        Assert.Equal((720, 540), ((int)size.Width, (int)size.Height));
+
+        var flags = Assert.IsType<FieldFlagsRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.FieldFlags, new byte[] { 4, 0, 0x22, 0 }));
+        Assert.Equal(FieldFlagsRecord.FieldFlags.CountsInCalculations | FieldFlagsRecord.FieldFlags.HasFormula, flags.Flags);
+
+        var excluded = Assert.IsType<ExcludeFromCalculationsRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.ExcludeFromCalculations,
+            new byte[] { 4, 0, 1, 0 }));
+        Assert.True(excluded.Excluded);
+
+        var recalculation = Assert.IsType<RecalculationRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Recalculation, new byte[] { 4, 0, 0, 0 }));
+        Assert.True(recalculation.Automatic);
     }
 
     [Fact]

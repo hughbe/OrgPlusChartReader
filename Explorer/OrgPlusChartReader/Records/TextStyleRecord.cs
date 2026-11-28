@@ -107,8 +107,11 @@ public class TextStyleRecord : OrganizationChartRecord
         Bold = 0x01,
         Italic = 0x02,
 
-        /// <summary>A style Microsoft Organization Chart lacks (probably underline); it clears it in charts from other editions.</summary>
-        Unsupported0x04 = 0x04,
+        /// <summary>
+        /// Underline. Microsoft Organization Chart draws and keeps it, but its Font dialog can't set it, and it clears it
+        /// in charts from other editions.
+        /// </summary>
+        Underline = 0x04,
     }
 
     /// <summary>

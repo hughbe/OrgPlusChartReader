@@ -22,13 +22,16 @@ public class BoxRecord : OrganizationChartRecord
     public bool IsBranchHidden { get; set; }
 
     /// <summary>
-    /// Box flag 0x01. Set on every ordinary box written by Microsoft Organization Chart, which sets it
-    /// ("Change the size of some boxes") on charts from other editions; clear on a silent position.
+    /// Box flag 0x01, one of a pair of box-sizing flags. Both are set on every ordinary box written by Microsoft
+    /// Organization Chart, which sets them ("Change the size of some boxes") on charts from other editions; both are
+    /// clear on a silent position. They aren't separate width and height switches: clearing them changes how
+    /// other boxes are sized too. With both set, see <see cref="BoxLayoutRecord.BoxWidth"/> and
+    /// <see cref="BoxLayoutRecord.BoxHeight"/>.
     /// </summary>
-    public bool Flag0x01 { get; set; }
+    public bool SizingFlag0x01 { get; set; }
 
-    /// <summary>Box flag 0x02. See <see cref="Flag0x01"/>.</summary>
-    public bool Flag0x02 { get; set; }
+    /// <summary>Box flag 0x02. See <see cref="SizingFlag0x01"/>.</summary>
+    public bool SizingFlag0x02 { get; set; }
 
     /// <summary>
     /// Box flag 0x800 (offset 14): when the chart is opened, the box's amount fields stop counting in
@@ -69,8 +72,8 @@ public class BoxRecord : OrganizationChartRecord
         Type = (BoxType)ReadUInt16(2);
         IsHidden = ReadUInt16(6) != 0 || Type == BoxType.Hidden;
         IsBranchHidden = ReadUInt16(8) != 0;
-        Flag0x01 = ReadUInt16(10) != 0;
-        Flag0x02 = ReadUInt16(12) != 0;
+        SizingFlag0x01 = ReadUInt16(10) != 0;
+        SizingFlag0x02 = ReadUInt16(12) != 0;
         AmountsNotCounted = ReadUInt16(14) != 0;
         ExcludedFromCalculations = ReadUInt16(18) != 0;
         SpaceBefore = ReadUInt32(20);

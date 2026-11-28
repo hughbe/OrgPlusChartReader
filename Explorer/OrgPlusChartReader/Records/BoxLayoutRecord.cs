@@ -8,10 +8,16 @@ public class BoxLayoutRecord : OrganizationChartRecord
 {
     public ushort Size { get; set; }
 
-    /// <summary>The box's width (180, 1.25 inch, in the samples). Probably a minimum: the box grows to fit its text.</summary>
+    /// <summary>
+    /// The box's width (180, 1.25 inch, in the samples). A minimum: the box is drawn at this width or the width
+    /// of its text plus its insets, whichever is wider.
+    /// </summary>
     public ushort BoxWidth { get; set; }
 
-    /// <summary>The box's height (36, 0.25 inch, or 180 in the samples).</summary>
+    /// <summary>
+    /// The box's height (36, 0.25 inch, or 180 in the samples). Only used for a box with no text, and at least 25;
+    /// a box with text is drawn 16 + 33 view units per line of 12-point text high, whatever this says.
+    /// </summary>
     public ushort BoxHeight { get; set; }
 
     /// <summary>The vertical gap from the parent box down to the horizontal connecting line.</summary>
@@ -26,9 +32,6 @@ public class BoxLayoutRecord : OrganizationChartRecord
     /// <summary>The vertical gap between boxes that a layout style stacks in a column.</summary>
     public ushort VerticalGap { get; set; }
 
-    /// <summary>Never set by the program when it writes a box's record: leftover data. Ignored on read.</summary>
-    public ushort Leftover { get; set; }
-
     internal BoxLayoutRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
@@ -38,6 +41,6 @@ public class BoxLayoutRecord : OrganizationChartRecord
         LineToBoxGap = ReadUInt16(12);
         HorizontalGap = ReadUInt16(14);
         VerticalGap = ReadUInt16(16);
-        Leftover = ReadUInt16(18);
+        // Offset 18 is never written by the program (leftover data) and ignored on read.
     }
 }

@@ -70,6 +70,8 @@ static string Describe(OrganizationChartRecord record)
         var converter = property.GetCustomAttribute<TypeConverterAttribute>();
         string text = converter != null && value != null
             ? TypeDescriptor.GetProperties(record)[property.Name]!.Converter.ConvertToString(value)!
+            : value is byte[] data
+                ? $"{data.Length} bytes: {Convert.ToHexString(data, 0, Math.Min(data.Length, 16))}{(data.Length > 16 ? "..." : "")}"
             : value is System.Collections.IEnumerable items and not string
                 ? "[" + string.Join(", ", items.Cast<object>()) + "]"
                 : value?.ToString() ?? "null";

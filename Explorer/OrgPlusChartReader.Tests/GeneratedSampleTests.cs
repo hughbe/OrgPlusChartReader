@@ -1,0 +1,324 @@
+using System.Drawing;
+
+namespace OrgPlusChartReader.Tests;
+
+/// <summary>
+/// Tests against the charts in Samples/Generated, which Microsoft Organization Chart itself wrote after one feature was
+/// applied through its menus, dialogs or mouse (Samples/Generated/manifest.json says how). Each test checks that the
+/// reader finds that feature where Notes.md says it is stored.
+/// </summary>
+public class GeneratedSampleTests
+{
+    private static List<OrganizationChartRecord> Records(string name)
+    {
+        var chart = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", name + ".opx")));
+        return Flatten(chart.Records).ToList();
+    }
+
+    private static IEnumerable<OrganizationChartRecord> Flatten(IEnumerable<OrganizationChartRecord> records)
+    {
+        foreach (var record in records)
+        {
+            yield return record;
+            if (record is OrganizationChartSubstream substream)
+            {
+                foreach (var child in Flatten(substream.Records))
+                {
+                    yield return child;
+                }
+            }
+        }
+    }
+
+    // The 16 swatches of the Color dialog, top row first.
+    private static readonly Color[] s_swatches =
+    {
+        Color.FromArgb(0x80, 0x00, 0x00), Color.FromArgb(0x80, 0x80, 0x00), Color.FromArgb(0x00, 0x80, 0x00), Color.FromArgb(0x00, 0x80, 0x80),
+        Color.FromArgb(0x00, 0x00, 0x80), Color.FromArgb(0x80, 0x00, 0x80), Color.FromArgb(0xC0, 0xC0, 0xC0), Color.FromArgb(0xA0, 0xA0, 0xA4),
+        Color.FromArgb(0xFF, 0x00, 0x00), Color.FromArgb(0xFF, 0xFF, 0x00), Color.FromArgb(0x00, 0xFF, 0x00), Color.FromArgb(0x00, 0xFF, 0xFF),
+        Color.FromArgb(0x00, 0x00, 0xFF), Color.FromArgb(0xFF, 0x00, 0xFF), Color.FromArgb(0x80, 0x80, 0x80), Color.FromArgb(0x00, 0x00, 0x00),
+    };
+
+    public static IEnumerable<object[]> Swatches() => Enumerable.Range(0, 16).Select(i => new object[] { i });
+
+    private static int Argb(Color color) => color.ToArgb();
+
+    [Theory]
+    [MemberData(nameof(Swatches))]
+    public void ColourSwatch_IsStoredInEachColourField(int swatch)
+    {
+        int expected = Argb(s_swatches[swatch]);
+        Assert.Equal(expected, Argb(Records($"Colour/Box{swatch:00}").OfType<BoxRecord>().Single().FillColor));
+        Assert.Equal(expected, Argb(Records($"Colour/Border{swatch:00}").OfType<BorderRecord>()
+            .Last(x => x.Id == OrganizationChartRecordId.Border).Color));
+        Assert.Equal(expected, Argb(Records($"Colour/Background{swatch:00}").OfType<BodyInfoRecord>().Single().BackgroundColor));
+        Assert.Contains(Records($"Colour/Line{swatch:00}").OfType<LineRecord>(), x => Argb(x.Color) == expected);
+
+        // Text colours are stored red, green, blue rather than red, blue, green, but name the same colour.
+        var text = Records($"Colour/Text{swatch:00}").OfType<TextStyleRecord>()
+            .First(x => x.Property == TextStyleRecord.TextStyleProperty.TextColor);
+        Assert.Equal(expected, Argb(text.Color!.Value));
+    }
+
+    [Fact]
+    public void DefaultColour_SetsTheDefaultFlag()
+    {
+        var box = Records("Colour/BoxDefault").OfType<BoxRecord>().Single();
+        Assert.Equal(0xFF, box.ColorHighByte);
+    }
+
+    [Theory]
+    [InlineData(1, BorderRecord.BorderStyle.None)]
+    [InlineData(2, BorderRecord.BorderStyle.Single1)]
+    [InlineData(3, BorderRecord.BorderStyle.Single3)]
+    [InlineData(4, BorderRecord.BorderStyle.Double1)]
+    [InlineData(5, BorderRecord.BorderStyle.Double3)]
+    [InlineData(6, BorderRecord.BorderStyle.Double5)]
+    [InlineData(7, BorderRecord.BorderStyle.Hairline)]
+    [InlineData(8, BorderRecord.BorderStyle.Single2)]
+    [InlineData(9, BorderRecord.BorderStyle.Single4)]
+    [InlineData(10, BorderRecord.BorderStyle.Double2)]
+    [InlineData(11, BorderRecord.BorderStyle.Double4)]
+    [InlineData(12, BorderRecord.BorderStyle.Double6)]
+    public void BorderStyleMenu_IsStored(int menuItem, BorderRecord.BorderStyle expected)
+    {
+        var borders = Records($"Border/Border{menuItem}").OfType<BorderRecord>().Where(x => x.Id == OrganizationChartRecordId.Border);
+        Assert.All(borders, x => Assert.Equal(expected, x.Style));
+    }
+
+    [Theory]
+    [InlineData("Solid", LineStyle.Solid)]
+    [InlineData("Dotted", LineStyle.Dotted)]
+    [InlineData("Dashed", LineStyle.Dashed)]
+    public void BorderLineStyleMenu_IsStored(string name, LineStyle expected)
+    {
+        var borders = Records($"Border/BorderLine{name}").OfType<BorderRecord>().Where(x => x.Id == OrganizationChartRecordId.Border);
+        Assert.All(borders, x => Assert.Equal(expected, x.LineStyle));
+    }
+
+    [Theory]
+    [InlineData(1, ShadowRecord.ShadowType.None, 0, 0)]
+    [InlineData(2, ShadowRecord.ShadowType.SideAndBottom, 4, -4)]
+    [InlineData(3, ShadowRecord.ShadowType.SideAndBottomBevel, 4, -4)]
+    [InlineData(4, ShadowRecord.ShadowType.TopOrBottom, 4, 4)]
+    [InlineData(5, ShadowRecord.ShadowType.LeftBottomRight, 4, 4)]
+    [InlineData(6, ShadowRecord.ShadowType.SideAndBottom, 4, 4)]
+    [InlineData(7, ShadowRecord.ShadowType.SideAndBottomBevel, 4, 4)]
+    [InlineData(8, ShadowRecord.ShadowType.TopOrBottom, -4, 4)]
+    public void ShadowMenu_IsStored(int menuItem, ShadowRecord.ShadowType type, short offsetY, short offsetX)
+    {
+        var shadow = Records($"Shadow/Shadow{menuItem}").OfType<ShadowRecord>().First(x => x.Id == OrganizationChartRecordId.Shadow);
+        Assert.Equal((type, offsetY, offsetX), (shadow.Type, shadow.OffsetY, shadow.OffsetX));
+    }
+
+    [Theory]
+    [InlineData("Hairline", 1)]
+    [InlineData("1pt", 2)]
+    [InlineData("2pt", 4)]
+    [InlineData("3pt", 6)]
+    [InlineData("4pt", 8)]
+    [InlineData("5pt", 10)]
+    [InlineData("6pt", 12)]
+    public void LineThicknessMenu_IsStoredInHalfPoints(string name, int thickness)
+    {
+        Assert.Equal(thickness, Records($"Lines/Thickness{name}").OfType<LineRecord>().First().Thickness);
+    }
+
+    [Theory]
+    [InlineData("Dotted", LineStyle.Dotted)]
+    [InlineData("Dashed", LineStyle.Dashed)]
+    public void LineStyleMenu_IsStoredForEachSegment(string name, LineStyle expected)
+    {
+        // The canvas default stays solid; each segment of the selected lines gets its own record.
+        var lines = Records($"Lines/Style{name}").OfType<LineRecord>().ToList();
+        Assert.Equal(LineStyle.Solid, lines[0].Style);
+        Assert.All(lines.Skip(1), x => Assert.Equal(expected, x.Style));
+        Assert.Equal(10, lines.Count - 1);
+    }
+
+    [Theory]
+    [InlineData("Actual", 0)]
+    [InlineData("Half", 500)]
+    [InlineData("Double", 2000)]
+    public void ViewMenu_StoresTheMagnification(string name, short magnification)
+    {
+        Assert.Equal(magnification, Records($"View/{name}").OfType<GlobalInfoRecord>().Single().Magnification);
+    }
+
+    [Fact]
+    public void SizeToWindow_IsANegativeMagnification()
+    {
+        Assert.True(Records("View/SizeToWindow").OfType<GlobalInfoRecord>().Single().Magnification < 0);
+    }
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(22, 5)]
+    [InlineData(23, 2)]
+    [InlineData(25, 3)]
+    [InlineData(26, 6)]
+    [InlineData(28, 25)]
+    [InlineData(5, 4)]
+    public void StylesMenu_StoresTheFileStyleCode(int menuItem, int code)
+    {
+        var records = Records($"Style/Style{menuItem}");
+        Assert.All(records.OfType<GroupLayoutRecord>(), x => Assert.Equal(code, x.Style));
+        Assert.Equal(code, records.OfType<StartGroupStyleRecord>().Single().Style);
+    }
+
+    [Fact]
+    public void CoManagerStyle_IsTheDefaultGroupStyle()
+    {
+        var records = Records("Style/Style40");
+        Assert.Equal(GlobalInfoRecord.GlobalGroupsStyle.CoManager, records.OfType<GlobalInfoRecord>().Single().GroupsStyle);
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(10)]
+    [InlineData(72)]
+    public void FontSize_IsAFontSizeProperty(int size)
+    {
+        Assert.Contains(Records($"Font/Size{size}").OfType<TextStyleRecord>(),
+            x => x.Property == TextStyleRecord.TextStyleProperty.FontSize && x.Value == size);
+    }
+
+    [Theory]
+    [InlineData("Bold", TextStyleRecord.FontStyleFlags.Bold)]
+    [InlineData("Italic", TextStyleRecord.FontStyleFlags.Italic)]
+    [InlineData("BoldItalic", TextStyleRecord.FontStyleFlags.Bold | TextStyleRecord.FontStyleFlags.Italic)]
+    public void FontStyle_IsAFontStyleProperty(string name, TextStyleRecord.FontStyleFlags flags)
+    {
+        Assert.Contains(Records($"Font/Style{name}").OfType<TextStyleRecord>(),
+            x => x.Property == TextStyleRecord.TextStyleProperty.FontStyle && x.Value == (uint)flags);
+    }
+
+    [Fact]
+    public void NewFontFace_IsAddedToTheFontTable()
+    {
+        var names = Records("Font/FaceWingdings").OfType<FontNameRecord>().Select(x => x.Value).ToList();
+        Assert.Equal(new[] { "Arial", "Wingdings" }, names);
+    }
+
+    [Theory]
+    [InlineData("AlignLeft", TextStyleRecord.TextAlignment.Left)]
+    [InlineData("AlignCenter", TextStyleRecord.TextAlignment.Center)]
+    [InlineData("AlignRight", TextStyleRecord.TextAlignment.Right)]
+    public void TextAlignment_IsAnAlignmentProperty(string name, TextStyleRecord.TextAlignment alignment)
+    {
+        Assert.Contains(Records($"Text/{name}").OfType<TextStyleRecord>(),
+            x => x.Property == TextStyleRecord.TextStyleProperty.Alignment && x.Value == (uint)alignment);
+    }
+
+    [Fact]
+    public void Assistant_IsAnAssistantBoxEndedBySilentPosition()
+    {
+        var types = Records("Structure/Assistant").OfType<BoxRecord>().Select(x => x.Type).ToList();
+        Assert.Equal(new[] { BoxRecord.BoxType.Normal, BoxRecord.BoxType.Assistant, BoxRecord.BoxType.SilentPosition }, types);
+    }
+
+    [Fact]
+    public void CoManagers_AreACoManagerGroup()
+    {
+        var records = Records("Structure/CoManagers");
+        Assert.Contains(records.OfType<GroupRecord>(), x => x.IsCoManager);
+        Assert.Contains(records.OfType<BoxRecord>(), x => x.Type == BoxRecord.BoxType.CoManager);
+    }
+
+    [Fact]
+    public void ThreeSubordinates_ShareOneGroup()
+    {
+        var groups = Records("Structure/ThreeSubordinates").OfType<GroupRecord>().ToList();
+        Assert.Equal(new[] { 1, 3 }, groups.Select(x => (int)x.Count));
+        Assert.Equal(-1, groups[0].ParentGroupId);
+    }
+
+    [Theory]
+    [InlineData("LineStart", new[] { ArrowRecord.ArrowEnd.Start })]
+    [InlineData("LineEnd", new[] { ArrowRecord.ArrowEnd.End })]
+    [InlineData("LineBoth", new[] { ArrowRecord.ArrowEnd.Start, ArrowRecord.ArrowEnd.End })]
+    [InlineData("ConnectorStart", new[] { ArrowRecord.ArrowEnd.Start })]
+    [InlineData("ConnectorEnd", new[] { ArrowRecord.ArrowEnd.End })]
+    [InlineData("ConnectorBoth", new[] { ArrowRecord.ArrowEnd.Start, ArrowRecord.ArrowEnd.End })]
+    public void Arrowheads_AreKeptOnSave(string name, ArrowRecord.ArrowEnd[] ends)
+    {
+        var arrows = Records($"Arrow/{name}").OfType<ArrowRecord>().ToList();
+        Assert.Equal(ends, arrows.Select(x => x.End));
+        Assert.All(arrows, x => Assert.Equal(14, x.Size));
+    }
+
+    [Fact]
+    public void Palette_ReplacesTheColourDialogsSwatches()
+    {
+        var records = Records("Palette/FirstSwatch");
+        var palette = records.OfType<ColorPaletteRecord>().Single();
+        Assert.Equal(16, palette.Colors.Count);
+
+        // Its first entry is what the dialog's first swatch gave the box.
+        var fill = records.OfType<BoxRecord>().Single().FillColor;
+        Assert.Equal(Argb(palette.Colors[0]), Argb(fill));
+        Assert.Equal(Argb(Color.FromArgb(0x12, 0x56, 0x34)), Argb(fill));
+    }
+
+    [Theory]
+    [InlineData("Paste1Bit", 1, 64, 32, 1)]
+    [InlineData("Paste4Bit", 4, 64, 32, 1)]
+    [InlineData("Paste8Bit", 8, 64, 32, 1)]
+    [InlineData("Paste24Bit", 24, 64, 32, 1)]
+    [InlineData("PasteLarge", 24, 400, 100, 2)]
+    [InlineData("PasteScaled", 8, 1000, 800, 13)]
+    public void PastedBitmap_IsAPackedBitmapInChunks(string name, int bitsPerPixel, int width, int height, int chunks)
+    {
+        var records = Records($"Picture/{name}");
+        var data = records.OfType<PictureDataRecord>().ToList();
+        Assert.Equal(chunks, data.Count);
+        Assert.Equal(chunks, data[0].ChunkCount);
+        Assert.All(data, x => Assert.Equal(PictureDataRecord.PictureKind.PackedBitmap, x.Kind));
+        Assert.All(data.Skip(1), x => Assert.Equal(0, x.ChunkCount));
+        Assert.All(data.Take(chunks - 1), x => Assert.Equal(65000, x.Data.Length));
+
+        byte[] dib = PictureDataRecord.Combine(data);
+        Assert.Equal(40, BitConverter.ToInt32(dib, 0));
+        Assert.Equal((width, height, bitsPerPixel), (BitConverter.ToInt32(dib, 4), BitConverter.ToInt32(dib, 8), (int)BitConverter.ToUInt16(dib, 14)));
+
+        int colours = bitsPerPixel == 24 ? 0 : 1 << bitsPerPixel;
+        int rowSize = (width * bitsPerPixel + 31) / 32 * 4;
+        Assert.Equal(40 + colours * 4 + rowSize * height, dib.Length);
+    }
+
+    [Theory]
+    [InlineData("Paste24Bit", 64, 32)]
+    [InlineData("PasteLarge", 400, 100)]
+    [InlineData("PasteScaled", 720, 576)] // 1000 x 800, scaled down to fit 5 x 4 inches
+    public void PastedPicture_IsSizedOneViewUnitPerPixel(string name, int width, int height)
+    {
+        var records = Records($"Picture/{name}");
+        var size = records.OfType<PictureSizeRecord>().Single();
+        Assert.Equal((width + 20, height + 20), ((int)size.Width, (int)size.Height));
+        Assert.Equal((size.Width, size.Height), (size.Width2, size.Height2));
+        Assert.Equal((size.Width, size.Height), (size.Width3, size.Height3));
+        Assert.Equal((0u, 0u), (size.CropX, size.CropY));
+        Assert.True(size.ScaleToFitArea);
+        Assert.False(size.AllowDistortion);
+
+        var shape = records.OfType<ShapeRecord>().Single();
+        Assert.Equal((width + 8, height + 8), ((int)(shape.Right - shape.Left), (int)(shape.Bottom - shape.Top)));
+    }
+
+    [Fact]
+    public void GeneratedSample_HasTheProgramsHeaderAndSettings()
+    {
+        var records = Records("Structure/Subordinate");
+        Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
+        Assert.False(records.OfType<RecalculationRecord>().Single().Automatic);
+
+        var fit = records.OfType<FitToPagesRecord>().Single();
+        Assert.Equal((false, 1, 1), (fit.Enabled, (int)fit.PagesAcross, (int)fit.PagesDown));
+
+        var devMode = records.OfType<DevModeRecord>().Single();
+        Assert.Equal((0x0400, 148), ((int)devMode.SpecVersion, (int)devMode.StructureSize));
+        Assert.Equal(148 + devMode.DriverExtraSize, devMode.RecordSize);
+
+        Assert.Single(records.OfType<CopyrightRecord>());
+    }
+}

@@ -3,9 +3,10 @@ using System.ComponentModel;
 namespace OrgPlusChartReader;
 
 /// <summary>
-/// A version record (0x0003). The program always writes version 1001 and the date 26 December 1992.
+/// The first version record (0x0003, VersionA). The program always writes version 1001 and the date 26 December 1992.
+/// Microsoft Organization Chart refuses a file whose <see cref="Version"/> is above 1001.
 /// </summary>
-public class Unknown0x0003Record : OrganizationChartRecord
+public class VersionARecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
     public ushort Size { get; set; }
@@ -19,7 +20,7 @@ public class Unknown0x0003Record : OrganizationChartRecord
     /// <summary>The year, as two digits (92).</summary>
     public ushort Year { get; set; }
 
-    internal Unknown0x0003Record(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal VersionARecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
         Version = ReadUInt16(2);
