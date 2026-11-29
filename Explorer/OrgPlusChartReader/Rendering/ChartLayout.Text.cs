@@ -1,0 +1,341 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    // ----- text ----------------------------------------------------------------------------------------------------
+
+    private TextPlacement[] PlaceTexts()
+    {
+        var texts = new List<TextPlacement>();
+        PlaceTitle(texts);
+        for (int b = 0; b < _chart.Boxes.Length; b++)
+        {
+            var box = _chart.Boxes[b];
+            if (!_chart.Templates.TryGetValue(box.Record.TemplateId, out var template))
+            {
+                continue;
+            }
+
+            var p = Boxes[b];
+            // A text list's text starts one below its top, within insets one less on each side; a stacked box's at its
+            // top.
+            bool textList = IsTextList(b);
+            int top = (textList ? 1 : IsStacked(b) ? 0 : Inset(template, 0)) + _shapeInset[b];
+            int left = Inset(template, 1) - (textList ? 1 : 0) + _shapeInset[b];
+            int right = Inset(template, 3) - (textList ? 1 : 0) + _shapeInset[b];
+            int y = p.Top + top;
+            _wrapWidth = HasWrapping(b) ? TextWidthOf(b) : -1;
+            TemplateLines(b);
+            _wrapWidth = -1;
+            for (int k = 0; k < _lineCount; k++)
+            {
+                var line = _lines[k];
+
+                // The line's height and baseline come from its tallest font; it is aligned as its first field says.
+                int width = 0, ascent = 0, height = 0, down = 0, wider = 0;
+                foreach (var field in line)
+                {
+                    var size = FontFor(field.Style);
+                    var (extraWidth, extraHeight, extraDown) = ShadowRoom(field.Style);
+                    width += size.TextWidth(field.Text);
+                    ascent = Math.Max(ascent, size.Ascent);
+                    height = Math.Max(height, size.Height + 2 + extraHeight);
+                    down = Math.Max(down, extraDown);
+                    wider = Math.Max(wider, extraWidth);
+                }
+
+                int space = p.Right - p.Left - left - right;
+                int x = p.Left + left + Align(line[0].Style.Alignment, space, width);
+                foreach (var field in line)
+                {
+                    if (field.Text.Length == 0)
+                    {
+                        continue; // an empty wrapping field takes its line but draws nothing
+                    }
+
+                    var size = FontFor(field.Style);
+                    TextShadow(texts, b, x, y + ascent + down, field);
+                    texts.Add(Text(b, x, y + ascent + down, field.Text, field.Style));
+                    x += size.TextWidth(field.Text);
+                }
+
+                y += height;
+            }
+        }
+
+        PlaceShapes(texts);
+        return texts.ToArray();
+    }
+
+    /// <summary>
+    /// Places the drawing shapes (Display.md §10) and the text boxes' lines. A shape is moved to stay 6 inside the
+    /// page. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
+    /// wraps keeps its stored width; either grows down to fit its lines + 4 above and below, and its lines are broken between words to fit inside the insets, or within a word
+    /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
+    /// width between the insets.
+    /// </summary>
+    private void PlaceShapes(List<TextPlacement> texts)
+    {
+        if (_chart.Shapes.Length == 0)
+        {
+            return;
+        }
+
+        Shapes = new BoxPlacement[_chart.Shapes.Length];
+        for (int s = 0; s < _chart.Shapes.Length; s++)
+        {
+            var shape = _chart.Shapes[s];
+            var r = shape.Record;
+            int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            if (shape.Anchor == null)
+            {
+                KeepOnPage(ref left, ref top, ref right, ref bottom);
+            }
+
+            var lines = new List<string>();
+            var size = FontFor(shape.TextStyle);
+            if (shape.Type == ShapeRecord.ShapeType.Text)
+            {
+                int widest = 0;
+                foreach (string raw in shape.Text.Split('\r'))
+                {
+                    string line = raw.TrimEnd('\n');
+                    if (shape.TextStyle.Wrap)
+                    {
+                        Wrap(line, right - left - 2 * ShapeInset, size, lines);
+                    }
+                    else
+                    {
+                        lines.Add(line);
+                        widest = Math.Max(widest, size.TextWidth(line));
+                    }
+                }
+
+                if (!shape.TextStyle.Wrap)
+                {
+                    right = left + widest + 2 * ShapeInset;
+                }
+
+                // It grows down to fit its lines.
+                bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
+            }
+
+            if (shape.Anchor is { } anchor)
+            {
+                Anchor(shape.AnchorBox, anchor, shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
+                    ? shape.Shadow : null, ref left, ref top, ref right, ref bottom);
+                KeepOnPage(ref left, ref top, ref right, ref bottom);
+            }
+
+            var border = shape.Border ?? _chart.DefaultBorder;
+            int outer = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
+                ? BorderWidths(border.Style).Outer : 0;
+            int larger = outer - outer / 2;
+            // A rectangle's border is drawn inside its edges; a text box's outside, as a box's is.
+            Shapes[s] = shape.Type == ShapeRecord.ShapeType.Rectangle
+                ? new BoxPlacement(left, top, right, bottom, left + outer / 2, top + outer / 2, right - larger, bottom - larger)
+                : new BoxPlacement(left, top, right, bottom, left - larger, top - larger, right + outer / 2, bottom + outer / 2);
+
+            int y = top + ShapeInset;
+            int space = right - left - 2 * ShapeInset;
+            foreach (string text in lines)
+            {
+                if (text.Length > 0)
+                {
+                    int x = left + ShapeInset + Align(shape.TextStyle.Alignment, space, size.TextWidth(text));
+                    var t = Text(-1, x, y + size.Ascent, text, shape.TextStyle);
+                    texts.Add(new TextPlacement(-1, t.X, t.Y, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline,
+                        t.Colour, s));
+                }
+
+                y += size.Height + 2;
+            }
+        }
+    }
+
+    /// <summary>A shape is moved, not resized, to stay 6 inside the page.</summary>
+    private void KeepOnPage(ref int left, ref int top, ref int right, ref int bottom)
+    {
+        int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
+        if (right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+        {
+            dx = _pagesAcross * _pageWidth - ShapeEdge - right;
+        }
+
+        if (bottom + dy > _pageHeight - ShapeEdge)
+        {
+            dy = _pageHeight - ShapeEdge - bottom;
+        }
+
+        left += dx;
+        right += dx;
+        top += dy;
+        bottom += dy;
+    }
+
+    /// <summary>
+    /// An anchored shape (Display.md §10): centred, with the room its shadow reserves (as a box's, §5.2), on its box's
+    /// rectangle's centre plus the anchor's offsets. Along
+    /// each axis on which the shape, so placed, lies clear of the box as big as it was when anchored (the anchor's
+    /// stored size, centred the same way), the offset grows by half what the box has grown since, truncated, so the
+    /// shape keeps its distance from the box's edge. The box's size here is its outline's plus its border's outer
+    /// width. Then it is kept on the page.
+    /// </summary>
+    private void Anchor(int box, AnchorRecord anchor, ShadowRecord? shadow, ref int left, ref int top, ref int right,
+        ref int bottom)
+    {
+        var p = Boxes[box];
+        var (rl, rt, rr, rb) = ShadowRoom(shadow);
+        int x = rl + Along((p.Left + p.Right) / 2, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth,
+            p.OutlineRight - p.OutlineLeft + Outer(box));
+        int y = rt + Along((p.Top + p.Bottom) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
+            p.OutlineBottom - p.OutlineTop + Outer(box));
+        (right, bottom) = (x + right - left, y + bottom - top);
+        (left, top) = (x, y);
+
+        static int Along(int centre, int offset, int size, int then, int now)
+        {
+            int start = centre + offset - size / 2, boxStart = centre - then / 2;
+            if (start + size < boxStart)
+            {
+                start -= (now - then) / 2; // wholly before the box
+            }
+            else if (start > boxStart + then)
+            {
+                start += (now - then) / 2; // wholly after it
+            }
+
+            return start;
+        }
+    }
+
+    /// <summary>Breaks a line into pieces that fit a width: between words, or within a word too long on its own.</summary>
+    private static void Wrap(string line, int width, FontSize size, List<string> into)
+    {
+        int start = 0;
+        while (start < line.Length)
+        {
+            int end = start, lastBreak = -1;
+            while (end < line.Length && size.TextWidth(line.Substring(start, end - start + 1)) <= width)
+            {
+                if (line[end] == ' ')
+                {
+                    lastBreak = end;
+                }
+
+                end++;
+            }
+
+            if (end == line.Length)
+            {
+                into.Add(line.Substring(start));
+                return;
+            }
+
+            int cut = lastBreak > start ? lastBreak : Math.Max(end, start + 1);
+            into.Add(line.Substring(start, cut - start).TrimEnd(' '));
+            start = cut;
+            while (start < line.Length && line[start] == ' ')
+            {
+                start++;
+            }
+        }
+
+        if (line.Length == 0)
+        {
+            into.Add("");
+        }
+    }
+
+    private const int ShapeEdge = 6;
+    private const int ShapeInset = 4;
+
+    /// <summary>
+    /// A text shadow's copies of the text, drawn before it (Display.md §10): a drop shadow one copy at the offsets; a
+    /// block n copies stepped towards them, n the larger offset, each step's offsets truncated; the 3D kinds n
+    /// copies stepped towards the offsets in the shadow colour and n stepped away in the second colour (kind 8 the
+    /// other way round).
+    /// </summary>
+    private void TextShadow(List<TextPlacement> texts, int box, int x, int y, ChartField field)
+    {
+        var style = field.Style;
+        int h = style.ShadowX, v = style.ShadowY, n = Math.Max(Math.Abs(h), Math.Abs(v));
+        switch (style.ShadowType)
+        {
+            case 1:
+                texts.Add(Copy(x + h, y + v, style.ShadowColour));
+                break;
+            case 2:
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x + k * h / n, y + k * v / n, style.ShadowColour));
+                }
+
+                break;
+            case 7:
+            case 8:
+                int near = style.ShadowType == 7 ? style.ShadowColour : style.ShadowColour2;
+                int far = style.ShadowType == 7 ? style.ShadowColour2 : style.ShadowColour;
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x + k * h / n, y + k * v / n, near));
+                }
+
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x - k * h / n, y - k * v / n, far));
+                }
+
+                break;
+        }
+
+        TextPlacement Copy(int cx, int cy, int colour)
+        {
+            var t = Text(box, cx, cy, field.Text, style);
+            return new TextPlacement(box, cx, cy, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline, colour);
+        }
+    }
+
+    /// <summary>
+    /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
+    /// 4 + its ascent below the top margin.
+    /// </summary>
+    private void PlaceTitle(List<TextPlacement> texts)
+    {
+        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        if (at < 0 || _chart.TitleParts[at].Text.Length == 0)
+        {
+            return;
+        }
+
+        var part = _chart.TitleParts[at];
+        var page = _chart.PageSetup;
+        int y = (int)page.TopMargin + 4;
+        foreach (string line in part.Text.Split('\r'))
+        {
+            var size = FontFor(part.Style);
+            int space = _pagesAcross * _pageWidth - (int)page.LeftMargin - (int)page.RightMargin;
+            var (_, extraHeight, down) = ShadowRoom(part.Style);
+            if (line.Length > 0)
+            {
+                int x = (int)page.LeftMargin + Align(part.Style.Alignment, space, size.TextWidth(line));
+                TextShadow(texts, -1, x, y + size.Ascent + down, new ChartField(part.Index, line, part.Style));
+                texts.Add(Text(-1, x, y + size.Ascent + down, line, part.Style));
+            }
+
+            y += size.Height + 2 + extraHeight;
+        }
+    }
+
+    /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
+    private static int Align(int alignment, int space, int width) => alignment switch
+    {
+        1 => FloorHalf(space - width),
+        2 => space - width,
+        _ => 0,
+    };
+
+    private TextPlacement Text(int box, int x, int y, string text, TextStyle style) =>
+        new(box, x, y, text, FaceName(style), -2 * style.PointSize, style.Bold, style.Italic, style.Underline,
+            style.Colour);
+}

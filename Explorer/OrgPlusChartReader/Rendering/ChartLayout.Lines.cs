@@ -1,0 +1,389 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    // ----- connecting lines --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Each group's connecting lines (Display.md §9). A group of one box hangs from a single line between the parent's
+    /// outline and the child's. A larger group has a stem from the parent down to the joining line, a drop to each
+    /// child, and the joining line in pieces: one for each gap between neighbouring children, with the gap the stem
+    /// meets split in two at the stem. The top-level boxes, when there are several, hang from a joining line too,
+    /// with no stem above it. Segments are numbered in that order (stem, drops, pieces), and a piece of no length
+    /// keeps its number but isn't listed.
+    /// </summary>
+    private ConnectingLine[] ConnectLines()
+    {
+        var lines = new List<ConnectingLine>();
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            var group = _chart.Groups[g];
+            var boxes = group.Boxes;
+            if (boxes.Count == 0)
+            {
+                continue;
+            }
+
+            int parent = group.ParentBox;
+            bool top = g == _chart.RootGroup;
+            if (!top && parent < 0)
+            {
+                if (group.ParentGroup >= 0 && _chart.Groups[group.ParentGroup].IsCoManager
+                    && _chart.Groups[group.ParentGroup].ParentBox >= 0 && ArrangementOf(g) == Arrangement.Row)
+                {
+                    // Below co-managers: from their second joining line, at the parent's stem.
+                    var co = _chart.Groups[group.ParentGroup];
+                    ConnectRow(lines, new GroupPens(_chart, group), g, co.ParentBox, false, boxes,
+                        _secondLine[group.ParentGroup]);
+                }
+
+                continue;
+            }
+
+            if (top && Placed(g).Count == 1)
+            {
+                continue; // a single box at the top has no lines, whatever its arrangement
+            }
+
+            var pens = new GroupPens(_chart, group);
+            switch (ArrangementOf(g))
+            {
+                case Arrangement.Column:
+                case Arrangement.Pairs:
+                    ConnectColumn(lines, pens, g, parent, _lineX[g], Placed(g));
+                    break;
+                case Arrangement.Fours:
+                    ConnectFours(lines, pens, g, parent, boxes);
+                    break;
+                case Arrangement.Stack:
+                    if (parent >= 0)
+                    {
+                        // A stack hangs from a single line from its parent to its frame.
+                        int x = _centre[parent];
+                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, StemTop(parent), x, _frameTop[g]);
+                    }
+
+                    break;
+                default:
+                    if (!(top && boxes.Count == 1))
+                    {
+                        ConnectRow(lines, pens, g, parent, top, boxes);
+                    }
+
+                    break;
+            }
+        }
+
+        return lines.ToArray();
+    }
+
+    private void ConnectRow(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, bool top, List<int> boxes,
+        int stemTop = int.MinValue)
+    {
+        if (stemTop == int.MinValue && !top)
+        {
+            stemTop = StemTop(parent);
+        }
+
+        if (!top && boxes.Count == 1)
+        {
+            int x = _centre[boxes[0]];
+            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, stemTop, x, Boxes[boxes[0]].OutlineTop);
+            return;
+        }
+
+        int y = _joining[g];
+        int stem = top ? _rootStem : _centre[parent];
+        if (!top)
+        {
+            Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, stemTop, stem, y);
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int x = _centre[boxes[i]];
+            Add(lines, pens, g, 1 + i, ConnectingLinePart.Drop, x, y, x, Boxes[boxes[i]].OutlineTop);
+        }
+
+        int index = 1 + boxes.Count;
+        bool split = false;
+        for (int i = 0; i + 1 < boxes.Count; i++)
+        {
+            int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
+            if (!split && left <= stem && stem <= right)
+            {
+                split = true;
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, stem, y);
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, right, y);
+            }
+            else
+            {
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
+            }
+        }
+
+        if (_chart.Groups[g].IsCoManager)
+        {
+            ConnectCoManagers(lines, pens, g, stem, boxes, ref index);
+        }
+    }
+
+    /// <summary>
+    /// Co-managers' second joining line (Display.md §8.7): offset 12 + o/2 below their lowest outline, a rise to it
+    /// from each one's outline bottom, and the line in pieces between their centres, split at the parent's stem.
+    /// The segments are numbered after the row's: the rises, then the pieces.
+    /// </summary>
+    private void ConnectCoManagers(List<ConnectingLine> lines, in GroupPens pens, int g, int stem, List<int> boxes,
+        ref int index)
+    {
+        int low = int.MinValue;
+        foreach (int b in boxes)
+        {
+            low = Math.Max(low, Boxes[b].OutlineBottom);
+        }
+
+        int y = low + _chart.DefaultLayout.LineToBoxGap + Outer(boxes[0]) / 2;
+        foreach (int b in boxes)
+        {
+            Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b), _centre[b], y);
+        }
+
+        bool split = false;
+        for (int i = 0; i + 1 < boxes.Count; i++)
+        {
+            int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
+            if (!split && left <= stem && stem <= right)
+            {
+                split = true;
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, stem, y);
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, right, y);
+            }
+            else
+            {
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A column or pairs arrangement's lines (Display.md §9): the line from the parent down to the first box's middle
+    /// (none for the root group, whose line starts at its first box), a branch from the line to each box's side, and
+    /// the line's pieces from one box middle to the next. The segment numbers follow the program's drawing order.
+    /// </summary>
+    private void ConnectColumn(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, int x, List<int> boxes)
+    {
+        int index = 0;
+        int first = Middle(boxes[0]);
+        if (parent >= 0)
+        {
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, StemTop(parent), x, first);
+        }
+
+        index++;
+        Branches(lines, pens, g, x, boxes, 0, boxes.Count, 1, ref index);
+        LinePieces(lines, pens, g, x, first, boxes, 0, 1, ref index);
+    }
+
+    /// <summary>
+    /// A fours arrangement's lines: the stem down to the joining line (none for the root group), a branch to each box,
+    /// each line's pieces from the joining line down through its boxes' middles, and the joining line from the first
+    /// line to the stem and on to the second.
+    /// </summary>
+    private void ConnectFours(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, List<int> boxes)
+    {
+        int y = _joining[g];
+        int stem = parent >= 0 ? _centre[parent] : _rootStem;
+        int index = 0;
+        if (parent >= 0)
+        {
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
+        }
+
+        index++;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int line = i % 4 < 2 ? _lineX[g] : _lineX2[g];
+            Branches(lines, pens, g, line, boxes, i, i + 1, 1, ref index);
+        }
+
+        LinePieces(lines, pens, g, _lineX[g], y, boxes, 0, 2, ref index);
+        if (_lineX2[g] != int.MinValue)
+        {
+            LinePieces(lines, pens, g, _lineX2[g], y, boxes, 2, 2, ref index);
+        }
+
+        Add(lines, pens, g, index++, ConnectingLinePart.Joining, _lineX[g], y, stem, y);
+        if (_lineX2[g] != int.MinValue)
+        {
+            Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, _lineX2[g], y);
+        }
+    }
+
+    /// <summary>Branches from a line at x to boxes [from, to): to a box's left side, or from its right side.</summary>
+    private void Branches(List<ConnectingLine> lines, in GroupPens pens, int g, int x, List<int> boxes, int from, int to,
+        int step, ref int index)
+    {
+        for (int i = from; i < to; i += step)
+        {
+            var p = Boxes[boxes[i]];
+            int y = Middle(boxes[i]);
+            bool right = p.OutlineLeft >= x;
+            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y, right ? p.OutlineLeft : p.OutlineRight, y);
+        }
+    }
+
+    /// <summary>
+    /// A column line's pieces from <paramref name="start"/> down through the middles of its boxes: the boxes from
+    /// <paramref name="offset"/> on, taking <paramref name="span"/> of every four (or all, for a column or pairs).
+    /// </summary>
+    private void LinePieces(List<ConnectingLine> lines, in GroupPens pens, int g, int x, int start, List<int> boxes,
+        int offset, int span, ref int index)
+    {
+        bool fours = ArrangementOf(g) == Arrangement.Fours;
+        int previous = start;
+        if (fours)
+        {
+            // Each line has one piece a row, numbered even where the line has no box in that row.
+            for (int row = 0; row * 4 < boxes.Count; row++)
+            {
+                int y = int.MinValue;
+                for (int i = row * 4 + offset; i < Math.Min(boxes.Count, row * 4 + offset + span); i++)
+                {
+                    y = Math.Max(y, Middle(boxes[i]));
+                }
+
+                if (y != int.MinValue && y != previous)
+                {
+                    Add(lines, pens, g, index, ConnectingLinePart.Column, x, previous, x, y);
+                    previous = y;
+                }
+
+                index++;
+            }
+
+            return;
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+
+            int y = Middle(boxes[i]);
+            if (y != previous)
+            {
+                Add(lines, pens, g, index++, ConnectingLinePart.Column, x, previous, x, y);
+                previous = y;
+            }
+        }
+    }
+
+    private static void Add(List<ConnectingLine> lines, in GroupPens pens, int group, int index, ConnectingLinePart part,
+        int x1, int y1, int x2, int y2)
+    {
+        if (x1 == x2 && y1 == y2)
+        {
+            return; // a piece of no length: the stem met a child's centre
+        }
+
+        var style = pens.Style(index);
+        if (pens.Shadow is { } shadow && style != LineStyle.None)
+        {
+            AddShadow(lines, pens, shadow, group, index, part, x1, y1, x2, y2, style);
+        }
+
+        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, style, pens.Thickness, pens.Colour));
+    }
+
+    /// <summary>
+    /// A line shadow's copies of a segment, drawn before it (Display.md §9): one at the offsets for a drop, tapered,
+    /// flared, raised, sunken or outline shadow; for a block, one a step at a time up to the offsets (k/n of them,
+    /// truncated, n the larger); for a raised frame, those steps in the shadow colour, then the steps the other way in
+    /// the second colour, the colours swapped for a sunken frame. A frame's copies keep the ends that meet boxes.
+    /// </summary>
+    private static void AddShadow(List<ConnectingLine> lines, in GroupPens pens, ShadowRecord shadow, int group,
+        int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style)
+    {
+        int thickness = pens.Thickness;
+        var steps = new List<(int Dx, int Dy, int Colour, bool Frame)>(ChartDrawing.ShadowSteps(shadow));
+        for (int k = 0; k < steps.Count; k++)
+        {
+            var (dx, dy, colour, frame) = steps[k];
+            Copy(dx, dy, colour, frame && k >= steps.Count / 2 ? 1 : 0, frame); // a frame's second half: its other colour
+        }
+
+        void Copy(int dx, int dy, int colour, int layer, bool keepBoxEnds)
+        {
+            // The ends that meet boxes: a stem's or rise's start, a drop's end, both of a single line, a branch's end.
+            bool startOnBox = keepBoxEnds && part is ConnectingLinePart.Stem or ConnectingLinePart.Rise or ConnectingLinePart.Single;
+            bool endOnBox = keepBoxEnds && part is ConnectingLinePart.Drop or ConnectingLinePart.Single or ConnectingLinePart.Branch;
+            bool vertical = x1 == x2;
+            int sx = x1 + (startOnBox && !vertical ? 0 : dx), sy = y1 + (startOnBox && vertical ? 0 : dy);
+            int ex = x2 + (endOnBox && !vertical ? 0 : dx), ey = y2 + (endOnBox && vertical ? 0 : dy);
+            lines.Add(new ConnectingLine(group, index, part, sx, sy, ex, ey, style, thickness, colour, layer));
+        }
+    }
+
+    /// <summary>
+    /// How a group's lines are drawn. They start from the canvas default line. In the group's lines section, an entry
+    /// for segment 0 sets the thickness and colour of every segment, and an entry for any segment sets that segment's
+    /// style; the last entry for a segment wins, and one numbered beyond the group's segment count is ignored.
+    /// </summary>
+    private readonly struct GroupPens
+    {
+        private readonly LineStyle _defaultStyle;
+        private readonly List<LineRecord> _entries;
+        private readonly int _count;
+
+        public GroupPens(Chart chart, ChartGroup group)
+        {
+            var line = chart.DefaultLine;
+            _defaultStyle = Normalise(line?.Style ?? LineStyle.Solid);
+            Thickness = line?.Thickness ?? 2;
+            int colour = line != null ? ToColorRef(line.Color) : 0;
+            _entries = group.LineEntries;
+            Shadow = group.LineShadow;
+            _count = group.Layout?.LineSegmentCount ?? int.MaxValue;
+            foreach (var entry in _entries)
+            {
+                if (entry.ItemIndex == 0 && entry.ItemIndex < _count)
+                {
+                    Thickness = entry.Thickness;
+                    colour = ToColorRef(entry.Color);
+                }
+            }
+
+            Colour = colour;
+        }
+
+        public int Thickness { get; }
+
+        public int Colour { get; }
+
+        public ShadowRecord? Shadow { get; }
+
+        public LineStyle Style(int index)
+        {
+            var style = _defaultStyle;
+            if (index < _count)
+            {
+                foreach (var entry in _entries)
+                {
+                    if (entry.ItemIndex == index)
+                    {
+                        style = Normalise(entry.Style);
+                    }
+                }
+            }
+
+            return style;
+        }
+
+        /// <summary>As the reader takes a line style: 0 no line, 3 dotted, 4 dashed, anything else solid.</summary>
+        private static LineStyle Normalise(LineStyle style) => style switch
+        {
+            LineStyle.None or LineStyle.Dotted or LineStyle.Dashed => style,
+            _ => LineStyle.Solid,
+        };
+
+        private static int ToColorRef(System.Drawing.Color colour) => colour.R | colour.G << 8 | colour.B << 16;
+    }
+}

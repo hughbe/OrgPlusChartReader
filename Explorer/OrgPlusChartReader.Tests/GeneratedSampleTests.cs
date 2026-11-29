@@ -1,4 +1,5 @@
 using System.Drawing;
+using OrgPlusChartReader.Rendering;
 
 namespace OrgPlusChartReader.Tests;
 
@@ -43,12 +44,20 @@ public class GeneratedSampleTests
 
     private static int Argb(Color color) => color.ToArgb();
 
+    [Fact]
+    public void DefaultBoxColour_SetsTheFillFlag()
+    {
+        // Colour > Default (the swatch beyond the palette) leaves the fill to the program: nothing is painted.
+        Assert.True(Records("Colour/BoxDefault").OfType<BoxRecord>().Single().IsDefaultFill);
+    }
+
     [Theory]
     [MemberData(nameof(Swatches))]
     public void ColourSwatch_IsStoredInEachColourField(int swatch)
     {
         int expected = Argb(s_swatches[swatch]);
         Assert.Equal(expected, Argb(Records($"Colour/Box{swatch:00}").OfType<BoxRecord>().Single().FillColor));
+        Assert.False(Records($"Colour/Box{swatch:00}").OfType<BoxRecord>().Single().IsDefaultFill);
         Assert.Equal(expected, Argb(Records($"Colour/Border{swatch:00}").OfType<BorderRecord>()
             .Last(x => x.Id == OrganizationChartRecordId.Border).Color));
         Assert.Equal(expected, Argb(Records($"Colour/Background{swatch:00}").OfType<BodyInfoRecord>().Single().BackgroundColor));
@@ -87,6 +96,48 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("AnchoredRectangle", 100, 50)]
+    [InlineData("AnchoredLine", -260, 31)] // added as -251 with the box 140 wide; the box is 158, and the line clear of it
+    public void Anchor_IsSavedAsItIsDrawn(string name, int offsetX, int offsetY)
+    {
+        // Added by edit (no menu anchors a shape). The program saves the offsets it drew the shape at, and the box's
+        // size now (its outline + the outer width), so the shape is centred on the box's centre + the saved offsets.
+        var anchor = Assert.Single(Records($"Draw/{name}").OfType<AnchorRecord>());
+        Assert.Equal((0, 1, offsetX, offsetY, 158, 152),
+            (anchor.GroupId, anchor.BoxIndex, anchor.OffsetX, anchor.OffsetY, anchor.BoxWidth, anchor.BoxHeight));
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Draw", name + ".opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var (box, shape) = (layout.Boxes[chart.Shapes[0].AnchorBox], layout.Shapes![0]);
+        Assert.Equal(((box.Left + box.Right) / 2 + offsetX, (box.Top + box.Bottom) / 2 + offsetY),
+            ((shape.Left + shape.Right) / 2, (shape.Top + shape.Bottom) / 2));
+    }
+
+    [Theory]
+    [InlineData("LineShadowDrop", ShadowRecord.ShadowType.Drop)]
+    [InlineData("LineShadowBlock", ShadowRecord.ShadowType.Block)]
+    [InlineData("ConnectorShadowFrame", ShadowRecord.ShadowType.RaisedFrame)]
+    public void ArrowheadsLineShadow_IsKeptThroughTheProgramsSave(string name, ShadowRecord.ShadowType expected)
+    {
+        // Added by edit (no menu sets a line's shadow): 3 down and 2 right, drawn under the arrowhead too.
+        var shadow = Assert.Single(Records($"Arrow/{name}").OfType<ShadowRecord>(), x => x.Id == OrganizationChartRecordId.LineShadow
+            && x.Type != ShadowRecord.ShadowType.None);
+        Assert.Equal((expected, (short)3, (short)2), (shadow.Type, shadow.OffsetY, shadow.OffsetX));
+    }
+
+    [Theory]
+    [InlineData("Rounded", BorderRecord.BoxShape.Rounded)]
+    [InlineData("RoundedBorder10", BorderRecord.BoxShape.Rounded)]
+    [InlineData("Octagon", BorderRecord.BoxShape.Octagon)]
+    [InlineData("OctagonShadow3", BorderRecord.BoxShape.Octagon)]
+    public void BoxShape_IsKeptThroughTheProgramsMenusAndSave(string name, BorderRecord.BoxShape expected)
+    {
+        // Set by edit (no menu makes it), then kept by the Border Style and Shadow menus and the save.
+        var borders = Records($"Shape/{name}").OfType<BorderRecord>().Where(x => x.Id == OrganizationChartRecordId.Border);
+        Assert.NotEmpty(borders);
+        Assert.All(borders, x => Assert.Equal(expected, x.Shape));
+    }
+
+    [Theory]
     [InlineData("Solid", LineStyle.Solid)]
     [InlineData("Dotted", LineStyle.Dotted)]
     [InlineData("Dashed", LineStyle.Dashed)]
@@ -98,13 +149,13 @@ public class GeneratedSampleTests
 
     [Theory]
     [InlineData(1, ShadowRecord.ShadowType.None, 0, 0)]
-    [InlineData(2, ShadowRecord.ShadowType.SideAndBottom, 4, -4)]
-    [InlineData(3, ShadowRecord.ShadowType.SideAndBottomBevel, 4, -4)]
-    [InlineData(4, ShadowRecord.ShadowType.TopOrBottom, 4, 4)]
-    [InlineData(5, ShadowRecord.ShadowType.LeftBottomRight, 4, 4)]
-    [InlineData(6, ShadowRecord.ShadowType.SideAndBottom, 4, 4)]
-    [InlineData(7, ShadowRecord.ShadowType.SideAndBottomBevel, 4, 4)]
-    [InlineData(8, ShadowRecord.ShadowType.TopOrBottom, -4, 4)]
+    [InlineData(2, ShadowRecord.ShadowType.Drop, 4, -4)]
+    [InlineData(3, ShadowRecord.ShadowType.Block, 4, -4)]
+    [InlineData(4, ShadowRecord.ShadowType.Tapered, 4, 4)]
+    [InlineData(5, ShadowRecord.ShadowType.Flared, 4, 4)]
+    [InlineData(6, ShadowRecord.ShadowType.Drop, 4, 4)]
+    [InlineData(7, ShadowRecord.ShadowType.Block, 4, 4)]
+    [InlineData(8, ShadowRecord.ShadowType.Tapered, -4, 4)]
     public void ShadowMenu_IsStored(int menuItem, ShadowRecord.ShadowType type, short offsetY, short offsetX)
     {
         var shadow = Records($"Shadow/Shadow{menuItem}").OfType<ShadowRecord>().First(x => x.Id == OrganizationChartRecordId.Shadow);
@@ -215,6 +266,15 @@ public class GeneratedSampleTests
     {
         var types = Records("Structure/Assistant").OfType<BoxRecord>().Select(x => x.Type).ToList();
         Assert.Equal(new[] { BoxRecord.BoxType.Normal, BoxRecord.BoxType.Assistant, BoxRecord.BoxType.SilentPosition }, types);
+    }
+
+    [Fact]
+    public void Assistant_HasNoGapAboveItsJoiningLine()
+    {
+        // The program writes an assistant's and a silent position's own 0x0054 with offset 10 at 0, which is what
+        // puts assistants 24 below their parent (Display.md §8.7).
+        var layouts = Records("Structure/Assistant").OfType<BoxLayoutRecord>().ToList();
+        Assert.Equal(new ushort[] { 22, 0, 0 }, layouts.Select(l => l.ParentToLineGap));
     }
 
     [Fact]

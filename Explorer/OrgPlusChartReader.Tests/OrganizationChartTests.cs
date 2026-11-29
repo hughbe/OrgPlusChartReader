@@ -138,7 +138,7 @@ public class OrganizationChartTests
         Assert.All(Flatten(none.Records).OfType<ShadowRecord>(), x => Assert.Equal(ShadowRecord.ShadowType.None, x.Type));
 
         var bevel = new OrganizationChart(ReadSample("Shadow/ShadowLeftBottomBevel.opx"));
-        Assert.Contains(Flatten(bevel.Records).OfType<ShadowRecord>(), x => x.Type == ShadowRecord.ShadowType.SideAndBottomBevel);
+        Assert.Contains(Flatten(bevel.Records).OfType<ShadowRecord>(), x => x.Type == ShadowRecord.ShadowType.Block);
     }
 
     [Theory]
@@ -193,10 +193,10 @@ public class OrganizationChartTests
     }
 
     [Theory]
-    [InlineData("Shadow/ShadowTop.opx", ShadowRecord.ShadowType.TopOrBottom, -4, 4)]
-    [InlineData("Shadow/ShadowBottom.opx", ShadowRecord.ShadowType.TopOrBottom, 4, 4)]
-    [InlineData("Shadow/ShadowLeftBottom.opx", ShadowRecord.ShadowType.SideAndBottom, 4, -4)]
-    [InlineData("Shadow/ShadowRightBottom.opx", ShadowRecord.ShadowType.SideAndBottom, 4, 4)]
+    [InlineData("Shadow/ShadowTop.opx", ShadowRecord.ShadowType.Tapered, -4, 4)]
+    [InlineData("Shadow/ShadowBottom.opx", ShadowRecord.ShadowType.Tapered, 4, 4)]
+    [InlineData("Shadow/ShadowLeftBottom.opx", ShadowRecord.ShadowType.Drop, 4, -4)]
+    [InlineData("Shadow/ShadowRightBottom.opx", ShadowRecord.ShadowType.Drop, 4, 4)]
     public void Ctor_ShadowOffsets_AreDecoded(string path, ShadowRecord.ShadowType type, short offsetY, short offsetX)
     {
         var chart = new OrganizationChart(ReadSample(path));
@@ -455,6 +455,22 @@ public class OrganizationChartTests
 
         var red = new OrganizationChart(ReadSample("TextBox/RedColor.opx"));
         Assert.Equal(0, Flatten(red.Records).OfType<ShapeColorRecord>().Single().ColorHighByte);
+        Assert.True(Flatten(chart.Records).OfType<ShapeColorRecord>().Single().IsDefault);
+        Assert.False(Flatten(red.Records).OfType<ShapeColorRecord>().Single().IsDefault);
+    }
+
+    [Fact]
+    public void Ctor_BoxFill_FlagByteMarksTheDefault()
+    {
+        var bytes = new byte[36];
+        bytes[0] = 36;
+        bytes[28] = 0xFF;
+        bytes[29] = 0xFF;
+        bytes[30] = 0xFF;
+        bytes[31] = 1;
+        Assert.True(Assert.IsType<BoxRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Box, bytes)).IsDefaultFill);
+        bytes[31] = 0;
+        Assert.False(Assert.IsType<BoxRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Box, bytes)).IsDefaultFill);
     }
 
     [Fact]

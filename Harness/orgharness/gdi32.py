@@ -49,6 +49,7 @@ class DC:
     saved: List["DC"] = field(default_factory=list)
     info_only: bool = False  # made by CreateICA
     metafile: bool = False
+    clip: Optional[List[int]] = None  # the clip rectangle in device units, as GDI keeps it, or None
 
 
 def _state(emu):
@@ -87,11 +88,22 @@ def _log(emu, name, hdc, *args):
     """Record a drawing call: (name, hdc, args in logical units, transform).
 
     transform is (map mode, window origin, window extent, viewport origin,
-    viewport extent), so device coordinates can be worked out with to_device.
+    viewport extent, clip), so device coordinates can be worked out with
+    to_device; clip is the clip rectangle (left, top, right, bottom) in logical
+    units that IntersectClipRect and SelectClipRgn left, or None.
     """
     d = dc(emu, hdc)
-    transform = (d.map_mode, tuple(d.window_org), tuple(d.window_ext), tuple(d.viewport_org),
-                 tuple(d.viewport_ext)) if d else None
+    transform = None
+    if d:
+        transform = (d.map_mode, tuple(d.window_org), tuple(d.window_ext), tuple(d.viewport_org),
+                     tuple(d.viewport_ext))
+        clip = None
+        if d.clip:
+            # GDI fixes a clip in device units when it is set; give it in this call's logical units.
+            space = _clip_space(d)
+            (l, t), (r, b) = from_device(space, *d.clip[:2]), from_device(space, *d.clip[2:])
+            clip = (min(l, r), min(t, b), max(l, r), max(t, b))
+        transform += (clip,)
     emu.gdi_log.append((name, hdc, args, transform))
     return 1
 
@@ -100,10 +112,28 @@ def to_device(transform, x, y):
     """A logical point of a logged drawing call in device units."""
     if transform is None:
         return x, y
-    mode, wo, we, vo, ve = transform
+    mode, wo, we, vo, ve = transform[:5]
     if mode == MM_TEXT:
         return x - wo[0] + vo[0], y - wo[1] + vo[1]
     return ((x - wo[0]) * ve[0] // (we[0] or 1) + vo[0], (y - wo[1]) * ve[1] // (we[1] or 1) + vo[1])
+
+
+def _clip_space(d) -> tuple:
+    """The mapping a DC's clip is fixed in. A metafile has no device: its clip records are replayed in the
+    playback's units, so only the window and viewport origins in force when the clip is set count."""
+    if d.metafile:
+        return (MM_TEXT, tuple(d.window_org), (1, 1), tuple(d.viewport_org), (1, 1))
+    return (d.map_mode, tuple(d.window_org), tuple(d.window_ext), tuple(d.viewport_org), tuple(d.viewport_ext))
+
+
+def from_device(transform, x, y):
+    """The logical point that to_device takes to device point (x, y)."""
+    if transform is None:
+        return x, y
+    mode, wo, we, vo, ve = transform[:5]
+    if mode == MM_TEXT:
+        return x - vo[0] + wo[0], y - vo[1] + wo[1]
+    return ((x - vo[0]) * (we[0] or 1) // (ve[0] or 1) + wo[0], (y - vo[1]) * (we[1] or 1) // (ve[1] or 1) + wo[1])
 
 
 STOCK = {
@@ -629,8 +659,33 @@ def InvertRgn(emu, hdc, rgn):
     return _log(emu, "InvertRgn", hdc, *(o.data["rect"] if o else ()))
 
 
-const("SelectClipRgn", 2, 2)
-const("IntersectClipRect", 5, 2)
+@api("SelectClipRgn", 2)
+def SelectClipRgn(emu, hdc, rgn):
+    d = dc(emu, hdc)
+    if d is None:
+        return 0
+    o = obj(emu, rgn) if rgn else None
+    d.clip = list(o.data["rect"]) if o else None
+    return 2 if o else 1
+
+
+@api("IntersectClipRect", 5)
+def IntersectClipRect(emu, hdc, l, t, r, b):
+    """Narrow the clip rectangle, taking the rectangle in the DC's logical units now. Returns NULLREGION (1)
+    when nothing is left, else SIMPLEREGION (2)."""
+    d = dc(emu, hdc)
+    if d is None:
+        return 0
+    space = _clip_space(d)
+    (dl, dt), (dr, db) = to_device(space, _signed(l), _signed(t)), to_device(space, _signed(r), _signed(b))
+    rect = [min(dl, dr), min(dt, db), max(dl, dr), max(dt, db)]
+    if d.clip is not None:
+        cl, ct, cr, cb = d.clip
+        rect = [max(rect[0], cl), max(rect[1], ct), min(rect[2], cr), min(rect[3], cb)]
+    d.clip = rect
+    return 1 if rect[0] >= rect[2] or rect[1] >= rect[3] else 2
+
+
 const("ExcludeClipRect", 5, 2)
 
 

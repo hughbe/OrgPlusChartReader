@@ -1,0 +1,1204 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    // How a group is arranged, by its file style code (Notes.md §5.6, Display.md §6–§8).
+    private enum Arrangement
+    {
+        Row,        // 0: side by side under a joining line
+        Column,     // 2: one column to the right of a line from the parent
+        Pairs,      // 3: two columns either side of a line down from the parent's centre
+        Fours,      // 4: two lines, each with a column either side, hung from a joining line
+        Stack,      // 6: one column of borderless boxes in a frame, hung from a single line
+    }
+
+    private Arrangement ArrangementOf(int group)
+    {
+        int count = _chart.Groups[group].Boxes.Count;
+        return _chart.Groups[group].Style switch
+        {
+            2 or 5 => Arrangement.Column, // a text list (5) is a column of boxes drawn without outlines
+            3 or 25 => Arrangement.Pairs, // assistants (25) are pairs, with the silent position on the line
+            4 => count == 1 ? Arrangement.Pairs : Arrangement.Fours, // a group of one is laid out as style 3
+            6 => Arrangement.Stack,
+            _ => Arrangement.Row,
+        };
+    }
+
+    /// <summary>How many boxes a row of the arrangement holds.</summary>
+    private static int PerRow(Arrangement arrangement, int count) => arrangement switch
+    {
+        Arrangement.Row => Math.Max(1, count),
+        Arrangement.Column or Arrangement.Stack => 1,
+        Arrangement.Pairs => 2,
+        _ => 4,
+    };
+
+    // ----- vertical placement ------------------------------------------------------------------------------------
+
+    private int[] _subtreeBottom = Array.Empty<int>(); // per box: the lowest reach of its subtree
+    private int[] _secondLine = Array.Empty<int>(); // per co-manager group: the y of its second joining line
+    private int[] _frameTop = Array.Empty<int>(); // per stacked group: the y of its frame's top and bottom lines
+    private int[] _frameBottom = Array.Empty<int>();
+
+    /// <summary>
+    /// Places every box vertically, top down (Display.md §3.2, §7, §8). A row hangs its boxes from the group's
+    /// joining line; the column arrangements put their first row where a row would go, and each further row the
+    /// vertical gap (<c>0x0054</c> offset 16) + the box's outline width below the lowest reach of the row above's
+    /// subtrees.
+    /// </summary>
+    private void PlaceVertically()
+    {
+        _subtreeBottom = new int[_chart.Boxes.Length];
+        var spacing = _chart.DefaultLayout;
+        var root = _chart.Groups[_chart.RootGroup];
+        int drop = (int)(root.Layout?.ExtraDrop ?? 0);
+        // The anchor is a position on the page, but the chart never starts above the title's block.
+        int anchor = Math.Max((int)_chart.PageSetup.AnchorY, TitleBottom());
+        int line = anchor + spacing.ParentToLineGap + drop;
+        _joining[_chart.RootGroup] = line;
+        int bottom = PlaceGroupVertically(_chart.RootGroup, line);
+        if (_chart.PageSetup.CenterVertically)
+        {
+            CentreVertically(bottom, spacing.ParentToLineGap + drop + spacing.LineToBoxGap - 5);
+        }
+    }
+
+    /// <summary>
+    /// Centres the chart down the page (<c>0x0022</c> offset 8): midway between the bottom of the title's block and
+    /// the bottom margin, as if it started <paramref name="above"/> above its top boxes' outlines (offset 10 + the
+    /// root group's drop + offset 12 − 5), rounding down the page (Display.md §3.2).
+    /// </summary>
+    private void CentreVertically(int bottom, int above)
+    {
+        int top = int.MaxValue;
+        foreach (int b in _chart.Groups[_chart.RootGroup].Boxes)
+        {
+            top = Math.Min(top, _top[b] - BoxExtent(b).Top);
+        }
+
+        int area = TitleBottom() + _pageHeight - (int)_chart.PageSetup.BottomMargin;
+        int wanted = area + above - (bottom - top);
+        int shift = (wanted + 1 >> 1) - top; // halves round down the page
+        for (int b = 0; b < _top.Length; b++)
+        {
+            _top[b] += shift;
+            _subtreeBottom[b] += shift;
+        }
+
+        for (int g = 0; g < _joining.Length; g++)
+        {
+            _joining[g] += shift;
+            _frameTop[g] += shift;
+            _frameBottom[g] += shift;
+        }
+    }
+
+    private int PlaceGroupVertically(int group, int line)
+    {
+        var spacing = _chart.DefaultLayout;
+        var boxes = Placed(group);
+        var arrangement = ArrangementOf(group);
+        if (arrangement == Arrangement.Stack)
+        {
+            return PlaceStackVertically(group, line);
+        }
+
+        int perRow = PerRow(arrangement, boxes.Count);
+        int bottom = int.MinValue, rowBottom = 0;
+        for (int start = 0; start < boxes.Count; start += perRow)
+        {
+            int lowest = int.MinValue;
+            for (int i = start; i < Math.Min(boxes.Count, start + perRow); i++)
+            {
+                int b = boxes[i];
+                var (_, et, _, _) = Reach(b);
+                // A text list's rows are the vertical gap apart, and its first row one above a row's outlines;
+                // other rows also leave room for their outlines.
+                _top[b] = IsTextList(b)
+                    ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap)
+                    : (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et : rowBottom + spacing.VerticalGap + EvenOuter(b) + et);
+                lowest = Math.Max(lowest, PlaceBoxSubtree(b));
+            }
+
+            rowBottom = lowest;
+            bottom = Math.Max(bottom, lowest);
+        }
+
+        // Below co-managers, a second joining line; the groups below them hang from it (Display.md §8.7).
+        if (_chart.Groups[group].IsCoManager && boxes.Count > 0)
+        {
+            int low = int.MinValue;
+            foreach (int b in boxes)
+            {
+                low = Math.Max(low, _top[b] + _height[b] + BoxExtent(b).Bottom);
+            }
+
+            _secondLine[group] = low + spacing.LineToBoxGap + Outer(boxes[0]) / 2;
+            foreach (int below in _chart.Groups[group].CoManagerChildren)
+            {
+                int drop = (int)(_chart.Groups[below].Layout?.ExtraDrop ?? 0);
+                int joining = _secondLine[group] + GapAbove(below) + drop;
+                _joining[below] = joining;
+                bottom = Math.Max(bottom, PlaceGroupVertically(below, joining));
+            }
+        }
+
+        // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
+        // subtrees; the parent's other groups hang from it (Display.md §8.7).
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            if (IsSilent(b))
+            {
+                _top[b] = boxes.Count > 0 ? Middle(boxes[boxes.Count - 1]) : line;
+                _height[b] = Math.Max(0, bottom - _top[b]);
+                bottom = Math.Max(bottom, PlaceBoxSubtree(b));
+            }
+        }
+
+        return bottom;
+    }
+
+    /// <summary>
+    /// A stack (style 6): its frame's top line is where a row's outlines would start, but with the larger half of the
+    /// border's outer width; each box's rectangle starts that much below the frame or, after the first, the vertical
+    /// gap + that much below the lowest reach of the subtree above; the frame's bottom line is the outer width below
+    /// the last subtree's. Returns the frame's bottom (Display.md §8.6).
+    /// </summary>
+    private int PlaceStackVertically(int group, int line)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int o = Outer(boxes[0]), larger = o - o / 2;
+        int frame = line + _chart.DefaultLayout.LineToBoxGap + o / 2;
+        int bottom = 0, after = larger;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int b = boxes[i];
+            // Below a subtree, the smaller half; below a childless stacked box, the larger (they differ for a hairline).
+            _top[b] = i == 0 ? frame + larger : bottom + _chart.DefaultLayout.VerticalGap + after;
+            bottom = PlaceBoxSubtree(b);
+            after = _chart.Boxes[b].ChildGroups.Count > 0 ? o / 2 : larger;
+        }
+
+        _frameTop[group] = frame;
+        _frameBottom[group] = bottom + o;
+        return _frameBottom[group];
+    }
+
+    /// <summary>Places a box's groups below it, and returns the lowest reach of its subtree.</summary>
+    private int PlaceBoxSubtree(int box)
+    {
+        var spacing = _chart.DefaultLayout;
+        var (_, _, _, eb) = Reach(box);
+        int bottom = _top[box] + _height[box] + eb;
+        int lowest = bottom;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            int drop = (int)(_chart.Groups[g].Layout?.ExtraDrop ?? 0);
+            int gap = GapAbove(g);
+            // A stacked box's groups hang from its rectangle's bottom.
+            int line = IsStacked(box)
+                ? _top[box] + _height[box] + gap + drop
+                : bottom + gap + drop + Outer(box) / 2;
+            _joining[g] = line;
+            lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
+        }
+
+        _subtreeBottom[box] = lowest;
+        return lowest;
+    }
+
+    /// <summary>
+    /// The bottom of the chart title's block: the top margin, 4, a line per line of title part 1 (its font's cell
+    /// height + 2; an empty title still takes one), and 4.
+    /// </summary>
+    private int TitleBottom()
+    {
+        int height = 0;
+        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        if (at >= 0)
+        {
+            var part = _chart.TitleParts[at];
+            var size = FontFor(part.Style);
+            int lines = 1;
+            foreach (char c in part.Text)
+            {
+                if (c == '\r')
+                {
+                    lines++;
+                }
+            }
+
+            height = lines * (size.Height + 2);
+        }
+
+        return (int)_chart.PageSetup.TopMargin + 4 + height + 4;
+    }
+
+    // ----- horizontal placement ----------------------------------------------------------------------------------
+
+    /// <summary>A horizontal band a subtree occupies: from Top to Bottom on the page, Left to Right of its root.</summary>
+    private readonly struct Band
+    {
+        public Band(int top, int bottom, int left, int right)
+        {
+            Top = top;
+            Bottom = bottom;
+            Left = left;
+            Right = right;
+        }
+
+        public int Top { get; }
+        public int Bottom { get; }
+        public int Left { get; }
+        public int Right { get; }
+
+        public bool Overlaps(in Band other) => Top < other.Bottom && other.Top < Bottom;
+    }
+
+    /// <summary>
+    /// The space a subtree occupies, as bands at the heights its boxes and lines are. Subtrees are packed against
+    /// each other band by band, so a column's boxes count at the heights they are, and a row's subtrees, whose levels
+    /// line up, are packed level by level (Display.md §6).
+    /// </summary>
+    private sealed class Shape
+    {
+        public readonly List<Band> Bands = new();
+        private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
+
+        public void Add(Band band, int dx)
+        {
+            var moved = new Band(band.Top, band.Bottom, band.Left + dx, band.Right + dx);
+            long key = ((long)band.Top << 32) | (uint)band.Bottom;
+            int i = -1;
+            if (_byHeight != null)
+            {
+                _byHeight.TryGetValue(key, out i);
+                if (!_byHeight.ContainsKey(key))
+                {
+                    i = -1;
+                }
+            }
+            else
+            {
+                for (int k = 0; k < Bands.Count; k++)
+                {
+                    if (Bands[k].Top == band.Top && Bands[k].Bottom == band.Bottom)
+                    {
+                        i = k;
+                        break;
+                    }
+                }
+            }
+
+            if (i >= 0)
+            {
+                var b = Bands[i];
+                Bands[i] = new Band(b.Top, b.Bottom, Math.Min(b.Left, moved.Left), Math.Max(b.Right, moved.Right));
+                return;
+            }
+
+            Bands.Add(moved);
+            if (_byHeight != null)
+            {
+                _byHeight[key] = Bands.Count - 1;
+            }
+            else if (Bands.Count > 8)
+            {
+                _byHeight = new Dictionary<long, int>();
+                for (int k = 0; k < Bands.Count; k++)
+                {
+                    _byHeight[((long)Bands[k].Top << 32) | (uint)Bands[k].Bottom] = k;
+                }
+            }
+        }
+
+        /// <summary>Moves the whole shape across by dx, in place.</summary>
+        public void Shift(int dx)
+        {
+            if (dx == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < Bands.Count; i++)
+            {
+                var b = Bands[i];
+                Bands[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
+            }
+        }
+
+        public void AddAll(Shape other, int dx)
+        {
+            foreach (var band in other.Bands)
+            {
+                Add(band, dx);
+            }
+        }
+
+        public int Left
+        {
+            get
+            {
+                int left = int.MaxValue;
+                foreach (var b in Bands)
+                {
+                    left = Math.Min(left, b.Left);
+                }
+
+                return left;
+            }
+        }
+
+        public int Right
+        {
+            get
+            {
+                int right = int.MinValue;
+                foreach (var b in Bands)
+                {
+                    right = Math.Max(right, b.Right);
+                }
+
+                return right;
+            }
+        }
+    }
+
+    private int[] _lineX = Array.Empty<int>(); // per group: its first vertical line, relative to the parent's centre
+    private int[] _lineX2 = Array.Empty<int>(); // per group: a style 4 group's second line (or int.MinValue)
+    private int[] _frameLeft = Array.Empty<int>(); // per group: a stack's frame's left and right lines (or int.MinValue)
+    private int[] _frameRight = Array.Empty<int>();
+
+    /// <summary>A box's own band: its reach, relative to its centre.</summary>
+    private Band OwnBand(int box)
+    {
+        var (el, et, er, eb) = Reach(box);
+        int half = _width[box] / 2;
+        int right = _width[box] - half + er;
+        return new Band(_top[box] - et, _top[box] + _height[box] + eb, -half - el, right);
+    }
+
+    /// <summary>Lays out a box's subtree around it: its groups' boxes get centres relative to its own.</summary>
+    private Shape Subtree(int box)
+    {
+        // The first group's shape is taken over as it is, so a deep chain doesn't copy its bands at every level.
+        Shape? shape = null;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            var below = PlaceGroup(g, box);
+            if (shape == null)
+            {
+                shape = below;
+            }
+            else
+            {
+                shape.AddAll(below, 0);
+            }
+        }
+
+        shape ??= new Shape();
+        shape.Add(OwnBand(box), 0);
+        return shape;
+    }
+
+    /// <summary>
+    /// Places a group's boxes relative to its parent's centre (or, for the root group, to where a parent would be),
+    /// and returns the group's shape relative to the same point.
+    /// </summary>
+    private Shape PlaceGroup(int group, int parent)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        var shapes = new Shape[boxes.Count];
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            shapes[i] = Subtree(boxes[i]);
+        }
+
+        _lineX[group] = _lineX2[group] = _frameLeft[group] = _frameRight[group] = int.MinValue;
+        if (_chart.Groups[group].IsCoManager)
+        {
+            // The groups below co-managers hang under the parent's stem, below the co-managers (Display.md §8.7).
+            var row = PlaceRow(group, parent, shapes);
+            foreach (int below in _chart.Groups[group].CoManagerChildren)
+            {
+                row.AddAll(PlaceGroup(below, parent), 0);
+            }
+
+            return row;
+        }
+
+        return ArrangementOf(group) switch
+        {
+            Arrangement.Stack => PlaceStack(group, shapes),
+            Arrangement.Column => PlaceColumn(group, parent, shapes),
+            Arrangement.Pairs => PlacePairsAndSilent(group, parent, shapes),
+            Arrangement.Fours => PlaceFours(group, parent, shapes),
+            _ => PlaceRow(group, parent, shapes),
+        };
+    }
+
+    // A row (style 0): each subtree packed band by band against its left neighbours, the parent centred over them.
+    private Shape PlaceRow(int group, int parent, Shape[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        var centres = new int[boxes.Count];
+        var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
+        int gap = _chart.DefaultLayout.HorizontalGap;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int centre = 0;
+            if (i > 0)
+            {
+                int spacing = gap + EvenOuter(boxes[i]);
+                centre = int.MinValue;
+                foreach (var b in shapes[i].Bands)
+                {
+                    foreach (var a in combined.Bands)
+                    {
+                        if (a.Overlaps(b))
+                        {
+                            centre = Math.Max(centre, a.Right - b.Left + spacing);
+                        }
+                    }
+                }
+
+                if (centre == int.MinValue)
+                {
+                    centre = combined.Right - shapes[i].Left + spacing; // nothing at the same heights
+                }
+
+                centre += (int)_chart.Boxes[boxes[i]].Record.SpaceBefore; // 0x0051 offset 20: not before the first
+            }
+
+            centres[i] = centre;
+            if (i > 0)
+            {
+                combined.AddAll(shapes[i], centre);
+            }
+        }
+
+        // A group below co-managers is centred on the stem by its own row, even under a top-level box.
+        var parentGroup = _chart.Groups[group].ParentGroup;
+        bool belowCoManagers = parentGroup >= 0 && _chart.Groups[parentGroup].IsCoManager;
+        bool wholeSpan = !belowCoManagers && parent >= 0 && _chart.Boxes[parent].Group == _chart.RootGroup;
+        int middle = RowParentCentre(group, centres, combined, wholeSpan);
+        if (parent < 0)
+        {
+            _rootStem = 0; // where a parent would be: the boxes are placed around it
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            _centre[boxes[i]] = centres[i] - middle;
+        }
+
+        combined.Shift(-middle);
+        return combined;
+    }
+
+    /// <summary>
+    /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
+    /// or, for a top-level box, across all of their subtrees; kept 10 inside the end boxes' centres (Display.md §6).
+    /// </summary>
+    private int RowParentCentre(int group, int[] centres, Shape combined, bool wholeSpan)
+    {
+        if (centres.Length == 1)
+        {
+            return centres[0];
+        }
+
+        int first = centres[0], last = centres[centres.Length - 1];
+        int stem = _chart.Groups[group].Layout?.StemPosition ?? 0;
+        if (stem == 1)
+        {
+            return first + EndInset;
+        }
+
+        if (stem == 2)
+        {
+            return last - EndInset;
+        }
+
+        int min, max;
+        if (wholeSpan)
+        {
+            min = combined.Left;
+            max = combined.Right;
+        }
+        else
+        {
+            min = int.MaxValue;
+            max = int.MinValue;
+            var boxes = _chart.Groups[group].Boxes;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var own = OwnBand(boxes[i]);
+                min = Math.Min(min, centres[i] + own.Left);
+                max = Math.Max(max, centres[i] + own.Right);
+            }
+        }
+
+        int centre = FloorHalf(min + max);
+        return Math.Max(first + EndInset, Math.Min(last - EndInset, centre));
+    }
+
+    /// <summary>
+    /// How far a box's nearest edge is from its line in a column arrangement: the horizontal gap + half its outline
+    /// width (a column's boxes can be one nearer, see <see cref="PlaceColumn"/>).
+    /// </summary>
+    private int Near(int box, int count, Arrangement arrangement) =>
+        _chart.DefaultLayout.HorizontalGap + Outer(box) / 2;
+
+    /// <summary>
+    /// How much further from its line a box must go so that nothing in its subtree crosses the line, counting only
+    /// what is at the heights the line runs: a subtree may spread under a neighbour lower down.
+    /// </summary>
+    private static int Clearance(Shape shape, Band own, bool rightOfLine, int lineTop, int lineBottom)
+    {
+        var line = new Band(lineTop, lineBottom, 0, 0);
+        int extra = 0;
+        foreach (var b in shape.Bands)
+        {
+            if (b.Overlaps(line))
+            {
+                extra = Math.Max(extra, rightOfLine ? own.Left - b.Left : b.Right - own.Right);
+            }
+        }
+
+        return extra;
+    }
+
+    /// <summary>Where a column's line starts: the parent's outline bottom, or for the root group its first box's middle.</summary>
+    private int LineTop(int group, int parent) =>
+        parent >= 0 ? StemTop(parent) : Middle(Placed(group)[0]);
+
+    /// <summary>The gap above a group's joining line, <c>0x0054</c> offset 10: the group's first box's own value.</summary>
+    private int GapAbove(int group)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        var layout = boxes.Count > 0 ? _chart.Boxes[boxes[0]].Layout : null;
+        return (int)(layout ?? _chart.DefaultLayout).ParentToLineGap;
+    }
+
+    /// <summary>A group's boxes without its silent positions, which aren't drawn or arranged with the others.</summary>
+    private List<int> Placed(int group)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        bool any = false;
+        foreach (int b in boxes)
+        {
+            any |= IsSilent(b);
+        }
+
+        return any ? boxes.FindAll(b => !IsSilent(b)) : boxes;
+    }
+
+    /// <summary>
+    /// Where the lines down from a box start: its outline's bottom; for a stacked box, its rectangle's bottom less the
+    /// larger half of its border's outer width.
+    /// </summary>
+    private int StemTop(int box)
+    {
+        if (IsSilent(box))
+        {
+            return _top[box]; // it continues the line from the last box's middle
+        }
+
+        if (IsStacked(box))
+        {
+            int o = Outer(box);
+            return _top[box] + _height[box] - (o - o / 2);
+        }
+
+        return _top[box] + _height[box] + BoxExtent(box).Bottom;
+    }
+
+    /// <summary>
+    /// A column (style 2): the line comes down from the parent's rectangle left + ⌊(width − 6<i>t</i>) / 8⌋, with
+    /// <i>t</i> its border's whole width (outer + gap + inner), and the boxes
+    /// stack to its right with their left edges lined up, far enough right that no subtree crosses the line.
+    /// </summary>
+    /// <summary>
+    /// Where a column's line leaves a rounded or octagonal parent (the program at <c>0x423619</c>), in the parent's
+    /// own terms: from the left of its outline grown by half its outer width, rounded up, each side, that rectangle's
+    /// width / 8, or, when the shape's corner for that rectangle is larger, the corner + 3.
+    /// </summary>
+    private int ShapedColumnLine(int parent, int left, BorderRecord.BoxShape shape)
+    {
+        var (el, et, er, eb) = BoxExtent(parent);
+        int grow = Outer(parent) - Outer(parent) / 2;
+        int width = _width[parent] + el + er + 2 * grow, height = _height[parent] + et + eb + 2 * grow;
+        int offset = width / 8;
+        int corner = ChartDrawing.Corner(width, height, shape == BorderRecord.BoxShape.Rounded ? 0.25 : 0.2);
+        return left - el - grow + (corner > offset ? corner + 3 : offset);
+    }
+
+    private Shape PlaceColumn(int group, int parent, Shape[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int line = 0;
+        if (parent >= 0)
+        {
+            int width = _width[parent], left = -(width / 2);
+            var (outer, gap, inner) = BorderWidths(_chart.Boxes[parent].Border.Style);
+            var parentShape = _chart.Boxes[parent].Border.Shape;
+            line = IsTextList(parent) ? left + (width - 7) / 8 // a text list's box: its text's width / 8, rounded up
+                : IsStacked(parent) ? left + width / 8 // a stacked box: whatever its border
+                : parentShape != BorderRecord.BoxShape.Rectangle ? ShapedColumnLine(parent, left, parentShape)
+                : left + FloorDiv(width - 6 * (outer + gap + inner), 8);
+        }
+
+        int top = LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
+        int need = 0, overhang = 0;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            need = Math.Max(need, Clearance(shapes[i], OwnBand(boxes[i]), true, top, bottom));
+            overhang = Math.Max(overhang, OwnBand(boxes[i]).Left - shapes[i].Left);
+        }
+
+        // The boxes are half the line's pen width nearer the line when every box but the last has a column or text
+        // list below it (so always for a column of one box; Display.md §8.2).
+        int pen = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
+        bool nearer = true;
+        for (int i = 0; i < boxes.Count - 1; i++)
+        {
+            nearer &= _chart.Boxes[boxes[i]].ChildGroups.Exists(g => ArrangementOf(g) == Arrangement.Column);
+        }
+
+        var shape = new Shape();
+        int reach = int.MaxValue;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int edge = line + Near(boxes[i], boxes.Count, Arrangement.Column) + need - (nearer ? pen / 2 : 0);
+            int centre = edge - OwnBand(boxes[i]).Left;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+            reach = Math.Min(reach, centre + shapes[i].Left);
+        }
+
+        _lineX[group] = line;
+        // A column's line reaches half its pen width left, less one, beside packed boxes; twice that for the line to
+        // a single box with nothing below (measured with pens 1 to 8, Display.md §8.2).
+        bool single = boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count == 0;
+        AddLine(shape, group, top, bottom, line, _chart.Groups[group].Style == 5 ? -1 : single ? 2 : 1);
+        // To what is beside it, the column counts as a block as far right as its subtrees reach at the heights its
+        // line runs (the column routine's needs, Display.md §8.2).
+        AddBlock(shape, boxes, shapes, 1, top, bottom, 1);
+
+        // What a box's subtree reaches left of the box, beyond what moving the column out has cleared, the program
+        // keeps clear to the left of the line instead, and one more (Display.md §8.2).
+        if (overhang > need)
+        {
+            shape.Add(new Band(top, Math.Max(top, bottom), reach - _chart.DefaultLayout.HorizontalGap - 1, line), 0);
+        }
+
+        return shape;
+    }
+
+    /// <summary>
+    /// The least centre at which a subtree clears others already placed, band by band, the horizontal gap + its
+    /// outline width apart, as subtrees in a row are packed. Subtrees on the two sides of a column's line are packed
+    /// against each other this way where they are at the same heights; a box right of a line also clears the whole
+    /// subtree left of it in its row.
+    /// </summary>
+    private int Spacing(int box) => _chart.DefaultLayout.HorizontalGap + EvenOuter(box);
+
+    private int Clear(List<(Shape Shape, int Centre)> placed, Shape shape, int box, int centre, int spacing = -1)
+    {
+        spacing = spacing < 0 ? Spacing(box) : spacing;
+        foreach (var (other, at) in placed)
+        {
+            foreach (var b in shape.Bands)
+            {
+                foreach (var a in other.Bands)
+                {
+                    if (a.Overlaps(b))
+                    {
+                        centre = Math.Max(centre, at + a.Right - b.Left + spacing);
+                    }
+                }
+            }
+        }
+
+        return centre;
+    }
+
+    /// <summary>
+    /// Pairs (style 3): the line comes down from the parent's centre, with the first, third… boxes to its left and
+    /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
+    /// far as its subtrees need to clear the left side's.
+    /// </summary>
+    /// <summary>Pairs, with any silent position on the line and its subtree below the others.</summary>
+    private Shape PlacePairsAndSilent(int group, int parent, Shape[] shapes)
+    {
+        var all = _chart.Groups[group].Boxes;
+        var boxes = Placed(group);
+        if (ReferenceEquals(boxes, all))
+        {
+            return PlacePairs(group, parent, boxes, shapes, int.MinValue);
+        }
+
+        var placedShapes = new Shape[boxes.Count];
+        for (int i = 0, k = 0; i < all.Count; i++)
+        {
+            if (!IsSilent(all[i]))
+            {
+                placedShapes[k++] = shapes[i];
+            }
+        }
+
+        // The line runs on through the silent position to the groups below it, so the boxes' subtrees clear it down
+        // to there.
+        int lineBottom = int.MinValue;
+        foreach (int b in all)
+        {
+            if (IsSilent(b) && _chart.Boxes[b].ChildGroups.Count > 0)
+            {
+                lineBottom = Math.Max(lineBottom, _top[b] + _height[b]);
+            }
+        }
+
+        var shape = PlacePairs(group, parent, boxes, placedShapes, lineBottom);
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (IsSilent(all[i]))
+            {
+                _centre[all[i]] = _lineX[group];
+                shape.AddAll(shapes[i], _lineX[group]);
+            }
+        }
+
+        return shape;
+    }
+
+    private Shape PlacePairs(int group, int parent, List<int> boxes, Shape[] shapes, int lineBottom)
+    {
+        int top = LineTop(group, parent), bottom = Math.Max(Middle(boxes[boxes.Count - 1]), lineBottom);
+        int needLeft = 0, needRight = 0;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            bool right = i % 2 == 1;
+            int need = Clearance(shapes[i], OwnBand(boxes[i]), right, top, bottom);
+            if (right)
+            {
+                needRight = Math.Max(needRight, need);
+            }
+            else
+            {
+                needLeft = Math.Max(needLeft, need);
+            }
+        }
+
+        var shape = new Shape();
+        var left = new List<(Shape, int)>();
+        for (int i = 0; i < boxes.Count; i += 2)
+        {
+            int centre = -Near(boxes[i], boxes.Count, Arrangement.Pairs) - needLeft - OwnBand(boxes[i]).Right;
+            _centre[boxes[i]] = centre;
+            left.Add((shapes[i], centre));
+            shape.AddAll(shapes[i], centre);
+        }
+
+        // The right side stands as far from the line as the group's last box's subtree below starts right of the
+        // box's own left, + 1, when that box is on the right and that is more than the near gap (Display.md §8.3).
+        for (int i = boxes.Count - 1; i == boxes.Count - 1 && i % 2 == 1; i++)
+        {
+            var own = OwnBand(boxes[i]);
+            int below = int.MaxValue;
+            foreach (var band in shapes[i].Bands)
+            {
+                if (band.Top >= own.Bottom)
+                {
+                    below = Math.Min(below, band.Left);
+                }
+            }
+
+            if (below != int.MaxValue)
+            {
+                needRight = Math.Max(needRight, below - own.Left + 1 - Near(boxes[i], boxes.Count, Arrangement.Pairs));
+            }
+        }
+
+        // The program's column routine (0x41D011) also keeps the right side as far beyond the near gap as any right
+        // subtree but the last row's reaches left of its box, and, when the last box is on the right, as the gap its
+        // subtree leaves when packed against the left side (the horizontal gap apart) less twice that gap: measured
+        // from the left box, but added beyond the left side's push (Display.md §8.3).
+        int gap = _chart.DefaultLayout.HorizontalGap;
+        for (int i = 1; i < boxes.Count - 2 + boxes.Count % 2; i += 2)
+        {
+            needRight = Math.Max(needRight, OwnBand(boxes[i]).Left - shapes[i].Left);
+        }
+
+        if (boxes.Count % 2 == 0)
+        {
+            int last = boxes.Count - 1;
+            var own = OwnBand(boxes[last]);
+            int packed = Clear(left, shapes[last], boxes[last], int.MinValue, gap);
+            if (packed != int.MinValue)
+            {
+                int leftEdge = left[last / 2].Item2 + OwnBand(boxes[last - 1]).Right;
+                int reach = own.Left - shapes[last].Left;
+                needRight = Math.Max(needRight, packed + own.Left - reach - leftEdge - 2 * gap);
+            }
+        }
+
+        for (int i = 1; i < boxes.Count; i += 2)
+        {
+            var own = OwnBand(boxes[i]);
+            int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - own.Left;
+            int cleared = Clear(left, shapes[i], boxes[i], centre);
+            if (_chart.Boxes[boxes[i]].ChildGroups.Count > 0)
+            {
+                // A box with groups below clears the whole subtree beside it in its row, as a bounding box
+                // (Display.md §8.3); a childless one only what is at its own height.
+                var (beside, at) = left[i / 2];
+                cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
+            }
+
+            needRight += cleared - centre;
+        }
+
+        for (int i = 1; i < boxes.Count; i += 2)
+        {
+            int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - OwnBand(boxes[i]).Left;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+        }
+
+        // To what is beside the group, each side counts as a block as far out as its subtrees reach at the heights
+        // the line runs, from its first box's top down (the column routine's needs, Display.md §8.3).
+        AddBlock(shape, boxes, shapes, 0, top, bottom);
+        AddBlock(shape, boxes, shapes, 1, top, bottom);
+
+        _lineX[group] = 0;
+        AddLine(shape, group, top, bottom, 0);
+        return shape;
+    }
+
+    /// <summary>A pairs side's block: the boxes from <paramref name="first"/> on, every other one.</summary>
+    private void AddBlock(Shape shape, List<int> boxes, Shape[] shapes, int first, int top, int bottom, int step = 2)
+    {
+        var line = new Band(top, bottom, 0, 0);
+        int blockTop = int.MaxValue, blockBottom = int.MinValue, left = int.MaxValue, right = int.MinValue;
+        for (int i = step == 1 ? 0 : first; i < boxes.Count; i += step)
+        {
+            blockTop = Math.Min(blockTop, OwnBand(boxes[i]).Top);
+            foreach (var band in shapes[i].Bands)
+            {
+                if (band.Overlaps(line))
+                {
+                    blockBottom = Math.Max(blockBottom, band.Bottom);
+                    left = Math.Min(left, _centre[boxes[i]] + band.Left);
+                    right = Math.Max(right, _centre[boxes[i]] + band.Right);
+                }
+            }
+        }
+
+        if (blockBottom != int.MinValue)
+        {
+            shape.Add(first == 0 ? new Band(blockTop, blockBottom, left, left + 1) : new Band(blockTop, blockBottom, right - 1, right), 0);
+        }
+    }
+
+    /// <summary>
+    /// Fours (style 4): two lines hung from a joining line under the parent, each with a column either side, the
+    /// boxes going left of the first line, right of it, left of the second, right of it, then the next row. The two
+    /// middle columns' boxes are the horizontal gap + an outline width apart, each column moves out as far as its
+    /// subtrees need to clear the column before it, and the parent is midway between the lines; with only two boxes,
+    /// it is where the second line would be, a near gap right of the second box.
+    /// </summary>
+    private Shape PlaceFours(int group, int parent, Shape[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int top = _joining[group];
+        var lineBottom = new[] { top, top };
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int line = i % 4 < 2 ? 0 : 1;
+            lineBottom[line] = Math.Max(lineBottom[line], Middle(boxes[i]));
+        }
+
+        var need = new int[4];
+        var width = new int[4];
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int slot = i % 4;
+            var own = OwnBand(boxes[i]);
+            need[slot] = Math.Max(need[slot], Clearance(shapes[i], own, slot % 2 == 1, top, lineBottom[slot / 2]));
+            width[slot] = Math.Max(width[slot], own.Right - own.Left);
+        }
+
+        int near = Near(boxes[0], boxes.Count, Arrangement.Fours);
+        int half = (_chart.DefaultLayout.HorizontalGap + Outer(boxes[0])) / 2;
+        var centres = new int[boxes.Count];
+        var placed = new List<(Shape, int)>();
+        var firstColumn = new List<(Shape, int)>();
+
+        // Working from the first line at 0, each column in turn: its boxes lined up against their line, moved out
+        // as far as their subtrees need to clear the columns placed before.
+        int line1 = 0, line2 = 0;
+        for (int slot = 0; slot < 4; slot++)
+        {
+            int line = slot < 2 ? line1 : line2;
+            if (slot == 2)
+            {
+                // The middle: slot 2's widest box the gap + an outline width right of slot 1's widest.
+                line2 = line1 + near + need[1] + width[1] + 2 * half + width[2] + need[2] + near;
+                line = line2;
+            }
+
+            int extra = 0;
+            for (int i = slot; i < boxes.Count; i += 4)
+            {
+                var own = OwnBand(boxes[i]);
+                int centre = slot % 2 == 0 ? line - near - need[slot] - own.Right : line + near + need[slot] - own.Left;
+                int cleared = Clear(placed, shapes[i], boxes[i], centre);
+                if (slot == 2)
+                {
+                    // The program packs the middle columns against the first with the boxes the horizontal gap apart,
+                    // then sets them the near gaps apart: the first column counts 22 further right (Display.md §8.4).
+                    cleared = Math.Max(cleared, Clear(firstColumn, shapes[i], boxes[i], centre));
+                }
+
+                if (slot % 2 == 1 && _chart.Boxes[boxes[i]].ChildGroups.Count > 0)
+                {
+                    // A box with groups below right of its line clears the whole subtree left of the line in its row,
+                    // as a bounding box; a childless one only what is at its own height (Display.md §8.3).
+                    int beside = i - 1;
+                    cleared = Math.Max(cleared, centres[beside] + shapes[beside].Right + Spacing(boxes[i]) - own.Left);
+                }
+
+                extra = Math.Max(extra, cleared - centre);
+            }
+
+            if (slot == 2)
+            {
+                line2 += extra; // the second line moves out with its left column
+                line = line2;
+                extra = 0;
+            }
+
+            need[slot] += slot % 2 == 1 ? extra : 0;
+            for (int i = slot; i < boxes.Count; i += 4)
+            {
+                var own = OwnBand(boxes[i]);
+                centres[i] = slot % 2 == 0 ? line - near - need[slot] - own.Right : line + near + need[slot] - own.Left;
+                placed.Add((shapes[i], centres[i]));
+                if (slot == 0)
+                {
+                    firstColumn.Add((shapes[i], centres[i] + _chart.DefaultLayout.HorizontalGap));
+                }
+            }
+        }
+
+        // The parent goes midway between the lines; with two boxes, a near gap right of the second.
+        int middle = boxes.Count == 2
+            ? line1 + near + need[1] + width[1] + near
+            : FloorHalf(line1 + line2);
+        var shape = new Shape();
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            _centre[boxes[i]] = centres[i] - middle;
+            shape.AddAll(shapes[i], centres[i] - middle);
+        }
+
+        _lineX[group] = line1 - middle;
+        AddLine(shape, group, top, lineBottom[0], line1 - middle);
+        if (boxes.Count > 2)
+        {
+            _lineX2[group] = line2 - middle;
+            AddLine(shape, group, top, lineBottom[1], line2 - middle);
+        }
+
+        return shape;
+    }
+
+    /// <summary>
+    /// A stack (style 6): each box's subtree is centred within the widest of them (halves to the left), the parent is
+    /// over the middle of that width (halves to the left), and the frame is drawn the boxes' border's outer width
+    /// outside it. Boxes beside the stack are packed against its frame's lines (Display.md §8.6).
+    /// </summary>
+    private Shape PlaceStack(int group, Shape[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+
+        // The program sizes the frame with the boxes' rectangles lined up on the left: the furthest any subtree
+        // reaches left of its box's rectangle plus the furthest any reaches right of it. Each subtree is centred in
+        // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
+        // furthest right (Display.md §8.6).
+        int reachLeft = int.MinValue, reachRight = int.MinValue;
+        bool rightFromSubtree = false;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int rectLeft = -(_width[boxes[i]] / 2);
+            reachLeft = Math.Max(reachLeft, rectLeft - shapes[i].Left);
+            if (shapes[i].Right - rectLeft > reachRight)
+            {
+                reachRight = shapes[i].Right - rectLeft;
+                rightFromSubtree = _chart.Boxes[boxes[i]].ChildGroups.Count > 0;
+            }
+        }
+
+        int o = Outer(boxes[0]);
+        // The program measures the subtrees' right side at their outlines, which for a hairline is one short of the
+        // reach the packing uses (Display.md §5.1).
+        int span = reachLeft + reachRight - (rightFromSubtree ? o % 2 : 0);
+        int left = -((reachLeft + reachRight) / 2); // the parent goes over the middle of the reaches
+        var shape = new Shape();
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int centre = left + (span - (shapes[i].Right - shapes[i].Left)) / 2 - shapes[i].Left;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+        }
+
+        // The frame is the outer width outside that; half of it less when every box has a column or text list below.
+        bool allColumns = boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Exists(g => ArrangementOf(g) == Arrangement.Column));
+        int margin = allColumns ? o - o / 2 : o;
+        _frameLeft[group] = left - margin;
+        _frameRight[group] = left + span + margin;
+        shape.Add(new Band(_frameTop[group], _frameBottom[group], _frameLeft[group], _frameRight[group]), 0);
+        return shape;
+    }
+
+    /// <summary>The frames round the stacked groups.</summary>
+    private GroupFrame[] PlaceFrames()
+    {
+        List<GroupFrame>? frames = null;
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            if (_frameLeft[g] != int.MinValue && Outer(_chart.Groups[g].Boxes[0]) > 0)
+            {
+                (frames ??= new List<GroupFrame>()).Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
+            }
+        }
+
+        return frames?.ToArray() ?? Array.Empty<GroupFrame>();
+    }
+
+    /// <summary>
+    /// A column's line, as a band down from where it starts. It reaches to x − 1, the left edge of its pen (for a
+    /// top-level group's line, from x).
+    /// </summary>
+    private void AddLine(Shape shape, int group, int top, int bottom, int x, int halves = -1)
+    {
+        int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
+        int edge = halves < 0 ? x - width / 2 : x + 1 - halves * (width / 2);
+        // 🟡 A top-level group's line counts from x on its left (fitted to the styled trees, Display.md §8.1).
+        shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x : edge, edge), 0);
+    }
+
+    /// <summary>
+    /// The height of a box's middle, where a column's line joins it: the middle of its outline; for a text list's box,
+    /// the middle of its first line (halves down the page), or where its text would start when it has none.
+    /// </summary>
+    private int Middle(int box)
+    {
+        if (IsTextList(box))
+        {
+            return _top[box] + 1 + (_firstLine[box] + 1) / 2; // its text starts one below its top
+        }
+
+        // The middle of what the box reaches: the larger half of its border above and below (Display.md §5.1).
+        var (_, et, _, _) = BoxExtent(box);
+        return FloorHalf(_top[box] - et + _top[box] + _height[box] + et);
+    }
+
+    private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);
+
+    private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
+
+    /// <summary>
+    /// Turns the centres below a box, each held relative to its parent's while the subtrees are packed, into
+    /// positions: one pass down the tree, so placing a deep chart stays linear.
+    /// </summary>
+    private void ResolveCentres(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            ResolveGroup(g, _centre[box]);
+            foreach (int below in _chart.Groups[g].CoManagerChildren)
+            {
+                ResolveGroup(below, _centre[box]); // held relative to the co-managers' parent too
+            }
+        }
+    }
+
+    private void ResolveGroup(int g, int dx)
+    {
+        if (_lineX[g] != int.MinValue)
+        {
+            _lineX[g] += dx;
+        }
+
+        if (_lineX2[g] != int.MinValue)
+        {
+            _lineX2[g] += dx;
+        }
+
+        if (_frameLeft[g] != int.MinValue)
+        {
+            _frameLeft[g] += dx;
+            _frameRight[g] += dx;
+        }
+
+        foreach (int child in _chart.Groups[g].Boxes)
+        {
+            _centre[child] += dx;
+            ResolveCentres(child);
+        }
+    }
+
+    // ----- the page ------------------------------------------------------------------------------------------------
+
+    /// <summary>Moves the chart across the page (Display.md §3.1), and returns how far.</summary>
+    private int CentreOnPage(Shape chart)
+    {
+        var page = _chart.PageSetup;
+        int offset;
+        if (page.CenterHorizontally)
+        {
+            int min = chart.Left, max = chart.Right;
+
+            // A chart wider than the space between the margins is centred across as many pages as it needs: between
+            // the left margin and that many pages less the right margin.
+            int usable = Math.Max(1, _pageWidth - (int)page.LeftMargin - (int)page.RightMargin);
+            int extent = max - min;
+            int pages = Math.Max(1, (extent + usable - 1) / usable);
+            _pagesAcross = pages;
+            offset = FloorHalf((int)page.LeftMargin + pages * _pageWidth - (int)page.RightMargin - extent) - min;
+        }
+        else
+        {
+            int rootBox = _chart.Groups[_chart.RootGroup].Boxes[0];
+            offset = (int)page.LeftMargin + (int)page.AnchorX - _centre[rootBox];
+        }
+
+        for (int b = 0; b < _centre.Length; b++)
+        {
+            _centre[b] += offset;
+        }
+
+        for (int g = 0; g < _lineX.Length; g++)
+        {
+            if (_lineX[g] != int.MinValue)
+            {
+                _lineX[g] += offset;
+            }
+
+            if (_lineX2[g] != int.MinValue)
+            {
+                _lineX2[g] += offset;
+            }
+
+            if (_frameLeft[g] != int.MinValue)
+            {
+                _frameLeft[g] += offset;
+                _frameRight[g] += offset;
+            }
+        }
+
+        return offset;
+    }
+}
