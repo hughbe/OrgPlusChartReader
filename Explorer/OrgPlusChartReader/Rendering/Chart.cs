@@ -32,6 +32,13 @@ public sealed class Chart
     /// <summary>The box templates (label setups) by template id.</summary>
     public IReadOnlyDictionary<int, BoxTemplateRecord> Templates { get; }
 
+    /// <summary>
+    /// Whether another Org Plus edition wrote the file (<see cref="VersionBRecord.Kind"/> isn't
+    /// <see cref="VersionBRecord.DocumentKind.Chart"/>). The program converts such a chart when it opens it: among
+    /// other things, every template's insets become 8 (<c>Notes.md</c> §6.1).
+    /// </summary>
+    public bool FromOtherEdition { get; }
+
     public PageSetupRecord PageSetup { get; }
 
     /// <summary>
@@ -49,8 +56,9 @@ public sealed class Chart
     private Chart(ChartGroup[] groups, ChartBox[] boxes, int rootGroup, BoxLayoutRecord defaultLayout,
         BorderRecord defaultBorder, TextStyle defaultTextStyle, IReadOnlyDictionary<int, string> fonts,
         IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts,
-        LineRecord? defaultLine, ChartShape[] shapes, ChartConnector[] connectors)
+        LineRecord? defaultLine, ChartShape[] shapes, ChartConnector[] connectors, bool fromOtherEdition)
     {
+        FromOtherEdition = fromOtherEdition;
         Connectors = connectors;
         Shapes = shapes;
         DefaultLine = defaultLine;
@@ -80,7 +88,7 @@ public sealed class Chart
 
         BoxLayoutRecord? defaultLayout = null;
         BorderRecord? defaultBorder = null;
-        ShadowRecord? defaultShadow = null;
+        ShadowRecord? defaultShadow = null, defaultLineShadow = null;
         LineRecord? defaultLine = null;
         PageSetupRecord? pageSetup = null;
         var defaultStyle = TextStyle.Default;
@@ -100,6 +108,9 @@ public sealed class Chart
                     break;
                 case ShadowRecord shadow when shadow.Id == OrganizationChartRecordId.Shadow:
                     defaultShadow = shadow;
+                    break;
+                case ShadowRecord shadow when shadow.Id == OrganizationChartRecordId.LineShadow:
+                    defaultLineShadow = shadow;
                     break;
                 case LineRecord line:
                     defaultLine = line;
@@ -208,8 +219,28 @@ public sealed class Chart
             ? ReadConnectors(connectorsSection, boxByGroupAndNumber)
             : Array.Empty<ChartConnector>();
 
+        foreach (var g in groups)
+        {
+            g.LineShadow ??= defaultLineShadow;
+            if (g.LineShadow?.Type == ShadowRecord.ShadowType.None)
+            {
+                g.LineShadow = null;
+            }
+        }
+
+        foreach (var c in connectors)
+        {
+            c.LineShadow ??= defaultLineShadow;
+            if (c.LineShadow?.Type == ShadowRecord.ShadowType.None)
+            {
+                c.LineShadow = null;
+            }
+        }
+
+        bool fromOtherEdition = file.Records.OfType<VersionBRecord>()
+            .Any(x => x.Kind != VersionBRecord.DocumentKind.Chart);
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
-            fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors);
+            fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition);
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
@@ -226,6 +257,9 @@ public sealed class Chart
                     break;
                 case GroupLayoutRecord layout when group != null:
                     group.Layout = layout;
+                    break;
+                case ShadowRecord shadow when group != null && shadow.Id == OrganizationChartRecordId.LineShadow:
+                    group.LineShadow = shadow;
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxesSection } boxSection when group != null:
                     ReadBoxes(boxSection, group, groups.Count - 1, boxes, defaultBorder, defaultStyle);
@@ -300,6 +334,9 @@ public sealed class Chart
                 case LineRecord line when connector != null:
                     connector.Line = line;
                     break;
+                case ShadowRecord shadow when connector != null && shadow.Id == OrganizationChartRecordId.LineShadow:
+                    connector.LineShadow = shadow;
+                    break;
                 case ArrowRecord arrow when connector != null:
                     connector.Arrows.Add(arrow.End);
                     break;
@@ -326,6 +363,9 @@ public sealed class Chart
                     break;
                 case ShadowRecord shadow when shape != null && shadow.Id == OrganizationChartRecordId.Shadow:
                     shape.Shadow = shadow.Type == ShadowRecord.ShadowType.None ? null : shadow;
+                    break;
+                case ShadowRecord shadow when shape != null && shadow.Id == OrganizationChartRecordId.LineShadow:
+                    shape.LineShadow = shadow.Type == ShadowRecord.ShadowType.None ? null : shadow;
                     break;
                 case ShapeColorRecord fill when shape != null:
                     shape.Fill = fill;
@@ -437,6 +477,9 @@ public sealed class ChartConnector
     /// <summary>The connector's own pen, or null for the canvas default.</summary>
     public LineRecord? Line { get; internal set; }
 
+    /// <summary>The connector's line shadow (its own <c>0x0093</c> or the canvas default), or null for none.</summary>
+    public ShadowRecord? LineShadow { get; internal set; }
+
     /// <summary>The ends with arrowheads: the start is the stored start box.</summary>
     public List<ArrowRecord.ArrowEnd> Arrows { get; } = new();
 }
@@ -459,6 +502,9 @@ public sealed class ChartShape
 
     /// <summary>The shape's shadow, or null when it has none.</summary>
     public ShadowRecord? Shadow { get; internal set; }
+
+    /// <summary>A drawn line's shadow (<c>0x0093</c>), or null for none: copies of the line, moved (Display.md §9).</summary>
+    public ShadowRecord? LineShadow { get; internal set; }
 
     /// <summary>The fill (<c>0x0084</c>): none drawn when it is the default.</summary>
     public ShapeColorRecord? Fill { get; internal set; }
@@ -517,6 +563,9 @@ public sealed class ChartGroup
     /// default, numbered by <see cref="LineRecord.ItemIndex"/> (Display.md §9).
     /// </summary>
     public List<LineRecord> LineEntries { get; } = new();
+
+    /// <summary>The shadow of the group's connecting lines (<c>0x0093</c>, or the canvas default), or null for none.</summary>
+    public ShadowRecord? LineShadow { get; internal set; }
 }
 
 /// <summary>A box: its type, flags, size and border overrides, and text.</summary>

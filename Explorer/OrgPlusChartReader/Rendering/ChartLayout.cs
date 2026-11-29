@@ -62,8 +62,9 @@ public enum ConnectingLinePart
 public readonly struct ConnectingLine
 {
     public ConnectingLine(int group, int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style,
-        int thickness, int colour)
+        int thickness, int colour, int layer = 2)
     {
+        Layer = layer;
         Group = group;
         Index = index;
         Part = part;
@@ -95,6 +96,13 @@ public readonly struct ConnectingLine
 
     /// <summary>The colour as a Windows COLORREF (0x00BBGGRR).</summary>
     public int Colour { get; }
+
+    /// <summary>
+    /// The drawing order within a segment: 0 the copies of a line shadow in its shadow colour, 1 those in its second
+    /// colour, 2 the line itself (Display.md §9).
+    /// </summary>
+    public int Layer { get; }
+
     public int X1 { get; }
     public int Y1 { get; }
     public int X2 { get; }
@@ -427,6 +435,9 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (Display.md §8).</summary>
+    /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
+    private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
+
     private bool IsTextList(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 5;
 
     /// <summary>
@@ -517,10 +528,10 @@ public sealed partial class ChartLayout
         int top = 8, left = 8, bottom = 8, right = 8;
         if (template != null)
         {
-            top = template.Margins[0];
-            left = template.Margins[1];
-            bottom = template.Margins[2];
-            right = template.Margins[3];
+            top = Inset(template, 0);
+            left = Inset(template, 1);
+            bottom = Inset(template, 2);
+            right = Inset(template, 3);
         }
 
         if (IsTextList(b) || IsStacked(b))
@@ -556,13 +567,13 @@ public sealed partial class ChartLayout
 
         if (_lineCount > 0)
         {
-            // A text list's box is one narrower, with or without text: its text starts an inset less one from its left.
-            width = textWidth + left + right - (IsTextList(b) ? 1 : 0);
+            // A text list's box is two narrower, with or without text: its insets are one less on each side.
+            width = textWidth + left + right - (IsTextList(b) ? 2 : 0);
             height = textHeight + top + bottom;
         }
         else
         {
-            width = Math.Max((int)stored.BoxWidth, MinEmptyWidth) - (IsTextList(b) ? 1 : 0);
+            width = Math.Max((int)stored.BoxWidth, MinEmptyWidth) - (IsTextList(b) ? 2 : 0);
             height = Math.Max((int)stored.BoxHeight, MinEmptyHeight);
         }
     }

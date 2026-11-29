@@ -375,8 +375,7 @@ public sealed partial class ChartLayout
     {
         var (el, et, er, eb) = Reach(box);
         int half = _width[box] / 2;
-        // 🟡 A text list's box reaches one less on its right (fitted to the styled trees, Display.md §8.5).
-        int right = _width[box] - half + er - (IsTextList(box) ? 1 : 0);
+        int right = _width[box] - half + er;
         return new Band(_top[box] - et, _top[box] + _height[box] + eb, -half - el, right);
     }
 
@@ -628,7 +627,7 @@ public sealed partial class ChartLayout
         {
             int width = _width[parent], left = -(width / 2);
             var (outer, gap, inner) = BorderWidths(_chart.Boxes[parent].Border.Style);
-            line = IsTextList(parent) ? left + (width - 8) / 8 // a text list's box: its text's width / 8, rounded up
+            line = IsTextList(parent) ? left + (width - 7) / 8 // a text list's box: its text's width / 8, rounded up
                 : IsStacked(parent) ? left + width / 8 // a stacked box: whatever its border
                 : left + FloorDiv(width - 6 * (outer + gap + inner), 8);
         }

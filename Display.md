@@ -279,9 +279,9 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 ✅ A column (§8.2) of boxes drawn as text alone: no outline, no fill, no shadow. Measured from the window origin and clip rectangle the program sets for each line of text:
 
 - **Lines shown.** Only the template lines from the marker `04` to before the marker `05`.
-- **Size.** Each box is sized to its own text and doesn't take part in sharing widths or heights. 🟡 For packing and centring it reaches one unit less on its right (fitted). It keeps its left and right insets but has no top or bottom inset, and it is one narrower than an ordinary box (its text + 15 with the defaults), empty or not. An empty box takes the stored size less one in width.
+- **Size.** ✅ Each box is sized to its own text and doesn't take part in sharing widths or heights. It has no top or bottom inset, and its left and right insets are one less than the template's: it is two narrower than an ordinary box (its text + 14 with the defaults), empty or not. An empty box takes the stored size less two in width. Groups below it hang from its left + ⌊width/2⌋, like any box's. So a row of one box under a text-list box reaches two left of it, and a box above that row in a column of several stands 25 from its line instead of 23. Measured on text lists of one to three boxes with rows and columns below different boxes (`tlc_` cases), and in `StyledTrees/Styled06` and `Styled36`.
 - **Place.**
-  - A box's left is where its branch ends, and its text starts 7 in.
+  - A box's left is where its branch ends, and its text starts 7 in, aligned within insets of 7 on both sides.
   - The first row's top is the joining line + offset 12 + *o*/2 − 2, and its text starts 1 below that.
   - The next row starts offset 16 (14) below the previous box's subtree.
 - **Joins.** The line joins a box at its first line's top + half its height, rounding up (17 for a 33-high line), or at its first line's top when it is empty.
@@ -380,7 +380,17 @@ A group of *n* ≥ 2 children has 2*n* + 1 segments. Measured on groups of one t
 - each entry sets the **style of its own segment** only: style 0 hides it;
 - an entry for another segment changes nothing else, and one numbered at or beyond the group's segment count (`0x0042` offset 10) is ignored.
 
-A solid line is printed as one line with a pen of the line's thickness and colour. Measured by giving each entry its own thickness and style. Line shadows (`0x0093`) aren't drawn by the renderer yet.
+A solid line is printed as one line with a pen of the line's thickness and colour. Measured by giving each entry its own thickness and style.
+
+✅ **Line shadows** (`0x0093`, the group's own or the canvas default; the layout of `0x0092`). Each segment's shadow is copies of it, in the line's pen, drawn before it:
+
+- a drop, tapered, flared, raised, sunken or outline shadow: one copy moved by the offsets, in the shadow colour;
+- a block: a copy at each step k = 1…n towards the offsets (k/n of each offset, truncated; n the larger offset), in the shadow colour;
+- a raised frame: those steps in the shadow colour, then the steps the other way (−k/n) in the second colour; a sunken frame swaps the colours. A frame's copies keep the ends that meet boxes where they are (a stem's start, a drop's end, both ends of a single line, a branch's end), so a line from box to box only moves across.
+
+A copy is clipped as the segment is, from its own ends. Measured with every type and offsets (1, 1), (3, 2), (−2, 1) and (0, −3) on `Lots.opx`, and on `OPS/3DGOLD.OPS` (a raised frame of 1: white left, dark grey right).
+
+✅ **Connectors and drawn lines** take shadows the same way (`0x0093` after their `0x0056`; a connector without one has the canvas default). A connector's copies are its whole path moved, piece by piece with their clips; a frame's keep the path's first and last points, the ends on boxes, where they are along their pieces. A drawn line's copies are the line moved, clip and all, frames included. Measured with every type and three offset pairs on connectors bottom to bottom, top to top, left to right and bottom to left between boxes in a row, and on horizontal, vertical and diagonal drawn lines.
 
 ✅ **Line patterns** (the line painter `0x42C754`), measured on dashed and dotted borders. The painter takes a unit equal to the pen width, kept between 2 and 6. It draws a patterned straight line as one GDI line per dash, clipped to the dash:
 
@@ -576,14 +586,12 @@ Parsing is now the largest cost, because the reader copies each record's payload
 
 Still to do, in order:
 
-1. `StyledTrees/Styled06` (§12), word wrapping in boxes (§4) and style runs;
-2. line shadows and rounded and octagonal boxes, which no covered sample has;
+1. word wrapping in boxes (§4) and style runs;
+2. rounded and octagonal boxes, which no covered sample has, and arrowheads' shadows;
 3. anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
-- ❓ **The style file `OPS/3DGOLD.OPS`** is drawn with template insets of 8, though its templates say 4. When the program opens it, it rewrites its templates: what it saves has a master listing all four fields and a Name-and-Title template, both with insets of 8. On ordinary charts the master template's insets (id 0, not the box's own template) are what boxes use, whatever fields the master lists. Neither the template ids, the master, the number of fields defined, the version nor the GlobalInfo fields trigger the rewrite.
-- ❓ **`StyledTrees/Styled06`** is off by one unit in one text list: its boxes (and so the pairs under its last box) are one unit right of ours in the program, which draws their text where we do. The program's boxes fit a widest line of 137 (`Operations`) where we size them for 139; which of the box's lines we measure two wider hasn't been found. Several one-unit rules around text lists (§8.5) were fitted to the other trees.
-- ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's; which rule moves one box of a side hasn't been found.
+- ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's: the side starts at their sum (196 from the left box), and the last box keeps the position it was packed to against the left side (197), which is further out. Placing it so moves our fourth box one short, the unit the packing gap is counted in not being pinned down (22 between reaches fits `Styled25` and `L_row`, 23 this group).
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).

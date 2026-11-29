@@ -17,11 +17,11 @@ public sealed partial class ChartLayout
             }
 
             var p = Boxes[b];
-            // A text list's text starts one below its top and an inset less one from its left; a stacked box's at
-            // its top.
+            // A text list's text starts one below its top, within insets one less on each side; a stacked box's at its
+            // top.
             bool textList = IsTextList(b);
-            int top = textList ? 1 : IsStacked(b) ? 0 : template.Margins[0], left = template.Margins[1] - (textList ? 1 : 0);
-            int right = template.Margins[3];
+            int top = textList ? 1 : IsStacked(b) ? 0 : Inset(template, 0), left = Inset(template, 1) - (textList ? 1 : 0);
+            int right = Inset(template, 3) - (textList ? 1 : 0);
             int y = p.Top + top;
             TemplateLines(b);
             for (int k = 0; k < _lineCount; k++)

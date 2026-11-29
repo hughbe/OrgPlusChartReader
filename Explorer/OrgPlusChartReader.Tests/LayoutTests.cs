@@ -47,6 +47,19 @@ public class LayoutTests
     private static Chart Load(string path) =>
         Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
 
+    [Fact]
+    public void AChartFromAnotherEdition_IsMarkedAndHasItsLineShadow()
+    {
+        // OPS/3DGOLD.OPS was written by another Org Plus edition (0x0002 offset 2 is 2), so the program resets its
+        // template insets to 8 (Notes.md §6.1); its groups' lines have a raised-frame shadow of 1 (Display.md §9).
+        var gold = Load("OPS/3DGOLD.OPS");
+        Assert.True(gold.FromOtherEdition);
+        Assert.All(gold.Groups, g => Assert.Equal(ShadowRecord.ShadowType.RaisedFrame, g.LineShadow?.Type));
+        var lots = Load("Lots.opx");
+        Assert.False(lots.FromOtherEdition);
+        Assert.All(lots.Groups, g => Assert.Null(g.LineShadow)); // type 0: none
+    }
+
     /// <summary>Whether any text has style runs (a text style starting after its first character), not drawn yet.</summary>
     private static bool HasStyleRuns(string path)
     {

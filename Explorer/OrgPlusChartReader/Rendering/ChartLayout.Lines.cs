@@ -284,7 +284,42 @@ public sealed partial class ChartLayout
             return; // a piece of no length: the stem met a child's centre
         }
 
-        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, pens.Style(index), pens.Thickness, pens.Colour));
+        var style = pens.Style(index);
+        if (pens.Shadow is { } shadow && style != LineStyle.None)
+        {
+            AddShadow(lines, pens, shadow, group, index, part, x1, y1, x2, y2, style);
+        }
+
+        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, style, pens.Thickness, pens.Colour));
+    }
+
+    /// <summary>
+    /// A line shadow's copies of a segment, drawn before it (Display.md §9): one at the offsets for a drop, tapered,
+    /// flared, raised, sunken or outline shadow; for a block, one a step at a time up to the offsets (k/n of them,
+    /// truncated, n the larger); for a raised frame, those steps in the shadow colour, then the steps the other way in
+    /// the second colour, the colours swapped for a sunken frame. A frame's copies keep the ends that meet boxes.
+    /// </summary>
+    private static void AddShadow(List<ConnectingLine> lines, in GroupPens pens, ShadowRecord shadow, int group,
+        int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style)
+    {
+        int thickness = pens.Thickness;
+        var steps = new List<(int Dx, int Dy, int Colour, bool Frame)>(ChartDrawing.ShadowSteps(shadow));
+        for (int k = 0; k < steps.Count; k++)
+        {
+            var (dx, dy, colour, frame) = steps[k];
+            Copy(dx, dy, colour, frame && k >= steps.Count / 2 ? 1 : 0, frame); // a frame's second half: its other colour
+        }
+
+        void Copy(int dx, int dy, int colour, int layer, bool keepBoxEnds)
+        {
+            // The ends that meet boxes: a stem's or rise's start, a drop's end, both of a single line, a branch's end.
+            bool startOnBox = keepBoxEnds && part is ConnectingLinePart.Stem or ConnectingLinePart.Rise or ConnectingLinePart.Single;
+            bool endOnBox = keepBoxEnds && part is ConnectingLinePart.Drop or ConnectingLinePart.Single or ConnectingLinePart.Branch;
+            bool vertical = x1 == x2;
+            int sx = x1 + (startOnBox && !vertical ? 0 : dx), sy = y1 + (startOnBox && vertical ? 0 : dy);
+            int ex = x2 + (endOnBox && !vertical ? 0 : dx), ey = y2 + (endOnBox && vertical ? 0 : dy);
+            lines.Add(new ConnectingLine(group, index, part, sx, sy, ex, ey, style, thickness, colour, layer));
+        }
     }
 
     /// <summary>
@@ -305,6 +340,7 @@ public sealed partial class ChartLayout
             Thickness = line?.Thickness ?? 2;
             int colour = line != null ? ToColorRef(line.Color) : 0;
             _entries = group.LineEntries;
+            Shadow = group.LineShadow;
             _count = group.Layout?.LineSegmentCount ?? int.MaxValue;
             foreach (var entry in _entries)
             {
@@ -321,6 +357,8 @@ public sealed partial class ChartLayout
         public int Thickness { get; }
 
         public int Colour { get; }
+
+        public ShadowRecord? Shadow { get; }
 
         public LineStyle Style(int index)
         {

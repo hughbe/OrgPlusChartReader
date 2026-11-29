@@ -176,7 +176,7 @@ public sealed class ChartDrawing
         var lines = _linesByGroup[group];
         if (lines != null)
         {
-            lines.Sort((a, b) => a.Index.CompareTo(b.Index));
+            lines.Sort((a, b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Layer.CompareTo(b.Layer));
             foreach (var line in lines)
             {
                 if (line.Style == LineStyle.None)
@@ -456,7 +456,37 @@ public sealed class ChartDrawing
             p[k + 1] += dy * width;
         }
 
-        for (int i = 0; i < pieces; i++)
+        // Its shadow's copies first, each the whole path moved (a frame's keep the ends on the boxes; Display.md §9).
+        if (connector.LineShadow is { } shadow)
+        {
+            foreach (var (dx, dy, shade, frame) in ShadowSteps(shadow))
+            {
+                var q = new int[p.Length];
+                for (int i = 0; i < p.Length; i += 2)
+                {
+                    bool end = frame && (i == 0 || i == p.Length - 2);
+                    int along = i == 0 ? 2 : p.Length - 4; // the neighbouring point, along the end's piece
+                    bool vertical = end && p[i] == p[along];
+                    q[i] = p[i] + (end && !vertical ? 0 : dx);
+                    q[i + 1] = p[i + 1] + (end && vertical ? 0 : dy);
+                }
+
+                DrawPath(q, shade);
+            }
+        }
+
+        DrawPath(p, colour);
+        _connector = -1;
+
+        void DrawPath(int[] points, int stroke)
+        {
+            for (int i = 0; i < pieces; i++)
+            {
+                DrawPiece(points, i, stroke);
+            }
+        }
+
+        void DrawPiece(int[] p, int i, int colour)
         {
             int x1 = p[2 * i], y1 = p[2 * i + 1], x2 = p[2 * i + 2], y2 = p[2 * i + 3];
             bool atStart = i == 0, atEnd = i == pieces - 1;
@@ -481,8 +511,46 @@ public sealed class ChartDrawing
 
             Edge(-1, x1, y1, x2, y2, width, colour, pattern, clip);
         }
+    }
 
-        _connector = -1;
+    /// <summary>
+    /// A line shadow's copies (Display.md §9), as offsets and a colour, in drawing order: one at the offsets for a
+    /// drop, tapered, flared, raised, sunken or outline shadow; for a block, a step at a time up to the offsets (k/n of
+    /// them, truncated, n the larger); for a raised frame those steps in the shadow colour, then the steps the other
+    /// way in the second colour, swapped for a sunken frame. <c>Frame</c> says the copies keep the ends on boxes.
+    /// </summary>
+    internal static IEnumerable<(int Dx, int Dy, int Colour, bool Frame)> ShadowSteps(ShadowRecord shadow)
+    {
+        int h = shadow.OffsetX, v = shadow.OffsetY;
+        int n = Math.Max(1, Math.Max(Math.Abs(h), Math.Abs(v)));
+        int dark = ToColorRef(shadow.Color), light = ToColorRef(shadow.HighlightColor);
+        switch (shadow.Type)
+        {
+            case ShadowRecord.ShadowType.Block:
+                for (int k = 1; k <= n; k++)
+                {
+                    yield return (k * h / n, k * v / n, dark, false);
+                }
+
+                break;
+            case ShadowRecord.ShadowType.RaisedFrame:
+            case ShadowRecord.ShadowType.SunkenFrame:
+                bool raised = shadow.Type == ShadowRecord.ShadowType.RaisedFrame;
+                for (int k = 1; k <= n; k++)
+                {
+                    yield return (k * h / n, k * v / n, raised ? dark : light, true);
+                }
+
+                for (int k = 1; k <= n; k++)
+                {
+                    yield return (-k * h / n, -k * v / n, raised ? light : dark, true);
+                }
+
+                break;
+            default:
+                yield return (h, v, dark, false);
+                break;
+        }
     }
 
     /// <summary>
@@ -544,7 +612,18 @@ public sealed class ChartDrawing
             ShapeRecord.ShapeType.VerticalLine => new ClipRectangle(sx1 - Margin, sy1, sx2 + Margin, sy2),
             _ => null,
         };
-        Edge(-1, sx1, sy1, sx2, sy2, width, colour, style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid, clip);
+        var pattern = style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid;
+        if (shape.LineShadow is { } shadow)
+        {
+            // Copies of the line, clip and all, each moved by its step, drawn first (Display.md §9).
+            foreach (var (dx, dy, shade, _) in ShadowSteps(shadow))
+            {
+                var moved = clip is { } c ? new ClipRectangle(c.Left + dx, c.Top + dy, c.Right + dx, c.Bottom + dy) : (ClipRectangle?)null;
+                Edge(-1, sx1 + dx, sy1 + dy, sx2 + dx, sy2 + dy, width, shade, pattern, moved);
+            }
+        }
+
+        Edge(-1, sx1, sy1, sx2, sy2, width, colour, pattern, clip);
     }
 
     /// <summary>

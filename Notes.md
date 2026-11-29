@@ -1570,6 +1570,7 @@ Shadows and double borders follow the same shape. The corner sizes are in `Displ
 | Change your amount fields to text fields | label type 3 (done for every file) |
 | Exclude some of the fields in your chart | only four fields are kept |
 | Change the arrangement of fields in boxes; Remove lines inside boxes | box templates: every box gets template 0 |
+| (none) | ✅ every template's four insets become 8, its fields kept: measured with insets of 4, 12 and 20 on `Layout/OneBox.opx` and `Lots.opx` with offset 2 set to 2, and on `OPS/3DGOLD.OPS`, whose templates say 4. A chart this edition wrote keeps its insets |
 | Exclude some of your titles and footers | title parts other than 1 |
 | Change the style of some of your text | font style bit 2 (underline) is cleared |
 
