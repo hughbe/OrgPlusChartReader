@@ -67,11 +67,18 @@ Positions are measured on the **drawn outlines**: the outside edges of what the 
 
 ✅ With **centre horizontally** set (`0x0022` offset 10, set in every sample), the chart is centred between the left and right margins. What is centred is the chart's whole **reach**: the outermost drawn outlines, plus the room shadows reserve (§5). The anchor x (offset 36) is ignored.
 
-✅ **A chart wider than the page** is centred across as many pages as it needs. With *U* the width between the margins, *E* the chart's reach and *n* = ⌈*E* / *U*⌉:
+✅ **A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the chart's reach and *n* = ⌈*E* / (*W* − *L* − *R*)⌉ pages:
 
-> chart's left = left margin + ⌊(*n* × *U* − *E*) / 2⌋
+> chart's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
 
-So a chart 1381 wide on a 1224 page (two pages) has its left edge at 533, and one 2788 wide (three pages) at −782 + 1224. The rounding is downwards on the left edge: a single box 113 wide sits at 555, not 556. 🟡 Measured with margins of 0 when *n* > 1; with margins, measured only for *n* = 1.
+So it is centred between the left margin and *n* pages less the right margin. Examples:
+
+- A chart 1381 wide on a 1224 page (two pages) has its left edge at 533.
+- One 2788 wide (three pages) is at −782 + 1224.
+- A row 1943 wide with margins of 200 and 100 is at 302 (`Samples/Generated/Layout/MarginsTwoPages`).
+- One 1100 wide with margins of 72 takes two pages, though it would fit one page without its margins.
+
+The rounding is downwards on the left edge: a single box 113 wide sits at 555, not 556.
 
 ✅ With centre horizontally **clear**, the top-level box's centre is at the anchor x (offset 36). The margins aren't added.
 
@@ -91,7 +98,7 @@ The title is part 1 of the chart title (`Notes.md` §4.4 `0x4009`), in its own f
 
 With the defaults (22, 0, 22, *o* = 2) a chart at the limit starts at 86.
 
-❓ **Centre vertically** (`0x0022` offset 8) is 0 in every sample and wasn't measured. From the code (the pagination routine `0x4D23C0`), it places the chart midway between the top and bottom margins.
+✅ **Centre vertically** (`0x0022` offset 8; `Samples/Generated/Layout/CentreVertically`, `CentreVerticallyMargins`). The chart is placed midway between the bottom of the title's block and the page height less the bottom margin. It is placed as if it started *a* above its top boxes' outlines, with *a* = offset 10 + the root group's drop + offset 12 − 5 (39 with the defaults). So with *T* the title block's bottom, *B* the bottom margin, *H* the page height and *h* the chart's height from its top outlines to its lowest reach, the top boxes' outlines are at ⌈(*T* + *H* − *B* + *a* − *h*) / 2⌉. Measured with charts one to four levels deep, titles of one to three lines, top and bottom margins of 100, different gaps and a group drop. The anchor y is ignored.
 
 ### 3.3 What is printed
 
@@ -125,6 +132,14 @@ The renderer lays out the whole chart, so this only matters when comparing with 
 ✅ **A box whose fields are all empty** uses the stored size instead (`0x0054` offsets 6 and 8), at least 34 × 25.
 
 ✅ **Box shadows don't change a box's size**, whatever their type or offsets (§5).
+
+✅ **Text shadows do** (text-style properties `0x0C`–`0x0E`), measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box:
+
+- **Drop and block shadows** (codes 1 and 2) add the horizontal offset to the width if it is positive, and the vertical offset's size to each line's height.
+- **The 3D types** (codes 7 and 8) add the horizontal offset's size to the width, and twice the vertical offset's size to each line's height.
+- **Drawing.** The shadow is printed as extra copies of the text, stepped a unit at a time: towards the offsets for a block, and either way of the text for the 3D types.
+
+❓ The renderer doesn't apply text shadows yet, so the 3D Gold style (`Samples/OPS/3DGOLD.OPS`), which also has raised-frame box shadows, is still left out of the tests.
 
 ### 4.1 Shared sizes
 
@@ -176,7 +191,7 @@ Measured on a parent with three children, every box with the shadow, with offset
 
 - A group's boxes are placed left to right.
 - Each box's whole subtree is packed against its left neighbours' subtrees **row by row**, not by bounding box: at every level, neighbouring reaches are `0x0054` offset 14 + *o* apart (24 with the defaults, where *o* is the outer width of the box being placed). So a childless box sits right beside a neighbour whose children spread out below it.
-- `0x0051` offset 20 adds extra space before a box along its row (from the code; 0 in the samples, ❓ not measured).
+- ✅ `0x0051` offset 20 adds that much space before a box along its row: 50 makes the gap 74. It does nothing before a group's first box (`Samples/Generated/Layout/SpaceBefore`). Offset 24 does nothing.
 
 **The parent's position.**
 
@@ -206,29 +221,76 @@ So with the defaults a box's children start 46 below its outline. For the top-le
 
 ## 8. Other layout styles
 
-These are measured but not yet in the C# renderer. The style codes and what each arrangement is are in `Notes.md` §5.6.
+The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2, 3, 4 and 5 are in the C# renderer. They were measured on labelled trees built record by record (each box's text is its number, so the program's picture shows where every box went) and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
 
-✅ **Columns** (styles 2, 3 and 4, measured with six children):
+### 8.1 What the column arrangements share
 
-- Each column hangs from a vertical line, and each box's near edge is `0x0054` offset 14 + *o*/2 from it, joined by a short horizontal line at the box's middle.
-- Rows are the box height + offset 16 + *o* apart. The first row starts where a row-style group would.
-- Style 2: one line with every box to its right. The line is about an eighth of the parent's width in from the parent's left edge (outline left + drawn width ÷ 8 − 1, rounded, for widths of 62 to 382); the children's width doesn't affect it.
-- Style 3: the line is at the parent's centre, with the boxes in pairs, one on each side.
-- Style 4: two lines, each with a box on either side, hung from a short joining line under the parent. The two middle boxes are offset 14 + *o* apart, as in a row.
+✅ **Rows of boxes.** A column arrangement places its boxes in rows: one a row for styles 2 and 5, two for style 3 and four for style 4. The first row starts where a row-style group's boxes would (§7). Each further row starts below the lowest reach of the row above's subtrees: `0x0054` offset 16 + *o* below it (16 with the defaults), or offset 16 alone for a text list. So a box's whole subtree comes before its next sibling.
 
-✅ **Left and right in the column routine.** The column routine (`0x41D011`) keeps, for each box, the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line; the Org Plus-only single-column styles without the flag (such as internal 16) are their mirror images, with the boxes to the left.
+✅ **Lines.** Each line comes down from the parent's outline bottom (or, for styles 4, from the joining line) and joins each box at its middle with a short horizontal branch. A box's near edge (outline) is `0x0054` offset 14 + *o*/2 from its line: 23 with the defaults.
+
+✅ **Subtrees and lines.**
+
+- **Crossing the line.** A box's subtree may not cross its line where the line runs: the column moves out until nothing in its subtrees at those heights is nearer the line than the near gap. Lower down, past the line's last box, a subtree may spread under a neighbour.
+- **Other columns.** The subtrees on the two sides of a line are packed against each other band by band, as a row's are (§6). A box right of a line also clears the whole subtree left of it in its row, by offset 14 + *o*.
+- **Packing.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth.
+- 🟡 **A line's edges.** A line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them but two match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
+
+### 8.2 Column (style 2)
+
+✅ One line with every box to its right. The line is at the parent's rectangle left + round(width ÷ 8) − 2, rounding halves up (*width* being the rectangle's width), measured for widths of 42 to 848. The boxes' left edges line up, at the line + the near gap, moved out as §8.1 says.
+
+✅ **The only box of a column** is one nearer: offset 14 + *o*/2 − 1 (22).
+
+✅ **What a box's subtree reaches left of the box** (its overhang), beyond what moving the column out has cleared, the program keeps clear to the left of the line instead (🟡 and one unit more, fitted). That space counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached 50 left of the line.
+
+### 8.3 Pairs (style 3)
+
+✅ The line comes down from the parent's centre. The first, third, fifth… boxes go to its left, right edges lined up the near gap from it; the second, fourth… to its right, left edges lined up likewise. A group of one box puts it on the left.
+
+✅ **The right side stands off further** when a right box's subtree below it starts well right of the box's own left: the right column is at the line + the larger of the near gap and (that start − the box's left + 1). Measured with a row child centred under a wide box, and with column and text-list children, whose line starts that far in. The left side has no such rule.
+
+### 8.4 Fours (style 4)
+
+✅ Two lines hang from a joining line under the parent, at the height a row's joining line would be. The boxes go left of the first line, right of it, left of the second, right of it, then the next row. The two middle columns' widest boxes are offset 14 + *o* apart (24), and the parent is midway between the lines. So with the defaults each line is 12 + its inner column's width + 23 from the parent.
+
+✅ **Small groups.**
+
+- A group of one box is laid out as pairs (style 3).
+- A group of two has no second line: the parent goes where it would be, a near gap right of the second box, and the joining line runs from the first line to the parent.
+
+### 8.5 Text list (style 5)
+
+✅ A column (§8.2) of boxes drawn as text alone: no outline, no fill, no shadow. Measured from the window origin and clip rectangle the program sets for each line of text:
+
+- **Lines shown.** Only the template lines from the marker `04` to before the marker `05`.
+- **Size.** Each box is sized to its own text and doesn't take part in sharing widths or heights. 🟡 For packing and centring it reaches one unit less on its right (fitted). It keeps its left and right insets but has no top or bottom inset, and it is one narrower than an ordinary box (its text + 15 with the defaults), empty or not. An empty box takes the stored size less one in width.
+- **Place.**
+  - A box's left is where its branch ends, and its text starts 7 in.
+  - The first row's top is the joining line + offset 12 + *o*/2 − 2, and its text starts 1 below that.
+  - The next row starts offset 16 (14) below the previous box's subtree.
+- **Joins.** The line joins a box at its first line's top + half its height, rounding up (17 for a 33-high line), or at its first line's top when it is empty.
+- **Below it.** A group below a text-list box hangs from its bottom like any box's.
+- **A column below it.** That column's line is at the box's left + ⌈its text's width ÷ 8⌉, not the formula of §8.2.
+
+❓ Two random trees with text lists are still off by one unit somewhere (§12).
+
+### 8.6 The rest
+
+❓ **Style 6** (stacked) isn't in the renderer yet. From the experiments so far:
+
+- The children are stacked inside one outline (a frame drawn as four lines) that hangs a row's distance below the parent on a single line.
+- Each child is a filled box without a top or bottom inset, its text starting 8 in.
+- The stack's boxes are offset 14 apart.
+- The frame widens to enclose the children's own subtrees.
+
+✅ **The column routine's sides.** The column routine (`0x41D011`) keeps, for each box, the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line; the Org Plus-only single-column styles without the flag (such as internal 16) are their mirror images, with the boxes to the left.
 
 ✅ **Assistants and co-managers**, measured from `Samples/Generated/Structure`:
 
 - An assistant (style 25) hangs beside the parent's stem: its near edge is offset 14 + *o*/2 from the stem, and a short horizontal line joins the stem at the assistant's middle. Its top is 24 below the parent. The parent's group continues below it as usual.
 - Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges.
 - A group below the co-managers hangs from the middle of this line, whichever co-manager (or the silent position) the file names as its parent: its stem drops offset 10 + *o*/2 to its own joining line.
-
-✅ **Style 5** (file code 5) lays a group out as a column of text without outlines:
-
-- It shows only the template lines between the markers `04` and `05`, or all of them when there are no markers.
-- It joins each box at the middle of the first line shown, not the middle of the box. A taller or empty first line moves the join by half its change in height, and moving the `04` marker moves it to the new first line.
-- The vertical gap is `0x0054` offset 16.
 
 ✅ **Stacked spacing.** `0x0054` offset 16 is added between boxes that a style stacks in a column. For internal styles 4, 9, 13, 14, 18, 19, 28 and 33 the program keeps a separate value for this, which offset 16 is written from and read into.
 
@@ -243,6 +305,15 @@ These are measured but not yet in the C# renderer. The style codes and what each
   - a **drop** from the joining line to each child's outline top, at the child's centre.
 - **The joining line is drawn in pieces**: one for each gap between neighbouring children, with the gap the stem meets (the first one with left ≤ stem ≤ right) split in two at the stem. So three children under a centred parent give pieces 406..612, 612..612 (no length, not drawn) and 612..818.
 - **Top-level boxes.** When the root group has more than one box (co-workers at the top), they hang from a joining line too. It is at the anchor (§3.2): top + `0x0054` offset 10 + the group's drop. The stem position is where a parent would be centred over them (§6), and no stem is drawn above it.
+
+✅ **Column arrangements' lines** (styles 2–5), in the program's drawing order:
+
+1. The line from the parent down: to its first box's middle for styles 2, 3 and 5, or a stem to the joining line for style 4. A root group's column starts at its first box, with nothing above.
+2. A branch from the line to each box's near side, at its middle: from the line to a box on its right, from a box's right edge to the line on its left.
+3. Each line's pieces from one box middle to the next (from the joining line, for style 4).
+4. For style 4, the joining line from the first line to the stem and on to the second.
+
+Some pieces are drawn twice, once each way: the line down to a row of two, and style 4's joining line. They print the same pixels. 🟡 The segment numbers a lines section's entries use for these arrangements are taken to follow the drawing order; they weren't measured.
 
 ✅ **Segment numbers.** The segments are numbered in the order the program keeps them. This is the numbering a lines section's `ItemIndex` refers to (`Notes.md` §3.2):
 
@@ -275,7 +346,13 @@ So a dashed 1 pt top edge from 534 to 690 is dashes 534–540, 542–548 … 678
 - a drop is clipped from 100 above the joining line to the child's outline top;
 - a group of one box's single line is clipped from the parent's outline to the child's.
 
-Each clip also reaches 100 to the sides. The joining line's pieces aren't clipped.
+Each clip also reaches 100 to the sides. The joining line's pieces aren't clipped. In the column arrangements:
+
+- the line down from the parent is clipped at the parent, as a stem;
+- a branch is clipped at its box's side, with the margin past the line;
+- the pieces between box middles aren't clipped.
+
+✅ **Patterned connecting lines** are dashed or dotted as §9's line patterns say, each dash's clip narrowed to the line's own clip at a box.
 
 ✅ **Arrowheads** (`0x0094`), seen by adding the records to lines and connectors the program drew:
 
@@ -389,7 +466,7 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. On all **209** of them, the renderer matches the program exactly on four counts:
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all in styles 0, 2, 3, 4 and 5, with no assistants, co-managers, drawing objects, connectors or text shadows: 264 charts. On all but two of them (§12), the renderer matches the program exactly on four counts:
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
@@ -398,15 +475,15 @@ Parsing is now the largest cost, because the reader copies each record's payload
 
 Still to do, in order:
 
-1. the other styles (§8);
+1. the two off-by-one text-list trees, style 6, assistants and co-managers (§8), and text shadows (§4);
 2. shadow types 5–9 and line shadows, rounded and octagonal boxes, and dotted and dashed connecting lines, none of which the row-style samples have;
 3. drawing objects and pictures;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
-- ❓ **Text shadows enlarge boxes.** In the 3D Gold style (`Samples/OPS/3DGOLD.OPS`), whose fields have a 3D text shadow of offsets (1, 1), the program's boxes are 82 × 79 where the text and the 4-unit insets alone give 73 × 67. Box shadows were ruled out (§4), so it is the text shadow.
-- 🟡 Centring a chart wider than one page between non-zero margins (§3.1).
-- ❓ Centre vertically (`0x0022` offset 8) and the extra space before a box (`0x0051` offset 20) haven't been measured.
+- ❓ **Text shadows** change a box's size as §4 says, but the renderer doesn't apply them, nor draw their copies of the text, so the 3D Gold style is still unexplained in full.
+- ❓ **Two styled trees with text lists are one unit off** (`StyledTrees/Styled05` and `Styled18`). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others. A principled rule that also covers these two hasn't been found.
+- 🟡 **A column's first box can sit 22 from its line** when it has a subtree below, even in a group of two (seen once); the rule for that hasn't been isolated.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
 - ❓ **Which lines beyond the first page's right edge are printed** (§3.3). Groups whose lines start at 1239, 1273 and 1378 were printed. Groups starting at 1414, 1715 and 1785 weren't, and neither were their parents. A top-level box's single-child line at 1434 was printed. The goldens come from the harness's picture of page 1, so this is about the metafile's clipping rather than the layout.

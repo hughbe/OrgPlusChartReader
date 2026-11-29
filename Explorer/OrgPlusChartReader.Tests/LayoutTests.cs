@@ -18,17 +18,20 @@ public class LayoutTests
         return document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     });
 
+    /// <summary>The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4) and a text list (5).</summary>
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5 };
+
     /// <summary>
-    /// Charts the row layout covers completely: every group in style 0, no assistants or co-managers, no drawing
-    /// objects (whose rectangles the program prints among the boxes), and no text shadows (which enlarge boxes in a
-    /// way not yet measured: Display.md, open questions).
+    /// Charts the layout covers completely: every group in a covered style, no assistants or co-managers, no drawing
+    /// objects or connectors (which the program prints among the boxes), and no text shadows (which enlarge boxes in
+    /// a way not yet measured: Display.md, open questions).
     /// </summary>
     public static IEnumerable<object[]> RowStyleCharts()
     {
         foreach (var (path, _) in s_goldens.Value.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             var chart = Load(path);
-            if (chart.Groups.All(g => g.Style == 0 && !g.IsCoManager)
+            if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style) && !g.IsCoManager)
                 && chart.Boxes.All(b => b.Type == BoxRecord.BoxType.Normal)
                 && !HasDrawingObjects(path)
                 && !HasTextShadows(path))
@@ -58,7 +61,9 @@ public class LayoutTests
 
         static bool Contains(IEnumerable<OrganizationChartRecord> records) => records.Any(r =>
             r is OrganizationChartSubstream s
-            && (s.Id == OrganizationChartRecordId.ShapesSection && s.Records.Count > 0 || Contains(s.Records)));
+            && (s.Id is OrganizationChartRecordId.ShapesSection or OrganizationChartRecordId.ConnectorsSection
+                    && s.Records.Count > 0
+                || Contains(s.Records)));
     }
 
     /// <summary>The rectangles the program printed as rectangles: filled boxes and drop shadows.</summary>
@@ -154,7 +159,10 @@ public class LayoutTests
                 continue;
             }
 
-            Assert.Equal(LineStyle.Solid, line.Style); // patterned lines are printed in pieces, not compared yet
+            if (line.Style != LineStyle.Solid)
+            {
+                return; // printed in pieces: compared by Picture_MatchesTheProgram
+            }
             var (l, t, r, b) = Segment(line.X1, line.Y1, line.X2, line.Y2);
             actual.Add($"{l},{t},{r},{b} {line.Thickness}/{line.Colour:X6}");
         }
@@ -185,8 +193,7 @@ public class LayoutTests
     }
 
     /// <summary>
-    /// The charts whose whole picture the drawing covers: no dotted or dashed connecting lines and no shadows of the
-    /// types not yet measured.
+    /// The charts whose whole picture the drawing covers: no shadows of the types not yet measured.
     /// </summary>
     public static IEnumerable<object[]> DrawnCharts()
     {
@@ -194,9 +201,8 @@ public class LayoutTests
         {
             var chart = Load((string)item[0]);
             var layout = ChartLayout.Compute(chart, s_fonts);
-            bool patterned = layout.Lines.Any(l => l.Style is LineStyle.Dotted or LineStyle.Dashed);
             bool unmeasured = chart.Boxes.Any(b => b.Shadow is { } s && s.Type > ShadowRecord.ShadowType.Flared);
-            if (!patterned && !unmeasured)
+            if (!unmeasured)
             {
                 yield return item;
             }
@@ -258,8 +264,9 @@ public class LayoutTests
 
         // Lines that start beyond the first page aren't compared (Display.md §12).
         static bool Compared(string s) => !s.StartsWith("line ", StringComparison.Ordinal) || int.Parse(s.Substring(5).Split(',')[0]) <= 1224;
-        expected = expected.Where(Compared).OrderBy(s => s, StringComparer.Ordinal).ToList();
-        actual = actual.Where(Compared).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        // The program draws some column lines twice, once each way: the same pixels, so lines are compared as a set.
+        expected = expected.Where(Compared).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        actual = actual.Where(Compared).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
         Assert.Equal(expected, actual);
     }
 
@@ -296,9 +303,9 @@ public class LayoutTests
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
             var p = layout.Boxes[b];
-            if (!OnFirstPage(p))
+            if (!OnFirstPage(p) || chart.Groups[chart.Boxes[b].Group].Style == 5)
             {
-                continue; // off the printed page, which is all the golden holds
+                continue; // off the printed page, which is all the golden holds, or a text list's (no outline)
             }
 
             string outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OutlineBottom}";

@@ -148,24 +148,20 @@ public sealed class ChartDrawing
                     continue;
                 }
 
-                // A line that meets a box is clipped at the box's outline, so its round end stays out of the box.
-                ClipRectangle? clip = null;
-                bool single = line.Part == ConnectingLinePart.Stem && _chart.Groups[line.Group].Boxes.Count == 1;
-                if (single)
+                // A line that meets a box is clipped at the box's outline, so its round end stays out of the box;
+                // its other end and its sides get the margin.
+                ClipRectangle? clip = line.Part switch
                 {
-                    clip = new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2);
-                }
-                else if (line.Part == ConnectingLinePart.Stem)
-                {
-                    clip = new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin);
-                }
-                else if (line.Part == ConnectingLinePart.Drop)
-                {
-                    clip = new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2);
-                }
+                    ConnectingLinePart.Single => new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2),
+                    ConnectingLinePart.Stem => new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
+                    ConnectingLinePart.Drop => new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2),
+                    ConnectingLinePart.Branch => new ClipRectangle(
+                        line.X2 > line.X1 ? line.X1 - Margin : line.X2, line.Y1 - Margin,
+                        line.X2 > line.X1 ? line.X2 : line.X1 + Margin, line.Y1 + Margin),
+                    _ => null,
+                };
 
-                _primitives.Add(new Primitive(PrimitiveKind.Line, -1, line.X1, line.Y1, line.X2, line.Y2,
-                    line.Thickness, line.Colour, line.Style, clip: clip));
+                Edge(-1, line.X1, line.Y1, line.X2, line.Y2, line.Thickness, line.Colour, line.Style, clip);
             }
         }
 
@@ -184,11 +180,15 @@ public sealed class ChartDrawing
 
         var box = _chart.Boxes[b];
         var p = _layout.Boxes[b];
-        var (outer, gap, inner) = ChartLayout.BorderWidths(box.Border.Style);
+        bool textList = _chart.Groups[box.Group].Style == 5; // drawn as text alone
+        var (outer, gap, inner) = textList ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
         int borderColour = ToColorRef(box.Border.Color);
-        DrawShadow(b, p, outer);
+        if (!textList)
+        {
+            DrawShadow(b, p, outer);
+        }
 
-        if (!box.Record.IsDefaultFill)
+        if (!box.Record.IsDefaultFill && !textList)
         {
             _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, b, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
                 p.OutlineBottom, 0, ToColorRef(box.Record.FillColor)));
@@ -287,11 +287,12 @@ public sealed class ChartDrawing
     /// end, whichever way the line goes. The clips reach 100 to the sides, before the start and past the end, so the
     /// round ends stay.
     /// </summary>
-    private void Edge(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style)
+    private void Edge(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style,
+        ClipRectangle? outer = null)
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style));
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style, clip: outer));
             return;
         }
 
@@ -311,12 +312,17 @@ public sealed class ChartDrawing
             int end = Math.Min(s + on, stop);
             int from = s == 0 ? -Margin : s;
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x1 + dx * end, y1 + dy * end, width, colour,
-                LineStyle.Solid, clip: Band(x1, y1, dx, dy, from, end)));
+                LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer)));
         }
 
         _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1 + dx * stop, y1 + dy * stop, x2, y2, width, colour,
-            LineStyle.Solid, clip: Band(x1, y1, dx, dy, stop, length + Margin)));
+            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer)));
     }
+
+    /// <summary>A dash's clip within the line's own (a connecting line clipped at a box): the program narrows one by the other.</summary>
+    private static ClipRectangle Intersect(ClipRectangle a, ClipRectangle? b) => b is { } c
+        ? new ClipRectangle(Math.Max(a.Left, c.Left), Math.Max(a.Top, c.Top), Math.Min(a.Right, c.Right), Math.Min(a.Bottom, c.Bottom))
+        : a;
 
     /// <summary>The clip for the part of a line from <paramref name="from"/> to <paramref name="to"/> along it.</summary>
     private static ClipRectangle Band(int x, int y, int dx, int dy, int from, int to) => dx != 0

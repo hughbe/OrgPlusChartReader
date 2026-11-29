@@ -2049,6 +2049,134 @@
     "file": "Font/StyleUnderline.opx"
   },
   {
+    "name": "Layout/CentreVertically",
+    "base": null,
+    "note": "centre the chart vertically (0x0022 offset 8); a tree built by orgharness.trees",
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Root"
+      ],
+      "2": [
+        "A"
+      ],
+      "3": [
+        "B"
+      ]
+    },
+    "commands": [],
+    "edits": [
+      "set=0x0022#0:8:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/CentreVertically.opx"
+  },
+  {
+    "name": "Layout/CentreVerticallyMargins",
+    "base": null,
+    "note": "centre vertically between a top margin of 100 and a bottom margin of 40; a tree built by orgharness.trees",
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Root"
+      ],
+      "2": [
+        "A"
+      ],
+      "3": [
+        "B"
+      ]
+    },
+    "commands": [],
+    "edits": [
+      "set=0x0022#0:8:u16=1",
+      "set=0x0022#0:20:u32=100",
+      "set=0x0022#0:24:u32=40"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/CentreVerticallyMargins.opx"
+  },
+  {
+    "name": "Layout/MarginsTwoPages",
+    "base": null,
+    "note": "a chart wider than the space between margins of 200 and 100: centred across two pages; a tree built by orgharness.trees",
+    "tree": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance"
+      ],
+      "2": [
+        "Director of Finance"
+      ],
+      "3": [
+        "Director of Finance"
+      ],
+      "4": [
+        "Director of Finance"
+      ],
+      "5": [
+        "Director of Finance"
+      ]
+    },
+    "commands": [],
+    "edits": [
+      "set=0x0022#0:12:u32=200",
+      "set=0x0022#0:16:u32=100"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/MarginsTwoPages.opx"
+  },
+  {
+    "name": "Layout/SpaceBefore",
+    "base": null,
+    "note": "50 view units of space before the second child (0x0051 offset 20); a tree built by orgharness.trees",
+    "tree": [
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A"
+      ],
+      "3": [
+        "B"
+      ],
+      "4": [
+        "C"
+      ]
+    },
+    "commands": [],
+    "edits": [
+      "set=0x0051#2:20:u32=50"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/SpaceBefore.opx"
+  },
+  {
     "name": "Lines/StyleDashed",
     "base": "Samples/Lots.opx",
     "note": "Lines > Style > Dashed",
@@ -2606,6 +2734,2529 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style5.opx"
+  },
+  {
+    "name": "StyledTrees/Styled00",
+    "base": null,
+    "note": "random tree 0 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Legal Counsel"
+      ],
+      "2": [
+        "Support"
+      ]
+    },
+    "styles": {
+      "1": 6
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled00.opx"
+  },
+  {
+    "name": "StyledTrees/Styled02",
+    "base": null,
+    "note": "random tree 2 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Ann",
+        "Engineer",
+        "Product Manager"
+      ],
+      "2": [
+        "Research"
+      ],
+      "4": [
+        "Chief Executive",
+        "Legal Counsel"
+      ],
+      "5": [
+        "Director of Finance"
+      ],
+      "6": [
+        "Ann"
+      ]
+    },
+    "styles": {
+      "1": 4,
+      "2": 6
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled02.opx"
+  },
+  {
+    "name": "StyledTrees/Styled03",
+    "base": null,
+    "note": "random tree 3 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Chief Executive"
+      ],
+      "2": [
+        "Research"
+      ]
+    },
+    "styles": {
+      "1": 0,
+      "2": 0
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled03.opx"
+  },
+  {
+    "name": "StyledTrees/Styled04",
+    "base": null,
+    "note": "random tree 4 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Engineer"
+      ],
+      "2": [
+        "Legal Counsel"
+      ]
+    },
+    "styles": {
+      "1": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled04.opx"
+  },
+  {
+    "name": "StyledTrees/Styled05",
+    "base": null,
+    "note": "random tree 5 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Ann"
+      ],
+      "3": [
+        "Product Manager"
+      ],
+      "4": [
+        "Support",
+        "Support",
+        "Bob"
+      ],
+      "5": [
+        "Sales"
+      ],
+      "6": [
+        "Ann",
+        "Engineer"
+      ],
+      "7": [
+        "HR",
+        "QA"
+      ],
+      "8": [
+        "Support",
+        "Ann"
+      ],
+      "9": [
+        "QA"
+      ],
+      "10": [
+        "Legal Counsel",
+        "Product Manager"
+      ],
+      "11": [
+        "Chief Executive",
+        "Operations",
+        "Director of Finance"
+      ],
+      "13": [
+        "Research",
+        "Sales",
+        "Legal Counsel"
+      ]
+    },
+    "styles": {
+      "1": 0,
+      "2": 4,
+      "3": 2,
+      "4": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled05.opx"
+  },
+  {
+    "name": "StyledTrees/Styled06",
+    "base": null,
+    "note": "random tree 6 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          []
+        ],
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ],
+      [],
+      [
+        [
+          []
+        ],
+        [],
+        [
+          [],
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Chief Executive"
+      ],
+      "2": [
+        "Bob"
+      ],
+      "3": [
+        "Research",
+        "Director of Finance"
+      ],
+      "4": [
+        "Support",
+        "Ann"
+      ],
+      "5": [
+        "Director of Finance"
+      ],
+      "6": [
+        "Operations",
+        "Bob",
+        "Engineer"
+      ],
+      "8": [
+        "Director of Finance",
+        "Product Manager"
+      ],
+      "9": [
+        "Support",
+        "Sales"
+      ],
+      "10": [
+        "Research"
+      ],
+      "11": [
+        "Engineer",
+        "HR"
+      ],
+      "13": [
+        "Ann"
+      ],
+      "14": [
+        "Marketing Lead",
+        "Chief Executive"
+      ],
+      "16": [
+        "Support",
+        "Bob"
+      ],
+      "17": [
+        "Bob"
+      ],
+      "20": [
+        "QA"
+      ],
+      "21": [
+        "Bob"
+      ],
+      "22": [
+        "Ann"
+      ],
+      "23": [
+        "Research",
+        "Operations"
+      ],
+      "24": [
+        "Engineer",
+        "HR"
+      ],
+      "25": [
+        "Marketing Lead",
+        "Director of Finance",
+        "Research"
+      ],
+      "26": [
+        "Support"
+      ],
+      "27": [
+        "Marketing Lead",
+        "HR"
+      ],
+      "29": [
+        "Product Manager",
+        "Ann"
+      ],
+      "30": [
+        "HR",
+        "Product Manager"
+      ],
+      "31": [
+        "Bob"
+      ],
+      "32": [
+        "QA",
+        "Operations",
+        "Sales"
+      ]
+    },
+    "styles": {
+      "1": 0,
+      "2": 5,
+      "3": 0,
+      "4": 5,
+      "5": 3,
+      "6": 3,
+      "7": 6,
+      "8": 3,
+      "9": 3,
+      "10": 0,
+      "11": 6,
+      "12": 4
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled06.opx"
+  },
+  {
+    "name": "StyledTrees/Styled07",
+    "base": null,
+    "note": "random tree 7 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Legal Counsel"
+      ],
+      "2": [
+        "Legal Counsel",
+        "Ann",
+        "QA"
+      ],
+      "3": [
+        "Ann",
+        "Marketing Lead"
+      ],
+      "4": [
+        "Operations",
+        "Operations",
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled07.opx"
+  },
+  {
+    "name": "StyledTrees/Styled08",
+    "base": null,
+    "note": "random tree 8 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "2": [
+        "Engineer"
+      ],
+      "3": [
+        "Bob",
+        "Director of Finance",
+        "QA"
+      ],
+      "4": [
+        "Director of Finance",
+        "Bob"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 3
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled08.opx"
+  },
+  {
+    "name": "StyledTrees/Styled09",
+    "base": null,
+    "note": "random tree 9 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [],
+        [
+          [],
+          []
+        ],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Legal Counsel",
+        "Sales"
+      ],
+      "2": [
+        "Marketing Lead",
+        "Director of Finance",
+        "Support"
+      ],
+      "5": [
+        "Research",
+        "Operations"
+      ],
+      "7": [
+        "Support",
+        "Operations",
+        "Engineer"
+      ],
+      "8": [
+        "Operations"
+      ],
+      "9": [
+        "QA"
+      ],
+      "10": [
+        "Engineer"
+      ],
+      "11": [
+        "HR",
+        "Legal Counsel"
+      ],
+      "12": [
+        "Support",
+        "Support"
+      ],
+      "13": [
+        "Operations",
+        "Legal Counsel"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 3,
+      "3": 4,
+      "4": 2,
+      "5": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled09.opx"
+  },
+  {
+    "name": "StyledTrees/Styled13",
+    "base": null,
+    "note": "random tree 13 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Ann",
+        "Legal Counsel"
+      ],
+      "2": [
+        "Sales",
+        "Research"
+      ],
+      "3": [
+        "Director of Finance",
+        "Chief Executive"
+      ]
+    },
+    "styles": {
+      "1": 3,
+      "2": 4
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled13.opx"
+  },
+  {
+    "name": "StyledTrees/Styled14",
+    "base": null,
+    "note": "random tree 14 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bob"
+      ],
+      "2": [
+        "Director of Finance",
+        "QA"
+      ],
+      "4": [
+        "Director of Finance",
+        "Research"
+      ],
+      "5": [
+        "Sales",
+        "Product Manager"
+      ],
+      "6": [
+        "Legal Counsel",
+        "Marketing Lead",
+        "Support"
+      ],
+      "7": [
+        "HR",
+        "QA"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled14.opx"
+  },
+  {
+    "name": "StyledTrees/Styled15",
+    "base": null,
+    "note": "random tree 15 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        []
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance",
+        "Engineer"
+      ],
+      "2": [
+        "Marketing Lead"
+      ],
+      "3": [
+        "Marketing Lead"
+      ],
+      "4": [
+        "Marketing Lead"
+      ],
+      "5": [
+        "QA"
+      ]
+    },
+    "styles": {
+      "1": 3,
+      "2": 0,
+      "3": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled15.opx"
+  },
+  {
+    "name": "StyledTrees/Styled16",
+    "base": null,
+    "note": "random tree 16 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance"
+      ],
+      "2": [
+        "Support",
+        "Chief Executive"
+      ],
+      "3": [
+        "HR",
+        "Research",
+        "Bob"
+      ],
+      "5": [
+        "HR",
+        "QA"
+      ],
+      "6": [
+        "Director of Finance"
+      ],
+      "7": [
+        "Marketing Lead"
+      ],
+      "8": [
+        "Ann",
+        "Research"
+      ],
+      "9": [
+        "Research"
+      ],
+      "11": [
+        "Engineer",
+        "Support",
+        "Support"
+      ],
+      "12": [
+        "HR",
+        "Ann"
+      ],
+      "13": [
+        "QA",
+        "Legal Counsel",
+        "Legal Counsel"
+      ],
+      "14": [
+        "Legal Counsel"
+      ],
+      "15": [
+        "Product Manager"
+      ],
+      "16": [
+        "Ann"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 2,
+      "3": 0,
+      "4": 2,
+      "5": 6
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled16.opx"
+  },
+  {
+    "name": "StyledTrees/Styled17",
+    "base": null,
+    "note": "random tree 17 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "Director of Finance",
+        "Chief Executive"
+      ],
+      "2": [
+        "Support"
+      ],
+      "3": [
+        "Legal Counsel"
+      ],
+      "4": [
+        "Product Manager",
+        "Bob"
+      ],
+      "5": [
+        "Marketing Lead",
+        "Research"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 0
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled17.opx"
+  },
+  {
+    "name": "StyledTrees/Styled18",
+    "base": null,
+    "note": "random tree 18 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Marketing Lead",
+        "Product Manager",
+        "HR"
+      ],
+      "2": [
+        "Director of Finance",
+        "Marketing Lead",
+        "QA"
+      ],
+      "3": [
+        "Support"
+      ],
+      "4": [
+        "QA"
+      ],
+      "5": [
+        "Legal Counsel",
+        "Operations"
+      ],
+      "6": [
+        "Marketing Lead"
+      ],
+      "7": [
+        "Product Manager",
+        "Engineer"
+      ],
+      "8": [
+        "Director of Finance",
+        "Product Manager"
+      ],
+      "9": [
+        "Operations",
+        "Director of Finance"
+      ],
+      "10": [
+        "Legal Counsel",
+        "Product Manager"
+      ],
+      "11": [
+        "Engineer"
+      ],
+      "13": [
+        "Sales"
+      ],
+      "14": [
+        "Research",
+        "Legal Counsel"
+      ],
+      "15": [
+        "Director of Finance",
+        "QA"
+      ],
+      "16": [
+        "Research",
+        "Research"
+      ],
+      "17": [
+        "Chief Executive",
+        "Research"
+      ],
+      "18": [
+        "Legal Counsel"
+      ]
+    },
+    "styles": {
+      "1": 2,
+      "2": 5,
+      "3": 3,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled18.opx"
+  },
+  {
+    "name": "StyledTrees/Styled19",
+    "base": null,
+    "note": "random tree 19 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research",
+        "Sales",
+        "Legal Counsel"
+      ],
+      "2": [
+        "Bob",
+        "Marketing Lead"
+      ],
+      "3": [
+        "Legal Counsel",
+        "Support"
+      ],
+      "5": [
+        "Product Manager"
+      ],
+      "6": [
+        "Chief Executive",
+        "Director of Finance"
+      ],
+      "7": [
+        "Chief Executive"
+      ],
+      "8": [
+        "QA",
+        "Marketing Lead"
+      ],
+      "9": [
+        "Bob",
+        "Research",
+        "Product Manager"
+      ],
+      "10": [
+        "Engineer",
+        "Research"
+      ]
+    },
+    "styles": {
+      "1": 0,
+      "2": 4,
+      "3": 4,
+      "4": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled19.opx"
+  },
+  {
+    "name": "StyledTrees/Styled21",
+    "base": null,
+    "note": "random tree 21 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "QA",
+        "Operations"
+      ],
+      "2": [
+        "Bob",
+        "Support"
+      ],
+      "3": [
+        "Support",
+        "Support"
+      ],
+      "4": [
+        "Engineer"
+      ],
+      "7": [
+        "Ann",
+        "Chief Executive"
+      ],
+      "8": [
+        "Chief Executive",
+        "Director of Finance",
+        "Sales"
+      ],
+      "9": [
+        "HR"
+      ],
+      "11": [
+        "Chief Executive",
+        "Research"
+      ],
+      "12": [
+        "QA"
+      ],
+      "14": [
+        "HR",
+        "HR",
+        "Bob"
+      ],
+      "15": [
+        "Research",
+        "Chief Executive",
+        "Marketing Lead"
+      ],
+      "16": [
+        "Chief Executive",
+        "Ann",
+        "Engineer"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 6,
+      "3": 3,
+      "4": 4,
+      "5": 0
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled21.opx"
+  },
+  {
+    "name": "StyledTrees/Styled22",
+    "base": null,
+    "note": "random tree 22 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [
+          [],
+          []
+        ],
+        [],
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "HR"
+      ],
+      "2": [
+        "Chief Executive",
+        "Ann"
+      ],
+      "4": [
+        "Marketing Lead"
+      ],
+      "5": [
+        "Ann",
+        "Sales",
+        "Research"
+      ],
+      "6": [
+        "Support",
+        "Ann"
+      ],
+      "7": [
+        "Bob",
+        "Support",
+        "HR"
+      ],
+      "8": [
+        "Product Manager",
+        "QA"
+      ],
+      "9": [
+        "Marketing Lead",
+        "Marketing Lead"
+      ],
+      "10": [
+        "QA"
+      ],
+      "11": [
+        "Chief Executive"
+      ],
+      "12": [
+        "Ann",
+        "Ann"
+      ],
+      "13": [
+        "QA",
+        "Support"
+      ],
+      "14": [
+        "Research"
+      ],
+      "15": [
+        "Engineer"
+      ],
+      "18": [
+        "Product Manager"
+      ],
+      "19": [
+        "Marketing Lead"
+      ],
+      "21": [
+        "Bob"
+      ],
+      "22": [
+        "Bob",
+        "Director of Finance"
+      ],
+      "23": [
+        "HR"
+      ]
+    },
+    "styles": {
+      "1": 2,
+      "2": 0,
+      "3": 0,
+      "4": 6,
+      "5": 4,
+      "6": 0,
+      "7": 5,
+      "8": 3
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled22.opx"
+  },
+  {
+    "name": "StyledTrees/Styled23",
+    "base": null,
+    "note": "random tree 23 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "HR",
+        "Marketing Lead"
+      ],
+      "2": [
+        "QA",
+        "Chief Executive"
+      ],
+      "3": [
+        "Marketing Lead"
+      ],
+      "4": [
+        "Operations"
+      ],
+      "5": [
+        "Sales",
+        "Ann",
+        "Product Manager"
+      ],
+      "6": [
+        "HR"
+      ]
+    },
+    "styles": {
+      "1": 4,
+      "2": 4
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled23.opx"
+  },
+  {
+    "name": "StyledTrees/Styled24",
+    "base": null,
+    "note": "random tree 24 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Support"
+      ],
+      "2": [
+        "Chief Executive"
+      ],
+      "3": [
+        "Marketing Lead",
+        "Product Manager",
+        "Research"
+      ],
+      "4": [
+        "Operations"
+      ],
+      "5": [
+        "Operations",
+        "Director of Finance"
+      ],
+      "6": [
+        "Marketing Lead",
+        "Engineer"
+      ],
+      "7": [
+        "Sales"
+      ],
+      "8": [
+        "Ann",
+        "Legal Counsel",
+        "Marketing Lead"
+      ],
+      "9": [
+        "Legal Counsel",
+        "Ann"
+      ],
+      "10": [
+        "Engineer",
+        "Legal Counsel"
+      ],
+      "12": [
+        "Operations",
+        "Product Manager"
+      ],
+      "13": [
+        "Research"
+      ],
+      "14": [
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 4,
+      "2": 6,
+      "3": 4,
+      "4": 3,
+      "5": 5,
+      "6": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled24.opx"
+  },
+  {
+    "name": "StyledTrees/Styled25",
+    "base": null,
+    "note": "random tree 25 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          [],
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research",
+        "Director of Finance"
+      ],
+      "2": [
+        "Research",
+        "Research",
+        "Marketing Lead"
+      ],
+      "4": [
+        "Product Manager",
+        "Operations"
+      ],
+      "5": [
+        "HR",
+        "Operations"
+      ],
+      "7": [
+        "Legal Counsel",
+        "Marketing Lead",
+        "Operations"
+      ],
+      "8": [
+        "QA",
+        "Support"
+      ],
+      "9": [
+        "Support",
+        "Sales",
+        "QA"
+      ],
+      "10": [
+        "Sales",
+        "Chief Executive"
+      ],
+      "11": [
+        "Director of Finance"
+      ],
+      "12": [
+        "Research",
+        "Chief Executive",
+        "Marketing Lead"
+      ],
+      "13": [
+        "Operations",
+        "Support"
+      ],
+      "14": [
+        "QA",
+        "Chief Executive",
+        "Marketing Lead"
+      ],
+      "15": [
+        "Sales"
+      ],
+      "16": [
+        "Marketing Lead",
+        "Engineer"
+      ],
+      "17": [
+        "Support",
+        "QA",
+        "Engineer"
+      ],
+      "18": [
+        "Sales",
+        "Research",
+        "Ann"
+      ],
+      "19": [
+        "Product Manager",
+        "Ann"
+      ],
+      "20": [
+        "Operations"
+      ]
+    },
+    "styles": {
+      "1": 0,
+      "2": 3,
+      "3": 3,
+      "4": 5,
+      "5": 3,
+      "6": 6,
+      "7": 4,
+      "8": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled25.opx"
+  },
+  {
+    "name": "StyledTrees/Styled26",
+    "base": null,
+    "note": "random tree 26 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Operations"
+      ],
+      "3": [
+        "Ann",
+        "Sales"
+      ],
+      "5": [
+        "Operations"
+      ],
+      "6": [
+        "Support"
+      ],
+      "7": [
+        "Ann",
+        "Ann",
+        "Sales"
+      ],
+      "8": [
+        "Operations",
+        "Research"
+      ],
+      "9": [
+        "Ann",
+        "Operations"
+      ],
+      "10": [
+        "Product Manager",
+        "Director of Finance",
+        "Director of Finance"
+      ],
+      "11": [
+        "Product Manager",
+        "Sales",
+        "Chief Executive"
+      ],
+      "12": [
+        "Engineer"
+      ],
+      "13": [
+        "Product Manager",
+        "Product Manager"
+      ],
+      "14": [
+        "Operations",
+        "Operations",
+        "QA"
+      ],
+      "15": [
+        "Bob"
+      ],
+      "16": [
+        "Director of Finance",
+        "Product Manager"
+      ],
+      "17": [
+        "Director of Finance"
+      ],
+      "18": [
+        "Legal Counsel"
+      ],
+      "19": [
+        "QA"
+      ],
+      "20": [
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 6,
+      "3": 6,
+      "4": 5,
+      "5": 2,
+      "6": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled26.opx"
+  },
+  {
+    "name": "StyledTrees/Styled27",
+    "base": null,
+    "note": "random tree 27 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        [],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Sales",
+        "Research",
+        "Chief Executive"
+      ],
+      "2": [
+        "Director of Finance",
+        "Support",
+        "Support"
+      ],
+      "3": [
+        "Chief Executive",
+        "Legal Counsel"
+      ],
+      "4": [
+        "Product Manager",
+        "Ann"
+      ],
+      "5": [
+        "Chief Executive",
+        "Director of Finance",
+        "Support"
+      ],
+      "6": [
+        "Ann"
+      ],
+      "7": [
+        "Bob",
+        "Operations"
+      ],
+      "8": [
+        "Director of Finance",
+        "Support",
+        "Chief Executive"
+      ],
+      "9": [
+        "Marketing Lead"
+      ],
+      "10": [
+        "Legal Counsel",
+        "Ann"
+      ],
+      "12": [
+        "Bob"
+      ],
+      "13": [
+        "Ann"
+      ],
+      "14": [
+        "Sales",
+        "Operations"
+      ],
+      "15": [
+        "Bob",
+        "Bob"
+      ],
+      "16": [
+        "Chief Executive",
+        "Chief Executive"
+      ],
+      "17": [
+        "Research",
+        "Bob"
+      ],
+      "18": [
+        "Chief Executive"
+      ],
+      "19": [
+        "HR",
+        "Bob"
+      ],
+      "20": [
+        "Support",
+        "QA"
+      ],
+      "21": [
+        "Engineer"
+      ],
+      "23": [
+        "HR",
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 4,
+      "2": 2,
+      "3": 2,
+      "4": 5,
+      "5": 3,
+      "6": 4,
+      "7": 2,
+      "8": 0,
+      "9": 6
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled27.opx"
+  },
+  {
+    "name": "StyledTrees/Styled28",
+    "base": null,
+    "note": "random tree 28 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ],
+        [],
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "2": [
+        "Bob"
+      ],
+      "3": [
+        "Bob"
+      ],
+      "4": [
+        "QA"
+      ],
+      "6": [
+        "QA",
+        "Legal Counsel"
+      ],
+      "7": [
+        "Product Manager",
+        "Chief Executive",
+        "Sales"
+      ],
+      "8": [
+        "Marketing Lead"
+      ],
+      "9": [
+        "Support",
+        "Director of Finance",
+        "Engineer"
+      ],
+      "10": [
+        "QA",
+        "Ann"
+      ],
+      "12": [
+        "Research"
+      ],
+      "13": [
+        "Support"
+      ],
+      "15": [
+        "QA",
+        "Ann"
+      ],
+      "16": [
+        "Support"
+      ],
+      "17": [
+        "Marketing Lead",
+        "Research"
+      ],
+      "18": [
+        "Operations"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 3,
+      "3": 3,
+      "4": 0,
+      "5": 6,
+      "6": 2,
+      "7": 6,
+      "8": 0,
+      "9": 0
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled28.opx"
+  },
+  {
+    "name": "StyledTrees/Styled29",
+    "base": null,
+    "note": "random tree 29 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "QA"
+      ],
+      "2": [
+        "Research",
+        "HR"
+      ],
+      "3": [
+        "Bob"
+      ],
+      "4": [
+        "Product Manager"
+      ],
+      "5": [
+        "QA",
+        "Support",
+        "Director of Finance"
+      ],
+      "6": [
+        "Bob"
+      ]
+    },
+    "styles": {
+      "1": 2,
+      "2": 6,
+      "3": 4
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled29.opx"
+  },
+  {
+    "name": "StyledTrees/Styled30",
+    "base": null,
+    "note": "random tree 30 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "HR",
+        "Sales",
+        "Chief Executive"
+      ],
+      "2": [
+        "Bob",
+        "Research"
+      ],
+      "4": [
+        "Research"
+      ],
+      "5": [
+        "Chief Executive",
+        "Marketing Lead"
+      ],
+      "6": [
+        "Director of Finance",
+        "Research",
+        "Engineer"
+      ],
+      "7": [
+        "HR",
+        "Support"
+      ],
+      "10": [
+        "Legal Counsel",
+        "Product Manager"
+      ],
+      "11": [
+        "Product Manager",
+        "Chief Executive",
+        "Director of Finance"
+      ],
+      "12": [
+        "Product Manager",
+        "Research",
+        "Support"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 3,
+      "3": 2,
+      "4": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled30.opx"
+  },
+  {
+    "name": "StyledTrees/Styled31",
+    "base": null,
+    "note": "random tree 31 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bob",
+        "Sales"
+      ],
+      "2": [
+        "Ann"
+      ],
+      "3": [
+        "Bob"
+      ],
+      "4": [
+        "Ann",
+        "Product Manager"
+      ],
+      "6": [
+        "QA",
+        "Engineer",
+        "Sales"
+      ],
+      "7": [
+        "Director of Finance",
+        "Sales"
+      ],
+      "8": [
+        "Director of Finance",
+        "Ann"
+      ],
+      "9": [
+        "Chief Executive"
+      ]
+    },
+    "styles": {
+      "1": 2,
+      "2": 6,
+      "3": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled31.opx"
+  },
+  {
+    "name": "StyledTrees/Styled32",
+    "base": null,
+    "note": "random tree 32 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "3": [
+        "Ann",
+        "Support"
+      ],
+      "6": [
+        "Marketing Lead"
+      ],
+      "8": [
+        "QA"
+      ],
+      "9": [
+        "Legal Counsel",
+        "Sales"
+      ],
+      "10": [
+        "Chief Executive"
+      ],
+      "11": [
+        "Legal Counsel"
+      ]
+    },
+    "styles": {
+      "1": 3,
+      "2": 3,
+      "3": 5,
+      "4": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled32.opx"
+  },
+  {
+    "name": "StyledTrees/Styled33",
+    "base": null,
+    "note": "random tree 33 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Marketing Lead",
+        "Product Manager"
+      ],
+      "2": [
+        "Sales",
+        "HR",
+        "Bob"
+      ],
+      "3": [
+        "Ann",
+        "Engineer"
+      ],
+      "4": [
+        "Product Manager",
+        "Operations"
+      ],
+      "5": [
+        "Bob",
+        "Legal Counsel",
+        "Legal Counsel"
+      ],
+      "6": [
+        "HR",
+        "Operations"
+      ],
+      "7": [
+        "Research",
+        "Engineer"
+      ],
+      "8": [
+        "Director of Finance"
+      ],
+      "9": [
+        "Legal Counsel"
+      ],
+      "11": [
+        "Director of Finance",
+        "Director of Finance",
+        "Marketing Lead"
+      ],
+      "12": [
+        "HR"
+      ],
+      "13": [
+        "HR"
+      ],
+      "14": [
+        "Legal Counsel",
+        "Chief Executive"
+      ],
+      "16": [
+        "Legal Counsel"
+      ],
+      "17": [
+        "Chief Executive",
+        "QA"
+      ],
+      "18": [
+        "Bob",
+        "Support"
+      ],
+      "19": [
+        "Research"
+      ],
+      "20": [
+        "Director of Finance"
+      ],
+      "21": [
+        "Ann",
+        "Marketing Lead"
+      ],
+      "22": [
+        "Ann",
+        "Marketing Lead"
+      ],
+      "23": [
+        "QA",
+        "Engineer"
+      ],
+      "24": [
+        "Chief Executive"
+      ],
+      "25": [
+        "Marketing Lead",
+        "QA",
+        "Director of Finance"
+      ],
+      "26": [
+        "Product Manager"
+      ],
+      "27": [
+        "HR"
+      ],
+      "28": [
+        "HR"
+      ],
+      "29": [
+        "Product Manager"
+      ],
+      "30": [
+        "Chief Executive"
+      ],
+      "32": [
+        "Product Manager",
+        "Marketing Lead",
+        "HR"
+      ],
+      "33": [
+        "Ann",
+        "Ann",
+        "QA"
+      ],
+      "34": [
+        "Director of Finance",
+        "HR"
+      ],
+      "35": [
+        "Engineer"
+      ],
+      "36": [
+        "Research",
+        "Ann",
+        "Operations"
+      ],
+      "37": [
+        "Chief Executive"
+      ],
+      "38": [
+        "Ann",
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 3,
+      "2": 3,
+      "3": 6,
+      "4": 4,
+      "5": 3,
+      "6": 6,
+      "7": 5,
+      "8": 3,
+      "9": 0,
+      "10": 6,
+      "11": 3,
+      "12": 0,
+      "13": 4
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled33.opx"
+  },
+  {
+    "name": "StyledTrees/Styled34",
+    "base": null,
+    "note": "random tree 34 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Marketing Lead"
+      ],
+      "2": [
+        "Engineer",
+        "Bob",
+        "Research"
+      ],
+      "3": [
+        "QA"
+      ],
+      "5": [
+        "Legal Counsel",
+        "Bob"
+      ],
+      "6": [
+        "Product Manager",
+        "Chief Executive"
+      ],
+      "9": [
+        "Director of Finance"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 6,
+      "3": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled34.opx"
+  },
+  {
+    "name": "StyledTrees/Styled36",
+    "base": null,
+    "note": "random tree 36 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [],
+      [],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "Research"
+      ],
+      "2": [
+        "Engineer"
+      ],
+      "3": [
+        "QA",
+        "Engineer"
+      ],
+      "4": [
+        "Ann",
+        "QA",
+        "Engineer"
+      ],
+      "6": [
+        "HR",
+        "Research"
+      ],
+      "7": [
+        "Product Manager"
+      ],
+      "8": [
+        "Sales",
+        "Engineer"
+      ]
+    },
+    "styles": {
+      "1": 5,
+      "2": 4,
+      "3": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled36.opx"
+  },
+  {
+    "name": "StyledTrees/Styled37",
+    "base": null,
+    "note": "random tree 37 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ],
+        [
+          [],
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Chief Executive",
+        "Bob",
+        "Operations"
+      ],
+      "3": [
+        "Chief Executive",
+        "Operations"
+      ],
+      "5": [
+        "Marketing Lead"
+      ],
+      "6": [
+        "Operations"
+      ],
+      "7": [
+        "HR"
+      ],
+      "8": [
+        "Chief Executive",
+        "Marketing Lead",
+        "Director of Finance"
+      ],
+      "10": [
+        "Sales"
+      ],
+      "11": [
+        "Marketing Lead"
+      ],
+      "12": [
+        "Director of Finance"
+      ],
+      "13": [
+        "Engineer",
+        "Operations"
+      ],
+      "14": [
+        "Ann"
+      ],
+      "15": [
+        "Legal Counsel",
+        "Ann",
+        "Ann"
+      ]
+    },
+    "styles": {
+      "1": 2,
+      "2": 3,
+      "3": 0,
+      "4": 4,
+      "5": 5,
+      "6": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled37.opx"
+  },
+  {
+    "name": "StyledTrees/Styled38",
+    "base": null,
+    "note": "random tree 38 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "3": [
+        "Bob",
+        "Marketing Lead"
+      ]
+    },
+    "styles": {
+      "1": 5
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled38.opx"
+  },
+  {
+    "name": "StyledTrees/Styled39",
+    "base": null,
+    "note": "random tree 39 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [],
+      [
+        []
+      ],
+      [
+        [
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "HR",
+        "HR"
+      ],
+      "2": [
+        "Bob"
+      ],
+      "3": [
+        "QA"
+      ],
+      "4": [
+        "Engineer",
+        "Director of Finance"
+      ],
+      "5": [
+        "Product Manager",
+        "Bob",
+        "Chief Executive"
+      ],
+      "6": [
+        "Ann",
+        "Ann",
+        "Research"
+      ],
+      "8": [
+        "QA",
+        "Operations",
+        "Operations"
+      ]
+    },
+    "styles": {
+      "1": 6,
+      "2": 5,
+      "3": 0,
+      "4": 2
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "StyledTrees/Styled39.opx"
   },
   {
     "name": "Text/AlignCenter",

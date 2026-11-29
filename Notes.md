@@ -710,7 +710,7 @@ Units per inch = offset 4 × offset 6 / 100. The program always writes `{8, 0, 1
 | 2 | u16 | layout direction | ✅ must be 0, top to bottom. Other values: "MS Organization Chart can only import charts that are formatted from top to bottom." |
 | 4 | u16 | orientation | ✅ 0 portrait, 1 landscape (from the printer's `dmOrientation`). ✅ It doesn't change the layout: the program lays the chart out on the printer's page (`Display.md` §3). |
 | 6 | u16 | ✅ unused | Never read, and always written as 0: no value of it changes the program's drawing or saved file. |
-| 8 | u16 | ✅ **centre the chart vertically** on its pages (document flag `0x00040000`) | Read by the pagination routine (`0x4D23C0`); when clear, the chart keeps its own y position (offset 40). 0 in the samples. Cleared in charts from another edition. `Display.md` §3.2. |
+| 8 | u16 | ✅ **centre the chart vertically** on its pages (document flag `0x00040000`) | Read by the pagination routine (`0x4D23C0`); when set, the chart is centred down the page and offset 40 is ignored; when clear, the chart keeps its own y position (offset 40). 0 in the samples. Cleared in charts from another edition. `Display.md` §3.2. |
 | 10 | u16 | ✅ **centre the chart horizontally** on its pages (document flag `0x00020000`) | As offset 8, for the x position (offset 36). 1 in the samples. Set in charts from another edition. `Display.md` §3.1. |
 | 12 | u32[4] | ✅ page margins: left, right, top, bottom | 0, 72, or 37/37/27/27 (`TEMPLATE.MSO`). |
 | 28 | u32 | ✅ **printer edge allowance** | 14 when the printer reports an unprintable strip on both axes, otherwise 0: a new chart and the `0x0089` reader both set it this way. The page-break drawing adds it to the page margins. 0, 7, 14 in the samples. |
@@ -843,7 +843,7 @@ A file group with no boxes creates no group, so the records after it are an erro
 | 14 | u16 | box flag `0x800` | ✅ The program writes 0, but its reader sets box flag `0x800` from it. When the chart is opened, `OPACountFn` turns that flag into "this box's amounts aren't counted" (it clears field flag `0x02`, §4.3), then clears the box flag. 🟡 A setting written by the full Org Plus. |
 | 16 | u16 | 0 | ✅ ignored on read |
 | 18 | u16 | box flag `0x200` | ✅ The program writes 0, but its reader sets box flag `0x200` (excluded from calculations, the same flag as `0x009A`) from it. |
-| 20 | u32 | ✅ **extra horizontal space before the box** (view units) | 0. The layout routine adds it to the running position along the row before placing the box. The exported `_PGSetBranchID` resets it to 0 for every box of a group whose style changes, together with the group's `0x0042` offsets 2 and 6. |
+| 20 | u32 | ✅ **extra horizontal space before the box** (view units) | 0. The layout routine adds it to the running position along the row before placing the box; it does nothing before a group's first box (`Display.md` §6). The exported `_PGSetBranchID` resets it to 0 for every box of a group whose style changes, together with the group's `0x0042` offsets 2 and 6. |
 | 24 | u32 | ✅ a value kept with the box (view units) | 0. Reset together with offset 20. Neither layout routine uses it. |
 | 28 | RBG4 | fill colour | ✅ flag byte 1 when `HH = 0xFF`, and then the program's default fill colour is written |
 | 32 | u16 | box template id | ✅ refers to `0x0023`; `0xFFFF` for type-4 boxes |
