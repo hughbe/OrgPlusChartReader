@@ -455,6 +455,22 @@ public class OrganizationChartTests
 
         var red = new OrganizationChart(ReadSample("TextBox/RedColor.opx"));
         Assert.Equal(0, Flatten(red.Records).OfType<ShapeColorRecord>().Single().ColorHighByte);
+        Assert.True(Flatten(chart.Records).OfType<ShapeColorRecord>().Single().IsDefault);
+        Assert.False(Flatten(red.Records).OfType<ShapeColorRecord>().Single().IsDefault);
+    }
+
+    [Fact]
+    public void Ctor_BoxFill_FlagByteMarksTheDefault()
+    {
+        var bytes = new byte[36];
+        bytes[0] = 36;
+        bytes[28] = 0xFF;
+        bytes[29] = 0xFF;
+        bytes[30] = 0xFF;
+        bytes[31] = 1;
+        Assert.True(Assert.IsType<BoxRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Box, bytes)).IsDefaultFill);
+        bytes[31] = 0;
+        Assert.False(Assert.IsType<BoxRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Box, bytes)).IsDefaultFill);
     }
 
     [Fact]

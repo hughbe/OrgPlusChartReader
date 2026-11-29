@@ -43,12 +43,20 @@ public class GeneratedSampleTests
 
     private static int Argb(Color color) => color.ToArgb();
 
+    [Fact]
+    public void DefaultBoxColour_SetsTheFillFlag()
+    {
+        // Colour > Default (the swatch beyond the palette) leaves the fill to the program: nothing is painted.
+        Assert.True(Records("Colour/BoxDefault").OfType<BoxRecord>().Single().IsDefaultFill);
+    }
+
     [Theory]
     [MemberData(nameof(Swatches))]
     public void ColourSwatch_IsStoredInEachColourField(int swatch)
     {
         int expected = Argb(s_swatches[swatch]);
         Assert.Equal(expected, Argb(Records($"Colour/Box{swatch:00}").OfType<BoxRecord>().Single().FillColor));
+        Assert.False(Records($"Colour/Box{swatch:00}").OfType<BoxRecord>().Single().IsDefaultFill);
         Assert.Equal(expected, Argb(Records($"Colour/Border{swatch:00}").OfType<BorderRecord>()
             .Last(x => x.Id == OrganizationChartRecordId.Border).Color));
         Assert.Equal(expected, Argb(Records($"Colour/Background{swatch:00}").OfType<BodyInfoRecord>().Single().BackgroundColor));

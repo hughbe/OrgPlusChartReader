@@ -184,6 +184,85 @@ public class LayoutTests
         Assert.All(lines, l => Assert.Equal((LineStyle.Solid, 2, 0), (l.Style, l.Thickness, l.Colour)));
     }
 
+    /// <summary>
+    /// The charts whose whole picture the drawing covers: no dotted or dashed connecting lines and no shadows of the
+    /// types not yet measured.
+    /// </summary>
+    public static IEnumerable<object[]> DrawnCharts()
+    {
+        foreach (var item in RowStyleCharts())
+        {
+            var chart = Load((string)item[0]);
+            var layout = ChartLayout.Compute(chart, s_fonts);
+            bool patterned = layout.Lines.Any(l => l.Style is LineStyle.Dotted or LineStyle.Dashed);
+            bool unmeasured = chart.Boxes.Any(b => b.Shadow is { } s && s.Type > ShadowRecord.ShadowType.Flared);
+            if (!patterned && !unmeasured)
+            {
+                yield return item;
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnCharts))]
+    public void Picture_MatchesTheProgram(string path)
+    {
+        var chart = Load(path);
+        var layout = ChartLayout.Compute(chart, s_fonts);
+        var drawing = ChartDrawing.Draw(chart, layout);
+        var golden = s_goldens.Value[path];
+
+        string Line(int x1, int y1, int x2, int y2, int width, int colour, string clip)
+        {
+            var (l, t, r, b) = Segment(x1, y1, x2, y2);
+            return $"line {l},{t},{r},{b} {width}/{colour:X6}{clip}";
+        }
+
+        var expected = new List<string>();
+        foreach (var b in golden.GetProperty("boxes").EnumerateArray().Select(b => b.EnumerateArray().ToArray()))
+        {
+            expected.Add($"fill {b[0].GetInt32()},{b[1].GetInt32()},{b[2].GetInt32()},{b[3].GetInt32()} {b[5][1].GetInt32():X6}");
+        }
+
+        foreach (var line in golden.GetProperty("lines").EnumerateArray())
+        {
+            string clip = line.GetArrayLength() > 3
+                ? $" clip {line[3][0].GetInt32()},{line[3][1].GetInt32()},{line[3][2].GetInt32()},{line[3][3].GetInt32()}"
+                : "";
+            expected.Add(Line(line[0][0].GetInt32(), line[0][1].GetInt32(), line[1][0].GetInt32(), line[1][1].GetInt32(),
+                line[2][1].GetInt32(), line[2][2].GetInt32(), clip));
+        }
+
+        foreach (var t in golden.GetProperty("texts").EnumerateArray())
+        {
+            expected.Add($"text {t[0].GetInt32()},{t[1].GetInt32()} {t[2].GetString()}");
+        }
+
+        Assert.Empty(golden.GetProperty("polygons").EnumerateArray());
+        var actual = new List<string>();
+        foreach (var p in drawing.Primitives)
+        {
+            if (p.Box >= 0 && !OnFirstPage(layout.Boxes[p.Box]))
+            {
+                continue; // a box beyond the first page isn't printed
+            }
+
+            actual.Add(p.Kind switch
+            {
+                PrimitiveKind.FillRectangle => $"fill {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Colour:X6}",
+                PrimitiveKind.Line => Line(p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour,
+                    p.Clip is { } c ? $" clip {c.Left},{c.Top},{c.Right},{c.Bottom}" : ""),
+                _ => $"text {p.X1},{p.Y1} {layout.Texts[p.Text].Text}",
+            });
+        }
+
+        // Lines that start beyond the first page aren't compared (Display.md §12).
+        static bool Compared(string s) => !s.StartsWith("line ", StringComparison.Ordinal) || int.Parse(s.Substring(5).Split(',')[0]) <= 1224;
+        expected = expected.Where(Compared).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        actual = actual.Where(Compared).OrderBy(s => s, StringComparer.Ordinal).ToList();
+        Assert.Equal(expected, actual);
+    }
+
     [Theory]
     [MemberData(nameof(RowStyleCharts))]
     public void Texts_MatchTheProgram(string path)

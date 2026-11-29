@@ -260,7 +260,22 @@ A group of *n* ≥ 2 children has 2*n* + 1 segments. Measured on groups of one t
 
 A solid line is printed as one line with a pen of the line's thickness and colour. Measured by giving each entry its own thickness and style. Line shadows (`0x0093`) aren't drawn by the renderer yet.
 
-✅ **Line patterns** (the line painter `0x42C754`). The painter takes a unit equal to the pen width, kept between 2 and 6 device units. A dotted line alternates one unit on and one unit off; a dashed line alternates three units on and one unit off. The pattern restarts on each straight segment.
+✅ **Line patterns** (the line painter `0x42C754`), measured on dashed and dotted borders. The painter takes a unit equal to the pen width, kept between 2 and 6. It draws a patterned straight line as one GDI line per dash, clipped to the dash:
+
+- **Dashes.** A dash is 3 units and a dot 1, each followed by 1 unit off. They are counted from the line's left or top end, whichever way the line is drawn, so a dashed box's bottom edge runs left to right and its left edge top to bottom. The pattern stops 1 unit short of the far end, cutting the last dash there.
+- **Each dash** is drawn as a line from the line's start to the dash's end, after `SaveDC` and `IntersectClipRect` with a band from the dash's start to its end. `RestoreDC` then puts the pen back at the line's start for the next dash.
+- **The end.** A last solid unit, from 1 unit before the end to the end, closes the line, so a box's corners are always drawn.
+- **The band** reaches 100 to each side of the line. The first dash's band also starts 100 before the line, and the last unit's runs 100 past its end, so the line's round ends are kept.
+
+So a dashed 1 pt top edge from 534 to 690 is dashes 534–540, 542–548 … 678–684, a short dash 686–688, and the solid unit 688–690. Each straight segment starts the pattern again.
+
+✅ **Clipping at boxes.** A connecting line that meets a box is clipped at the box's outline, so the pen's round end doesn't reach into the box:
+
+- a stem is clipped from the parent's outline bottom to 100 below the joining line;
+- a drop is clipped from 100 above the joining line to the child's outline top;
+- a group of one box's single line is clipped from the parent's outline to the child's.
+
+Each clip also reaches 100 to the sides. The joining line's pieces aren't clipped.
 
 ✅ **Arrowheads** (`0x0094`), seen by adding the records to lines and connectors the program drew:
 
@@ -273,9 +288,20 @@ A solid line is printed as one line with a pen of the line's thickness and colou
 
 ## 10. Drawing
 
+✅ **Order.** The program draws the chart in one walk:
+
+1. the title;
+2. the root group's own lines, when it has several boxes;
+3. each top-level box in turn.
+
+A box is drawn after everything below it. For each of its groups in turn, the group's connecting lines are drawn in segment order (§9), then the group's boxes, each in the same way. Then the box itself: its shadow, its fill, its text and its border (the outer line, then the inner line). So boxes overlap their shadows, and a box's text sits under its own border.
+
 ✅ **Boxes.**
 
-- A box is filled with its fill colour (`0x0051` offset 28), printed as a filled rectangle the size of its outline, and its border is drawn over it as four lines.
+- A box is filled with its fill colour (`0x0051` offset 28): a filled polygon the size of its outline, with a null pen and a solid brush. The brush's colour is palette-relative (`PALETTERGB`, high byte 2).
+- **The border** is drawn over the fill as four lines along the outline: top left to right, right top to bottom, bottom right to left, then left bottom to top. Their pen is the border's outer width and colour: 1 for a hairline, 2, 4, 6 or 8.
+- **A double border** adds four lines of its inner width. They lie inside the outer line by half the outer width + the gap + half the inner width: 5, 6 or 7 for the six double styles (measured; all their widths are even).
+- **A dotted or dashed border** is drawn with the pattern of §9, edge by edge.
 - A fill with the default flag (flag byte 1, `Notes.md` §1.1) isn't painted at all: only the border's four lines are printed (`Generated/Colour/BoxDefault`). An explicit white fill (flag 0, as in every program-written chart) is painted.
 - The shape (`0x0053` offset 4) is a rectangle, a rounded rectangle or an octagon. Let *m* be the shorter of the box's width and height:
   - a rounded rectangle is drawn with `RoundRect` with a corner ellipse 2 × 0.25 × *m* wide and high;
@@ -303,10 +329,10 @@ Measured on all 209 row-style charts:
 
 | Type | Drawn as |
 |---|---|
-| 1 | **Drop shadow**: one filled copy of the shape in the shadow colour, moved by (*h*, *v*). ✅ It is printed as a filled rectangle the size of the outline, moved by *h* + sign(*h*) and *v* + sign(*v*): (−5, +5) for offsets (−4, 4) |
-| 2 | **Block**: *n* outlines of the shape in the shadow colour, each moved one step further towards (*h*, *v*), so the box looks extruded |
-| 3 | **Tapered**: *n* outlines, each moved one step further vertically and narrowed by the same step on the left and right |
-| 4 | **Flared**: *n* outlines, each moved one step further vertically and widened by the same step on the left and right |
+| 1 | **Drop shadow**: one filled copy of the shape in the shadow colour, moved by (*h*, *v*). ✅ It is printed as a filled polygon the size of the outline, with a null pen, moved by *h* + sign(*h*) and *v* + sign(*v*): (−5, +5) for offsets (−4, 4) |
+| 2 | **Block**: *n* outlines of the shape in the shadow colour, each moved one step further towards (*h*, *v*), so the box looks extruded. ✅ With \|*h*\| = \|*v*\|, outline *k* (1 to *n*, nearest first) is the box's outline moved *k* units each way; 🟡 with unequal offsets the steps are taken as *k* × *h* / *n*, rounded |
+| 3 | **Tapered**: *n* outlines, each moved one step further vertically and narrowed by the same step on the left and right. ✅ Outline *k* is the box's outline moved *k* units towards *v* and *k* in from each side |
+| 4 | **Flared**: *n* outlines, each moved one step further vertically and widened by the same step on the left and right. ✅ Outline *k* is moved *k* units towards *v* and *k* out on each side |
 | 5 | **Raised**: *n* outlines stepped towards (+*h*, +*v*) in the shadow colour and *n* stepped towards (−*h*, −*v*) in the secondary colour, then the border |
 | 6 | **Sunken**: as 5 with the two colours swapped |
 | 7 | **Raised frame**: as 5, but each outline is enlarged on one side rather than moved, so the steps form a bevelled frame around the box: right and bottom in the shadow colour, left and top in the secondary colour |
@@ -344,15 +370,16 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index; each box has its record, layout, border, shadow and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. |
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
+| `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, a line with its pen width, colour and clip, or a string. |
 | `ChartLayout` | §3–§7, §9 and the text of §10 for the row style. `ChartLayout.Compute(chart, fonts, pageWidth)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), and every string with its baseline position and font (`Texts`). |
 
-**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 327 samples, parsing takes about 20 µs a chart, building the `Chart` 11 µs, and the layout, with its lines and text, 7–9 µs. On large charts built record by record:
+**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 327 samples, parsing takes about 20 µs a chart, building the `Chart` 11 µs, the layout, with its lines and text, 6–9 µs, and the drawing's primitives about 2 µs. On large charts built record by record:
 
-| Chart | Parse | `Chart` | Layout |
-|---|---|---|---|
-| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.3 ms | 1.8 ms | 1.5 ms |
-| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 1.9 ms |
-| a chain 402 deep (118 KB) | 0.6 ms | 0.4 ms | 1.5 ms |
+| Chart | Parse | `Chart` | Layout | Drawing |
+|---|---|---|---|---|
+| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.3 ms | 1.8 ms | 1.5 ms | 1.1 ms |
+| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 1.9 ms | 1.6 ms |
+| a chain 402 deep (118 KB) | 0.6 ms | 0.4 ms | 1.5 ms | 0.1 ms |
 
 How the layout keeps those costs down:
 
@@ -362,19 +389,19 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. On all **209** of them, the renderer matches the program exactly on three counts:
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. On all **209** of them, the renderer matches the program exactly on four counts:
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
 - **Text:** every string, at its position, in its font and colour.
+- **The whole picture** (`ChartDrawing`): every fill with its colour, every line (borders, double borders, dashes and dots, stepped shadows and connecting lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
 
 Still to do, in order:
 
 1. the other styles (§8);
-2. borders, fills and shadows as drawn primitives, and dotted and dashed lines;
-3. drawing objects and pictures.
-
-With all of those, the whole printed picture in the goldens can be compared.
+2. shadow types 5–9 and line shadows, rounded and octagonal boxes, and dotted and dashed connecting lines, none of which the row-style samples have;
+3. drawing objects and pictures;
+4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
