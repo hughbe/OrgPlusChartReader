@@ -207,6 +207,11 @@ public sealed class ChartDrawing
             DrawBox(box);
         }
 
+        foreach (int below in _chart.Groups[group].CoManagerChildren)
+        {
+            DrawGroup(below);
+        }
+
         if (_frameByGroup[group] >= 0)
         {
             // A stack's frame is drawn with its first box's border.
@@ -301,7 +306,7 @@ public sealed class ChartDrawing
             case ShadowRecord.ShadowType.Block:
                 for (int k = 1; k <= n; k++)
                 {
-                    int dx = Step(h, k, n), dy = Step(v, k, n);
+                    int dx = k * h / n, dy = k * v / n;
                     Loop(b, l + dx, t + dy, r + dx, bottom + dy, width, colour, LineStyle.Solid);
                 }
 
@@ -309,16 +314,56 @@ public sealed class ChartDrawing
             case ShadowRecord.ShadowType.Tapered:
                 for (int k = 1; k <= n; k++)
                 {
-                    Loop(b, l + k, t + k * sv, r - k, bottom + k * sv, width, colour, LineStyle.Solid);
+                    int dx = k * Math.Abs(h) / n, dy = k * v / n;
+                    Loop(b, l + dx, t + dy, r - dx, bottom + dy, width, colour, LineStyle.Solid);
                 }
 
                 break;
             case ShadowRecord.ShadowType.Flared:
                 for (int k = 1; k <= n; k++)
                 {
-                    Loop(b, l - k, t + k * sv, r + k, bottom + k * sv, width, colour, LineStyle.Solid);
+                    int dx = k * Math.Abs(h) / n, dy = k * v / n;
+                    Loop(b, l - dx, t + dy, r + dx, bottom + dy, width, colour, LineStyle.Solid);
                 }
 
+                break;
+            case ShadowRecord.ShadowType.Raised:
+            case ShadowRecord.ShadowType.Sunken:
+            {
+                // n outlines moved towards the offsets and n away, each step's offsets truncated: the shadow colour
+                // towards them for raised, the highlight for sunken.
+                bool raised = shadow.Type == ShadowRecord.ShadowType.Raised;
+                int highlight = ToColorRef(shadow.HighlightColor);
+                for (int k = 1; k <= n; k++)
+                {
+                    int dx = k * h / n, dy = k * v / n;
+                    Loop(b, l + dx, t + dy, r + dx, bottom + dy, width, raised ? colour : highlight, LineStyle.Solid);
+                    Loop(b, l - dx, t - dy, r - dx, bottom - dy, width, raised ? highlight : colour, LineStyle.Solid);
+                }
+
+                break;
+            }
+
+            case ShadowRecord.ShadowType.RaisedFrame:
+            case ShadowRecord.ShadowType.SunkenFrame:
+            {
+                // n outlines grown by each step on the sides the offsets point to, and n grown on the other sides.
+                bool raised = shadow.Type == ShadowRecord.ShadowType.RaisedFrame;
+                int highlight = ToColorRef(shadow.HighlightColor);
+                for (int k = 1; k <= n; k++)
+                {
+                    int dx = k * h / n, dy = k * v / n;
+                    Loop(b, l + Math.Min(dx, 0), t + Math.Min(dy, 0), r + Math.Max(dx, 0), bottom + Math.Max(dy, 0),
+                        width, raised ? colour : highlight, LineStyle.Solid);
+                    Loop(b, l - Math.Max(dx, 0), t - Math.Max(dy, 0), r - Math.Min(dx, 0), bottom - Math.Min(dy, 0),
+                        width, raised ? highlight : colour, LineStyle.Solid);
+                }
+
+                break;
+            }
+
+            case ShadowRecord.ShadowType.Outline:
+                Loop(b, l + h, t + v, r + h, bottom + v, width, colour, LineStyle.Solid);
                 break;
         }
     }
@@ -517,9 +562,6 @@ public sealed class ChartDrawing
         _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, tx, ty, 0, 0, 0, colour, shape: _shape, points: corners,
             connector: _connector));
     }
-
-    /// <summary>The k-th of n steps towards an offset: one unit a step when the offsets are equal.</summary>
-    private static int Step(int offset, int k, int n) => n == 0 ? 0 : (int)Math.Round((double)offset * k / n);
 
     /// <summary>A rectangle's outline as the box painter draws it: top, right, bottom, then left.</summary>
     private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style)

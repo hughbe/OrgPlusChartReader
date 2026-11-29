@@ -28,6 +28,15 @@ public sealed partial class ChartLayout
             bool top = g == _chart.RootGroup;
             if (!top && parent < 0)
             {
+                if (group.ParentGroup >= 0 && _chart.Groups[group.ParentGroup].IsCoManager
+                    && _chart.Groups[group.ParentGroup].ParentBox >= 0 && ArrangementOf(g) == Arrangement.Row)
+                {
+                    // Below co-managers: from their second joining line, at the parent's stem.
+                    var co = _chart.Groups[group.ParentGroup];
+                    ConnectRow(lines, new GroupPens(_chart, group), g, co.ParentBox, false, boxes,
+                        _secondLine[group.ParentGroup]);
+                }
+
                 continue;
             }
 
@@ -63,12 +72,18 @@ public sealed partial class ChartLayout
         return lines.ToArray();
     }
 
-    private void ConnectRow(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, bool top, List<int> boxes)
+    private void ConnectRow(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, bool top, List<int> boxes,
+        int stemTop = int.MinValue)
     {
+        if (stemTop == int.MinValue && !top)
+        {
+            stemTop = StemTop(parent);
+        }
+
         if (!top && boxes.Count == 1)
         {
             int x = _centre[boxes[0]];
-            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, StemTop(parent), x, Boxes[boxes[0]].OutlineTop);
+            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, stemTop, x, Boxes[boxes[0]].OutlineTop);
             return;
         }
 
@@ -76,7 +91,7 @@ public sealed partial class ChartLayout
         int stem = top ? _rootStem : _centre[parent];
         if (!top)
         {
-            Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
+            Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, stemTop, stem, y);
         }
 
         for (int i = 0; i < boxes.Count; i++)

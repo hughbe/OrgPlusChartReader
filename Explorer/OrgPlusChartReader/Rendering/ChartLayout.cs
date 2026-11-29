@@ -264,6 +264,7 @@ public sealed partial class ChartLayout
         _firstLine = new int[n];
         _joining = new int[_chart.Groups.Length];
         _frameTop = new int[_chart.Groups.Length];
+        _secondLine = new int[_chart.Groups.Length];
         _frameBottom = new int[_chart.Groups.Length];
         Boxes = new BoxPlacement[n];
         if (_chart.RootGroup < 0)
@@ -313,6 +314,12 @@ public sealed partial class ChartLayout
             {
                 deepest = Math.Max(deepest, AssignLevels(child, level + 1));
             }
+        }
+
+        // The groups below co-managers are a level below them.
+        foreach (int below in _chart.Groups[group].CoManagerChildren)
+        {
+            deepest = Math.Max(deepest, AssignLevels(below, level + 1));
         }
 
         return deepest;
@@ -402,10 +409,20 @@ public sealed partial class ChartLayout
         into.Add(box);
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
-            foreach (int child in _chart.Groups[g].Boxes)
-            {
-                CollectSubtree(child, into);
-            }
+            CollectGroup(g, into);
+        }
+    }
+
+    private void CollectGroup(int g, List<int> into)
+    {
+        foreach (int child in _chart.Groups[g].Boxes)
+        {
+            CollectSubtree(child, into);
+        }
+
+        foreach (int below in _chart.Groups[g].CoManagerChildren)
+        {
+            CollectGroup(below, into);
         }
     }
 
@@ -516,13 +533,17 @@ public sealed partial class ChartLayout
         _firstLine[b] = 0;
         for (int k = 0; k < _lineCount; k++)
         {
-            int lineWidth = 0, lineHeight = 0;
+            int lineWidth = 0, lineHeight = 0, wider = 0;
             foreach (var field in _lines[k])
             {
                 var size = FontFor(field.Style);
+                var (extraWidth, extraHeight, _) = ShadowRoom(field.Style);
                 lineWidth += size.TextWidth(field.Text);
-                lineHeight = Math.Max(lineHeight, size.Height + 2);
+                lineHeight = Math.Max(lineHeight, size.Height + 2 + extraHeight);
+                wider = Math.Max(wider, extraWidth);
             }
+
+            lineWidth += wider;
 
             if (k == 0)
             {
@@ -545,6 +566,19 @@ public sealed partial class ChartLayout
             height = Math.Max((int)stored.BoxHeight, MinEmptyHeight);
         }
     }
+
+    /// <summary>
+    /// The room a text shadow takes (Display.md §4): drop and block shadows (1, 2) add the horizontal offset to a
+    /// line's width when it is positive and the vertical offset's size to its height, the 3D kinds (7, 8) the
+    /// horizontal offset's size and twice the vertical's. Also how far down the text itself goes: by the vertical
+    /// offset's size when the shadow goes up, and always for the 3D kinds.
+    /// </summary>
+    private static (int Width, int Height, int Down) ShadowRoom(TextStyle style) => style.ShadowType switch
+    {
+        1 or 2 => (Math.Max(style.ShadowX, 0), Math.Abs(style.ShadowY), Math.Max(-style.ShadowY, 0)),
+        7 or 8 => (Math.Abs(style.ShadowX), 2 * Math.Abs(style.ShadowY), Math.Abs(style.ShadowY)),
+        _ => (0, 0, 0),
+    };
 
     private static bool TryGetField(ChartBox box, int index, out ChartField field)
     {
@@ -641,7 +675,11 @@ public sealed partial class ChartLayout
             return (-(o / 2), -(o / 2), -(o - o / 2), -(o - o / 2));
         }
 
+        // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
+        // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (Display.md §5.1).
         var (l, t, r, b) = BoxExtent(box);
+        r = l;
+        b = t;
         var shadow = _chart.Boxes[box].Shadow;
         if (shadow == null || IsTextList(box) || IsSilent(box))
         {
@@ -675,4 +713,7 @@ public sealed partial class ChartLayout
         IsTextList(box) || IsStacked(box) || IsSilent(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
 
     private int Outer(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+
+    /// <summary>The outer width rounded down to even: what boxes are spaced by beyond the horizontal gap.</summary>
+    private int EvenOuter(int box) => Outer(box) / 2 * 2;
 }

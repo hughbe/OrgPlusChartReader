@@ -275,6 +275,174 @@
     "file": "Border/BorderLineSolid.opx"
   },
   {
+    "name": "Border/ColumnBorder1",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 1",
+    "commands": [
+      1101,
+      300,
+      1500
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder1.opx"
+  },
+  {
+    "name": "Border/ColumnBorder10",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 10",
+    "commands": [
+      1101,
+      300,
+      1524
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder10.opx"
+  },
+  {
+    "name": "Border/ColumnBorder11",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 11",
+    "commands": [
+      1101,
+      300,
+      1526
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder11.opx"
+  },
+  {
+    "name": "Border/ColumnBorder12",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 12",
+    "commands": [
+      1101,
+      300,
+      1528
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder12.opx"
+  },
+  {
+    "name": "Border/ColumnBorder2",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 2",
+    "commands": [
+      1101,
+      300,
+      1502
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder2.opx"
+  },
+  {
+    "name": "Border/ColumnBorder3",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 3",
+    "commands": [
+      1101,
+      300,
+      1506
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder3.opx"
+  },
+  {
+    "name": "Border/ColumnBorder4",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 4",
+    "commands": [
+      1101,
+      300,
+      1542
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder4.opx"
+  },
+  {
+    "name": "Border/ColumnBorder5",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 5",
+    "commands": [
+      1101,
+      300,
+      1562
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder5.opx"
+  },
+  {
+    "name": "Border/ColumnBorder6",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 6",
+    "commands": [
+      1101,
+      300,
+      1582
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder6.opx"
+  },
+  {
+    "name": "Border/ColumnBorder7",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 7",
+    "commands": [
+      1101,
+      300,
+      1501
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder7.opx"
+  },
+  {
+    "name": "Border/ColumnBorder8",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 8",
+    "commands": [
+      1101,
+      300,
+      1504
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder8.opx"
+  },
+  {
+    "name": "Border/ColumnBorder9",
+    "base": "Samples/Lots.opx",
+    "note": "Styles > 2, then Boxes > Border Style > 9",
+    "commands": [
+      1101,
+      300,
+      1508
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ColumnBorder9.opx"
+  },
+  {
     "name": "Colour/Background00",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Background colour, swatch 0 (row 0, column 0)",

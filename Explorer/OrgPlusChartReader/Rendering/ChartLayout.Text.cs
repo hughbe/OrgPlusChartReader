@@ -29,13 +29,16 @@ public sealed partial class ChartLayout
                 var line = _lines[k];
 
                 // The line's height and baseline come from its tallest font; it is aligned as its first field says.
-                int width = 0, ascent = 0, height = 0;
+                int width = 0, ascent = 0, height = 0, down = 0, wider = 0;
                 foreach (var field in line)
                 {
                     var size = FontFor(field.Style);
+                    var (extraWidth, extraHeight, extraDown) = ShadowRoom(field.Style);
                     width += size.TextWidth(field.Text);
                     ascent = Math.Max(ascent, size.Ascent);
-                    height = Math.Max(height, size.Height + 2);
+                    height = Math.Max(height, size.Height + 2 + extraHeight);
+                    down = Math.Max(down, extraDown);
+                    wider = Math.Max(wider, extraWidth);
                 }
 
                 int space = p.Right - p.Left - left - right;
@@ -43,7 +46,8 @@ public sealed partial class ChartLayout
                 foreach (var field in line)
                 {
                     var size = FontFor(field.Style);
-                    texts.Add(Text(b, x, y + ascent, field.Text, field.Style));
+                    TextShadow(texts, b, x, y + ascent + down, field);
+                    texts.Add(Text(b, x, y + ascent + down, field.Text, field.Style));
                     x += size.TextWidth(field.Text);
                 }
 
@@ -188,6 +192,52 @@ public sealed partial class ChartLayout
     private const int ShapeInset = 4;
 
     /// <summary>
+    /// A text shadow's copies of the text, drawn before it (Display.md §10): a drop shadow one copy at the offsets; a
+    /// block n copies stepped towards them, n the larger offset, each step's offsets truncated; the 3D kinds n
+    /// copies stepped towards the offsets in the shadow colour and n stepped away in the second colour (kind 8 the
+    /// other way round).
+    /// </summary>
+    private void TextShadow(List<TextPlacement> texts, int box, int x, int y, ChartField field)
+    {
+        var style = field.Style;
+        int h = style.ShadowX, v = style.ShadowY, n = Math.Max(Math.Abs(h), Math.Abs(v));
+        switch (style.ShadowType)
+        {
+            case 1:
+                texts.Add(Copy(x + h, y + v, style.ShadowColour));
+                break;
+            case 2:
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x + k * h / n, y + k * v / n, style.ShadowColour));
+                }
+
+                break;
+            case 7:
+            case 8:
+                int near = style.ShadowType == 7 ? style.ShadowColour : style.ShadowColour2;
+                int far = style.ShadowType == 7 ? style.ShadowColour2 : style.ShadowColour;
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x + k * h / n, y + k * v / n, near));
+                }
+
+                for (int k = 1; k <= n; k++)
+                {
+                    texts.Add(Copy(x - k * h / n, y - k * v / n, far));
+                }
+
+                break;
+        }
+
+        TextPlacement Copy(int cx, int cy, int colour)
+        {
+            var t = Text(box, cx, cy, field.Text, style);
+            return new TextPlacement(box, cx, cy, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline, colour);
+        }
+    }
+
+    /// <summary>
     /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
     /// 4 + its ascent below the top margin.
     /// </summary>
@@ -206,13 +256,15 @@ public sealed partial class ChartLayout
         {
             var size = FontFor(part.Style);
             int space = _pagesAcross * _pageWidth - (int)page.LeftMargin - (int)page.RightMargin;
+            var (_, extraHeight, down) = ShadowRoom(part.Style);
             if (line.Length > 0)
             {
                 int x = (int)page.LeftMargin + Align(part.Style.Alignment, space, size.TextWidth(line));
-                texts.Add(Text(-1, x, y + size.Ascent, line, part.Style));
+                TextShadow(texts, -1, x, y + size.Ascent + down, new ChartField(part.Index, line, part.Style));
+                texts.Add(Text(-1, x, y + size.Ascent + down, line, part.Style));
             }
 
-            y += size.Height + 2;
+            y += size.Height + 2 + extraHeight;
         }
     }
 

@@ -37,6 +37,7 @@ public sealed partial class ChartLayout
     // ----- vertical placement ------------------------------------------------------------------------------------
 
     private int[] _subtreeBottom = Array.Empty<int>(); // per box: the lowest reach of its subtree
+    private int[] _secondLine = Array.Empty<int>(); // per co-manager group: the y of its second joining line
     private int[] _frameTop = Array.Empty<int>(); // per stacked group: the y of its frame's top and bottom lines
     private int[] _frameBottom = Array.Empty<int>();
 
@@ -116,12 +117,31 @@ public sealed partial class ChartLayout
                 // other rows also leave room for their outlines.
                 _top[b] = IsTextList(b)
                     ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap)
-                    : (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et : rowBottom + spacing.VerticalGap + Outer(b) + et);
+                    : (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et : rowBottom + spacing.VerticalGap + EvenOuter(b) + et);
                 lowest = Math.Max(lowest, PlaceBoxSubtree(b));
             }
 
             rowBottom = lowest;
             bottom = Math.Max(bottom, lowest);
+        }
+
+        // Below co-managers, a second joining line; the groups below them hang from it (Display.md §8.7).
+        if (_chart.Groups[group].IsCoManager && boxes.Count > 0)
+        {
+            int low = int.MinValue;
+            foreach (int b in boxes)
+            {
+                low = Math.Max(low, _top[b] + _height[b] + BoxExtent(b).Bottom);
+            }
+
+            _secondLine[group] = low + spacing.LineToBoxGap + Outer(boxes[0]) / 2;
+            foreach (int below in _chart.Groups[group].CoManagerChildren)
+            {
+                int drop = (int)(_chart.Groups[below].Layout?.ExtraDrop ?? 0);
+                int joining = _secondLine[group] + GapAbove(below) + drop;
+                _joining[below] = joining;
+                bottom = Math.Max(bottom, PlaceGroupVertically(below, joining));
+            }
         }
 
         // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
@@ -149,7 +169,7 @@ public sealed partial class ChartLayout
     {
         var boxes = _chart.Groups[group].Boxes;
         int o = Outer(boxes[0]), larger = o - o / 2;
-        int frame = line + _chart.DefaultLayout.LineToBoxGap + larger;
+        int frame = line + _chart.DefaultLayout.LineToBoxGap + o / 2;
         int bottom = 0;
         for (int i = 0; i < boxes.Count; i++)
         {
@@ -395,6 +415,18 @@ public sealed partial class ChartLayout
         }
 
         _lineX[group] = _lineX2[group] = _frameLeft[group] = _frameRight[group] = int.MinValue;
+        if (_chart.Groups[group].IsCoManager)
+        {
+            // The groups below co-managers hang under the parent's stem, below the co-managers (Display.md §8.7).
+            var row = PlaceRow(group, parent, shapes);
+            foreach (int below in _chart.Groups[group].CoManagerChildren)
+            {
+                row.AddAll(PlaceGroup(below, parent), 0);
+            }
+
+            return row;
+        }
+
         return ArrangementOf(group) switch
         {
             Arrangement.Stack => PlaceStack(group, shapes),
@@ -417,7 +449,7 @@ public sealed partial class ChartLayout
             int centre = 0;
             if (i > 0)
             {
-                int spacing = gap + Outer(boxes[i]);
+                int spacing = gap + EvenOuter(boxes[i]);
                 centre = int.MinValue;
                 foreach (var b in shapes[i].Bands)
                 {
@@ -445,7 +477,10 @@ public sealed partial class ChartLayout
             }
         }
 
-        bool wholeSpan = parent < 0 || _chart.Boxes[parent].Group == _chart.RootGroup;
+        // A group below co-managers is centred on the stem by its own row, even under a top-level box.
+        var parentGroup = _chart.Groups[group].ParentGroup;
+        bool belowCoManagers = parentGroup >= 0 && _chart.Groups[parentGroup].IsCoManager;
+        bool wholeSpan = !belowCoManagers && (parent < 0 || _chart.Boxes[parent].Group == _chart.RootGroup);
         int middle = RowParentCentre(group, centres, combined, wholeSpan);
         if (parent < 0)
         {
@@ -579,7 +614,8 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A column (style 2): the line comes down from the parent's rectangle left + round(width / 8) − 2, and the boxes
+    /// A column (style 2): the line comes down from the parent's rectangle left + ⌊(width − 6<i>t</i>) / 8⌋, with
+    /// <i>t</i> its border's whole width (outer + gap + inner), and the boxes
     /// stack to its right with their left edges lined up, far enough right that no subtree crosses the line.
     /// </summary>
     private Shape PlaceColumn(int group, int parent, Shape[] shapes)
@@ -596,9 +632,11 @@ public sealed partial class ChartLayout
                 width -= 4;
             }
 
+            var (outer, gap, inner) = BorderWidths(_chart.Boxes[parent].Border.Style);
+            int t = IsTextList(parent) ? 0 : outer + gap + inner;
             line = IsTextList(parent)
                 ? left + (width - 8) / 8 // a text list's box: its text's width / 8, rounded up
-                : left + (width + 4) / 8 - 2; // round(width / 8), halves up
+                : left + FloorDiv(width - 6 * t, 8);
         }
 
         int top = LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
@@ -610,12 +648,14 @@ public sealed partial class ChartLayout
         }
 
         var shape = new Shape();
+        int reach = int.MaxValue;
         for (int i = 0; i < boxes.Count; i++)
         {
             int edge = line + Near(boxes[i], boxes.Count, Arrangement.Column) + need;
             int centre = edge - OwnBand(boxes[i]).Left;
             _centre[boxes[i]] = centre;
             shape.AddAll(shapes[i], centre);
+            reach = Math.Min(reach, centre + shapes[i].Left);
         }
 
         _lineX[group] = line;
@@ -625,7 +665,7 @@ public sealed partial class ChartLayout
         // keeps clear to the left of the line instead, and one more (Display.md §8.2).
         if (overhang > need)
         {
-            shape.Add(new Band(top, Math.Max(top, bottom), line - (overhang - need) - 1, line), 0);
+            shape.Add(new Band(top, Math.Max(top, bottom), reach - _chart.DefaultLayout.HorizontalGap - 1, line), 0);
         }
 
         return shape;
@@ -637,7 +677,7 @@ public sealed partial class ChartLayout
     /// against each other this way where they are at the same heights; a box right of a line also clears the whole
     /// subtree left of it in its row.
     /// </summary>
-    private int Spacing(int box) => _chart.DefaultLayout.HorizontalGap + Outer(box);
+    private int Spacing(int box) => _chart.DefaultLayout.HorizontalGap + EvenOuter(box);
 
     private int Clear(List<(Shape Shape, int Centre)> placed, Shape shape, int box, int centre)
     {
@@ -952,11 +992,14 @@ public sealed partial class ChartLayout
             return _top[box] + 1 + (_firstLine[box] + 1) / 2; // its text starts one below its top
         }
 
-        var (_, et, _, eb) = BoxExtent(box);
-        return FloorHalf(_top[box] - et + _top[box] + _height[box] + eb);
+        // The middle of what the box reaches: the larger half of its border above and below (Display.md §5.1).
+        var (_, et, _, _) = BoxExtent(box);
+        return FloorHalf(_top[box] - et + _top[box] + _height[box] + et);
     }
 
     private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);
+
+    private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
 
     /// <summary>
     /// Turns the centres below a box, each held relative to its parent's while the subtrees are packed, into
@@ -966,27 +1009,36 @@ public sealed partial class ChartLayout
     {
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
-            if (_lineX[g] != int.MinValue)
+            ResolveGroup(g, _centre[box]);
+            foreach (int below in _chart.Groups[g].CoManagerChildren)
             {
-                _lineX[g] += _centre[box];
+                ResolveGroup(below, _centre[box]); // held relative to the co-managers' parent too
             }
+        }
+    }
 
-            if (_lineX2[g] != int.MinValue)
-            {
-                _lineX2[g] += _centre[box];
-            }
+    private void ResolveGroup(int g, int dx)
+    {
+        if (_lineX[g] != int.MinValue)
+        {
+            _lineX[g] += dx;
+        }
 
-            if (_frameLeft[g] != int.MinValue)
-            {
-                _frameLeft[g] += _centre[box];
-                _frameRight[g] += _centre[box];
-            }
+        if (_lineX2[g] != int.MinValue)
+        {
+            _lineX2[g] += dx;
+        }
 
-            foreach (int child in _chart.Groups[g].Boxes)
-            {
-                _centre[child] += _centre[box];
-                ResolveCentres(child);
-            }
+        if (_frameLeft[g] != int.MinValue)
+        {
+            _frameLeft[g] += dx;
+            _frameRight[g] += dx;
+        }
+
+        foreach (int child in _chart.Groups[g].Boxes)
+        {
+            _centre[child] += dx;
+            ResolveCentres(child);
         }
     }
 

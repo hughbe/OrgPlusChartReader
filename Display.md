@@ -133,9 +133,11 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 - **Drop and block shadows** (codes 1 and 2) add the horizontal offset to the width if it is positive, and the vertical offset's size to each line's height.
 - **The 3D types** (codes 7 and 8) add the horizontal offset's size to the width, and twice the vertical offset's size to each line's height.
-- **Drawing.** The shadow is printed as extra copies of the text, stepped a unit at a time: towards the offsets for a block, and either way of the text for the 3D types.
-
-❓ The renderer doesn't apply text shadows yet, so the 3D Gold style (`Samples/OPS/3DGOLD.OPS`), which also has raised-frame box shadows, is still left out of the tests.
+- **The text** moves down by the vertical offset's size for the 3D kinds, and for drop and block shadows only when the offset is negative. It keeps its x: a centred line is centred in the wider box.
+- ✅ **Drawing**, measured with offsets (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind, before the text itself. With *n* the larger of |*h*| and |*v*|, and each step's offsets truncated:
+  - **drop** (1): one copy at (*h*, *v*) in the shadow colour (property `0x0A`);
+  - **block** (2): *n* copies, copy *k* at *k*/*n* of the offsets;
+  - **3D** (7): *n* copies stepped towards the offsets in the shadow colour, then *n* stepped away in the second colour (`0x0B`); 8 the other way round.
 
 ### 4.1 Shared sizes
 
@@ -160,6 +162,14 @@ Measured on a root with a text box and an empty box below it: clearing offset 10
 ### 5.1 The drawn outline
 
 ✅ A border is an outer line of width *o*, then for a double border a gap and an inner line (`Notes.md` §5.1). It is drawn around the box's rectangle: on the left and top it reaches *o* − ⌊*o*/2⌋ (+ gap + inner) outside the rectangle, and on the right and bottom ⌊*o*/2⌋ (+ gap + inner). A box with no border (style 0) is painted to its rectangle.
+
+✅ **But a box counts as reaching *o* − ⌊*o*/2⌋ on every side**: for packing, levels and centring on the page. Only an odd width tells the two apart, and only the hairline (1) is odd. So a hairline box reaches 1 below and right of its rectangle, though its outline is drawn at the rectangle's right and bottom. Boxes in a row are then 22 + 2⌊*o*/2⌋ apart, reach to reach: 23 between hairline outlines, 24 between 1 pt ones. Measured on hairline rows of one, three and a deeper tree, with and without raised-frame shadows. The same reach sets the rest:
+
+- a box's middle, where a column's or pairs' line meets it from the side, is the middle of its reach, so a hairline box's is half a unit lower than its outline's;
+- boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart, reach to reach;
+- a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line (§8.6).
+
+Measured on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
 
 ✅ The box's rectangle is centred on the box's centre x with its left at centre − ⌊width / 2⌋.
 
@@ -234,13 +244,13 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 ### 8.2 Column (style 2)
 
-✅ One line with every box to its right. The line is at the parent's rectangle left + round(width ÷ 8) − 2, rounding halves up (*width* being the rectangle's width), measured for widths of 42 to 848. The boxes' left edges line up, at the line + the near gap, moved out as §8.1 says.
+✅ One line with every box to its right. The line is at the parent's rectangle left + ⌊(*width* − 6*t*) ÷ 8⌋, with *width* the rectangle's width and *t* the parent's whole border width, outer + gap + inner (0 for none, 1 for a hairline, 2 for the default, 8 for a 4 + 2 + 2 double). With the default border that is round(width ÷ 8) − 2, halves up. Measured for widths of 38 to 848 with every border style but one double (`0x29`), and on charts with up to three boxes below the column. The program's own columns of every border style are `Generated/Border/ColumnBorder1` to `12` (`Lots.opx` with style 2 and each Border Style menu item). The boxes' left edges line up, at the line + the near gap, moved out as §8.1 says.
 
 ✅ **The only box of a column** is one nearer: offset 14 + *o*/2 − 1 (22).
 
 ✅ **Under a stacked box** (style 6, §8.6) the line is at its rectangle's left + ⌊width ÷ 8⌋: the same rule applied to the rectangle shrunk by 2 on each side, whatever the border. Measured with widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
 
-✅ **What a box's subtree reaches left of the box** (its overhang), beyond what moving the column out has cleared, the program keeps clear to the left of the line instead (🟡 and one unit more, fitted). That space counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached 50 left of the line.
+✅ **What a box's subtree reaches left of the box** (its overhang), beyond what moving the column out has cleared, the program keeps clear to the left of the line instead. The kept space runs to offset 14 + 1 (23) left of the leftmost reach of the column's subtrees, whatever the borders. That space counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line. Measured with every border style under a column box over a row of three of three widths: the chart's page offset moves by one or two units with the border width, as this rule says.
 
 ### 8.3 Pairs (style 3)
 
@@ -285,7 +295,7 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 **Down the page.** With *o*′ = *o* − ⌊*o*/2⌋:
 
-- the frame's top line is where a row's outlines would start, `0x0054` offset 12 + *o*′ below the joining line;
+- the frame's top line is where a row's outlines would start, `0x0054` offset 12 + ⌊*o*/2⌋ below the joining line;
 - the first box's rectangle starts *o*′ below the frame's top line, and each further one offset 16 + *o*′ below the lowest reach of the subtree above;
 - the frame's bottom line is *o* below the lowest reach of the last subtree, and counts as the stack's lowest reach;
 - a stacked box's own groups hang from its rectangle's bottom: their joining line is offset 10 (+ the group's drop) below it. Their lines start *o*′ above it.
@@ -316,7 +326,11 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
   - So the line runs on to them, and the assistants' subtrees clear it all the way down, not just to the last assistant's middle.
   - Assistants can have assistants, and a chart's top group can be assistants (`Samples/Generated/Style/Style28`).
 - Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges: a rise from each one's outline bottom, clipped there as a stem is, and the line in pieces between their centres, split at the parent's stem. ✅ The segments are numbered as a row's, then the rises, then the second line's pieces: 0–4 and 5–8 for two co-managers (measured by hiding each in turn). The renderer draws them.
-- A group below the co-managers hangs from the middle of this line, whichever co-manager (or the silent position) the file names as its parent: its stem drops offset 10 + *o*/2 to its own joining line.
+- ✅ **The groups below the co-managers** hang from this second line under the parent's stem, whichever co-manager the file names as their parent (it names the first; Notes.md §3.2). Measured on trees built record by record (`trees.build` writes co-managers as the program does, checked against `Structure/CoManagers`):
+  - their joining line is the group's offset 10 below the second line, and a group of one hangs from it as from an outline 1 above it, so its top is 45 below the line;
+  - the stem, or a group of one's single line, starts on the second line;
+  - the group is centred on the stem by its own row, even under a top-level box, and the parent and co-managers stay centred over the co-managers, so a group whose boxes have their own children can stand off to one side of its subtrees;
+  - they are a level below the co-managers for shared sizes.
 
 ✅ **Stacked spacing.** `0x0054` offset 16 is added between boxes that a style stacks in a column. For internal styles 4, 9, 13, 14, 18, 19, 28 and 33 the program keeps a separate value for this, which offset 16 is written from and read into.
 
@@ -462,14 +476,16 @@ Measured on all 209 row-style charts:
 | Type | Drawn as |
 |---|---|
 | 1 | **Drop shadow**: one filled copy of the shape in the shadow colour, moved by (*h*, *v*). ✅ It is printed as a filled polygon the size of the outline, with a null pen, moved by *h* + sign(*h*) and *v* + sign(*v*): (−5, +5) for offsets (−4, 4) |
-| 2 | **Block**: *n* outlines of the shape in the shadow colour, each moved one step further towards (*h*, *v*), so the box looks extruded. ✅ With \|*h*\| = \|*v*\|, outline *k* (1 to *n*, nearest first) is the box's outline moved *k* units each way; 🟡 with unequal offsets the steps are taken as *k* × *h* / *n*, rounded |
-| 3 | **Tapered**: *n* outlines, each moved one step further vertically and narrowed by the same step on the left and right. ✅ Outline *k* is the box's outline moved *k* units towards *v* and *k* in from each side |
-| 4 | **Flared**: *n* outlines, each moved one step further vertically and widened by the same step on the left and right. ✅ Outline *k* is moved *k* units towards *v* and *k* out on each side |
-| 5 | **Raised**: *n* outlines stepped towards (+*h*, +*v*) in the shadow colour and *n* stepped towards (−*h*, −*v*) in the secondary colour, then the border |
-| 6 | **Sunken**: as 5 with the two colours swapped |
-| 7 | **Raised frame**: as 5, but each outline is enlarged on one side rather than moved, so the steps form a bevelled frame around the box: right and bottom in the shadow colour, left and top in the secondary colour |
-| 8 | **Sunken frame**: as 7 with the two colours swapped |
-| 9 | **Outline**: one copy of the border moved by (*h*, *v*), its outer line in the shadow colour and its inner line (for a double border) in the secondary colour |
+| 2 | **Block**: *n* outlines of the shape in the shadow colour, each moved one step further towards (*h*, *v*), so the box looks extruded. ✅ Outline *k* (1 to *n*, nearest first) is the box's outline moved ⌊*k* × *h* / *n*⌋ and ⌊*k* × *v* / *n*⌋ (truncated towards 0) |
+| 3 | **Tapered**: *n* outlines, each moved one step further vertically and narrowed by the same step on the left and right. ✅ Outline *k* is moved *k* × *v* / *n* and narrowed by *k* × \|*h*\| / *n* each side, truncated |
+| 4 | **Flared**: as 3 but widened. ✅ Outline *k* is moved *k* × *v* / *n* and widened by *k* × \|*h*\| / *n* each side, truncated |
+| 5 | **Raised**: ✅ outline *k* moved by *k*/*n* of (*h*, *v*), truncated, in the shadow colour, and moved by *k*/*n* of (−*h*, −*v*) in the secondary colour, for *k* = 1 to *n*; then the border |
+| 6 | **Sunken**: ✅ as 5 with the two colours swapped |
+| 7 | **Raised frame**: ✅ as 5, but each outline is grown rather than moved: by the step on the sides the offsets point to (right and bottom for positive offsets) in the shadow colour, and on the other sides in the secondary colour |
+| 8 | **Sunken frame**: ✅ as 7 with the two colours swapped |
+| 9 | **Outline**: ✅ one copy of the border's outline moved by (*h*, *v*), unfilled, in the shadow colour (and its inner line, for a double border, in the secondary colour) |
+
+Measured with offsets (2, 2), (4, 2), (−2, 3), (3, 1), (1, 3), (2, 5) and (5, −2) on charts of two boxes.
 
 ✅ **The title.** Part 1 of the chart title is centred between the left and right margins, with its baseline 4 + its font's ascent below the top margin. It doesn't move with the chart's anchor.
 
@@ -540,7 +556,7 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0, 2 to 6, 25 (assistants) and 34 (co-managers, with no groups below them yet), with no text shadows or style runs, drawing shapes and connectors included: 358 charts. On 349 of them the renderer matches the program exactly on four counts (§12 has the other nine):
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), with no text shadows or style runs, drawing shapes and connectors included: 358 charts. On 349 of them the renderer matches the program exactly on four counts (§12 has the other nine):
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
@@ -549,16 +565,16 @@ Parsing is now the largest cost, because the reader copies each record's payload
 
 Still to do, in order:
 
-1. the nine styled trees of §12, groups below co-managers (§8.7), text shadows (§4), word wrapping in boxes (§4) and style runs;
-2. shadow types 5–9 and line shadows, rounded and octagonal boxes, and dotted and dashed connecting lines, none of which the row-style samples have;
+1. the nine styled trees of §12, text shadows (§4), word wrapping in boxes (§4) and style runs;
+2. line shadows and rounded and octagonal boxes, which no covered sample has;
 3. connectors between boxes one above another (§9), and anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
-- ❓ **Text shadows** change a box's size as §4 says, but the renderer doesn't apply them, nor draw their copies of the text, so the 3D Gold style is still unexplained in full.
+- ❓ **The style file `OPS/3DGOLD.OPS`** is drawn with template insets of 8, though its templates say 4. When the program opens it, it rewrites its templates: what it saves has a master listing all four fields and a Name-and-Title template, both with insets of 8. On ordinary charts the master template's insets (id 0, not the box's own template) are what boxes use, whatever fields the master lists. Neither the template ids, the master, the number of fields defined, the version nor the GlobalInfo fields trigger the rewrite.
 - ❓ **A stack's frame** isn't always *o* outside its subtrees (§8.6): one nearer with a single box over a column or text list, and 3 or 13 outside in some of the styled trees. In `StyledTrees/Styled26` and `Styled34` that is the only difference; in `Styled33` it moves the whole chart, which is centred by the frame. The program's numbers come from the column routine's left and right needs, which are still to be read.
-- ❓ **Six more styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists), `Styled06` (a column whose overhang band, the 🟡 one-unit rule of §8.2, decides the page offset), `Styled09` (a stacked box over a column, one unit off within its stack), and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
+- ❓ **Six more styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists), `Styled06` (a column whose overhang band (§8.2) decides the page offset), `Styled09` (a stacked box over a column, one unit off within its stack), and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
 - 🟡 **A column's first box can sit 22 from its line** when it has a subtree below, even in a group of two (seen once); the rule for that hasn't been isolated.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
 - ❓ **Connectors between boxes one above another** (§9).

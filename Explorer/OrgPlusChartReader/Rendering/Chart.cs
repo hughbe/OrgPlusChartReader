@@ -186,16 +186,17 @@ public sealed class Chart
             }
 
             group.ParentGroup = parentGroup;
-            if (boxByGroupAndNumber.TryGetValue((group.ParentGroupId, group.ParentBoxNumber), out int parentBox))
+            if (groups[parentGroup].IsCoManager)
+            {
+                // Groups below co-managers hang from the group's silent position, which isn't stored: they name the
+                // first co-manager (Notes.md §3.2).
+                group.ParentBox = -1;
+                groups[parentGroup].CoManagerChildren.Add(g);
+            }
+            else if (boxByGroupAndNumber.TryGetValue((group.ParentGroupId, group.ParentBoxNumber), out int parentBox))
             {
                 group.ParentBox = parentBox;
                 boxes[parentBox].ChildGroups.Add(g);
-            }
-            else if (groups[parentGroup].IsCoManager)
-            {
-                // Groups below co-managers hang from the group's silent position, which isn't stored.
-                group.ParentBox = -1;
-                groups[parentGroup].CoManagerChildren.Add(g);
             }
         }
 
@@ -577,8 +578,14 @@ public readonly struct TextStyle
     public static readonly TextStyle Default = new(0, 12, false, false, false, 1, false, 0);
 
     public TextStyle(int fontIndex, int pointSize, bool bold, bool italic, bool underline, int alignment, bool wrap,
-        int colour)
+        int colour, int shadowType = 0, int shadowX = 0, int shadowY = 0, int shadowColour = 0,
+        int shadowColour2 = 0xFFFFFF)
     {
+        ShadowType = shadowType;
+        ShadowX = shadowX;
+        ShadowY = shadowY;
+        ShadowColour = shadowColour;
+        ShadowColour2 = shadowColour2;
         Colour = colour;
         FontIndex = fontIndex;
         PointSize = pointSize;
@@ -607,6 +614,21 @@ public readonly struct TextStyle
 
     public bool Wrap { get; }
 
+    /// <summary>The text shadow (property <c>0x0E</c>): 0 none, 1 drop, 2 block, 7 and 8 the two 3D kinds.</summary>
+    public int ShadowType { get; }
+
+    /// <summary>The text shadow's horizontal offset (property <c>0x0D</c>), + right.</summary>
+    public int ShadowX { get; }
+
+    /// <summary>The text shadow's vertical offset (property <c>0x0C</c>), + down.</summary>
+    public int ShadowY { get; }
+
+    /// <summary>The text shadow's colour (property <c>0x0A</c>) as a COLORREF.</summary>
+    public int ShadowColour { get; }
+
+    /// <summary>The text shadow's second colour (property <c>0x0B</c>), for the 3D kinds, as a COLORREF.</summary>
+    public int ShadowColour2 { get; }
+
     /// <summary>
     /// The style after a text-style section's properties. Only the properties at the start of the text
     /// (character position 0) apply; later runs are for formatting part-way through.
@@ -614,6 +636,7 @@ public readonly struct TextStyle
     internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records)
     {
         int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment, colour = style.Colour;
+        int shadow = style.ShadowType, sx = style.ShadowX, sy = style.ShadowY, sc = style.ShadowColour, sc2 = style.ShadowColour2;
         bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap;
         foreach (var record in records)
         {
@@ -645,9 +668,24 @@ public readonly struct TextStyle
                 case TextStyleRecord.TextStyleProperty.TextColor:
                     colour = (int)(value & 0xFFFFFF); // RGB4: red, green, blue, as a COLORREF
                     break;
+                case TextStyleRecord.TextStyleProperty.TextShadowType:
+                    shadow = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.TextShadowOffsetX:
+                    sx = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.TextShadowOffsetY:
+                    sy = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.TextShadowColor:
+                    sc = (int)(value & 0xFFFFFF);
+                    break;
+                case TextStyleRecord.TextStyleProperty.TextShadowSecondaryColor:
+                    sc2 = (int)(value & 0xFFFFFF);
+                    break;
             }
         }
 
-        return new TextStyle(font, size, bold, italic, underline, alignment, wrap, colour);
+        return new TextStyle(font, size, bold, italic, underline, alignment, wrap, colour, shadow, sx, sy, sc, sc2);
     }
 }

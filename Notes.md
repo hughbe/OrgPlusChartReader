@@ -1321,8 +1321,8 @@ A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) b
 | `0x07` | paragraph | alignment | 0 left, 1 centre, 2 right. ✅ The reader takes 1 as centre, 2 as right and every other value as left. | **6**: the canvas default stores the raw Windows `SetTextAlign` flags, where 6 is centre and 2 right. Because 0–2 never equals 6, every box, title part and text box carries its own property 7 (all samples), and the default's value never takes effect. |
 | `0x08` | paragraph | a **name format**, 1–28 (§5.9) | ✅ Set through the exported `_PGTextAtt` (text attributes); text flag `0x4000` means "this value is set". A field with a name format is a **Name** field: FieldKind (`0x0012`) is 1 when it is set and 2 when it isn't. A box's text takes its format from the field definition when that has flag `0x4000`. | 0 |
 | `0x09` | run | font size | points | 14 |
-| `0x0A` | run | text shadow colour | RGB4 | 0 (3D Gold: `40 40 40`) |
-| `0x0B` | run | text shadow second colour | RGB4 | white |
+| `0x0A` | run | ✅ text shadow colour: the copies of a drop or block shadow, and those a 3D shadow steps towards its offsets (`Display.md` §4) | RGB4 | 0 (3D Gold: `40 40 40`) |
+| `0x0B` | run | ✅ text shadow second colour: the copies a 3D shadow steps away from its offsets (kind 7; kind 8 swaps the two) | RGB4 | white |
 | `0x0C` | run | ✅ text shadow vertical offset | signed, view units | 0 (3D Gold: 1) |
 | `0x0D` | run | ✅ text shadow horizontal offset | signed, view units | 0 (3D Gold: 1) |
 | `0x0E` | run | ✅ text shadow type | line-shadow codes: 0, 1, 2, 7, 8 for internal types 0–4 (§5.3) | 0 (3D Gold: 7 or 8) |

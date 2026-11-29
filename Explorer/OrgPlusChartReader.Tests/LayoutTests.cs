@@ -20,24 +20,23 @@ public class LayoutTests
 
     /// <summary>
     /// The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5), a stack (6)
-    /// assistants (25) and co-managers (34), without groups below them yet.
+    /// assistants (25) and co-managers (34).
     /// </summary>
     private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6, 25, 34 };
 
     /// <summary>
-    /// Charts the layout covers completely: every group in a covered style, no groups below co-managers, no connectors, no text
-    /// shadows and no style runs (which the renderer doesn't apply yet: Display.md §11).
+    /// Charts the layout covers completely: every group in a covered style, and no style runs (which the renderer
+    /// doesn't apply yet: Display.md §11).
     /// </summary>
     public static IEnumerable<object[]> RowStyleCharts()
     {
         foreach (var (path, _) in s_goldens.Value.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             var chart = Load(path);
-            if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style) && g.CoManagerChildren.Count == 0)
+            if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style))
                 && chart.Boxes.All(b => b.Type is BoxRecord.BoxType.Normal or BoxRecord.BoxType.Assistant
                     or BoxRecord.BoxType.SilentPosition or BoxRecord.BoxType.CoManager)
 
-                && !HasTextShadows(path)
                 && !HasStyleRuns(path))
             {
                 yield return new object[] { path };
@@ -47,16 +46,6 @@ public class LayoutTests
 
     private static Chart Load(string path) =>
         Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
-
-    private static bool HasTextShadows(string path)
-    {
-        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
-        return Contains(file.Records);
-
-        static bool Contains(IEnumerable<OrganizationChartRecord> records) => records.Any(r =>
-            r is TextStyleRecord { Property: TextStyleRecord.TextStyleProperty.TextShadowType, Value: not 0 }
-            || r is OrganizationChartSubstream s && Contains(s.Records));
-    }
 
     /// <summary>Whether any text has style runs (a text style starting after its first character), not drawn yet.</summary>
     private static bool HasStyleRuns(string path)
@@ -242,11 +231,7 @@ public class LayoutTests
         {
             var chart = Load((string)item[0]);
             var layout = ChartLayout.Compute(chart, s_fonts);
-            bool unmeasured = chart.Boxes.Any(b => b.Shadow is { } s && s.Type > ShadowRecord.ShadowType.Flared);
-            if (!unmeasured)
-            {
-                yield return item;
-            }
+            yield return item;
         }
     }
 
