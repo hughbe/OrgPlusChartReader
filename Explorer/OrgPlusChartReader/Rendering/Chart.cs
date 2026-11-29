@@ -1,0 +1,471 @@
+namespace OrgPlusChartReader.Rendering;
+
+/// <summary>
+/// A chart as the program holds it: the tree of groups and boxes, each box's text and styles, and the canvas
+/// defaults, resolved from the file's records in one pass. Groups and boxes are kept in flat arrays and refer to
+/// each other by index, so layout and drawing walk plain arrays.
+/// </summary>
+public sealed class Chart
+{
+    public ChartGroup[] Groups { get; }
+
+    public ChartBox[] Boxes { get; }
+
+    /// <summary>The index of the root group in <see cref="Groups"/>, or -1 for a chart with no boxes.</summary>
+    public int RootGroup { get; }
+
+    /// <summary>The canvas default box size and spacing (0x0054 in the canvas section).</summary>
+    public BoxLayoutRecord DefaultLayout { get; }
+
+    /// <summary>The canvas default border (0x0053 in the canvas section).</summary>
+    public BorderRecord DefaultBorder { get; }
+
+    /// <summary>The canvas default text style (0x4010 in the canvas section).</summary>
+    public TextStyle DefaultTextStyle { get; }
+
+    /// <summary>The font table: face names by font index.</summary>
+    public IReadOnlyDictionary<int, string> Fonts { get; }
+
+    /// <summary>The box templates (label setups) by template id.</summary>
+    public IReadOnlyDictionary<int, BoxTemplateRecord> Templates { get; }
+
+    public PageSetupRecord PageSetup { get; }
+
+    /// <summary>
+    /// The chart title's parts (0x4009), by part number: 0 to 2 the left, centre and right titles, 3 to 5 the
+    /// footers. Microsoft's edition only shows part 1.
+    /// </summary>
+    public ChartField[] TitleParts { get; }
+
+    private Chart(ChartGroup[] groups, ChartBox[] boxes, int rootGroup, BoxLayoutRecord defaultLayout,
+        BorderRecord defaultBorder, TextStyle defaultTextStyle, IReadOnlyDictionary<int, string> fonts,
+        IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts)
+    {
+        TitleParts = titleParts;
+        Groups = groups;
+        Boxes = boxes;
+        RootGroup = rootGroup;
+        DefaultLayout = defaultLayout;
+        DefaultBorder = defaultBorder;
+        DefaultTextStyle = defaultTextStyle;
+        Fonts = fonts;
+        Templates = templates;
+        PageSetup = pageSetup;
+    }
+
+    /// <summary>Builds the chart from a parsed file.</summary>
+    /// <exception cref="InvalidDataException">A record the chart needs is missing or inconsistent.</exception>
+    public static Chart From(OrganizationChart file)
+    {
+        if (file == null)
+        {
+            throw new ArgumentNullException(nameof(file));
+        }
+
+        var canvas = FindSection(file.Records, OrganizationChartRecordId.CanvasSection)
+            ?? throw new InvalidDataException("The chart has no canvas section (0x4003).");
+
+        BoxLayoutRecord? defaultLayout = null;
+        BorderRecord? defaultBorder = null;
+        ShadowRecord? defaultShadow = null;
+        PageSetupRecord? pageSetup = null;
+        var defaultStyle = TextStyle.Default;
+        var fonts = new Dictionary<int, string>();
+        var templates = new Dictionary<int, BoxTemplateRecord>();
+        OrganizationChartSubstream? groupsSection = null;
+
+        foreach (var record in canvas.Records)
+        {
+            switch (record)
+            {
+                case BoxLayoutRecord layout:
+                    defaultLayout = layout;
+                    break;
+                case BorderRecord border when border.Id == OrganizationChartRecordId.Border:
+                    defaultBorder = border;
+                    break;
+                case ShadowRecord shadow when shadow.Id == OrganizationChartRecordId.Shadow:
+                    defaultShadow = shadow;
+                    break;
+                case PageSetupRecord setup:
+                    pageSetup = setup;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles:
+                    defaultStyle = TextStyle.Apply(defaultStyle, styles.Records);
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.FontSection } fontSection:
+                    foreach (var font in fontSection.Records)
+                    {
+                        if (font is FontNameRecord name)
+                        {
+                            fonts[name.Index] = name.Value;
+                        }
+                    }
+
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.GroupsSection } section:
+                    groupsSection = section;
+                    break;
+                case OrganizationChartSubstream { Id: (OrganizationChartRecordId)0x400A } templateSection:
+                    foreach (var template in templateSection.Records)
+                    {
+                        if (template is BoxTemplateRecord t)
+                        {
+                            templates[t.TemplateId] = t;
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        if (defaultLayout == null || defaultBorder == null || pageSetup == null)
+        {
+            throw new InvalidDataException("The canvas section lacks its default box layout, border or page setup.");
+        }
+
+        var groups = new List<ChartGroup>();
+        var boxes = new List<ChartBox>();
+        if (groupsSection != null)
+        {
+            ReadGroups(groupsSection, groups, boxes, defaultBorder, defaultStyle);
+        }
+
+        foreach (var box in boxes)
+        {
+            box.Shadow ??= defaultShadow;
+        }
+
+        // Link each group to its parent box, and each box to the groups below it.
+        var boxByGroupAndNumber = new Dictionary<(int, int), int>();
+        var groupById = new Dictionary<int, int>();
+        for (int g = 0; g < groups.Count; g++)
+        {
+            groupById[groups[g].Id] = g;
+            foreach (int b in groups[g].Boxes)
+            {
+                boxByGroupAndNumber[(groups[g].Id, boxes[b].Number)] = b;
+            }
+        }
+
+        int root = -1;
+        for (int g = 0; g < groups.Count; g++)
+        {
+            var group = groups[g];
+            if (group.ParentGroupId < 0 || !groupById.TryGetValue(group.ParentGroupId, out int parentGroup))
+            {
+                if (root < 0)
+                {
+                    root = g;
+                }
+
+                continue;
+            }
+
+            group.ParentGroup = parentGroup;
+            if (boxByGroupAndNumber.TryGetValue((group.ParentGroupId, group.ParentBoxNumber), out int parentBox))
+            {
+                group.ParentBox = parentBox;
+                boxes[parentBox].ChildGroups.Add(g);
+            }
+            else if (groups[parentGroup].IsCoManager)
+            {
+                // Groups below co-managers hang from the group's silent position, which isn't stored.
+                group.ParentBox = -1;
+                groups[parentGroup].CoManagerChildren.Add(g);
+            }
+        }
+
+        var titleSection = FindSection(file.Records, OrganizationChartRecordId.TitleSection);
+        var titleParts = titleSection != null ? ReadFields(titleSection, defaultStyle) : Array.Empty<ChartField>();
+
+        return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
+            fonts, templates, pageSetup, titleParts);
+    }
+
+    private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
+        BorderRecord defaultBorder, TextStyle defaultStyle)
+    {
+        ChartGroup? group = null;
+        foreach (var record in section.Records)
+        {
+            switch (record)
+            {
+                case GroupRecord g:
+                    group = new ChartGroup(g);
+                    groups.Add(group);
+                    break;
+                case GroupLayoutRecord layout when group != null:
+                    group.Layout = layout;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxesSection } boxSection when group != null:
+                    ReadBoxes(boxSection, group, groups.Count - 1, boxes, defaultBorder, defaultStyle);
+                    break;
+            }
+        }
+    }
+
+    private static void ReadBoxes(OrganizationChartSubstream section, ChartGroup group, int groupIndex,
+        List<ChartBox> boxes, BorderRecord defaultBorder, TextStyle defaultStyle)
+    {
+        ChartBox? box = null;
+        int number = 0;
+        foreach (var record in section.Records)
+        {
+            switch (record)
+            {
+                case BoxIndexRecord index:
+                    number = index.Index;
+                    break;
+                case BoxRecord b:
+                    box = new ChartBox(number, b, groupIndex, defaultBorder);
+                    group.Boxes.Add(boxes.Count);
+                    boxes.Add(box);
+                    break;
+                case BoxLayoutRecord layout when box != null:
+                    box.Layout = layout;
+                    break;
+                case BorderRecord border when box != null && border.Id == OrganizationChartRecordId.Border:
+                    box.Border = border;
+                    break;
+                case ShadowRecord shadow when box != null && shadow.Id == OrganizationChartRecordId.Shadow:
+                    box.Shadow = shadow;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTextPartsSection } text when box != null:
+                    box.Fields = ReadFields(text, defaultStyle);
+                    break;
+            }
+        }
+    }
+
+    private static ChartField[] ReadFields(OrganizationChartSubstream section, TextStyle defaultStyle)
+    {
+        var fields = new List<ChartField>();
+        int index = -1;
+        string text = "";
+        var style = defaultStyle;
+        void Flush()
+        {
+            if (index >= 0)
+            {
+                fields.Add(new ChartField(index, text, style));
+            }
+        }
+
+        foreach (var record in section.Records)
+        {
+            switch (record)
+            {
+                case BoxTextPartIndexRecord part:
+                    Flush();
+                    index = (ushort)part.Index;
+                    text = "";
+                    style = defaultStyle;
+                    break;
+                case TitlePartIndexRecord part:
+                    Flush();
+                    index = part.Index;
+                    text = "";
+                    style = defaultStyle;
+                    break;
+                case TextRecord t:
+                    text = t.Value;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles:
+                    style = TextStyle.Apply(style, styles.Records);
+                    break;
+            }
+        }
+
+        Flush();
+        return fields.ToArray();
+    }
+
+    private static OrganizationChartSubstream? FindSection(IEnumerable<OrganizationChartRecord> records,
+        OrganizationChartRecordId id)
+    {
+        foreach (var record in records)
+        {
+            if (record is OrganizationChartSubstream section)
+            {
+                if (section.Id == id)
+                {
+                    return section;
+                }
+
+                var found = FindSection(section.Records, id);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>A group of boxes that share a parent box and a layout style.</summary>
+public sealed class ChartGroup
+{
+    internal ChartGroup(GroupRecord record)
+    {
+        Id = record.GroupId;
+        ParentGroupId = record.ParentGroupId;
+        ParentBoxNumber = record.ParentBoxNumber;
+        IsCoManager = record.IsCoManager;
+    }
+
+    /// <summary>The group's id (0x0041 offset 2).</summary>
+    public int Id { get; }
+
+    public int ParentGroupId { get; }
+
+    public int ParentBoxNumber { get; }
+
+    public bool IsCoManager { get; }
+
+    /// <summary>The index of the parent group in <see cref="Chart.Groups"/>, or -1 for the root group.</summary>
+    public int ParentGroup { get; internal set; } = -1;
+
+    /// <summary>The index of the parent box in <see cref="Chart.Boxes"/>, or -1.</summary>
+    public int ParentBox { get; internal set; } = -1;
+
+    /// <summary>The group's layout record (0x0042), or null.</summary>
+    public GroupLayoutRecord? Layout { get; internal set; }
+
+    /// <summary>The file style code (Notes.md §5.6).</summary>
+    public int Style => Layout?.Style ?? 0;
+
+    /// <summary>The indexes of the group's boxes in <see cref="Chart.Boxes"/>, in order.</summary>
+    public List<int> Boxes { get; } = new();
+
+    /// <summary>For a co-manager group, the groups that hang below the co-managers.</summary>
+    public List<int> CoManagerChildren { get; } = new();
+}
+
+/// <summary>A box: its type, flags, size and border overrides, and text.</summary>
+public sealed class ChartBox
+{
+    internal ChartBox(int number, BoxRecord record, int group, BorderRecord defaultBorder)
+    {
+        Number = number;
+        Record = record;
+        Group = group;
+        Border = defaultBorder;
+    }
+
+    /// <summary>The box's number (0x0050), unique within its group.</summary>
+    public int Number { get; }
+
+    public BoxRecord Record { get; }
+
+    public BoxRecord.BoxType Type => Record.Type;
+
+    /// <summary>The index of the box's group in <see cref="Chart.Groups"/>.</summary>
+    public int Group { get; }
+
+    /// <summary>The box's own size and spacing (0x0054), or null to use the canvas default.</summary>
+    public BoxLayoutRecord? Layout { get; internal set; }
+
+    /// <summary>The box's border: its own 0x0053, or the canvas default.</summary>
+    public BorderRecord Border { get; internal set; }
+
+    /// <summary>The box's shadow: its own 0x0092, or the canvas default.</summary>
+    public ShadowRecord? Shadow { get; internal set; }
+
+    public ChartField[] Fields { get; internal set; } = Array.Empty<ChartField>();
+
+    /// <summary>The indexes of the groups below this box in <see cref="Chart.Groups"/>.</summary>
+    public List<int> ChildGroups { get; } = new();
+}
+
+/// <summary>One text field of a box: its field index, text and style.</summary>
+public readonly struct ChartField
+{
+    public ChartField(int index, string text, TextStyle style)
+    {
+        Index = index;
+        Text = text;
+        Style = style;
+    }
+
+    public int Index { get; }
+
+    public string Text { get; }
+
+    public TextStyle Style { get; }
+}
+
+/// <summary>The text-style properties that measuring and drawing text need (0x0061 records, §5.5).</summary>
+public readonly struct TextStyle
+{
+    public static readonly TextStyle Default = new(0, 12, false, false, false, 1, false);
+
+    public TextStyle(int fontIndex, int pointSize, bool bold, bool italic, bool underline, int alignment, bool wrap)
+    {
+        FontIndex = fontIndex;
+        PointSize = pointSize;
+        Bold = bold;
+        Italic = italic;
+        Underline = underline;
+        Alignment = alignment;
+        Wrap = wrap;
+    }
+
+    public int FontIndex { get; }
+
+    public int PointSize { get; }
+
+    public bool Bold { get; }
+
+    public bool Italic { get; }
+
+    public bool Underline { get; }
+
+    /// <summary>0 left, 1 centre, 2 right.</summary>
+    public int Alignment { get; }
+
+    public bool Wrap { get; }
+
+    /// <summary>
+    /// The style after a text-style section's properties. Only the properties at the start of the text
+    /// (character position 0) apply; later runs are for formatting part-way through.
+    /// </summary>
+    internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records)
+    {
+        int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment;
+        bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap;
+        foreach (var record in records)
+        {
+            if (record is not TextStyleRecord property || property.CharacterPosition != 0)
+            {
+                continue;
+            }
+
+            uint value = property.Value;
+            switch (property.Property)
+            {
+                case TextStyleRecord.TextStyleProperty.FontStyle:
+                    bold = (value & 1) != 0;
+                    italic = (value & 2) != 0;
+                    underline = (value & 4) != 0;
+                    break;
+                case TextStyleRecord.TextStyleProperty.FontIndex:
+                    font = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.FontSize:
+                    size = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.Alignment:
+                    alignment = (int)value;
+                    break;
+                case TextStyleRecord.TextStyleProperty.WrapText:
+                    wrap = value != 0;
+                    break;
+            }
+        }
+
+        return new TextStyle(font, size, bold, italic, underline, alignment, wrap);
+    }
+}

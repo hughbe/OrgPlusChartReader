@@ -11,7 +11,7 @@ public class BoxLayoutRecord : OrganizationChartRecord
     /// <summary>
     /// The box's width (180, 1.25 inch, in the samples). Only used for a box with no text (at least 34); a box with
     /// text is as wide as its widest line plus 16. Boxes then share widths: each takes the widest width at its level
-    /// of the tree or any level below it (Notes.md §3.6).
+    /// of the tree or any level below it (Display.md §4.1).
     /// </summary>
     public ushort BoxWidth { get; set; }
 

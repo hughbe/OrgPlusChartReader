@@ -1,0 +1,356 @@
+# Displaying a chart
+
+How Microsoft Organization Chart 2.0 turns the records of an `.opx` file into a picture: where it puts each box, how big it makes it, and what it draws. [`Notes.md`](Notes.md) documents the file format itself. This document starts where it stops: the file doesn't store where anything goes, so a reader that wants to show a chart has to lay it out the way the program does.
+
+The aim is a renderer whose output is identical, unit for unit, to the program's own. Every rule here was measured from what the 1995 `ORGCHART.EXE` prints, using the harness (§1). The confidence markers are the same as in `Notes.md`:
+
+- ✅ **confirmed**: measured from the program's output or read from its code;
+- 🟡 **probable**: fits the evidence, but not pinned down;
+- ❓ **unknown**.
+
+The C# implementation is in [`Explorer/OrgPlusChartReader/Rendering`](Explorer/OrgPlusChartReader/Rendering) (§11).
+
+## Contents
+
+1. [Method](#1-method)
+2. [Units, fonts and text](#2-units-fonts-and-text)
+3. [The page](#3-the-page)
+4. [Box size](#4-box-size)
+5. [Borders and shadows: what a box occupies](#5-borders-and-shadows-what-a-box-occupies)
+6. [Rows (style 0)](#6-rows-style-0)
+7. [Levels](#7-levels)
+8. [Other layout styles](#8-other-layout-styles)
+9. [Connecting lines and connectors](#9-connecting-lines-and-connectors)
+10. [Drawing](#10-drawing)
+11. [The C# renderer](#11-the-c-renderer)
+12. [Open questions](#12-open-questions)
+
+---
+
+## 1. Method
+
+✅ The harness (`Harness/`) runs `ORGCHART.EXE` in an emulator and has it **print the chart into a metafile**: the picture an OLE host gets (`orgharness.app.OrgChart.open(..., metafile=True)`, which calls the program's own routine at `0x4CF20C` with the area 0, 0, 1224, 1584). `orgharness.scene.Scene` reads the metafile back as plain shapes in page view units: rectangles, lines, polygons and text, each with its pen, brush and font.
+
+✅ `orgharness.goldens` does this for every sample and writes the result to [`Explorer/OrgPlusChartReader.Tests/Data/layouts.json`](Explorer/OrgPlusChartReader.Tests/Data/layouts.json): for each chart, every box rectangle, line, polygon and string the program printed. Rerun it after changing a sample:
+
+```bash
+cd Harness && .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json
+```
+
+With `--trees N` it first builds N random trees (`orgharness.trees`), has the program open and save them, and keeps them in `Samples/Generated/Trees`, listed in the manifest with their shape and text, so wide and deep charts are covered too.
+
+Positions are measured on the **drawn outlines**: the outside edges of what the border pen paints. The goldens only hold the first printed page; §3 says which boxes that includes.
+
+## 2. Units, fonts and text
+
+✅ Everything is in **view units**, 1/144 inch (`Notes.md` §1.2). A point is two view units.
+
+✅ **Fonts** are Windows GDI fonts asked for by `CreateFont` with the height −2 × the point size, so the em is twice the point size in view units. The program measures text with GDI, and the renderer has to reproduce GDI's numbers:
+
+- the **ascent** is `usWinAscent × em / unitsPerEm` and the **descent** is `usWinDescent × em / unitsPerEm`, each rounded to the nearest integer (halves to even) on its own;
+- the **cell height** (`tmHeight`) is ascent + descent: 31 for 14-point Arial, 16 at 6 points, 163 at 72;
+- a **character's width** is its advance width × em / unitsPerEm, rounded; a string's width is the sum of its characters' widths. Characters are looked up by their Windows-1252 byte.
+
+✅ **Faces.** A face name from the font table (`Notes.md` §4.4 `0x400B`) is matched against the Windows 95 core fonts. A proportional face the system doesn't have becomes Arial, and a fixed-pitch one (Courier, Fixedsys, Terminal) becomes Courier New. Bold and italic pick the matching font file, falling back to the regular one. The harness, and the C# renderer on macOS, use the TrueType files in `/System/Library/Fonts/Supplemental`, which are the same Microsoft core fonts.
+
+✅ **A line of text** in a box is as tall as the cell height of its tallest font, plus 2: 33 for 14-point Arial, so one to four lines give 33, 66, 99 and 132.
+
+✅ **Name formats** (`Notes.md` §5.9) are applied to a Name field's text before it is measured: the program measures and draws the formatted name, not the stored one.
+
+## 3. The page
+
+✅ **The page comes from the printer, not from the file.** The orientation and paper size in `0x0022` (offsets 4 and 32) and the paper fields of the `0x0089` DEVMODE make no difference to the layout: every value of each gives the same picture. The harness's printer gives a Letter page in portrait, **1224 × 1584** view units, and the samples were laid out on that page. A renderer takes the page size as an input.
+
+✅ **Margins** are `0x0022` offsets 12–27 (left, right, top, bottom). The printer edge allowance (offset 28) doesn't move the chart.
+
+### 3.1 Across the page
+
+✅ With **centre horizontally** set (`0x0022` offset 10, set in every sample), the chart is centred between the left and right margins. What is centred is the chart's whole **reach**: the outermost drawn outlines, plus the room shadows reserve (§5). The anchor x (offset 36) is ignored.
+
+✅ **A chart wider than the page** is centred across as many pages as it needs. With *U* the width between the margins, *E* the chart's reach and *n* = ⌈*E* / *U*⌉:
+
+> chart's left = left margin + ⌊(*n* × *U* − *E*) / 2⌋
+
+So a chart 1381 wide on a 1224 page (two pages) has its left edge at 533, and one 2788 wide (three pages) at −782 + 1224. The rounding is downwards on the left edge: a single box 113 wide sits at 555, not 556. 🟡 Measured with margins of 0 when *n* > 1; with margins, measured only for *n* = 1.
+
+✅ With centre horizontally **clear**, the top-level box's centre is at the anchor x (offset 36). The margins aren't added.
+
+🟡 The program saves the anchor x it ended up with. That is why a left or right shadow moves the anchor by 2 in the samples (`Notes.md` §5.3): the shadow's room changes the chart's reach, and so where the centred chart's root falls.
+
+### 3.2 Down the page
+
+✅ **The anchor y** (`0x0022` offset 40) is a position on the page, measured from the top of the page. The top margin isn't added to it. But the chart never starts above the **title's block**:
+
+> top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2) + 4)
+
+The title is part 1 of the chart title (`Notes.md` §4.4 `0x4009`), in its own font. Its lines are separated by carriage returns, and an empty title still takes one line. So a chart with a one-line 14-point title can't start above 41 below the top margin, and a second title line moves that down by 33. The samples' anchor of 41 is exactly that limit.
+
+✅ The top-level boxes then start as if they hung from a joining line at that top (§7):
+
+> drawn top of a top-level box = top + `0x0054` offset 10 + the root group's `0x0042` offset 6 + `0x0054` offset 12 + *o*/2 + its shadow's room above it
+
+With the defaults (22, 0, 22, *o* = 2) a chart at the limit starts at 86.
+
+❓ **Centre vertically** (`0x0022` offset 8) is 0 in every sample and wasn't measured. From the code (the pagination routine `0x4D23C0`), it places the chart midway between the top and bottom margins.
+
+### 3.3 What is printed
+
+✅ The metafile holds the first page. Lines are printed even where they run past the page's right edge, but a box whose outline starts beyond it isn't.
+
+✅ The program refuses a chart larger than about 20 × 15 inches (`Notes.md` §6).
+
+## 4. Box size
+
+✅ **A box with text** is as wide as its widest line plus the left and right insets of its template (`0x0023` offsets 2–9, in the order top, left, bottom, right; 8 in charts, 4 in the style file). It is as tall as its lines (§2) plus the top and bottom insets. With the defaults, one to four lines of 14-point text give heights of 49, 82, 115 and 148.
+
+✅ **The template decides the lines.** Each `06` opcode ends a line and each `01` places a field on it (`Notes.md` §4.4 `0x0023`). A field flagged `09` (hidden) isn't shown, and a row whose fields are all hidden takes no space. Without wrapping, an empty field takes no height.
+
+✅ **Wrapping** (text-style property `0x06`, set on the field: each field's own style section overrides the canvas default, and the samples' fields have it off):
+
+- a wrapping field adds only its **longest word** to the box's natural width;
+- its text is then word-wrapped to the box's final width, after the level's widths are shared;
+- so a box alone at its level wraps one word per line, a box beside a 180-wide sibling wraps "The quick / brown fox / jumps", and a box beside a wide sibling fits it all on one line;
+- an empty field still takes a line's height when wrapping.
+
+✅ **Field labels** (text-style property `0x05`): when set, the field definition's label and ": " are drawn at the left inset, the value is aligned in the rest of the line, and the box widens to the widest label plus value.
+
+✅ **A picture in box text** is drawn at exactly the size in its `0x0080` (offset 2), and the box grows to fit it.
+
+✅ **A box whose fields are all empty** uses the stored size instead (`0x0054` offsets 6 and 8), at least 34 × 25.
+
+✅ **Box shadows don't change a box's size**, whatever their type or offsets (§5).
+
+### 4.1 Shared sizes
+
+✅ Boxes then share sizes. The program sizes the **tree under each top-level box in turn**, in the order of the root group's boxes, and carries what it has found from one tree to the next:
+
+- **Height.** A box gets the height of the tallest box at its level (its depth in the tree), counting this tree and the trees before it.
+- **Width.** A box gets the width of the widest box at its level **or any level below it**, again counting this tree and the trees before it. So a wide box at level 2 widens levels 0, 1 and 2, while a wide box at level 1 leaves level 2 alone.
+- **Order.** Within one tree, every box at a level shares, whatever the order of its siblings. But a top-level box only gets the sizes of the trees before it, not after. Of two co-workers at the top, a narrow four-line box followed by a wide one-line box come out 38 × 150 and 363 × 150: the second takes the first's height, but the first doesn't take the second's width.
+
+✅ **The sizing flags** (`0x0051` offsets 10 and 12) choose, box by box, which shared sizes a box joins:
+
+- offset 10 set: the box both takes and contributes to the shared width; clear: it keeps its own natural width and no longer widens others;
+- offset 12 set: the same for the shared height;
+- both clear: the box keeps to itself, and the stored size (`0x0054` offsets 6 and 8) becomes its **minimum**, text boxes included. In every other case the stored size only sizes empty boxes.
+
+Measured on a root with a text box and an empty box below it: clearing offset 10 on the text box let its sibling shrink to its own width, and clearing both made the text box the stored 300 × 200. Files from this edition always have both set.
+
+🟡 Whether a tree's deep levels widen a *later* tree's upper levels through the carried widths hasn't been measured on its own.
+
+## 5. Borders and shadows: what a box occupies
+
+### 5.1 The drawn outline
+
+✅ A border is an outer line of width *o*, then for a double border a gap and an inner line (`Notes.md` §5.1). It is drawn around the box's rectangle: on the left and top it reaches *o* − ⌊*o*/2⌋ (+ gap + inner) outside the rectangle, and on the right and bottom ⌊*o*/2⌋ (+ gap + inner). A box with no border (style 0) is painted to its rectangle.
+
+✅ The box's rectangle is centred on the box's centre x with its left at centre − ⌊width / 2⌋.
+
+### 5.2 The room a shadow reserves
+
+✅ A box's shadow (`0x0092`) reserves room beside the box. With *h* and *v* its horizontal and vertical offsets:
+
+| Shadow type | Room reserved |
+|---|---|
+| 0 none | none |
+| 1 drop, 2 block, 9 outline | \|*h*\| on the side *h* points to, \|*v*\| on the side *v* points to |
+| 3 tapered | \|*v*\| on the side *v* points to; nothing at the sides |
+| 4 flared | \|*h*\| on **both** sides, \|*v*\| on the side *v* points to |
+| 5 raised, 6 sunken, 7 raised frame, 8 sunken frame | \|*h*\| on both sides and \|*v*\| above and below |
+
+Measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only. ✅ The border's shadow-edges field (`0x0053` offset 6) makes no difference: the room comes from the `0x0092` alone.
+
+✅ **A box's reach** is its drawn outline plus its shadow's room. The reach, not the outline, is what boxes are packed by (§6), what levels are spaced by (§7) and what is centred on the page (§3). So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines instead of 24, and moves each level down 4.
+
+## 6. Rows (style 0)
+
+✅ Measured with the default style (file code 0, boxes in rows) on the program-written samples and 26 random trees.
+
+**Packing.**
+
+- A group's boxes are placed left to right.
+- Each box's whole subtree is packed against its left neighbours' subtrees **row by row**, not by bounding box: at every level, neighbouring reaches are `0x0054` offset 14 + *o* apart (24 with the defaults, where *o* is the outer width of the box being placed). So a childless box sits right beside a neighbour whose children spread out below it.
+- `0x0051` offset 20 adds extra space before a box along its row (from the code; 0 in the samples, ❓ not measured).
+
+**The parent's position.**
+
+- ✅ **A top-level box** is centred over the full horizontal span of its children's subtrees: every level below it.
+- ✅ **Any other parent** is centred over the span of its **children's row** only. Its grandchildren and below don't count, even when they spread out further.
+- ✅ Either way, the parent is then kept at least 10 inside the centres of its first and last child.
+- ✅ A group of one box is always under its parent's centre.
+- ✅ Centring takes the floor of the midpoint.
+
+The evidence for the two cases is in the random trees. In `Trees/Tree27`, box 3's children run from 534 to 2055, but one child's own children reach out to 393. Box 3 is centred over 534..2055, while the top-level box above it is centred over 393..2055. In `Trees/Tree02` the line from box 2 comes down at 1434, the middle of its children's row, 955..1914, not of their subtrees, 533..1914.
+
+✅ **Stem position** (`0x0042` offset 16, measured on a group of three):
+
+- 1 puts the parent over its first child, and 2 over its last, each kept 10 inside that child's centre as above;
+- with `0xFFFF` the program doesn't use offset 2 (it only copies it and writes it back): the stem always comes down 21 units left of the last box's outline, for any number of boxes, width and gap measured.
+
+✅ Org Plus offers stems 1 and 2 as style variants: commands 340 and 350, which aren't on this edition's menu, apply style 0 with stem 1 and 2, and 342 and 352 do the same for style 1.
+
+## 7. Levels
+
+✅ Below each parent:
+
+- the **joining line** is `0x0054` offset 10 + the group's `0x0042` offset 6 + *o*/2 below the bottom of the parent's reach (its outline, plus its shadow's room below);
+- the group's boxes start `0x0054` offset 12 + *o*/2 below the joining line, measured to their outlines, plus their own shadow's room above.
+
+So with the defaults a box's children start 46 below its outline. For the top-level boxes see §3.2.
+
+## 8. Other layout styles
+
+These are measured but not yet in the C# renderer. The style codes and what each arrangement is are in `Notes.md` §5.6.
+
+✅ **Columns** (styles 2, 3 and 4, measured with six children):
+
+- Each column hangs from a vertical line, and each box's near edge is `0x0054` offset 14 + *o*/2 from it, joined by a short horizontal line at the box's middle.
+- Rows are the box height + offset 16 + *o* apart. The first row starts where a row-style group would.
+- Style 2: one line with every box to its right. The line is about an eighth of the parent's width in from the parent's left edge (outline left + drawn width ÷ 8 − 1, rounded, for widths of 62 to 382); the children's width doesn't affect it.
+- Style 3: the line is at the parent's centre, with the boxes in pairs, one on each side.
+- Style 4: two lines, each with a box on either side, hung from a short joining line under the parent. The two middle boxes are offset 14 + *o* apart, as in a row.
+
+✅ **Left and right in the column routine.** The column routine (`0x41D011`) keeps, for each box, the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line; the Org Plus-only single-column styles without the flag (such as internal 16) are their mirror images, with the boxes to the left.
+
+✅ **Assistants and co-managers**, measured from `Samples/Generated/Structure`:
+
+- An assistant (style 25) hangs beside the parent's stem: its near edge is offset 14 + *o*/2 from the stem, and a short horizontal line joins the stem at the assistant's middle. Its top is 24 below the parent. The parent's group continues below it as usual.
+- Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges.
+- A group below the co-managers hangs from the middle of this line, whichever co-manager (or the silent position) the file names as its parent: its stem drops offset 10 + *o*/2 to its own joining line.
+
+✅ **Style 5** (file code 5) lays a group out as a column of text without outlines:
+
+- It shows only the template lines between the markers `04` and `05`, or all of them when there are no markers.
+- It joins each box at the middle of the first line shown, not the middle of the box. A taller or empty first line moves the join by half its change in height, and moving the `04` marker moves it to the new first line.
+- The vertical gap is `0x0054` offset 16.
+
+✅ **Stacked spacing.** `0x0054` offset 16 is added between boxes that a style stacks in a column. For internal styles 4, 9, 13, 14, 18, 19, 28 and 33 the program keeps a separate value for this, which offset 16 is written from and read into.
+
+## 9. Connecting lines and connectors
+
+✅ **Connecting lines** (a group's `0x400C`):
+
+- A parent with one child has a single vertical line from the middle of its bottom edge to the middle of the child's top edge.
+- With more children, there are three parts:
+  - a vertical stem from the parent down to the joining line;
+  - the joining line, from the first child's centre to the last child's;
+  - a short vertical drop to the top of each child.
+- The segments are numbered: 0 is the stem below the parent, then 1, 2, 3… are the drops to each child in order (`Notes.md` §4.6 `0x0094`).
+- Lines are drawn with the group's `0x0056` (style, thickness, colour) and any `0x0093` line shadow.
+
+✅ **Line patterns** (the line painter `0x42C754`). The painter takes a unit equal to the pen width, kept between 2 and 6 device units. A dotted line alternates one unit on and one unit off; a dashed line alternates three units on and one unit off. The pattern restarts on each straight segment.
+
+✅ **Arrowheads** (`0x0094`), seen by adding the records to lines and connectors the program drew:
+
+- End 0 is the start of the line as drawn: the first point of a drawn line, or the start box of a connector (`0x0055` offset 2). End 1 is the other end.
+- On a group's connecting lines, end 0 is a segment's upper end and end 1 its lower end, so `{end 1, item n}` puts a head on child *n*'s drop, pointing at it.
+- The head is a filled triangle with its tip on the line's end point. Its length is 4.25 × the line thickness and its half-width 2.5 × the thickness, in view units, with the thickness taken as at least 2. So a 1 pt line (thickness 2) gets a head 8 long and 10 wide, and a 6 pt line (12) one 51 long and 60 wide.
+- The line itself stops inside the head rather than at the tip.
+
+✅ **Connectors** (`0x0055`) are elbow lines of up to three movable middle segments. Each segment offset places a segment at that distance from the edge it is measured from. Before drawing, the program swaps the two ends so the higher-priority anchor side comes first: top, then bottom, left, right, any.
+
+## 10. Drawing
+
+✅ **Boxes.**
+
+- A box is filled with its fill colour (`0x0051` offset 28), printed as a filled rectangle the size of its outline, and its border is drawn over it as four lines.
+- A fill with the default flag (flag byte 1, `Notes.md` §1.1) isn't painted at all: only the border's four lines are printed (`Generated/Colour/BoxDefault`). An explicit white fill (flag 0, as in every program-written chart) is painted.
+- The shape (`0x0053` offset 4) is a rectangle, a rounded rectangle or an octagon. Let *m* be the shorter of the box's width and height:
+  - a rounded rectangle is drawn with `RoundRect` with a corner ellipse 2 × 0.25 × *m* wide and high;
+  - an octagon cuts each corner 0.2 × *m* along each edge;
+  - the corner size is rounded up to an even number, and a factor above 0.4 is treated as 0.4;
+  - shadows and double borders follow the same shape.
+
+✅ **Text.**
+
+- Each line is centred between the insets, or aligned as text-style property `0x07` says, and drawn on its baseline.
+- The first baseline is *o*/2 + the top inset + the font's ascent below the box's outline (34 at 14 points, 20 at 6, 139 at 72). Each further line is one line height lower.
+- Text is drawn with `SetTextAlign` 24 (baseline, left) at the computed x.
+
+✅ **Lines inside boxes** (template opcodes `02` and `03`) are drawn by the box painter (`DrawPosition`, `0x431EDC`) after the field's text:
+
+- for `03`, a horizontal line at the bottom of the field's row, 2 units lower for the full-width form;
+- for `02`, a vertical line 2 units to the right of the field.
+
+✅ **Shadows**, from the two painters: `0x42F614` for types 1–4 and 9, and the border painter `0x43006B` for types 5–8. "Shape" means the box's outline, including a rounded or cut-corner shape. (*h*, *v*) are the offsets, and *n* is the larger of |*h*| and |*v*|. The outlines of types 2–8 are drawn with the border's own widths and line style.
+
+| Type | Drawn as |
+|---|---|
+| 1 | **Drop shadow**: one filled copy of the shape in the shadow colour, moved by (*h*, *v*). ✅ It is printed as a filled rectangle the size of the outline, moved by *h* + sign(*h*) and *v* + sign(*v*): (−5, +5) for offsets (−4, 4) |
+| 2 | **Block**: *n* outlines of the shape in the shadow colour, each moved one step further towards (*h*, *v*), so the box looks extruded |
+| 3 | **Tapered**: *n* outlines, each moved one step further vertically and narrowed by the same step on the left and right |
+| 4 | **Flared**: *n* outlines, each moved one step further vertically and widened by the same step on the left and right |
+| 5 | **Raised**: *n* outlines stepped towards (+*h*, +*v*) in the shadow colour and *n* stepped towards (−*h*, −*v*) in the secondary colour, then the border |
+| 6 | **Sunken**: as 5 with the two colours swapped |
+| 7 | **Raised frame**: as 5, but each outline is enlarged on one side rather than moved, so the steps form a bevelled frame around the box: right and bottom in the shadow colour, left and top in the secondary colour |
+| 8 | **Sunken frame**: as 7 with the two colours swapped |
+| 9 | **Outline**: one copy of the border moved by (*h*, *v*), its outer line in the shadow colour and its inner line (for a double border) in the secondary colour |
+
+✅ **The title.** Part 1 of the chart title is centred between the left and right margins, with its baseline 4 + its font's ascent below the top margin. It doesn't move with the chart's anchor.
+
+The title layout routine (`0x4D3558`) also places the other parts:
+
+- part 1 gets the page width less the side parts' width *w* on each side;
+- parts 0 and 2 get the *w* at each side;
+- parts 3–5 go at the bottom of the page area: its top + page height − their height − 4.
+
+In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` §4.4 `0x4009` explains why a writer must leave them empty).
+
+✅ **The chart frame** (`0x0095`, `0x0096`):
+
+- Its rectangle runs from the left and top margins to the page width and height, less the right and bottom margins.
+- It is enlarged by the border's own widths, and drawn with the same painters as a box border and shadow.
+- It isn't drawn when its border style is 0, as in every sample, or when it would fall outside the printer's printable area.
+
+✅ **Pictures.**
+
+- A pasted bitmap is drawn with `StretchDIBits`, 4 view units inside the shape's rectangle, one view unit per pixel, scaled down to fit 720 × 576 if larger.
+- A picture shape is drawn to its `0x0083` rectangle.
+- An anchored shape (`0x0097`) is drawn with its centre at its box's centre plus the anchor's offsets.
+
+## 11. The C# renderer
+
+The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` into a laid-out chart.
+
+| Type | What |
+|---|---|
+| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index; each box has its record, layout, border, shadow and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. |
+| `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
+| `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
+| `ChartLayout` | §3–§7 for the row style: `ChartLayout.Compute(chart, fonts, pageWidth)` gives each box's rectangle and drawn outline. |
+
+**Performance** (Release build, Apple silicon). Over all 327 samples, parsing takes 25 µs a chart, building the `Chart` 11 µs and the layout 4 µs. On large charts built record by record:
+
+| Chart | Parse | `Chart` | Layout |
+|---|---|---|---|
+| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.4 ms | 1.9 ms | 1.1 ms |
+| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 2.1 ms |
+| a chain 402 deep (118 KB) | 1.0 ms | 0.4 ms | 2.5 ms |
+
+How the layout keeps those costs down:
+
+- Packing is linear: each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree.
+- Only the contours grow with depth.
+- Text measurement allocates nothing: each face's widths are pre-scaled per size and cached, and characters map to Windows-1252 bytes through a table.
+
+Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
+
+✅ `LayoutTests` checks the layout against the goldens: every box outline the renderer computes must be printed by the program, either as a rectangle or as four lines, and every rectangle the program printed must be a box or a drop shadow. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. **209 charts match exactly.**
+
+Still to do, in order:
+
+1. the other styles (§8);
+2. connecting lines (§9);
+3. text positions;
+4. borders and shadows as drawn primitives;
+5. drawing objects and pictures.
+
+With all of those, the whole printed picture in the goldens can be compared.
+
+## 12. Open questions
+
+- ❓ **Text shadows enlarge boxes.** In the 3D Gold style (`Samples/OPS/3DGOLD.OPS`), whose fields have a 3D text shadow of offsets (1, 1), the program's boxes are 82 × 79 where the text and the 4-unit insets alone give 73 × 67. Box shadows were ruled out (§4), so it is the text shadow.
+- 🟡 Centring a chart wider than one page between non-zero margins (§3.1).
+- ❓ Centre vertically (`0x0022` offset 8) and the extra space before a box (`0x0051` offset 20) haven't been measured.
+- 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
+- 🟡 The rule for which boxes beyond the first page's right edge are printed (§3.3).

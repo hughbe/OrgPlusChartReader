@@ -98,13 +98,13 @@ public class GeneratedSampleTests
 
     [Theory]
     [InlineData(1, ShadowRecord.ShadowType.None, 0, 0)]
-    [InlineData(2, ShadowRecord.ShadowType.SideAndBottom, 4, -4)]
-    [InlineData(3, ShadowRecord.ShadowType.SideAndBottomBevel, 4, -4)]
-    [InlineData(4, ShadowRecord.ShadowType.TopOrBottom, 4, 4)]
-    [InlineData(5, ShadowRecord.ShadowType.LeftBottomRight, 4, 4)]
-    [InlineData(6, ShadowRecord.ShadowType.SideAndBottom, 4, 4)]
-    [InlineData(7, ShadowRecord.ShadowType.SideAndBottomBevel, 4, 4)]
-    [InlineData(8, ShadowRecord.ShadowType.TopOrBottom, -4, 4)]
+    [InlineData(2, ShadowRecord.ShadowType.Drop, 4, -4)]
+    [InlineData(3, ShadowRecord.ShadowType.Block, 4, -4)]
+    [InlineData(4, ShadowRecord.ShadowType.Tapered, 4, 4)]
+    [InlineData(5, ShadowRecord.ShadowType.Flared, 4, 4)]
+    [InlineData(6, ShadowRecord.ShadowType.Drop, 4, 4)]
+    [InlineData(7, ShadowRecord.ShadowType.Block, 4, 4)]
+    [InlineData(8, ShadowRecord.ShadowType.Tapered, -4, 4)]
     public void ShadowMenu_IsStored(int menuItem, ShadowRecord.ShadowType type, short offsetY, short offsetX)
     {
         var shadow = Records($"Shadow/Shadow{menuItem}").OfType<ShadowRecord>().First(x => x.Id == OrganizationChartRecordId.Shadow);

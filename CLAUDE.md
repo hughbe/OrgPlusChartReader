@@ -6,7 +6,7 @@ Reverse-engineering the `.opx` / `.ops` chart format of Microsoft Organization C
 
 Everything here serves three aims:
 
-1. document the file format completely, in `Notes.md`;
+1. document the file format completely, in `Notes.md`, and how the program lays out and draws a chart, in `Display.md`;
 2. read and write files ourselves, fast, in C# (`Explorer/OrgPlusChartReader`);
 3. eventually display charts.
 
@@ -16,7 +16,7 @@ The harness (`Harness/`, an emulation of the 1995 `ORGCHART.EXE`) exists to make
 
 When an experiment settles something, carry it through in the same round:
 
-- `Notes.md`: the spec, with ✅ (confirmed), 🟡 (probable) and ❓ (unknown) markers;
+- `Notes.md`: the file format spec, with ✅ (confirmed), 🟡 (probable) and ❓ (unknown) markers. Layout and drawing findings go in `Display.md` instead, with the same markers; `Notes.md` only links to it;
 - a harness test that reruns the experiment (`Harness/tests/test_findings.py`);
 - the C# reader: decode the field and give it its real name, replacing any `Unknown*`;
 - C# tests: byte-level tests, and tests against `Samples/Generated` where a program-written sample shows the feature (`GeneratedSampleTests.cs`);
@@ -33,8 +33,9 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | Path | What |
 |---|---|
 | `Notes.md` | The format specification: physical layout (§2), logical structure (§3), every record (§4), enumerations (§5), quirks (§6), open questions (§7) and how it was worked out (§8) |
-| `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s |
-| `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples |
+| `Display.md` | How the program lays out and draws a chart: page, text measurement, box sizes, shadows, rows, levels, other styles, lines, drawing, and the C# renderer |
+| `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement and the layout |
+| `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
 | `Sources`, `Tests` | The original Swift reader and its tests. Not kept in step with the C# reader |
@@ -59,7 +60,7 @@ Details and evidence are in `Notes.md`.
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
 - `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `orgharness.disasm` disassembles the program with its imports and exports named.
-- `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`Notes.md` §3.6). `orgharness.svg` draws a chart as the program prints it.
+- `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`Display.md`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample as the renderer's test data.
 - Each emulated call has an instruction budget (200 million by default, shared by nested calls), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging.
 
 ## Working in this repo

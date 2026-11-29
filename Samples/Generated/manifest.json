@@ -2647,6 +2647,1803 @@
     "file": "Text/AlignRight.opx"
   },
   {
+    "name": "Trees/Tree00",
+    "base": null,
+    "note": "random tree 0 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ],
+      [],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research",
+        "Marketing Lead"
+      ],
+      "2": [
+        "Bob"
+      ],
+      "3": [
+        "Ann",
+        "Legal Counsel"
+      ],
+      "4": [
+        "Marketing Lead",
+        "Product Manager"
+      ],
+      "6": [
+        "Operations",
+        "Engineer",
+        "Support"
+      ],
+      "7": [
+        "Product Manager"
+      ],
+      "9": [
+        "Ann"
+      ],
+      "12": [
+        "HR",
+        "Ann",
+        "Marketing Lead"
+      ],
+      "13": [
+        "Director of Finance",
+        "Marketing Lead",
+        "Support"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree00.opx"
+  },
+  {
+    "name": "Trees/Tree01",
+    "base": null,
+    "note": "random tree 1 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research"
+      ],
+      "2": [
+        "QA"
+      ],
+      "3": [
+        "Engineer",
+        "Ann"
+      ],
+      "4": [
+        "Legal Counsel",
+        "HR"
+      ],
+      "5": [
+        "Bob",
+        "Chief Executive",
+        "Research"
+      ],
+      "6": [
+        "Legal Counsel",
+        "Engineer",
+        "Bob"
+      ],
+      "7": [
+        "Sales",
+        "Support",
+        "Support"
+      ],
+      "8": [
+        "Marketing Lead",
+        "HR"
+      ],
+      "9": [
+        "Director of Finance",
+        "Engineer",
+        "Engineer"
+      ],
+      "10": [
+        "Operations",
+        "Legal Counsel"
+      ],
+      "11": [
+        "Marketing Lead",
+        "Product Manager"
+      ],
+      "13": [
+        "Director of Finance",
+        "Support"
+      ],
+      "14": [
+        "Marketing Lead",
+        "Research"
+      ],
+      "15": [
+        "Sales"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree01.opx"
+  },
+  {
+    "name": "Trees/Tree02",
+    "base": null,
+    "note": "random tree 2 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Legal Counsel",
+        "Marketing Lead"
+      ],
+      "2": [
+        "Operations"
+      ],
+      "3": [
+        "Ann",
+        "Operations",
+        "Ann"
+      ],
+      "4": [
+        "Support"
+      ],
+      "5": [
+        "Product Manager",
+        "Product Manager"
+      ],
+      "6": [
+        "Research",
+        "Chief Executive"
+      ],
+      "7": [
+        "HR"
+      ],
+      "8": [
+        "Ann"
+      ],
+      "9": [
+        "HR"
+      ],
+      "10": [
+        "Director of Finance",
+        "Marketing Lead"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree02.opx"
+  },
+  {
+    "name": "Trees/Tree04",
+    "base": null,
+    "note": "random tree 4 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ]
+      ],
+      [
+        [],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research",
+        "Marketing Lead"
+      ],
+      "2": [
+        "Director of Finance",
+        "Operations"
+      ],
+      "4": [
+        "Marketing Lead",
+        "Engineer",
+        "HR"
+      ],
+      "5": [
+        "Ann",
+        "Sales"
+      ],
+      "6": [
+        "Legal Counsel",
+        "Marketing Lead"
+      ],
+      "7": [
+        "Ann"
+      ],
+      "8": [
+        "Director of Finance"
+      ],
+      "9": [
+        "QA"
+      ],
+      "10": [
+        "QA",
+        "Chief Executive"
+      ],
+      "11": [
+        "Marketing Lead"
+      ],
+      "12": [
+        "Engineer"
+      ],
+      "13": [
+        "Bob",
+        "Legal Counsel",
+        "Marketing Lead"
+      ],
+      "14": [
+        "Sales",
+        "Legal Counsel"
+      ],
+      "15": [
+        "HR",
+        "Operations",
+        "QA"
+      ],
+      "16": [
+        "Director of Finance",
+        "Bob"
+      ],
+      "17": [
+        "Ann",
+        "Bob",
+        "Chief Executive"
+      ],
+      "18": [
+        "Chief Executive"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree04.opx"
+  },
+  {
+    "name": "Trees/Tree05",
+    "base": null,
+    "note": "random tree 5 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Sales"
+      ],
+      "2": [
+        "Sales"
+      ],
+      "4": [
+        "Director of Finance"
+      ],
+      "5": [
+        "QA",
+        "Support"
+      ],
+      "6": [
+        "Chief Executive",
+        "Product Manager"
+      ],
+      "7": [
+        "QA",
+        "Bob"
+      ],
+      "8": [
+        "Ann"
+      ],
+      "9": [
+        "Bob",
+        "Marketing Lead"
+      ],
+      "10": [
+        "Legal Counsel"
+      ],
+      "11": [
+        "Sales"
+      ],
+      "13": [
+        "Product Manager",
+        "QA"
+      ],
+      "14": [
+        "Bob",
+        "Product Manager"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree05.opx"
+  },
+  {
+    "name": "Trees/Tree07",
+    "base": null,
+    "note": "random tree 7 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [
+          []
+        ]
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Marketing Lead",
+        "Sales"
+      ],
+      "2": [
+        "Bob",
+        "Bob"
+      ],
+      "3": [
+        "Product Manager"
+      ],
+      "4": [
+        "Bob",
+        "Engineer"
+      ],
+      "5": [
+        "QA"
+      ],
+      "6": [
+        "QA",
+        "HR"
+      ],
+      "7": [
+        "Operations",
+        "Research",
+        "Sales"
+      ],
+      "8": [
+        "Chief Executive"
+      ],
+      "9": [
+        "Director of Finance",
+        "Engineer"
+      ],
+      "10": [
+        "Director of Finance"
+      ],
+      "11": [
+        "Bob"
+      ],
+      "12": [
+        "Bob"
+      ],
+      "13": [
+        "Bob",
+        "Research"
+      ],
+      "14": [
+        "Research",
+        "Sales"
+      ],
+      "15": [
+        "Marketing Lead"
+      ],
+      "16": [
+        "Ann"
+      ],
+      "17": [
+        "Chief Executive"
+      ],
+      "18": [
+        "QA"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree07.opx"
+  },
+  {
+    "name": "Trees/Tree12",
+    "base": null,
+    "note": "random tree 12 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Sales"
+      ],
+      "2": [
+        "Support",
+        "Director of Finance"
+      ],
+      "3": [
+        "HR",
+        "Marketing Lead"
+      ],
+      "4": [
+        "Operations"
+      ],
+      "5": [
+        "Legal Counsel"
+      ],
+      "6": [
+        "Sales",
+        "Support"
+      ],
+      "7": [
+        "Engineer"
+      ],
+      "8": [
+        "Support",
+        "Director of Finance"
+      ],
+      "9": [
+        "Ann",
+        "Legal Counsel",
+        "Legal Counsel"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree12.opx"
+  },
+  {
+    "name": "Trees/Tree13",
+    "base": null,
+    "note": "random tree 13 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          [],
+          []
+        ],
+        [
+          []
+        ]
+      ],
+      [],
+      [
+        [
+          [],
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Product Manager",
+        "Support"
+      ],
+      "2": [
+        "Product Manager"
+      ],
+      "3": [
+        "Operations"
+      ],
+      "4": [
+        "Chief Executive",
+        "Chief Executive"
+      ],
+      "5": [
+        "Support"
+      ],
+      "6": [
+        "Sales",
+        "Engineer"
+      ],
+      "7": [
+        "Director of Finance",
+        "Bob"
+      ],
+      "8": [
+        "Director of Finance",
+        "Support",
+        "Research"
+      ],
+      "9": [
+        "Bob"
+      ],
+      "11": [
+        "Marketing Lead"
+      ],
+      "12": [
+        "Operations"
+      ],
+      "14": [
+        "Ann"
+      ],
+      "16": [
+        "Ann",
+        "QA"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree13.opx"
+  },
+  {
+    "name": "Trees/Tree14",
+    "base": null,
+    "note": "random tree 14 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "HR",
+        "Legal Counsel",
+        "Support"
+      ],
+      "2": [
+        "Operations",
+        "Sales"
+      ],
+      "3": [
+        "Legal Counsel",
+        "Engineer",
+        "Bob"
+      ],
+      "4": [
+        "Support",
+        "Chief Executive"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree14.opx"
+  },
+  {
+    "name": "Trees/Tree15",
+    "base": null,
+    "note": "random tree 15 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance"
+      ],
+      "2": [
+        "Legal Counsel"
+      ],
+      "3": [
+        "Operations"
+      ],
+      "4": [
+        "Product Manager",
+        "Marketing Lead"
+      ],
+      "5": [
+        "Operations"
+      ],
+      "6": [
+        "Engineer",
+        "Sales",
+        "Operations"
+      ],
+      "7": [
+        "Bob",
+        "Director of Finance"
+      ],
+      "12": [
+        "Sales",
+        "Marketing Lead"
+      ],
+      "13": [
+        "Engineer",
+        "Director of Finance"
+      ],
+      "14": [
+        "Chief Executive",
+        "Legal Counsel"
+      ],
+      "15": [
+        "Chief Executive",
+        "QA",
+        "Ann"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree15.opx"
+  },
+  {
+    "name": "Trees/Tree16",
+    "base": null,
+    "note": "random tree 16 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [],
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "Chief Executive"
+      ],
+      "3": [
+        "Research",
+        "Legal Counsel"
+      ],
+      "4": [
+        "Ann"
+      ],
+      "6": [
+        "Ann",
+        "HR"
+      ],
+      "7": [
+        "Ann"
+      ],
+      "8": [
+        "QA"
+      ],
+      "10": [
+        "Bob",
+        "Director of Finance"
+      ],
+      "12": [
+        "Research",
+        "Chief Executive"
+      ],
+      "13": [
+        "Engineer",
+        "Research",
+        "Legal Counsel"
+      ],
+      "14": [
+        "Research"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree16.opx"
+  },
+  {
+    "name": "Trees/Tree19",
+    "base": null,
+    "note": "random tree 19 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Marketing Lead",
+        "Legal Counsel",
+        "Bob"
+      ],
+      "2": [
+        "QA",
+        "Ann"
+      ],
+      "3": [
+        "Ann"
+      ],
+      "4": [
+        "Operations",
+        "Product Manager"
+      ],
+      "5": [
+        "QA"
+      ],
+      "6": [
+        "Support"
+      ],
+      "7": [
+        "Support",
+        "Sales"
+      ],
+      "8": [
+        "QA"
+      ],
+      "9": [
+        "Sales",
+        "Marketing Lead",
+        "Engineer"
+      ],
+      "10": [
+        "Product Manager",
+        "Sales"
+      ],
+      "11": [
+        "HR",
+        "Chief Executive"
+      ],
+      "13": [
+        "Engineer"
+      ],
+      "14": [
+        "Director of Finance",
+        "Product Manager",
+        "Chief Executive"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree19.opx"
+  },
+  {
+    "name": "Trees/Tree20",
+    "base": null,
+    "note": "random tree 20 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [],
+      [],
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "Support",
+        "Bob"
+      ],
+      "2": [
+        "Engineer"
+      ],
+      "4": [
+        "Product Manager",
+        "HR",
+        "Research"
+      ],
+      "7": [
+        "Research"
+      ],
+      "8": [
+        "HR"
+      ],
+      "9": [
+        "Ann",
+        "Product Manager"
+      ],
+      "10": [
+        "Legal Counsel"
+      ],
+      "11": [
+        "Support",
+        "QA"
+      ],
+      "12": [
+        "Director of Finance"
+      ],
+      "13": [
+        "Product Manager"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree20.opx"
+  },
+  {
+    "name": "Trees/Tree23",
+    "base": null,
+    "note": "random tree 23 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ],
+        [
+          [],
+          [],
+          []
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Support"
+      ],
+      "4": [
+        "Chief Executive"
+      ],
+      "5": [
+        "QA",
+        "Bob"
+      ],
+      "6": [
+        "Research",
+        "Support"
+      ],
+      "7": [
+        "Legal Counsel"
+      ],
+      "10": [
+        "Product Manager",
+        "Ann"
+      ],
+      "11": [
+        "Director of Finance",
+        "HR"
+      ],
+      "12": [
+        "Sales",
+        "Ann"
+      ],
+      "13": [
+        "Bob",
+        "Support",
+        "HR"
+      ],
+      "14": [
+        "Marketing Lead",
+        "Legal Counsel",
+        "Research"
+      ],
+      "15": [
+        "Bob",
+        "Engineer",
+        "Research"
+      ],
+      "16": [
+        "Chief Executive"
+      ],
+      "17": [
+        "QA",
+        "QA"
+      ],
+      "18": [
+        "Legal Counsel",
+        "Ann",
+        "QA"
+      ],
+      "19": [
+        "Research"
+      ],
+      "20": [
+        "Bob",
+        "Legal Counsel",
+        "Marketing Lead"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree23.opx"
+  },
+  {
+    "name": "Trees/Tree25",
+    "base": null,
+    "note": "random tree 25 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer"
+      ],
+      "2": [
+        "Marketing Lead"
+      ],
+      "3": [
+        "Research",
+        "Product Manager"
+      ],
+      "5": [
+        "Legal Counsel",
+        "Product Manager"
+      ],
+      "6": [
+        "Chief Executive",
+        "Marketing Lead"
+      ],
+      "7": [
+        "Engineer"
+      ],
+      "8": [
+        "Support",
+        "Engineer"
+      ],
+      "9": [
+        "Operations"
+      ],
+      "10": [
+        "Operations"
+      ],
+      "11": [
+        "Product Manager"
+      ],
+      "12": [
+        "Director of Finance",
+        "Sales"
+      ],
+      "13": [
+        "Product Manager"
+      ],
+      "14": [
+        "Support"
+      ],
+      "15": [
+        "Support",
+        "Operations"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree25.opx"
+  },
+  {
+    "name": "Trees/Tree26",
+    "base": null,
+    "note": "random tree 26 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "HR"
+      ],
+      "2": [
+        "Chief Executive",
+        "Research",
+        "QA"
+      ],
+      "3": [
+        "Sales"
+      ],
+      "4": [
+        "Operations",
+        "Operations"
+      ],
+      "5": [
+        "Bob"
+      ],
+      "6": [
+        "Chief Executive"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree26.opx"
+  },
+  {
+    "name": "Trees/Tree27",
+    "base": null,
+    "note": "random tree 27 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        [
+          [],
+          [],
+          [],
+          []
+        ],
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Product Manager"
+      ],
+      "2": [
+        "HR"
+      ],
+      "3": [
+        "Research",
+        "Engineer"
+      ],
+      "4": [
+        "Sales",
+        "Ann"
+      ],
+      "6": [
+        "Legal Counsel"
+      ],
+      "7": [
+        "Director of Finance",
+        "Bob"
+      ],
+      "8": [
+        "Director of Finance",
+        "Engineer",
+        "Research"
+      ],
+      "9": [
+        "Legal Counsel",
+        "Sales",
+        "Engineer"
+      ],
+      "10": [
+        "Support",
+        "HR"
+      ],
+      "11": [
+        "Ann",
+        "Bob"
+      ],
+      "12": [
+        "Sales"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree27.opx"
+  },
+  {
+    "name": "Trees/Tree28",
+    "base": null,
+    "note": "random tree 28 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Research"
+      ],
+      "2": [
+        "Ann",
+        "Sales"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree28.opx"
+  },
+  {
+    "name": "Trees/Tree29",
+    "base": null,
+    "note": "random tree 29 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Ann",
+        "Sales"
+      ],
+      "4": [
+        "Marketing Lead"
+      ],
+      "5": [
+        "Support"
+      ],
+      "6": [
+        "Support",
+        "Director of Finance",
+        "Bob"
+      ],
+      "7": [
+        "Sales",
+        "Engineer",
+        "Ann"
+      ],
+      "8": [
+        "Sales",
+        "Bob"
+      ],
+      "9": [
+        "QA"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree29.opx"
+  },
+  {
+    "name": "Trees/Tree31",
+    "base": null,
+    "note": "random tree 31 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Chief Executive",
+        "Research"
+      ],
+      "2": [
+        "Operations"
+      ],
+      "3": [
+        "Sales"
+      ],
+      "4": [
+        "Chief Executive"
+      ],
+      "5": [
+        "Legal Counsel"
+      ],
+      "6": [
+        "Legal Counsel",
+        "Operations"
+      ],
+      "7": [
+        "Bob",
+        "Product Manager"
+      ],
+      "8": [
+        "Engineer"
+      ],
+      "9": [
+        "Research"
+      ],
+      "10": [
+        "QA",
+        "Research",
+        "Product Manager"
+      ],
+      "12": [
+        "Ann",
+        "Legal Counsel"
+      ],
+      "13": [
+        "Chief Executive",
+        "Marketing Lead",
+        "Support"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree31.opx"
+  },
+  {
+    "name": "Trees/Tree32",
+    "base": null,
+    "note": "random tree 32 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Sales"
+      ],
+      "2": [
+        "Marketing Lead",
+        "Product Manager"
+      ],
+      "3": [
+        "Ann",
+        "Bob"
+      ],
+      "4": [
+        "QA",
+        "Ann"
+      ],
+      "5": [
+        "Support",
+        "Support",
+        "Ann"
+      ],
+      "8": [
+        "Chief Executive",
+        "HR"
+      ],
+      "9": [
+        "QA",
+        "Sales"
+      ],
+      "10": [
+        "Engineer",
+        "QA"
+      ],
+      "11": [
+        "Research",
+        "Sales"
+      ],
+      "12": [
+        "Legal Counsel",
+        "Support"
+      ],
+      "13": [
+        "QA"
+      ],
+      "14": [
+        "Director of Finance",
+        "Bob"
+      ],
+      "15": [
+        "Sales",
+        "Legal Counsel"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree32.opx"
+  },
+  {
+    "name": "Trees/Tree33",
+    "base": null,
+    "note": "random tree 33 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Sales",
+        "Marketing Lead",
+        "Support"
+      ],
+      "2": [
+        "Engineer"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree33.opx"
+  },
+  {
+    "name": "Trees/Tree35",
+    "base": null,
+    "note": "random tree 35 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [],
+      [
+        [
+          [],
+          [],
+          []
+        ],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bob",
+        "Chief Executive",
+        "Operations"
+      ],
+      "2": [
+        "Research",
+        "HR"
+      ],
+      "3": [
+        "Chief Executive"
+      ],
+      "4": [
+        "HR"
+      ],
+      "6": [
+        "Ann"
+      ],
+      "7": [
+        "Marketing Lead",
+        "QA"
+      ],
+      "8": [
+        "Support",
+        "Support",
+        "QA"
+      ],
+      "9": [
+        "HR"
+      ],
+      "10": [
+        "Marketing Lead",
+        "Ann",
+        "HR"
+      ],
+      "11": [
+        "Marketing Lead"
+      ],
+      "12": [
+        "Research"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree35.opx"
+  },
+  {
+    "name": "Trees/Tree36",
+    "base": null,
+    "note": "random tree 36 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Chief Executive",
+        "Chief Executive"
+      ],
+      "2": [
+        "Product Manager",
+        "Ann"
+      ],
+      "3": [
+        "Director of Finance",
+        "Marketing Lead"
+      ],
+      "4": [
+        "QA"
+      ],
+      "6": [
+        "Support",
+        "Director of Finance"
+      ],
+      "7": [
+        "HR",
+        "Support",
+        "Product Manager"
+      ],
+      "8": [
+        "HR",
+        "Bob",
+        "Director of Finance"
+      ],
+      "9": [
+        "QA",
+        "Operations"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree36.opx"
+  },
+  {
+    "name": "Trees/Tree37",
+    "base": null,
+    "note": "random tree 37 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [],
+      [
+        [],
+        [],
+        []
+      ],
+      [],
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Legal Counsel",
+        "Operations",
+        "Ann"
+      ],
+      "2": [
+        "Director of Finance",
+        "QA"
+      ],
+      "5": [
+        "Operations"
+      ],
+      "6": [
+        "Support"
+      ],
+      "7": [
+        "Chief Executive",
+        "Product Manager"
+      ],
+      "8": [
+        "HR"
+      ],
+      "9": [
+        "Legal Counsel",
+        "Sales",
+        "QA"
+      ],
+      "10": [
+        "Research",
+        "Operations"
+      ],
+      "11": [
+        "QA",
+        "Marketing Lead"
+      ],
+      "12": [
+        "Chief Executive",
+        "Support"
+      ],
+      "13": [
+        "Support",
+        "Marketing Lead"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree37.opx"
+  },
+  {
+    "name": "Trees/Tree38",
+    "base": null,
+    "note": "random tree 38 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Engineer",
+        "Legal Counsel"
+      ],
+      "2": [
+        "QA"
+      ],
+      "3": [
+        "Product Manager",
+        "Bob",
+        "Support"
+      ],
+      "4": [
+        "Sales"
+      ],
+      "5": [
+        "Engineer"
+      ],
+      "6": [
+        "Engineer"
+      ],
+      "7": [
+        "Marketing Lead"
+      ],
+      "8": [
+        "Product Manager"
+      ],
+      "9": [
+        "Ann",
+        "Chief Executive"
+      ],
+      "10": [
+        "Engineer"
+      ],
+      "11": [
+        "Director of Finance"
+      ]
+    },
+    "commands": [],
+    "edits": [],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Trees/Tree38.opx"
+  },
+  {
     "name": "View/Actual",
     "base": "Samples/Lots.opx",
     "note": "View > Actual",

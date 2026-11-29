@@ -62,16 +62,16 @@ public class ShadowRecord : OrganizationChartRecord
         None = 0x00,
 
         /// <summary>A drop shadow: one filled copy of the shape, moved by the offsets.</summary>
-        SideAndBottom = 0x01,
+        Drop = 0x01,
 
         /// <summary>A block: outlines of the shape stepped towards the offsets, so the box looks extruded.</summary>
-        SideAndBottomBevel = 0x02,
+        Block = 0x02,
 
         /// <summary>Tapered: outlines stepped up or down, each narrower than the last.</summary>
-        TopOrBottom = 0x03,
+        Tapered = 0x03,
 
         /// <summary>Flared: outlines stepped up or down, each wider than the last.</summary>
-        LeftBottomRight = 0x04,
+        Flared = 0x04,
 
         /// <summary>Raised: stepped outlines in the shadow colour on one side and the secondary colour on the other.</summary>
         Raised = 0x05,
@@ -80,9 +80,9 @@ public class ShadowRecord : OrganizationChartRecord
         Sunken = 0x06,
 
         /// <summary>A raised bevelled frame around the box (the "3D" style).</summary>
-        ThreeD = 0x07,
+        RaisedFrame = 0x07,
 
-        /// <summary>A sunken bevelled frame: as <see cref="ThreeD"/> with the two colours swapped.</summary>
+        /// <summary>A sunken bevelled frame: as <see cref="RaisedFrame"/> with the two colours swapped.</summary>
         SunkenFrame = 0x08,
 
         /// <summary>A copy of the border moved by the offsets, in the shadow colours.</summary>
