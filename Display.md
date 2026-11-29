@@ -169,7 +169,7 @@ Measured on a root with a text box and an empty box below it: clearing offset 10
 - boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart, reach to reach;
 - a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line (§8.6).
 
-Measured on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
+Measured on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows. ❓ A hairline stack whose boxes have groups below is still a unit off down the page and on its frame's right (§12).
 
 ✅ The box's rectangle is centred on the box's centre x with its left at centre − ⌊width / 2⌋.
 
@@ -238,7 +238,8 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 ✅ **Subtrees and lines.**
 
 - **Crossing the line.** A box's subtree may not cross its line where the line runs: the column moves out until nothing in its subtrees at those heights is nearer the line than the near gap. Lower down, past the line's last box, a subtree may spread under a neighbour.
-- **Other columns.** The subtrees on the two sides of a line are packed against each other band by band, as a row's are (§6). A box right of a line also clears the whole subtree left of it in its row, by offset 14 + *o*.
+- **Other columns.** The subtrees on the two sides of a line are packed against each other band by band, as a row's are (§6). A box right of a line **that has groups below it** also clears the whole subtree left of it in its row, by offset 14 + *o*; a childless one only clears what is at its own height. Measured on pairs of two with a row of three under the left box: a childless right box stands the near gap from the line, above the row, but one with a row, column or text list below clears the row (`pp_` cases in the harness test). The same holds right of a fours line: in `StyledTrees/Styled25` a childless box beside a column stands 303 from its neighbour, not 335.
+- 🟡 **How the program does it.** The column routine (`0x41D011`) keeps a 16-byte needs record per column (left need, width, –, right need). The second column starts the first column's right need + its own left need right of the first column's box. The first column's right need is its boxes' width + 2, or the furthest its subtrees reach right at the line's heights, + 2. The second's left need is 44 (twice offset 14 less the outline) or more: the furthest its subtrees reach left of their boxes + 44, or the gap left by packing a row's right subtree against the left ones. Every traced case fits this sum. Which rows are packed, and the packed positions (each box record's `+0x30`), haven't been read; they decide `Styled25`'s pairs, whose right side is 129 further out than the bands give.
 - **Packing.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth.
 - 🟡 **A line's edges.** A line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them but two match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
 
@@ -302,8 +303,8 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 **Across.**
 
-- Each box's subtree is centred within the widest of them, halves to the left, and the parent goes over the middle of that width, halves to the left.
-- The frame's side lines are *o* outside the subtrees (but see below).
+- ✅ **The stack's width** is found with the boxes' rectangles lined up on the left: the furthest any subtree reaches left of its box's rectangle, plus the furthest any reaches right of it. Each subtree is centred within that width, halves to the left, and the parent goes over its middle, halves to the left. The frame's side lines are *o* outside it.
+- Usually one subtree reaches furthest on both sides, and the frame is *o* outside the widest subtree. When one reaches furthest left and another furthest right, the frame is wider than any subtree and every subtree is centred in it. `StyledTrees/Styled09`: a stacked box whose pairs reach 466 left of it, and another whose column reaches 302 right of it, make a frame 772 wide, 25 outside the widest subtree on each side. The same rule gives the 3 and 13 outside of `Styled26`, `Styled33` and `Styled34`. Read from the column routine (`0x41D011`): each stacked box's record holds its subtree's right and left reach (`+0x14`, `+0x18`) from its rectangle's left, plus *o*; the frame's band is the largest of each (`0x420715`), drawn at `0x436BF7`.
 - Boxes beside a stack are packed against its frame's lines as against outlines: 24 from them with the defaults.
 
 **Drawing.**
@@ -311,7 +312,7 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 - The frame is drawn as a box border would be, along its four lines, with the first box's border: its width, colour and dashes. With no border there is no frame.
 - The parent's line is a single line from its outline bottom (a stacked parent's, as above) to the frame's top line, at the parent's centre, with the group's pen and clip.
 
-❓ **The frame's sides.** *o* outside the subtrees holds for rows, pairs and fours below the boxes and for childless boxes, but not always. With one box over a column or text list the frame is one nearer on each side (two at *o* = 4). The styled trees show it 3 outside in two stacks with a stack among their boxes, and 13 outside in a stack of three boxes over a row, pairs and fours. The program builds the frame from the column routine's left and right needs (`0x41D011`, the 16-byte records at `[ebp − 0xAC]`, with a case of its own for a one-box column at `0x41EC05`). They become the stack's contour, and the frame is drawn from that contour at `0x436BF7` (§12).
+❓ **One box over a column or text list.** Then the frame is one nearer on each side (two at *o* = 4). The program's record for that box has a left reach of −*o* where a box without a column has 0: the column below moves it in, and why hasn't been read (`0x41EE54` takes the largest left reach of the box's groups less their `+0x30`).
 
 ### 8.7 The rest
 
@@ -348,7 +349,7 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 ✅ **Column arrangements' lines** (styles 2–5), in the program's drawing order:
 
-1. The line from the parent down: to its first box's middle for styles 2, 3 and 5, or a stem to the joining line for style 4. A root group's column starts at its first box, with nothing above.
+1. The line from the parent down: to its first box's middle for styles 2, 3 and 5, or a stem to the joining line for style 4. A root group's column starts at its first box, with nothing above; a single box at the top has no lines at all, though its group is a column (`Generated/Connector/Column…`).
 2. A branch from the line to each box's near side, at its middle: from the line to a box on its right, from a box's right edge to the line on its left.
 3. Each line's pieces from one box middle to the next (from the joining line, for style 4).
 4. For style 4, the joining line from the first line to the stem and on to the second.
@@ -405,16 +406,18 @@ Each clip also reaches 100 to the sides. The joining line's pieces aren't clippe
 
 ✅ **Connectors** (`0x0055`) are elbow lines of up to three movable middle segments. Each segment offset places a segment at that distance from the edge it is measured from. Before drawing, the program swaps the two ends so the higher-priority anchor side comes first: top, then bottom, left, right, any.
 
-✅ **Connector routes**, measured on the 16 program-written samples in `Samples/Generated/Connector` (two boxes side by side in a pairs group, offsets 18 unless said) and on every pair of sides between boxes in rows, pairs and fours, by setting the record's fields; the renderer matches the program on all of them. The ends are those after the swap above, the first drawn from:
+✅ **Connector routes**, measured on the program-written samples in `Samples/Generated/Connector`, and on every pair of sides between boxes in rows, pairs, fours and columns and between boxes at different levels, by setting the record's fields, with offsets of 18 and with unequal ones (10, 30, 25 and 25, 7, 12). The program-written samples are two boxes side by side in a pairs group, and two boxes one above another in a column (`Column…`; the program refuses a drag to the lower box's top). The renderer matches the program on all of them. The ends are those after the swap above, the first drawn from:
 
-- **Ends.** A top or bottom end leaves from the middle of the outline's top or bottom; a left or right end from the middle of its side. Each runs out its offset (the first offset for the start, the third for the end) to a **stub**.
-- **Two tops or two bottoms** are joined across at the outer of their stubs. **A top and a bottom** cross at the start's x + the middle offset: so 18, 114, 18 between a bottom at 498 and a top at 726 puts the crossing at 612.
-- **A top or bottom with a side:** when the side end is beyond the start's stub and the start is beyond the side's stub, one corner joins them (from a bottom straight down to the side's height, then across). Otherwise the path runs from stub to stub: out from the start, across to the side's stub, then to the side.
-- **Two sides:** at the same height and facing each other, one straight line. When the start's stub is beyond the end's edge (outwards from it) and the end's height is clear of the start box, the path turns at the start's stub to the end's height and runs in. Otherwise it goes round below both boxes, the middle offset below the lower outline.
+- **The offsets go to the path's movable segments in order**: a path of three gets the three offsets, one of two the first and second, one of one the first.
+- **Ends.** A top or bottom end leaves from the middle of the outline's top or bottom; a left or right end from the middle of its side. Each runs out to a **stub**: the first offset for the start, the third for the end. **Two ends on the same kind of side** aren't swapped, but the outer of them (the higher top, the lower bottom, the further left or right side) takes the first offset and the other the third.
+- **Two tops or two bottoms** are joined across the first offset beyond the outer of the two. **A top and a bottom** cross at the start's x + the middle offset: so 18, 114, 18 between a bottom at 498 and a top at 726 puts the crossing at 612. **A bottom above a top** (they face each other) is joined across the first offset below the bottom.
+- **On boxes one above another** (overlapping across), a top or bottom and another that don't face each other go round the right of both: out to their stubs, and down or up the middle offset beyond the further right outline. So 10, 30, 25 from a bottom at 404 to a bottom at 458 below it, both boxes' right edges at 725, runs 404 → 429, across at 755, then 468 → 458: the lower bottom is the outer and takes the 10.
+- **A top or bottom with a side:** when the side end is beyond the start's stub and the start is beyond the side's stub, one corner joins them (from a bottom straight down to the side's height, then across). Otherwise the path runs from stub to stub: out from the start, across to the side's stub (the **second** offset out, as the path has two movable segments), then to the side.
+- **Two sides:** at the same height and facing each other, one straight line; facing each other at different heights, they turn the first offset out from the end. When the outer end's stub is beyond the other end's edge (outwards from it) and the other end's height is clear of the outer box, the path turns at that stub and runs in. Sides of boxes one above another cross between the boxes, the middle offset from the start towards the other end. Otherwise the path goes round below both boxes, the middle offset below the lower outline.
 - **Clips.** A piece that meets a box is clipped at the box's edge, with 100 to the sides and past its other end, as connecting lines are; the pieces between aren't clipped.
 - **Arrowheads** are as §9's, and the line stops one pen width short of a headed end (1 for a hairline, 12 for a 12 pen), its clip with it.
 
-✅ **Sides taken by a box's own lines.** For each end the program marks the sides of the box that the box's group's connecting lines use (`0x44EFF8`, by the group's internal style), and moves a connector off them by 4:
+✅ **Sides taken by a box's own lines.** For each end the program marks the sides of the box that the box's group's connecting lines use (`0x44EFF8`, by the group's internal style), and moves a connector off them by 4. A top or bottom end moves towards the other end (to the right when the two are one above the other, the way the route goes round): the end drawn to when its own side is taken, the end drawn from when its box's top is, whichever side it leaves from. So a connector drawn from a column box's taken bottom stays at the middle, but one drawn to it moves:
 
 | Group style (file) | Sides taken |
 |---|---|
@@ -565,16 +568,16 @@ Parsing is now the largest cost, because the reader copies each record's payload
 
 Still to do, in order:
 
-1. the nine styled trees of §12, text shadows (§4), word wrapping in boxes (§4) and style runs;
+1. the five styled trees of §12, word wrapping in boxes (§4) and style runs;
 2. line shadows and rounded and octagonal boxes, which no covered sample has;
-3. connectors between boxes one above another (§9), and anchored shapes;
+3. anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
 - ❓ **The style file `OPS/3DGOLD.OPS`** is drawn with template insets of 8, though its templates say 4. When the program opens it, it rewrites its templates: what it saves has a master listing all four fields and a Name-and-Title template, both with insets of 8. On ordinary charts the master template's insets (id 0, not the box's own template) are what boxes use, whatever fields the master lists. Neither the template ids, the master, the number of fields defined, the version nor the GlobalInfo fields trigger the rewrite.
-- ❓ **A stack's frame** isn't always *o* outside its subtrees (§8.6): one nearer with a single box over a column or text list, and 3 or 13 outside in some of the styled trees. In `StyledTrees/Styled26` and `Styled34` that is the only difference; in `Styled33` it moves the whole chart, which is centred by the frame. The program's numbers come from the column routine's left and right needs, which are still to be read.
-- ❓ **Six more styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists), `Styled06` (a column whose overhang band (§8.2) decides the page offset), `Styled09` (a stacked box over a column, one unit off within its stack), and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
+- ❓ **A stack's frame round one box over a column or text list** is one nearer on each side than the rule of §8.6 gives.
+- ❓ **Five styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists); `Styled06`, where only the pairs under a text list's box 115 wide hang one unit right of its centre (the pairs under an odd-width text-list box in `Styled08` don't); and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). 🟡 For those two the program's column routine spaces the columns by bounding reaches, not band by band: in `Styled25` the right column of a pairs group starts 410 + 173 right of the left column, the left column's furthest reach right plus the right column's furthest reach left (its 16-byte needs records, summed at `0x42075A`). Porting those records is the likely fix.
+- ❓ **A hairline stack whose boxes have groups below** is a unit off down the page and on its frame's right (§5.1). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
 - 🟡 **A column's first box can sit 22 from its line** when it has a subtree below, even in a group of two (seen once); the rule for that hasn't been isolated.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
-- ❓ **Connectors between boxes one above another** (§9).

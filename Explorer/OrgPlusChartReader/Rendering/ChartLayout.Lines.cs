@@ -40,6 +40,11 @@ public sealed partial class ChartLayout
                 continue;
             }
 
+            if (top && Placed(g).Count == 1)
+            {
+                continue; // a single box at the top has no lines, whatever its arrangement
+            }
+
             var pens = new GroupPens(_chart, group);
             switch (ArrangementOf(g))
             {

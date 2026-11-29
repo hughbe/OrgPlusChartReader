@@ -1749,6 +1749,188 @@
     "file": "Connector/BottomToTop.opx"
   },
   {
+    "name": "Connector/ColumnBottomToBottom",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's bottom to the lower's bottom",
+    "commands": [
+      1101,
+      306,
+      "connector bottom to bottom from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnBottomToBottom.opx"
+  },
+  {
+    "name": "Connector/ColumnBottomToLeft",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's bottom to the lower's left",
+    "commands": [
+      1101,
+      306,
+      "connector bottom to left from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnBottomToLeft.opx"
+  },
+  {
+    "name": "Connector/ColumnBottomToRight",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's bottom to the lower's right",
+    "commands": [
+      1101,
+      306,
+      "connector bottom to right from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnBottomToRight.opx"
+  },
+  {
+    "name": "Connector/ColumnLeftToBottom",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's left to the lower's bottom",
+    "commands": [
+      1101,
+      306,
+      "connector left to bottom from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnLeftToBottom.opx"
+  },
+  {
+    "name": "Connector/ColumnLeftToLeft",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's left to the lower's left",
+    "commands": [
+      1101,
+      306,
+      "connector left to left from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnLeftToLeft.opx"
+  },
+  {
+    "name": "Connector/ColumnLeftToRight",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's left to the lower's right",
+    "commands": [
+      1101,
+      306,
+      "connector left to right from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnLeftToRight.opx"
+  },
+  {
+    "name": "Connector/ColumnRightToBottom",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's right to the lower's bottom",
+    "commands": [
+      1101,
+      306,
+      "connector right to bottom from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnRightToBottom.opx"
+  },
+  {
+    "name": "Connector/ColumnRightToLeft",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's right to the lower's left",
+    "commands": [
+      1101,
+      306,
+      "connector right to left from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnRightToLeft.opx"
+  },
+  {
+    "name": "Connector/ColumnRightToRight",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's right to the lower's right",
+    "commands": [
+      1101,
+      306,
+      "connector right to right from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnRightToRight.opx"
+  },
+  {
+    "name": "Connector/ColumnTopToBottom",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's top to the lower's bottom",
+    "commands": [
+      1101,
+      306,
+      "connector top to bottom from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnTopToBottom.opx"
+  },
+  {
+    "name": "Connector/ColumnTopToLeft",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's top to the lower's left",
+    "commands": [
+      1101,
+      306,
+      "connector top to left from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnTopToLeft.opx"
+  },
+  {
+    "name": "Connector/ColumnTopToRight",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the upper box's top to the lower's right",
+    "commands": [
+      1101,
+      306,
+      "connector top to right from the upper of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnTopToRight.opx"
+  },
+  {
+    "name": "Connector/ColumnUpBottomToTop",
+    "base": "Samples/Generated/Trees/Tree00.opx",
+    "note": "Styles > 23 (columns), then a connector from the lower box's bottom to the upper's top",
+    "commands": [
+      1101,
+      306,
+      "connector bottom to top from the lower of two boxes in a column"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/ColumnUpBottomToTop.opx"
+  },
+  {
     "name": "Connector/LeftToBottom",
     "base": "Samples/Lots.opx",
     "note": "a connector, left side to bottom side",

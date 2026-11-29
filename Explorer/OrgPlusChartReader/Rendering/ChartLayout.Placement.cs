@@ -800,9 +800,14 @@ public sealed partial class ChartLayout
             var own = OwnBand(boxes[i]);
             int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - own.Left;
             int cleared = Clear(left, shapes[i], boxes[i], centre);
-            // The box itself clears the whole subtree beside it in its row.
-            var (beside, at) = left[i / 2];
-            cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
+            if (_chart.Boxes[boxes[i]].ChildGroups.Count > 0)
+            {
+                // A box with groups below clears the whole subtree beside it in its row, as a bounding box
+                // (Display.md §8.3); a childless one only what is at its own height.
+                var (beside, at) = left[i / 2];
+                cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
+            }
+
             needRight += cleared - centre;
         }
 
@@ -870,9 +875,10 @@ public sealed partial class ChartLayout
                 var own = OwnBand(boxes[i]);
                 int centre = slot % 2 == 0 ? line - near - need[slot] - own.Right : line + near + need[slot] - own.Left;
                 int cleared = Clear(placed, shapes[i], boxes[i], centre);
-                if (slot % 2 == 1)
+                if (slot % 2 == 1 && _chart.Boxes[boxes[i]].ChildGroups.Count > 0)
                 {
-                    // A box right of its line clears the whole subtree left of the line in its row.
+                    // A box with groups below right of its line clears the whole subtree left of the line in its row,
+                    // as a bounding box; a childless one only what is at its own height (Display.md §8.3).
                     int beside = i - 1;
                     cleared = Math.Max(cleared, centres[beside] + shapes[beside].Right + Spacing(boxes[i]) - own.Left);
                 }
@@ -926,30 +932,34 @@ public sealed partial class ChartLayout
     private Shape PlaceStack(int group, Shape[] shapes)
     {
         var boxes = _chart.Groups[group].Boxes;
-        int widest = 0;
-        foreach (var subtree in shapes)
+
+        // The program sizes the frame with the boxes' rectangles lined up on the left: the furthest any subtree
+        // reaches left of its box's rectangle plus the furthest any reaches right of it. Each subtree is centred in
+        // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
+        // furthest right (Display.md §8.6).
+        int reachLeft = int.MinValue, reachRight = int.MinValue;
+        for (int i = 0; i < boxes.Count; i++)
         {
-            widest = Math.Max(widest, subtree.Right - subtree.Left);
+            int rectLeft = -(_width[boxes[i]] / 2);
+            reachLeft = Math.Max(reachLeft, rectLeft - shapes[i].Left);
+            reachRight = Math.Max(reachRight, shapes[i].Right - rectLeft);
         }
 
-        int left = -(widest / 2);
+        int span = reachLeft + reachRight;
+        int left = -(span / 2);
         int o = Outer(boxes[0]);
-        int frameLeft = int.MaxValue, frameRight = int.MinValue;
         var shape = new Shape();
         for (int i = 0; i < boxes.Count; i++)
         {
-            int centre = left + (widest - (shapes[i].Right - shapes[i].Left)) / 2 - shapes[i].Left;
+            int centre = left + (span - (shapes[i].Right - shapes[i].Left)) / 2 - shapes[i].Left;
             _centre[boxes[i]] = centre;
             shape.AddAll(shapes[i], centre);
-
-            // The frame is the outer width outside the subtrees. ❓ Not always: by one or two less, or one more, round
-            // some subtrees with a column or a stack below (Display.md §12).
-            frameLeft = Math.Min(frameLeft, centre + shapes[i].Left - o);
-            frameRight = Math.Max(frameRight, centre + shapes[i].Right + o);
         }
 
-        _frameLeft[group] = frameLeft;
-        _frameRight[group] = frameRight;
+        // The frame is the outer width outside that. ❓ Not always: by one less round a column or text list
+        // (Display.md §12).
+        _frameLeft[group] = left - o;
+        _frameRight[group] = left + span + o;
         shape.Add(new Band(_frameTop[group], _frameBottom[group], _frameLeft[group], _frameRight[group]), 0);
         return shape;
     }

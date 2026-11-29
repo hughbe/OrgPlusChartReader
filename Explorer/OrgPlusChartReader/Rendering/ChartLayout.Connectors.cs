@@ -28,18 +28,22 @@ public sealed partial class ChartLayout
     private const int TakenOffset = 4;
 
     /// <summary>
-    /// The connectors' paths (Display.md §9), measured between boxes in rows, pairs and fours. ❓ Boxes one above
-    /// another take other routes, not modelled yet.
-    /// The end with the higher-priority side (top, bottom, left, right) is drawn from. Each end leaves the middle of
-    /// its box's outline edge and runs out its offset (the first for the start, the third for the end):
+    /// The connectors' paths (Display.md §9), measured between boxes in rows, pairs, fours and columns and at
+    /// different levels. The end with the higher-priority side (top, bottom, left, right) is drawn from. The offsets
+    /// go to the path's movable segments in order. Each end leaves the middle of its box's outline edge and runs out
+    /// to a stub, the first offset for the start and the third for the end; of two ends on the same kind of side, the
+    /// outer takes the first:
     /// <list type="bullet">
-    /// <item>two tops or two bottoms meet at the outer of those; a top and a bottom cross at the start + the middle
-    /// offset;</item>
+    /// <item>two tops or two bottoms meet the first offset beyond the outer; a bottom above a top meets the first
+    /// offset below the bottom; a top and a bottom otherwise cross at the start + the middle offset;</item>
     /// <item>a top or bottom and a side meet at a corner when each is beyond the other's stub, and otherwise run
-    /// between the stubs;</item>
-    /// <item>two sides at one height facing each other are joined straight; a side whose stub is beyond the other
-    /// end's edge turns down or up to it; otherwise the path goes round below both boxes, the middle offset below
-    /// the lower.</item>
+    /// between the stubs, the side's the second offset out;</item>
+    /// <item>two sides at one height facing each other are joined straight, and at different heights turn the
+    /// first offset out from the end; the outer side's stub beyond the other end's edge turns down or up to it;
+    /// otherwise the path goes round below both boxes, the middle offset below the lower;</item>
+    /// <item>on boxes one above another, a top or bottom and another that don't face each other go round the right
+    /// of both, the middle offset beyond the further right edge; two sides cross between the boxes, the middle offset
+    /// from the start towards the other end.</item>
     /// </list>
     /// </summary>
     private ConnectorPath[] PlaceConnectors()
@@ -69,30 +73,51 @@ public sealed partial class ChartLayout
             var (x2, y2) = Anchor(b, sb);
 
             // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
-            // and the end drawn from also when its box's top is (Display.md §9).
-            if (sa is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom
-                && (Taken(a, sa) || Taken(a, ConnectorRecord.Anchor.Top)))
+            // and the end drawn from also when its box's top is (Display.md §9); to the right, the way the route goes
+            // round, when the ends are one above the other.
+            if (sa is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom && Taken(a, ConnectorRecord.Anchor.Top))
             {
-                x1 += Math.Sign(x2 - x1) * TakenOffset;
+                x1 += Toward(x1, x2) * TakenOffset;
             }
 
             if (sb is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom && Taken(b, sb))
             {
-                x2 += Math.Sign(x1 - x2) * TakenOffset;
+                x2 += Toward(x2, x1) * TakenOffset;
             }
 
             var (ux1, uy1) = Out(sa);
             var (ux2, uy2) = Out(sb);
-            int sx1 = x1 + d1 * ux1, sy1 = y1 + d1 * uy1;
-            int sx2 = x2 + d3 * ux2, sy2 = y2 + d3 * uy2;
+            // Of two ends on the same kind of side, the outer one's stub is the first offset and the other's the third.
+            bool laterOuter = sa == sb && Outward(b, sb) > Outward(a, sa);
+            int e1 = laterOuter ? d3 : d1, e2 = laterOuter ? d1 : d3;
+            int sx1 = x1 + e1 * ux1, sy1 = y1 + e1 * uy1;
+            int sx2 = x2 + e2 * ux2, sy2 = y2 + e2 * uy2;
             bool v1 = uy1 != 0, v2 = uy2 != 0;
+            bool facing = (x2 - x1) * ux1 + (y2 - y1) * uy1 > 0 && (x1 - x2) * ux2 + (y1 - y2) * uy2 > 0;
             var points = new List<int>();
             bool round = false;
-            if (v1 && v2)
+            var pa = Boxes[a];
+            var pb = Boxes[b];
+            bool across = pa.OutlineLeft < pb.OutlineRight && pb.OutlineLeft < pa.OutlineRight;
+            bool above = pa.OutlineBottom < pb.OutlineTop || pb.OutlineBottom < pa.OutlineTop;
+            if (v1 && v2 && across && !facing)
+            {
+                // Ends that don't face each other on boxes one above another: round the right of both.
+                int xm = Math.Max(pa.OutlineRight, pb.OutlineRight) + d2;
+                points.AddRange(new[] { x1, y1, x1, sy1, xm, sy1, xm, sy2, x2, sy2, x2, y2 });
+            }
+            else if (v1 && v2)
             {
                 if (uy1 == uy2)
                 {
-                    int y = uy1 > 0 ? Math.Max(sy1, sy2) : Math.Min(sy1, sy2);
+                    // Joined across the first offset beyond the outer of the two.
+                    int y = (uy1 > 0 ? Math.Max(y1, y2) : Math.Min(y1, y2)) + d1 * uy1;
+                    points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
+                }
+                else if (facing)
+                {
+                    // A bottom above a top: across the first offset out from the end.
+                    int y = y2 + d1 * uy2;
                     points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
                 }
                 else
@@ -109,7 +134,9 @@ public sealed partial class ChartLayout
                 }
                 else
                 {
-                    points.AddRange(new[] { x1, y1, sx1, sy1, sx2, sy1, sx2, y2, x2, y2 });
+                    // Two middle segments: the start's stub, then the side's, its offset the second.
+                    int sx = x2 + d2 * ux2;
+                    points.AddRange(new[] { x1, y1, sx1, sy1, sx, sy1, sx, y2, x2, y2 });
                 }
             }
             else if (y1 == y2 && (x2 - x1) * ux1 > 0 && (x1 - x2) * ux2 > 0)
@@ -118,9 +145,27 @@ public sealed partial class ChartLayout
                 int y = Taken(a, sa) || Taken(b, sb) ? y1 + TakenOffset : y1;
                 points.AddRange(new[] { x1, y, x2, y });
             }
-            else if ((sx1 - x2) * ux2 >= 0 && (y2 < Boxes[a].OutlineTop || y2 > Boxes[a].OutlineBottom))
+            else if (facing)
             {
-                points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y2, x2, y2 });
+                // Sides facing each other at different heights: the turn is the first offset out from the end.
+                int x = x2 + d1 * ux2;
+                points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
+            }
+            else if (laterOuter
+                ? (sx2 - x1) * ux1 >= 0 && (y1 < pb.OutlineTop || y1 > pb.OutlineBottom)
+                : (sx1 - x2) * ux2 >= 0 && (y2 < pa.OutlineTop || y2 > pa.OutlineBottom))
+            {
+                // One turn, at the outer end's stub, when the other end's height is clear of the outer box.
+                int x = laterOuter ? sx2 : sx1;
+                points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
+            }
+            else if (above)
+            {
+                // Sides of boxes one above another: across between them, the middle offset from the start (as moved
+                // aside, below) towards the other end.
+                int sign = Math.Sign(y2 - y1);
+                int y = y1 + sign * (d2 + (Taken(a, sa) ? TakenOffset : 0));
+                points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
             }
             else
             {
@@ -160,6 +205,8 @@ public sealed partial class ChartLayout
         return paths;
     }
 
+    private static int Toward(int from, int to) => to >= from ? 1 : -1;
+
     /// <summary>Drops repeated corners and corners in the middle of a straight run.</summary>
     private static int[] Simplify(List<int> points)
     {
@@ -195,6 +242,15 @@ public sealed partial class ChartLayout
         ConnectorRecord.Anchor.Right => 3,
         _ => 4,
     };
+
+    /// <summary>How far an end's anchor is out in its own direction: of two ends on the same kind of side, the
+    /// further out is drawn from.</summary>
+    private int Outward(int box, ConnectorRecord.Anchor side)
+    {
+        var (x, y) = Anchor(box, side);
+        var (ux, uy) = Out(side);
+        return x * ux + y * uy;
+    }
 
     private static (int, int) Out(ConnectorRecord.Anchor side) => side switch
     {
