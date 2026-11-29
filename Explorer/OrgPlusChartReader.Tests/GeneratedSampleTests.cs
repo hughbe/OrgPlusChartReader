@@ -226,6 +226,15 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void Assistant_HasNoGapAboveItsJoiningLine()
+    {
+        // The program writes an assistant's and a silent position's own 0x0054 with offset 10 at 0, which is what
+        // puts assistants 24 below their parent (Display.md §8.7).
+        var layouts = Records("Structure/Assistant").OfType<BoxLayoutRecord>().ToList();
+        Assert.Equal(new ushort[] { 22, 0, 0 }, layouts.Select(l => l.ParentToLineGap));
+    }
+
+    [Fact]
     public void CoManagers_AreACoManagerGroup()
     {
         var records = Records("Structure/CoManagers");

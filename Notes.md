@@ -862,7 +862,7 @@ A file group with no boxes creates no group, so the records after it are an erro
 | 4 | u16 | 0 | ignored on read |
 | 6 | u16 | ✅ **box width** | 180 = 1¼ inch (`.ops`: 90) |
 | 8 | u16 | ✅ **box height** | 36 = ¼ inch, or 180 (`.ops`: 18) |
-| 10 | u16 | ✅ **gap from the parent box down to the connecting line** | 22, or 0 on boxes |
+| 10 | u16 | ✅ **gap from the parent box down to the connecting line** | 22, or 0 on boxes. ✅ A group takes it from its first box's own `0x0054`: the program writes 0 on assistants and silent positions, so assistants hang 24 below their parent (`Display.md` §8.7) |
 | 12 | u16 | ✅ **gap from the connecting line down to the group's boxes** | 22 |
 | 14 | u16 | ✅ **horizontal gap between boxes** | 22 |
 | 16 | u16 | ✅ **vertical gap between stacked boxes** | 14 |
@@ -975,7 +975,7 @@ The canvas section's `0x4010` lists all the defaults. Sections on boxes, title p
 
 #### `0x0055` Connector
 
-✅ A user-drawn connector between two boxes (an "auxiliary line" in the program's interface). In memory, connectors are drawing objects of internal type 7; the program writes them here instead of in `0x400E`. A box can have at most 4.
+✅ A user-drawn connector between two boxes (an "auxiliary line" in the program's interface). How the program routes and draws it is in `Display.md` §9. In memory, connectors are drawing objects of internal type 7; the program writes them here instead of in `0x400E`. A box can have at most 4.
 
 ✅ The records after it apply to this connector, in this order when written:
 

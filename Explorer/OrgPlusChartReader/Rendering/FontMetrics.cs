@@ -167,6 +167,18 @@ public sealed class FontCatalog
     /// <summary>A catalog of the fonts installed on macOS.</summary>
     public static FontCatalog Mac() => new(MacFontDirectories);
 
+    /// <summary>The font families offered to the program, in the order GDI lists them (as the harness offers them).</summary>
+    public IReadOnlyList<string> Families { get; } = Array.ConvertAll(s_families, f => f.Name);
+
+    /// <summary>Whether a family is offered.</summary>
+    public bool HasFamily(string name) => Array.Exists(s_families, f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The face the program puts in place of one that isn't installed: the last family listed that isn't a symbol
+    /// font (Display.md §2).
+    /// </summary>
+    public string Substitute => Array.FindLast(s_families, f => f.Name != "Wingdings").Name;
+
     public FontFace GetFace(string name, bool bold, bool italic)
     {
         name ??= "";

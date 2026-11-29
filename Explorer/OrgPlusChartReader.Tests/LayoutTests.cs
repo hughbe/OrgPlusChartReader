@@ -18,22 +18,27 @@ public class LayoutTests
         return document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     });
 
-    /// <summary>The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5) and a stack (6).</summary>
-    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6 };
+    /// <summary>
+    /// The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5), a stack (6)
+    /// assistants (25) and co-managers (34), without groups below them yet.
+    /// </summary>
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6, 25, 34 };
 
     /// <summary>
-    /// Charts the layout covers completely: every group in a covered style, no assistants or co-managers, no connectors,
-    /// and no text shadows (which the renderer doesn't apply yet: Display.md, open questions).
+    /// Charts the layout covers completely: every group in a covered style, no groups below co-managers, no connectors, no text
+    /// shadows and no style runs (which the renderer doesn't apply yet: Display.md §11).
     /// </summary>
     public static IEnumerable<object[]> RowStyleCharts()
     {
         foreach (var (path, _) in s_goldens.Value.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             var chart = Load(path);
-            if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style) && !g.IsCoManager)
-                && chart.Boxes.All(b => b.Type == BoxRecord.BoxType.Normal)
-                && !HasConnectors(path)
-                && !HasTextShadows(path))
+            if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style) && g.CoManagerChildren.Count == 0)
+                && chart.Boxes.All(b => b.Type is BoxRecord.BoxType.Normal or BoxRecord.BoxType.Assistant
+                    or BoxRecord.BoxType.SilentPosition or BoxRecord.BoxType.CoManager)
+
+                && !HasTextShadows(path)
+                && !HasStyleRuns(path))
             {
                 yield return new object[] { path };
             }
@@ -53,6 +58,16 @@ public class LayoutTests
             || r is OrganizationChartSubstream s && Contains(s.Records));
     }
 
+    /// <summary>Whether any text has style runs (a text style starting after its first character), not drawn yet.</summary>
+    private static bool HasStyleRuns(string path)
+    {
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
+        return Contains(file.Records);
+
+        static bool Contains(IEnumerable<OrganizationChartRecord> records) => records.Any(r =>
+            r is TextStyleRecord { CharacterPosition: > 0 } || r is OrganizationChartSubstream s && Contains(s.Records));
+    }
+
     private static bool HasConnectors(string path)
     {
         var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
@@ -63,11 +78,11 @@ public class LayoutTests
             && (s.Id == OrganizationChartRecordId.ConnectorsSection && s.Records.Count > 0 || Contains(s.Records)));
     }
 
-    /// <summary>The lines our drawing gives the drawn lines (not rectangles or text boxes), as "l,t,r,b width/colour".</summary>
+    /// <summary>The lines our drawing gives connectors and drawn lines (not rectangles or text boxes), as "l,t,r,b width/colour".</summary>
     private static IEnumerable<string> ShapeLines(Chart chart, ChartLayout layout) =>
         ChartDrawing.Draw(chart, layout).Primitives
-            .Where(p => p.Kind == PrimitiveKind.Line && p.Shape >= 0
-                && chart.Shapes[p.Shape].Type is not (ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text))
+            .Where(p => p.Kind == PrimitiveKind.Line && (p.Connector >= 0 || p.Shape >= 0
+                && chart.Shapes[p.Shape].Type is not (ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text)))
             .Select(p =>
             {
                 var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
@@ -328,9 +343,9 @@ public class LayoutTests
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
             var p = layout.Boxes[b];
-            if (chart.Groups[chart.Boxes[b].Group].Style == 5)
+            if (chart.Groups[chart.Boxes[b].Group].Style == 5 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition)
             {
-                continue; // a text list's box has no outline
+                continue; // a text list's box has no outline, and a silent position isn't drawn
             }
 
             string outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OutlineBottom}";

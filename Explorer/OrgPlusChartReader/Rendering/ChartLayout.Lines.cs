@@ -36,7 +36,7 @@ public sealed partial class ChartLayout
             {
                 case Arrangement.Column:
                 case Arrangement.Pairs:
-                    ConnectColumn(lines, pens, g, parent, _lineX[g], boxes);
+                    ConnectColumn(lines, pens, g, parent, _lineX[g], Placed(g));
                     break;
                 case Arrangement.Fours:
                     ConnectFours(lines, pens, g, parent, boxes);
@@ -86,6 +86,48 @@ public sealed partial class ChartLayout
         }
 
         int index = 1 + boxes.Count;
+        bool split = false;
+        for (int i = 0; i + 1 < boxes.Count; i++)
+        {
+            int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
+            if (!split && left <= stem && stem <= right)
+            {
+                split = true;
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, stem, y);
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, right, y);
+            }
+            else
+            {
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
+            }
+        }
+
+        if (_chart.Groups[g].IsCoManager)
+        {
+            ConnectCoManagers(lines, pens, g, stem, boxes, ref index);
+        }
+    }
+
+    /// <summary>
+    /// Co-managers' second joining line (Display.md §8.7): offset 12 + o/2 below their lowest outline, a rise to it
+    /// from each one's outline bottom, and the line in pieces between their centres, split at the parent's stem.
+    /// The segments are numbered after the row's: the rises, then the pieces.
+    /// </summary>
+    private void ConnectCoManagers(List<ConnectingLine> lines, in GroupPens pens, int g, int stem, List<int> boxes,
+        ref int index)
+    {
+        int low = int.MinValue;
+        foreach (int b in boxes)
+        {
+            low = Math.Max(low, Boxes[b].OutlineBottom);
+        }
+
+        int y = low + _chart.DefaultLayout.LineToBoxGap + Outer(boxes[0]) / 2;
+        foreach (int b in boxes)
+        {
+            Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b), _centre[b], y);
+        }
+
         bool split = false;
         for (int i = 0; i + 1 < boxes.Count; i++)
         {
@@ -179,12 +221,31 @@ public sealed partial class ChartLayout
     {
         bool fours = ArrangementOf(g) == Arrangement.Fours;
         int previous = start;
+        if (fours)
+        {
+            // Each line has one piece a row, numbered even where the line has no box in that row.
+            for (int row = 0; row * 4 < boxes.Count; row++)
+            {
+                int y = int.MinValue;
+                for (int i = row * 4 + offset; i < Math.Min(boxes.Count, row * 4 + offset + span); i++)
+                {
+                    y = Math.Max(y, Middle(boxes[i]));
+                }
+
+                if (y != int.MinValue && y != previous)
+                {
+                    Add(lines, pens, g, index, ConnectingLinePart.Column, x, previous, x, y);
+                    previous = y;
+                }
+
+                index++;
+            }
+
+            return;
+        }
+
         for (int i = 0; i < boxes.Count; i++)
         {
-            if (fours && (i % 4 < offset || i % 4 >= offset + span))
-            {
-                continue;
-            }
 
             int y = Middle(boxes[i]);
             if (y != previous)

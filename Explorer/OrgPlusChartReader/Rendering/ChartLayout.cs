@@ -50,6 +50,9 @@ public enum ConnectingLinePart
 
     /// <summary>The short horizontal line from a column arrangement's line to a box's side, at its middle.</summary>
     Branch,
+
+    /// <summary>A co-manager's line up from its outline bottom to the co-managers' second joining line.</summary>
+    Rise,
 }
 
 /// <summary>
@@ -296,6 +299,7 @@ public sealed partial class ChartLayout
 
         Lines = ConnectLines();
         Frames = PlaceFrames();
+        Connectors = PlaceConnectors();
         Texts = PlaceTexts();
     }
 
@@ -342,9 +346,9 @@ public sealed partial class ChartLayout
             foreach (int b in subtree)
             {
                 var record = _chart.Boxes[b].Record;
-                if (IsTextList(b))
+                if (IsTextList(b) || IsSilent(b))
                 {
-                    continue; // a text list's boxes keep their own size
+                    continue; // a text list's boxes keep their own size; a silent position has none
                 }
 
                 if (record.SharesWidth)
@@ -368,6 +372,12 @@ public sealed partial class ChartLayout
             foreach (int b in subtree)
             {
                 var record = _chart.Boxes[b].Record;
+                if (IsSilent(b))
+                {
+                    _width[b] = _height[b] = 0;
+                    continue;
+                }
+
                 if (IsTextList(b))
                 {
                     _width[b] = naturalWidth[b];
@@ -407,6 +417,9 @@ public sealed partial class ChartLayout
     /// whole stack (Display.md §8.6).
     /// </summary>
     private bool IsStacked(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 6;
+
+    /// <summary>Whether a box is a silent position: where an assistants' group's parent's other groups hang from.</summary>
+    private bool IsSilent(int box) => _chart.Boxes[box].Type == BoxRecord.BoxType.SilentPosition;
 
     private readonly List<List<ChartField>> _lines = new();
     private int _lineCount;
@@ -579,7 +592,8 @@ public sealed partial class ChartLayout
             }
         }
 
-        return face;
+        // A face that isn't installed is replaced (Display.md §2).
+        return _fonts.HasFamily(face) ? face : _fonts.Substitute;
     }
 
     // ----- borders ---------------------------------------------------------------------------------------------
@@ -629,7 +643,7 @@ public sealed partial class ChartLayout
 
         var (l, t, r, b) = BoxExtent(box);
         var shadow = _chart.Boxes[box].Shadow;
-        if (shadow == null || IsTextList(box))
+        if (shadow == null || IsTextList(box) || IsSilent(box))
         {
             return (l, t, r, b);
         }
@@ -658,7 +672,7 @@ public sealed partial class ChartLayout
 
     /// <summary>How far a box's drawn outline reaches beyond its rectangle: nothing for a text list's or a stacked box.</summary>
     private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) =>
-        IsTextList(box) || IsStacked(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
+        IsTextList(box) || IsStacked(box) || IsSilent(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
 
     private int Outer(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
 }

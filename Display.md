@@ -51,7 +51,7 @@ Positions are measured on the **drawn outlines**: the outside edges of what the 
 - the **cell height** (`tmHeight`) is ascent + descent: 31 for 14-point Arial, 16 at 6 points, 163 at 72;
 - a **character's width** is its advance width × em / unitsPerEm, rounded; a string's width is the sum of its characters' widths. Characters are looked up by their Windows-1252 byte.
 
-✅ **Faces.** A face name from the font table (`Notes.md` §4.4 `0x400B`) is matched against the Windows 95 core fonts. A proportional face the system doesn't have becomes Arial, and a fixed-pitch one (Courier, Fixedsys, Terminal) becomes Courier New. Bold and italic pick the matching font file, falling back to the regular one. The harness, and the C# renderer on macOS, use the TrueType files in `/System/Library/Fonts/Supplemental`, which are the same Microsoft core fonts.
+✅ **Faces.** A face name from the font table (`Notes.md` §4.4 `0x400B`) is matched against the Windows 95 core fonts. ✅ When it reads the file, the program puts a face that isn't installed (in `Plus/Level2`, a font whose stored name is garbage) in place of the **last family the system lists that isn't a symbol font**. With the harness's alphabetical list that is Verdana, and so the program asks GDI for Verdana; with the list reversed it is Arial, and without Verdana it is Trebuchet MS. Which face that is on a real machine depends on its fonts. Beyond that, GDI turns a proportional face it doesn't have into Arial, and a fixed-pitch one (Courier, Fixedsys, Terminal) into Courier New. Bold and italic pick the matching font file, falling back to the regular one. The harness, and the C# renderer on macOS, use the TrueType files in `/System/Library/Fonts/Supplemental`, which are the same Microsoft core fonts.
 
 ✅ **A line of text** in a box is as tall as the cell height of its tallest font, plus 2: 33 for 14-point Arial, so one to four lines give 33, 66, 99 and 132.
 
@@ -217,7 +217,7 @@ So with the defaults a box's children start 46 below its outline. For the top-le
 
 ## 8. Other layout styles
 
-The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 to 6 are in the C# renderer. They were measured on labelled trees built record by record (each box's text is its number, so the program's picture shows where every box went) and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
+The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 to 6 and 25 (assistants) are in the C# renderer. They were measured on labelled trees built record by record (each box's text is its number, so the program's picture shows where every box went) and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
 
 ### 8.1 What the column arrangements share
 
@@ -309,8 +309,13 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 ✅ **Assistants and co-managers**, measured from `Samples/Generated/Structure`:
 
-- An assistant (style 25) hangs beside the parent's stem: its near edge is offset 14 + *o*/2 from the stem, and a short horizontal line joins the stem at the assistant's middle. Its top is 24 below the parent. The parent's group continues below it as usual.
-- Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges.
+- ✅ **Assistants** (style 25) are kept as a group of their own below the parent: the assistants, then a **silent position**, a box that isn't drawn. The parent's other children are a group below the silent position. Measured on trees built record by record (`orgharness.trees` writes assistants as the program does, which `trees.build` was checked against with the program-written samples):
+  - The assistants are laid out as pairs (§8.3) on a line down from the parent's centre: the first on its left, the near gap from it, the second on its right, and so on in rows.
+  - The gap above the group comes from its **first box's own** `0x0054` offset 10, which the program writes as 0 for assistants. So an assistant's top is 0 + *o*/2 + offset 12 + *o*/2 = 24 below its parent's outline, where a row's would be 46. The same goes for any group: offset 10 above it is its first box's.
+  - The silent position has no size and stands on the line, from the last assistant's middle down to the lowest reach of the assistants' subtrees. The parent's other children hang from it as from any box: their joining line offset 10 + *o*/2 below that reach, centred on the line, and their stem or single line carries the line on from the last assistant's middle.
+  - So the line runs on to them, and the assistants' subtrees clear it all the way down, not just to the last assistant's middle.
+  - Assistants can have assistants, and a chart's top group can be assistants (`Samples/Generated/Style/Style28`).
+- Co-managers (style 34) are a row like style 0, hung from the parent's joining line. A second joining line, `0x0054` offset 12 + *o*/2 below them, links the middles of their bottom edges: a rise from each one's outline bottom, clipped there as a stem is, and the line in pieces between their centres, split at the parent's stem. ✅ The segments are numbered as a row's, then the rises, then the second line's pieces: 0–4 and 5–8 for two co-managers (measured by hiding each in turn). The renderer draws them.
 - A group below the co-managers hangs from the middle of this line, whichever co-manager (or the silent position) the file names as its parent: its stem drops offset 10 + *o*/2 to its own joining line.
 
 ✅ **Stacked spacing.** `0x0054` offset 16 is added between boxes that a style stacks in a column. For internal styles 4, 9, 13, 14, 18, 19, 28 and 33 the program keeps a separate value for this, which offset 16 is written from and read into.
@@ -334,7 +339,9 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 3. Each line's pieces from one box middle to the next (from the joining line, for style 4).
 4. For style 4, the joining line from the first line to the stem and on to the second.
 
-Some pieces are drawn twice, once each way: the line down to a row of two, and style 4's joining line. They print the same pixels. 🟡 The segment numbers a lines section's entries use for these arrangements are taken to follow the drawing order; they weren't measured.
+Some pieces are drawn twice, once each way: the line down to a row of two, and style 4's joining line. They print the same pixels.
+
+✅ **Their segment numbers** follow that order, measured by hiding each segment in turn on groups of three (column, pairs, text list) and five (fours): 0 the line down, then a branch to each box, then the line's pieces. In a column, pairs or text list the line down ends at the first box's middle, and each later row adds a piece. In fours each line has one piece **a row** of the group, starting at the joining line, and the number is kept where that line has no box in the row. So fours of five are: 0 the stem, 1–5 the branches, 6–7 the first line's pieces, 8–9 the second's (9 not drawn), and 10–11 the joining line.
 
 ✅ **Segment numbers.** The segments are numbered in the order the program keeps them. This is the numbering a lines section's `ItemIndex` refers to (`Notes.md` §3.2):
 
@@ -384,13 +391,32 @@ Each clip also reaches 100 to the sides. The joining line's pieces aren't clippe
 
 ✅ **Connectors** (`0x0055`) are elbow lines of up to three movable middle segments. Each segment offset places a segment at that distance from the edge it is measured from. Before drawing, the program swaps the two ends so the higher-priority anchor side comes first: top, then bottom, left, right, any.
 
-🟡 **Connector routes**, from the 16 program-written samples in `Samples/Generated/Connector` (two boxes side by side, outlines 407..589 and 635..817, 170..320; offsets 18 unless said), drawn solid:
+✅ **Connector routes**, measured on the 16 program-written samples in `Samples/Generated/Connector` (two boxes side by side in a pairs group, offsets 18 unless said) and on every pair of sides between boxes in rows, pairs and fours, by setting the record's fields; the renderer matches the program on all of them. The ends are those after the swap above, the first drawn from:
 
-- A top or bottom end leaves from the middle of the outline's top or bottom and runs out the first offset: up to 152 or down to 338. A left or right end leaves from the outline's side and runs out 18 (to 389, 607, 617 or 835).
-- The lines between are horizontal and vertical, unclipped; the ends' first pieces are clipped at the box as a connecting line is (§9).
-- Two bottoms (or two tops) are joined straight across at 338 (or 152). Facing sides with nothing between (right of the first to left of the second) are one straight line.
-- With offsets 18, 114, 18 between a bottom and a top, the middle segment is at the first box's centre + 114.
-- ❓ A side end leaves at the box's middle (245) on the sides that face each other, but 4 from it (249 below, 241 above, towards where the line goes next) on the outer sides. A left-to-right connector, both ends outer, goes round below at 342 rather than 338. Which rule makes these hasn't been found, and the renderer doesn't draw connectors yet.
+- **Ends.** A top or bottom end leaves from the middle of the outline's top or bottom; a left or right end from the middle of its side. Each runs out its offset (the first offset for the start, the third for the end) to a **stub**.
+- **Two tops or two bottoms** are joined across at the outer of their stubs. **A top and a bottom** cross at the start's x + the middle offset: so 18, 114, 18 between a bottom at 498 and a top at 726 puts the crossing at 612.
+- **A top or bottom with a side:** when the side end is beyond the start's stub and the start is beyond the side's stub, one corner joins them (from a bottom straight down to the side's height, then across). Otherwise the path runs from stub to stub: out from the start, across to the side's stub, then to the side.
+- **Two sides:** at the same height and facing each other, one straight line. When the start's stub is beyond the end's edge (outwards from it) and the end's height is clear of the start box, the path turns at the start's stub to the end's height and runs in. Otherwise it goes round below both boxes, the middle offset below the lower outline.
+- **Clips.** A piece that meets a box is clipped at the box's edge, with 100 to the sides and past its other end, as connecting lines are; the pieces between aren't clipped.
+- **Arrowheads** are as §9's, and the line stops one pen width short of a headed end (1 for a hairline, 12 for a 12 pen), its clip with it.
+
+✅ **Sides taken by a box's own lines.** For each end the program marks the sides of the box that the box's group's connecting lines use (`0x44EFF8`, by the group's internal style), and moves a connector off them by 4:
+
+| Group style (file) | Sides taken |
+|---|---|
+| 0 rows | top |
+| 3 pairs, 4 fours, 25 assistants | the left of the first, third… box, the right of the second, fourth… |
+| 2 column, 5 text list | left |
+| 34 co-managers | top and bottom |
+| 6 stack | none |
+
+A box with groups below also has its bottom taken. Then:
+
+- a top or bottom end on a taken side moves 4 along it towards the other end, and the end drawn from moves so too when its box's top is taken. So between two boxes in a row two tops both move inwards, and a bottom start moves 4 towards the other box (in `Connectors/Co7`, from 629 to 625);
+- a side end on a taken side moves 4 towards the route's next turn (down or up);
+- a route round below from a taken start to the other kind of side (left to right) is 4 lower, and a straight line to a taken side is 4 lower at both ends.
+
+❓ **Boxes one above another** (in a column) take other routes, round the boxes' right side 18 out, or between them; 5 of the 16 pairs of sides differ from the renderer's, which doesn't model them yet.
 
 ## 10. Drawing
 
@@ -463,7 +489,7 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
 
 ✅ **Drawing shapes** (`0x400E`, `Notes.md` §3.3), measured on every sample with shapes (lines, rectangles, text boxes and pictures, from this edition and later ones) and by adding arrowheads and pens to drawn lines. They don't move any box. With *o* the shape's border's outer width and *o*′ = *o* − ⌊*o*/2⌋:
 
-- 🟡 **The page edge.** A shape stored at 0 is drawn 6 in from the page's left or top, as if kept at least 6 from them (seen with 0 only).
+- ✅ **The page edge.** A shape is moved, not resized, to stay 6 inside the page: stored at any left from 0 to 6 it is drawn at 6, and one stored at 2000 is pulled back until its right is 6 from the page's right.
 - **Rectangles** (type 1). The border is drawn inside the stored edges: ⌊*o*/2⌋ in on the left and top, *o*′ on the right and bottom. So a 1 pt rectangle stored 190..490 has its border lines at 191 and 489.
 - **Text boxes** (type 2).
   - **Size.** One that doesn't wrap (text-style property 6 clear) is sized to its text: its right is its left + its widest line + 8. One that wraps keeps its stored width, and breaks its lines between words, or within a word too long for the width. Either grows down to its top + 8 + its lines.
@@ -473,11 +499,11 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
   - A horizontal line runs from the stored left to the right at the top + ⌊pen/2⌋, and is clipped to its length with 100 to each side. A vertical line likewise down from the top, at the left + ⌊pen/2⌋.
   - A free line runs corner to corner, from the top left to the bottom right with diagonal flag 0 and from the bottom left to the top right with flag 1, unclipped.
 - **Arrowheads** on drawn lines (`0x0094`, §9). The head's base is ⌊4.25 × *t*⌋ back from the tip along the line, and its corners ⌊2.5 × *t*⌋ to each side, with *t* the pen width but at least 2. The corners are listed tip, then base + (across), then base − (across). The line stops ⌊2.5 × pen⌋ short of a headed end, with the pen width as it is (2 for a hairline's 1), and its clip stops with it. Measured with pens 1 to 12 on horizontal lines. 🟡 On a slope each offset is truncated along the line too, but the head's corners come out a unit different from that.
-- 🟡 **Patterned lines on a slope** (two samples, 12 wide) aren't cut the way §9's straight ones are:
+- ✅ **Patterned lines on a slope** aren't cut the way §9's straight ones are (measured with dashes and dots 1 to 12 wide):
   - the unit is the pen width, not kept between 2 and 6;
   - a dash is 3 units and a dot 1, each followed by 2 units off;
   - each piece is drawn on its own, unclipped, its ends placed along the line with their offsets truncated;
-  - once a whole piece no longer fits, the rest is drawn solid, to the line's length truncated.
+  - once a whole piece no longer fits, the rest is drawn solid, to the line's length truncated. 🟡 A 1-wide dotted line merges its last dot into that solid end, which the renderer doesn't.
 - **Pictures** (types 6 and 8) print only their bitmap, below.
 
 ✅ **Pictures.**
@@ -496,9 +522,9 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
 | `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, a line with its pen width, colour and clip, or a string. |
-| `ChartLayout` | §3–§9 and the text of §10. `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), each stack's frame (`Frames`), and every string with its baseline position and font (`Texts`). |
+| `ChartLayout` | §3–§9 and the text of §10. `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), each stack's frame (`Frames`), each drawing shape's rectangle and outline (`Shapes`), each connector's path (`Connectors`), and every string with its baseline position and font (`Texts`). |
 
-**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 365 samples, parsing takes about 22 µs a chart, building the `Chart` 13 µs, the layout, with its lines, frames, shapes and text, 15–18 µs, and the drawing's primitives about 3 µs. On large charts built record by record:
+**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 365 samples, parsing takes about 22 µs a chart, building the `Chart` 13 µs, the layout, with its lines, frames, shapes, connectors and text, about 19 µs, and the drawing's primitives about 3 µs. On large charts built record by record:
 
 | Chart | Parse | `Chart` | Layout | Drawing |
 |---|---|---|---|---|
@@ -514,18 +540,18 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0 and 2 to 6, with no assistants, co-managers, connectors or text shadows, drawing shapes included: 334 charts. On 325 of them the renderer matches the program exactly on four counts (§12 has the other nine):
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0, 2 to 6, 25 (assistants) and 34 (co-managers, with no groups below them yet), with no text shadows or style runs, drawing shapes and connectors included: 358 charts. On 349 of them the renderer matches the program exactly on four counts (§12 has the other nine):
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
 - **Text:** every string, at its position, in its font and colour.
-- **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
+- **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
 
 Still to do, in order:
 
-1. the nine styled trees of §12, assistants and co-managers (§8), and text shadows (§4);
+1. the nine styled trees of §12, groups below co-managers (§8.7), text shadows (§4), word wrapping in boxes (§4) and style runs;
 2. shadow types 5–9 and line shadows, rounded and octagonal boxes, and dotted and dashed connecting lines, none of which the row-style samples have;
-3. connectors (§9 has their routes so far) and anchored shapes;
+3. connectors between boxes one above another (§9), and anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
@@ -535,4 +561,4 @@ Still to do, in order:
 - ❓ **Six more styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists), `Styled06` (a column whose overhang band, the 🟡 one-unit rule of §8.2, decides the page offset), `Styled09` (a stacked box over a column, one unit off within its stack), and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
 - 🟡 **A column's first box can sit 22 from its line** when it has a subtree below, even in a group of two (seen once); the rule for that hasn't been isolated.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
-- ❓ **Connector routes**: where a side end leaves its box, and when a route goes round further out (§9).
+- ❓ **Connectors between boxes one above another** (§9).

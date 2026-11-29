@@ -56,22 +56,37 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// Places the drawing shapes (Display.md §10) and the text boxes' lines. A shape is kept 6 from the page's left
-    /// and top. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
+    /// Places the drawing shapes (Display.md §10) and the text boxes' lines. A shape is moved to stay 6 inside the
+    /// page. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
     /// wraps keeps its stored width; either grows down to fit its lines + 4 above and below, and its lines are broken between words to fit inside the insets, or within a word
     /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
     /// width between the insets.
     /// </summary>
     private void PlaceShapes(List<TextPlacement> texts)
     {
+        if (_chart.Shapes.Length == 0)
+        {
+            return;
+        }
+
         Shapes = new BoxPlacement[_chart.Shapes.Length];
         for (int s = 0; s < _chart.Shapes.Length; s++)
         {
             var shape = _chart.Shapes[s];
             var r = shape.Record;
             int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
-            // 🟡 Seen only with shapes stored at 0.
+            // A shape is moved, not resized, to stay 6 inside the page.
             int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
+            if (right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+            {
+                dx = _pagesAcross * _pageWidth - ShapeEdge - right;
+            }
+
+            if (bottom + dy > _pageHeight - ShapeEdge)
+            {
+                dy = _pageHeight - ShapeEdge - bottom;
+            }
+
             left += dx;
             right += dx;
             top += dy;

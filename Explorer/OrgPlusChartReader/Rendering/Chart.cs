@@ -43,11 +43,15 @@ public sealed class Chart
     /// <summary>The drawing shapes (<c>0x400E</c>): rectangles, text boxes, lines and pictures, in file order.</summary>
     public ChartShape[] Shapes { get; }
 
+    /// <summary>The connectors between boxes (<c>0x4012</c>), each with both its ends' boxes found.</summary>
+    public ChartConnector[] Connectors { get; }
+
     private Chart(ChartGroup[] groups, ChartBox[] boxes, int rootGroup, BoxLayoutRecord defaultLayout,
         BorderRecord defaultBorder, TextStyle defaultTextStyle, IReadOnlyDictionary<int, string> fonts,
         IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts,
-        LineRecord? defaultLine, ChartShape[] shapes)
+        LineRecord? defaultLine, ChartShape[] shapes, ChartConnector[] connectors)
     {
+        Connectors = connectors;
         Shapes = shapes;
         DefaultLine = defaultLine;
         TitleParts = titleParts;
@@ -82,7 +86,7 @@ public sealed class Chart
         var defaultStyle = TextStyle.Default;
         var fonts = new Dictionary<int, string>();
         var templates = new Dictionary<int, BoxTemplateRecord>();
-        OrganizationChartSubstream? groupsSection = null, shapesSection = null;
+        OrganizationChartSubstream? groupsSection = null, shapesSection = null, connectorsSection = null;
 
         foreach (var record in canvas.Records)
         {
@@ -121,6 +125,9 @@ public sealed class Chart
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.ShapesSection } section:
                     shapesSection = section;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.ConnectorsSection } section:
+                    connectorsSection = section;
                     break;
                 case OrganizationChartSubstream { Id: (OrganizationChartRecordId)0x400A } templateSection:
                     foreach (var template in templateSection.Records)
@@ -196,9 +203,12 @@ public sealed class Chart
         var titleParts = titleSection != null ? ReadFields(titleSection, defaultStyle) : Array.Empty<ChartField>();
 
         var shapes = shapesSection != null ? ReadShapes(shapesSection, defaultStyle) : Array.Empty<ChartShape>();
+        var connectors = connectorsSection != null
+            ? ReadConnectors(connectorsSection, boxByGroupAndNumber)
+            : Array.Empty<ChartConnector>();
 
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
-            fonts, templates, pageSetup, titleParts, defaultLine, shapes);
+            fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors);
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
@@ -264,6 +274,38 @@ public sealed class Chart
                     break;
             }
         }
+    }
+
+    private static ChartConnector[] ReadConnectors(OrganizationChartSubstream section,
+        Dictionary<(int, int), int> boxByGroupAndNumber)
+    {
+        var connectors = new List<ChartConnector>();
+        ChartConnector? connector = null;
+        foreach (var record in section.Records)
+        {
+            switch (record)
+            {
+                case ConnectorRecord r:
+                    connector = boxByGroupAndNumber.TryGetValue((r.FromGroupId, r.FromBoxIndex), out int from)
+                        && boxByGroupAndNumber.TryGetValue((r.ToGroupId, r.ToBoxIndex), out int to)
+                        ? new ChartConnector(r, from, to)
+                        : null; // the program refuses such a file
+                    if (connector != null)
+                    {
+                        connectors.Add(connector);
+                    }
+
+                    break;
+                case LineRecord line when connector != null:
+                    connector.Line = line;
+                    break;
+                case ArrowRecord arrow when connector != null:
+                    connector.Arrows.Add(arrow.End);
+                    break;
+            }
+        }
+
+        return connectors.ToArray();
     }
 
     private static ChartShape[] ReadShapes(OrganizationChartSubstream section, TextStyle defaultStyle)
@@ -373,6 +415,31 @@ public sealed class Chart
 }
 
 /// <summary>A group of boxes that share a parent box and a layout style.</summary>
+/// <summary>A connector (<c>0x0055</c>) and the records after it.</summary>
+public sealed class ChartConnector
+{
+    internal ChartConnector(ConnectorRecord record, int from, int to)
+    {
+        Record = record;
+        From = from;
+        To = to;
+    }
+
+    public ConnectorRecord Record { get; }
+
+    /// <summary>The box the connector starts at, as stored (an index in <see cref="Chart.Boxes"/>).</summary>
+    public int From { get; }
+
+    /// <summary>The box it ends at.</summary>
+    public int To { get; }
+
+    /// <summary>The connector's own pen, or null for the canvas default.</summary>
+    public LineRecord? Line { get; internal set; }
+
+    /// <summary>The ends with arrowheads: the start is the stored start box.</summary>
+    public List<ArrowRecord.ArrowEnd> Arrows { get; } = new();
+}
+
 /// <summary>A drawing shape and the records after its <c>0x0083</c> (Notes.md §3.3).</summary>
 public sealed class ChartShape
 {

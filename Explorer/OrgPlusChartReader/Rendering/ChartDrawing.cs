@@ -42,8 +42,9 @@ public readonly struct Primitive
 {
     public Primitive(PrimitiveKind kind, int box, int x1, int y1, int x2, int y2, int width, int colour,
         LineStyle style = LineStyle.Solid, int text = -1, ClipRectangle? clip = null, int shape = -1,
-        int[]? points = null)
+        int[]? points = null, int connector = -1)
     {
+        Connector = connector;
         Shape = shape;
         Points = points;
         Clip = clip;
@@ -87,6 +88,9 @@ public readonly struct Primitive
     /// <summary>The drawing shape the primitive belongs to (an index in <see cref="Chart.Shapes"/>), or -1.</summary>
     public int Shape { get; }
 
+    /// <summary>The connector the primitive belongs to (an index in <see cref="Chart.Connectors"/>), or -1.</summary>
+    public int Connector { get; }
+
     /// <summary>A polygon's corners, as x, y pairs; null for the other kinds.</summary>
     public int[]? Points { get; }
 }
@@ -108,6 +112,7 @@ public sealed class ChartDrawing
     private readonly List<int>[] _textsByBox;
     private readonly int[] _frameByGroup;
     private int _shape = -1; // the shape being drawn, which its primitives are tagged with
+    private int _connector = -1; // likewise the connector
 
     public IReadOnlyList<Primitive> Primitives => _primitives;
 
@@ -158,6 +163,11 @@ public sealed class ChartDrawing
             drawing.DrawShape(s);
         }
 
+        foreach (var path in layout.Connectors)
+        {
+            drawing.DrawConnector(path);
+        }
+
         return drawing;
     }
 
@@ -179,7 +189,8 @@ public sealed class ChartDrawing
                 ClipRectangle? clip = line.Part switch
                 {
                     ConnectingLinePart.Single => new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2),
-                    ConnectingLinePart.Stem => new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
+                    ConnectingLinePart.Stem or ConnectingLinePart.Rise =>
+                        new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
                     ConnectingLinePart.Drop => new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2),
                     ConnectingLinePart.Branch => new ClipRectangle(
                         line.X2 > line.X1 ? line.X1 - Margin : line.X2, line.Y1 - Margin,
@@ -217,6 +228,11 @@ public sealed class ChartDrawing
         }
 
         var box = _chart.Boxes[b];
+        if (box.Type == BoxRecord.BoxType.SilentPosition)
+        {
+            return; // a silent position isn't drawn
+        }
+
         var p = _layout.Boxes[b];
         int style = _chart.Groups[box.Group].Style;
         bool textList = style == 5; // drawn as text alone
@@ -280,7 +296,7 @@ public sealed class ChartDrawing
         {
             case ShadowRecord.ShadowType.Drop:
                 _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, b, l + h + sh, t + v + sv, r + h + sh,
-                    bottom + v + sv, 0, colour, shape: _shape));
+                    bottom + v + sv, 0, colour, shape: _shape, connector: _connector));
                 break;
             case ShadowRecord.ShadowType.Block:
                 for (int k = 1; k <= n; k++)
@@ -363,6 +379,68 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
+    /// A connector (Display.md §9): its pieces with its own pen or the canvas default, each piece that meets a box
+    /// clipped at the box's edge with the margin beyond, as a connecting line is; the pieces between aren't clipped.
+    /// </summary>
+    private void DrawConnector(ConnectorPath path)
+    {
+        _connector = path.Connector;
+        var connector = _chart.Connectors[path.Connector];
+        var pen = connector.Line ?? _chart.DefaultLine;
+        int width = pen?.Thickness ?? 2;
+        int colour = pen != null ? ToColorRef(pen.Color) : 0;
+        var style = pen?.Style ?? LineStyle.Solid;
+        if (style == LineStyle.None)
+        {
+            return;
+        }
+
+        var pattern = style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid;
+        var p = (int[])path.Points.Clone();
+        int pieces = p.Length / 2 - 1;
+
+        // Arrowheads at the stored start (end 0) and end (end 1): the line stops a pen width short of a headed end.
+        foreach (var end in connector.Arrows)
+        {
+            bool first = (end == ArrowRecord.ArrowEnd.Start) != path.Reversed;
+            int k = first ? 0 : p.Length - 2, j = first ? 2 : p.Length - 4;
+            int tx = p[k], ty = p[k + 1];
+            int dx = Math.Sign(p[j] - tx), dy = Math.Sign(p[j + 1] - ty);
+            Head(tx, ty, dx, dy, width, colour);
+            p[k] += dx * width;
+            p[k + 1] += dy * width;
+        }
+
+        for (int i = 0; i < pieces; i++)
+        {
+            int x1 = p[2 * i], y1 = p[2 * i + 1], x2 = p[2 * i + 2], y2 = p[2 * i + 3];
+            bool atStart = i == 0, atEnd = i == pieces - 1;
+            ClipRectangle? clip = null;
+            if (atStart || atEnd)
+            {
+                // From the box's edge (an end on a box) to the margin past the other end.
+                int lo, hi;
+                if (x1 == x2)
+                {
+                    lo = atStart ? y1 : y1 < y2 ? y1 - Margin : y1 + Margin;
+                    hi = atEnd ? y2 : y2 > y1 ? y2 + Margin : y2 - Margin;
+                    clip = new ClipRectangle(x1 - Margin, lo, x1 + Margin, hi);
+                }
+                else
+                {
+                    lo = atStart ? x1 : x1 < x2 ? x1 - Margin : x1 + Margin;
+                    hi = atEnd ? x2 : x2 > x1 ? x2 + Margin : x2 - Margin;
+                    clip = new ClipRectangle(lo, y1 - Margin, hi, y1 + Margin);
+                }
+            }
+
+            Edge(-1, x1, y1, x2, y2, width, colour, pattern, clip);
+        }
+
+        _connector = -1;
+    }
+
+    /// <summary>
     /// A drawn line: a horizontal one at its top + half the pen width, from its left to its right, a vertical one at
     /// its left + half the pen width, from its top down, each clipped to its length with the margin to the sides; a
     /// free line from its top left to its bottom right (diagonal flag 0) or bottom left to top right (1), unclipped.
@@ -398,7 +476,6 @@ public sealed class ChartDrawing
         double ux = length > 0 ? (x2 - x1) / length : 0, uy = length > 0 ? (y2 - y1) / length : 0;
         int sx1 = x1, sy1 = y1, sx2 = x2, sy2 = y2;
         int back = (int)(2.5 * width);
-        int head = Math.Max(width, 2);
         foreach (var end in shape.Arrows)
         {
             bool start = end == ArrowRecord.ArrowEnd.Start;
@@ -413,12 +490,7 @@ public sealed class ChartDrawing
                 (sx2, sy2) = (x2 + (int)(back * dx), y2 + (int)(back * dy));
             }
 
-            // The head's length and half-width along and across the line, each truncated: exact for horizontal and
-            // vertical lines, which are all the samples have. 🟡 On a slope the program rounds a unit differently.
-            int bx = tx + (int)(4.25 * head * dx), by = ty + (int)(4.25 * head * dy);
-            int wx = (int)(2.5 * head * dy), wy = (int)(2.5 * head * dx);
-            var corners = new[] { tx, ty, bx + wx, by - wy, bx - wx, by + wy };
-            _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, tx, ty, 0, 0, 0, colour, shape: _shape, points: corners));
+            Head(tx, ty, dx, dy, width, colour);
         }
 
         ClipRectangle? clip = shape.Type switch
@@ -428,6 +500,22 @@ public sealed class ChartDrawing
             _ => null,
         };
         Edge(-1, sx1, sy1, sx2, sy2, width, colour, style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid, clip);
+    }
+
+    /// <summary>
+    /// An arrowhead: a triangle with its tip at (tx, ty), its base ⌊4.25 × w⌋ back along (dx, dy) (from the tip into
+    /// the line) and its corners ⌊2.5 × w⌋ to each side, with w the pen width but at least 2 (Display.md §9).
+    /// </summary>
+    private void Head(int tx, int ty, double dx, double dy, int width, int colour)
+    {
+        int head = Math.Max(width, 2);
+        // Each offset truncated: exact for horizontal and vertical lines, which are all the samples have.
+        // 🟡 On a slope the program rounds a unit differently.
+        int bx = tx + (int)(4.25 * head * dx), by = ty + (int)(4.25 * head * dy);
+        int wx = (int)(2.5 * head * dy), wy = (int)(2.5 * head * dx);
+        var corners = new[] { tx, ty, bx + wx, by - wy, bx - wx, by + wy };
+        _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, tx, ty, 0, 0, 0, colour, shape: _shape, points: corners,
+            connector: _connector));
     }
 
     /// <summary>The k-th of n steps towards an offset: one unit a step when the offsets are equal.</summary>
@@ -455,7 +543,7 @@ public sealed class ChartDrawing
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style, clip: outer, shape: _shape));
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style, clip: outer, shape: _shape, connector: _connector));
             return;
         }
 
@@ -481,15 +569,15 @@ public sealed class ChartDrawing
             int end = Math.Min(s + on, stop);
             int from = s == 0 ? -Margin : s;
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x1 + dx * end, y1 + dy * end, width, colour,
-                LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer), shape: _shape));
+                LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer), shape: _shape, connector: _connector));
         }
 
         _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1 + dx * stop, y1 + dy * stop, x2, y2, width, colour,
-            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer), shape: _shape));
+            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer), shape: _shape, connector: _connector));
     }
 
     /// <summary>
-    /// 🟡 A patterned line on a slope (seen on two drawn lines 12 wide): the unit is the pen width, a dash 3 units and
+    /// A patterned line on a slope (measured 1 to 12 wide): the unit is the pen width, a dash 3 units and
     /// a dot 1, each followed by 2 off; each piece is drawn on its own, unclipped, its ends placed along the line with
     /// their offsets truncated; once a whole piece no longer fits, the rest of the line is drawn solid.
     /// </summary>
@@ -505,13 +593,16 @@ public sealed class ChartDrawing
         {
             var (ax, ay) = At(at);
             var (bx, by) = At(at + on);
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, ax, ay, bx, by, width, colour, shape: _shape));
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, ax, ay, bx, by, width, colour, shape: _shape, connector: _connector));
             done = at + on;
         }
 
         var (cx, cy) = At(done);
         var (ex, ey) = At((int)length); // the end too is placed along the line, a unit short of it on this slope
-        _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, ex, ey, width, colour, shape: _shape));
+        if ((cx, cy) != (ex, ey))
+        {
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, ex, ey, width, colour, shape: _shape, connector: _connector));
+        }
     }
 
     /// <summary>A dash's clip within the line's own (a connecting line clipped at a box): the program narrows one by the other.</summary>

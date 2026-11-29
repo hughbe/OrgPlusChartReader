@@ -18,7 +18,7 @@ public sealed partial class ChartLayout
         return _chart.Groups[group].Style switch
         {
             2 or 5 => Arrangement.Column, // a text list (5) is a column of boxes drawn without outlines
-            3 => Arrangement.Pairs,
+            3 or 25 => Arrangement.Pairs, // assistants (25) are pairs, with the silent position on the line
             4 => count == 1 ? Arrangement.Pairs : Arrangement.Fours, // a group of one is laid out as style 3
             6 => Arrangement.Stack,
             _ => Arrangement.Row,
@@ -96,7 +96,7 @@ public sealed partial class ChartLayout
     private int PlaceGroupVertically(int group, int line)
     {
         var spacing = _chart.DefaultLayout;
-        var boxes = _chart.Groups[group].Boxes;
+        var boxes = Placed(group);
         var arrangement = ArrangementOf(group);
         if (arrangement == Arrangement.Stack)
         {
@@ -122,6 +122,18 @@ public sealed partial class ChartLayout
 
             rowBottom = lowest;
             bottom = Math.Max(bottom, lowest);
+        }
+
+        // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
+        // subtrees; the parent's other groups hang from it (Display.md §8.7).
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            if (IsSilent(b))
+            {
+                _top[b] = boxes.Count > 0 ? Middle(boxes[boxes.Count - 1]) : line;
+                _height[b] = Math.Max(0, bottom - _top[b]);
+                bottom = Math.Max(bottom, PlaceBoxSubtree(b));
+            }
         }
 
         return bottom;
@@ -161,10 +173,11 @@ public sealed partial class ChartLayout
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
             int drop = (int)(_chart.Groups[g].Layout?.ExtraDrop ?? 0);
+            int gap = GapAbove(g);
             // A stacked box's groups hang from its rectangle's bottom.
             int line = IsStacked(box)
-                ? _top[box] + _height[box] + spacing.ParentToLineGap + drop
-                : bottom + spacing.ParentToLineGap + drop + Outer(box) / 2;
+                ? _top[box] + _height[box] + gap + drop
+                : bottom + gap + drop + Outer(box) / 2;
             _joining[g] = line;
             lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
         }
@@ -386,7 +399,7 @@ public sealed partial class ChartLayout
         {
             Arrangement.Stack => PlaceStack(group, shapes),
             Arrangement.Column => PlaceColumn(group, parent, shapes),
-            Arrangement.Pairs => PlacePairs(group, parent, shapes),
+            Arrangement.Pairs => PlacePairsAndSilent(group, parent, shapes),
             Arrangement.Fours => PlaceFours(group, parent, shapes),
             _ => PlaceRow(group, parent, shapes),
         };
@@ -522,7 +535,28 @@ public sealed partial class ChartLayout
 
     /// <summary>Where a column's line starts: the parent's outline bottom, or for the root group its first box's middle.</summary>
     private int LineTop(int group, int parent) =>
-        parent >= 0 ? StemTop(parent) : Middle(_chart.Groups[group].Boxes[0]);
+        parent >= 0 ? StemTop(parent) : Middle(Placed(group)[0]);
+
+    /// <summary>The gap above a group's joining line, <c>0x0054</c> offset 10: the group's first box's own value.</summary>
+    private int GapAbove(int group)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        var layout = boxes.Count > 0 ? _chart.Boxes[boxes[0]].Layout : null;
+        return (int)(layout ?? _chart.DefaultLayout).ParentToLineGap;
+    }
+
+    /// <summary>A group's boxes without its silent positions, which aren't drawn or arranged with the others.</summary>
+    private List<int> Placed(int group)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        bool any = false;
+        foreach (int b in boxes)
+        {
+            any |= IsSilent(b);
+        }
+
+        return any ? boxes.FindAll(b => !IsSilent(b)) : boxes;
+    }
 
     /// <summary>
     /// Where the lines down from a box start: its outline's bottom; for a stacked box, its rectangle's bottom less the
@@ -530,6 +564,11 @@ public sealed partial class ChartLayout
     /// </summary>
     private int StemTop(int box)
     {
+        if (IsSilent(box))
+        {
+            return _top[box]; // it continues the line from the last box's middle
+        }
+
         if (IsStacked(box))
         {
             int o = Outer(box);
@@ -625,10 +664,52 @@ public sealed partial class ChartLayout
     /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
     /// far as its subtrees need to clear the left side's.
     /// </summary>
-    private Shape PlacePairs(int group, int parent, Shape[] shapes)
+    /// <summary>Pairs, with any silent position on the line and its subtree below the others.</summary>
+    private Shape PlacePairsAndSilent(int group, int parent, Shape[] shapes)
     {
-        var boxes = _chart.Groups[group].Boxes;
-        int top = LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
+        var all = _chart.Groups[group].Boxes;
+        var boxes = Placed(group);
+        if (ReferenceEquals(boxes, all))
+        {
+            return PlacePairs(group, parent, boxes, shapes, int.MinValue);
+        }
+
+        var placedShapes = new Shape[boxes.Count];
+        for (int i = 0, k = 0; i < all.Count; i++)
+        {
+            if (!IsSilent(all[i]))
+            {
+                placedShapes[k++] = shapes[i];
+            }
+        }
+
+        // The line runs on through the silent position to the groups below it, so the boxes' subtrees clear it down
+        // to there.
+        int lineBottom = int.MinValue;
+        foreach (int b in all)
+        {
+            if (IsSilent(b) && _chart.Boxes[b].ChildGroups.Count > 0)
+            {
+                lineBottom = Math.Max(lineBottom, _top[b] + _height[b]);
+            }
+        }
+
+        var shape = PlacePairs(group, parent, boxes, placedShapes, lineBottom);
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (IsSilent(all[i]))
+            {
+                _centre[all[i]] = _lineX[group];
+                shape.AddAll(shapes[i], _lineX[group]);
+            }
+        }
+
+        return shape;
+    }
+
+    private Shape PlacePairs(int group, int parent, List<int> boxes, Shape[] shapes, int lineBottom)
+    {
+        int top = LineTop(group, parent), bottom = Math.Max(Middle(boxes[boxes.Count - 1]), lineBottom);
         int needLeft = 0, needRight = 0;
         for (int i = 0; i < boxes.Count; i++)
         {
@@ -836,16 +917,16 @@ public sealed partial class ChartLayout
     /// <summary>The frames round the stacked groups.</summary>
     private GroupFrame[] PlaceFrames()
     {
-        var frames = new List<GroupFrame>();
+        List<GroupFrame>? frames = null;
         for (int g = 0; g < _chart.Groups.Length; g++)
         {
             if (_frameLeft[g] != int.MinValue && Outer(_chart.Groups[g].Boxes[0]) > 0)
             {
-                frames.Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
+                (frames ??= new List<GroupFrame>()).Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
             }
         }
 
-        return frames.ToArray();
+        return frames?.ToArray() ?? Array.Empty<GroupFrame>();
     }
 
     /// <summary>
