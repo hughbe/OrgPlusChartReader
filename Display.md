@@ -254,7 +254,7 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 - ✅ **To what is beside them**, each side of a pairs group, and the boxes of a column, count as a block. The block runs from the side's first box's top down to the lowest of its subtrees that reach the heights the line runs, as far out as they reach. A subtree hanging below where the line ends doesn't make a block. Measured with wide rows under the first or last box of pairs groups of two and four, beside a neighbour's row (`lb_`, `rb_` cases), and in `Styled25` and `Styled27`.
 - **Packing.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth.
 - ✅ **A column's line** (style 2), against what is packed beside it, reaches x + 1 − ⌊*w*/2⌋ (with the usual 24 between, so 22 from its pen's left edge), *w* its pen width; a column of one box with nothing below reaches twice as far, x + 1 − 2⌊*w*/2⌋. Measured with pens of 1, 2, 4, 6 and 8 beside a neighbour's row, under columns of one and two boxes with and without groups below (`lw_` and `fc_` cases), and in `StyledTrees/Styled05` and `Styled18`.
-- 🟡 **Other lines' edges.** A pairs, fours or text-list line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them but two match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
+- 🟡 **Other lines' edges.** A pairs, fours or text-list line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
 
 ### 8.2 Column (style 2)
 
@@ -297,7 +297,6 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 - **Below it.** A group below a text-list box hangs from its bottom like any box's.
 - **A column below it.** That column's line is at the box's left + ⌈its text's width ÷ 8⌉, not the formula of §8.2.
 
-❓ Two random trees with text lists are still off by one unit somewhere (§12).
 
 ### 8.6 Stack (style 6)
 
@@ -608,7 +607,28 @@ Still to do: turning the primitives into pixels as GDI does (round ends cut by c
 
 ## 12. Open questions
 
+What is left for future work. Each item links to where it is described; ❓ means the rule isn't known, 🟡 that a rule fits the evidence but hasn't been read from the program or tested widely.
+
+**Layout**
+
 - ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's: the side starts at their sum (196 from the left box), and the last box keeps the position it was packed to against the left side (197), which is further out. Placing it so moves our fourth box one short, the unit the packing gap is counted in not being pinned down (22 between reaches fits `Styled25` and `L_row`, 23 this group).
-- 🟡 Why a top-level tree with levels below makes widths shared across all the trees (§4.1).
-- 🟡 Which width a shaped box with a wrapping field grows again from (§4).
-- 🟡 How far in from the top of the page a line with arrowheads, or a text box with a shadow, is kept (§10).
+- 🟡 Why a top-level tree with levels below makes widths shared across all the trees (§4.1): fitted to `Connectors/Co6.opx` and the co-worker tests, not read from the program.
+- 🟡 Which width a shaped box with a wrapping field grows again from (§4). The program measures the box several times while sharing widths (`0x442CA2`); a box wrapped to 239 ends up 4 shorter than growing once from its natural size gives.
+- 🟡 How a pairs, fours or text-list line's edge counts when packing (§8.1, "Other lines' edges"): fitted to the styled trees and style samples, not read.
+- 🟡 Template lines with several fields, and wrapping fields, outside the generated tests (§10 Text): only the harness experiments cover them.
+- ❓ **A box template's insets edited by hand.** A two-box chart whose `0x0023` margins were all set to 4 (`s_m4` in the harness experiments) comes out 8 narrower in the program than in the renderer. It isn't a program-written sample, and the committed renderer differs in the same way.
+- 🟡 The anchor x the program saves (§3.1): a left or right shadow moves it by 2 in the samples, which the chart's reach explains but which hasn't been traced.
+
+**Drawing**
+
+- 🟡 How far in from the top of the page a line with arrowheads, or a text box with a shadow, is kept (§10): a line with heads at both ends stays with its line 13 down or more, and a text box with a block shadow is moved further than 6, anchored or not.
+- ❓ A drawn shape whose stored top is below 0: the program reads it as a large unsigned number and puts the shape at the bottom of the page; the renderer reads it as negative.
+- ❓ A line thickness of 3 (not one the menus give): the program draws it with a pen 2 wide, and the renderer with 3. Other odd thicknesses haven't been tried.
+- ❓ Line shadows of the tapered, flared, raised, sunken and outline types on anchored shapes: only drop and block shadows were measured for how they move an anchored shape (§10).
+
+**Rendering**
+
+- Turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the drawing order of §10. The harness records GDI calls, not pixels, so this needs another reference, such as the Windows Forms explorer on Windows (§11).
+- The arrowheads' corners rely on the FPU's extended precision giving whole numbers where doubles fall just short (§9); the renderer takes anything within 10⁻⁹ of a whole number as it. A slope where the two differ further hasn't been found.
+
+The file format's own open questions are in `Notes.md` §7.
