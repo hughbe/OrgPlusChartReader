@@ -20,10 +20,13 @@ public sealed partial class ChartLayout
             // A text list's text starts one below its top, within insets one less on each side; a stacked box's at its
             // top.
             bool textList = IsTextList(b);
-            int top = textList ? 1 : IsStacked(b) ? 0 : Inset(template, 0), left = Inset(template, 1) - (textList ? 1 : 0);
-            int right = Inset(template, 3) - (textList ? 1 : 0);
+            int top = (textList ? 1 : IsStacked(b) ? 0 : Inset(template, 0)) + _shapeInset[b];
+            int left = Inset(template, 1) - (textList ? 1 : 0) + _shapeInset[b];
+            int right = Inset(template, 3) - (textList ? 1 : 0) + _shapeInset[b];
             int y = p.Top + top;
+            _wrapWidth = HasWrapping(b) ? TextWidthOf(b) : -1;
             TemplateLines(b);
+            _wrapWidth = -1;
             for (int k = 0; k < _lineCount; k++)
             {
                 var line = _lines[k];
@@ -45,6 +48,11 @@ public sealed partial class ChartLayout
                 int x = p.Left + left + Align(line[0].Style.Alignment, space, width);
                 foreach (var field in line)
                 {
+                    if (field.Text.Length == 0)
+                    {
+                        continue; // an empty wrapping field takes its line but draws nothing
+                    }
+
                     var size = FontFor(field.Style);
                     TextShadow(texts, b, x, y + ascent + down, field);
                     texts.Add(Text(b, x, y + ascent + down, field.Text, field.Style));
@@ -79,22 +87,10 @@ public sealed partial class ChartLayout
             var shape = _chart.Shapes[s];
             var r = shape.Record;
             int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
-            // A shape is moved, not resized, to stay 6 inside the page.
-            int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
-            if (right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+            if (shape.Anchor == null)
             {
-                dx = _pagesAcross * _pageWidth - ShapeEdge - right;
+                KeepOnPage(ref left, ref top, ref right, ref bottom);
             }
-
-            if (bottom + dy > _pageHeight - ShapeEdge)
-            {
-                dy = _pageHeight - ShapeEdge - bottom;
-            }
-
-            left += dx;
-            right += dx;
-            top += dy;
-            bottom += dy;
 
             var lines = new List<string>();
             var size = FontFor(shape.TextStyle);
@@ -124,6 +120,13 @@ public sealed partial class ChartLayout
                 bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
             }
 
+            if (shape.Anchor is { } anchor)
+            {
+                Anchor(shape.AnchorBox, anchor, shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
+                    ? shape.Shadow : null, ref left, ref top, ref right, ref bottom);
+                KeepOnPage(ref left, ref top, ref right, ref bottom);
+            }
+
             var border = shape.Border ?? _chart.DefaultBorder;
             int outer = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
                 ? BorderWidths(border.Style).Outer : 0;
@@ -147,6 +150,62 @@ public sealed partial class ChartLayout
 
                 y += size.Height + 2;
             }
+        }
+    }
+
+    /// <summary>A shape is moved, not resized, to stay 6 inside the page.</summary>
+    private void KeepOnPage(ref int left, ref int top, ref int right, ref int bottom)
+    {
+        int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
+        if (right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+        {
+            dx = _pagesAcross * _pageWidth - ShapeEdge - right;
+        }
+
+        if (bottom + dy > _pageHeight - ShapeEdge)
+        {
+            dy = _pageHeight - ShapeEdge - bottom;
+        }
+
+        left += dx;
+        right += dx;
+        top += dy;
+        bottom += dy;
+    }
+
+    /// <summary>
+    /// An anchored shape (Display.md §10): centred, with the room its shadow reserves (as a box's, §5.2), on its box's
+    /// rectangle's centre plus the anchor's offsets. Along
+    /// each axis on which the shape, so placed, lies clear of the box as big as it was when anchored (the anchor's
+    /// stored size, centred the same way), the offset grows by half what the box has grown since, truncated, so the
+    /// shape keeps its distance from the box's edge. The box's size here is its outline's plus its border's outer
+    /// width. Then it is kept on the page.
+    /// </summary>
+    private void Anchor(int box, AnchorRecord anchor, ShadowRecord? shadow, ref int left, ref int top, ref int right,
+        ref int bottom)
+    {
+        var p = Boxes[box];
+        var (rl, rt, rr, rb) = ShadowRoom(shadow);
+        int x = rl + Along((p.Left + p.Right) / 2, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth,
+            p.OutlineRight - p.OutlineLeft + Outer(box));
+        int y = rt + Along((p.Top + p.Bottom) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
+            p.OutlineBottom - p.OutlineTop + Outer(box));
+        (right, bottom) = (x + right - left, y + bottom - top);
+        (left, top) = (x, y);
+
+        static int Along(int centre, int offset, int size, int then, int now)
+        {
+            int start = centre + offset - size / 2, boxStart = centre - then / 2;
+            if (start + size < boxStart)
+            {
+                start -= (now - then) / 2; // wholly before the box
+            }
+            else if (start > boxStart + then)
+            {
+                start += (now - then) / 2; // wholly after it
+            }
+
+            return start;
         }
     }
 

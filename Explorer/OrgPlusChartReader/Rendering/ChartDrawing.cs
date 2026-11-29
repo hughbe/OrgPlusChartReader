@@ -12,8 +12,27 @@ public enum PrimitiveKind : byte
     /// <summary>A string: <see cref="ChartLayout.Texts"/>[<see cref="Primitive.Text"/>].</summary>
     Text,
 
-    /// <summary>A polygon filled with <see cref="Primitive.Colour"/>: an arrowhead, its corners in <see cref="Primitive.Points"/>.</summary>
+    /// <summary>
+    /// A polygon filled with <see cref="Primitive.Colour"/> and no outline: an arrowhead, or an octagonal box's fill;
+    /// its corners in <see cref="Primitive.Points"/>.
+    /// </summary>
     Polygon,
+
+    /// <summary>
+    /// A rounded box's fill, as <c>RoundRect</c> takes it with a null pen: (X1, Y1) to (X2, Y2) with the right and
+    /// bottom one past the outline, and the corners' ellipse's width and height in <see cref="Primitive.Points"/>.
+    /// </summary>
+    RoundRectangle,
+
+    /// <summary>
+    /// A quarter of a rounded box's outline, as <c>Arc</c> takes it: the ellipse's bounds (X1, Y1) to (X2, Y2), and
+    /// the start and end points in <see cref="Primitive.Points"/>, drawn anticlockwise with a pen
+    /// <see cref="Primitive.Width"/> wide.
+    /// </summary>
+    Arc,
+
+    /// <summary>An octagonal box's outline: a closed polygon through <see cref="Primitive.Points"/>, with a pen and no fill.</summary>
+    PolygonOutline,
 }
 
 /// <summary>A clip rectangle in page view units, as <c>IntersectClipRect</c> takes it.</summary>
@@ -91,7 +110,7 @@ public readonly struct Primitive
     /// <summary>The connector the primitive belongs to (an index in <see cref="Chart.Connectors"/>), or -1.</summary>
     public int Connector { get; }
 
-    /// <summary>A polygon's corners, as x, y pairs; null for the other kinds.</summary>
+    /// <summary>A polygon's corners, as x, y pairs; a rounded rectangle's corner size; an arc's start and end; null for the other kinds.</summary>
     public int[]? Points { get; }
 }
 
@@ -113,6 +132,7 @@ public sealed class ChartDrawing
     private readonly int[] _frameByGroup;
     private int _shape = -1; // the shape being drawn, which its primitives are tagged with
     private int _connector = -1; // likewise the connector
+    private BorderRecord.BoxShape _boxShape; // the shape of the box being drawn, which its fill and outlines follow
 
     public IReadOnlyList<Primitive> Primitives => _primitives;
 
@@ -243,6 +263,7 @@ public sealed class ChartDrawing
         bool textList = style == 5; // drawn as text alone
         bool stacked = style == 6; // a fill and text, in its stack's frame
         var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
+        _boxShape = textList || stacked ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
         int borderColour = ToColorRef(box.Border.Color);
         if (!textList && !stacked)
         {
@@ -251,8 +272,7 @@ public sealed class ChartDrawing
 
         if (!box.Record.IsDefaultFill && !textList)
         {
-            _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, b, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
-                p.OutlineBottom, 0, ToColorRef(box.Record.FillColor)));
+            Fill(b, outer, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, ToColorRef(box.Record.FillColor));
         }
 
         if (_textsByBox[b] != null)
@@ -267,15 +287,76 @@ public sealed class ChartDrawing
         if (outer > 0)
         {
             var pattern = Pattern(box.Border);
-            Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern);
-            if (inner > 0)
+            if (inner == 0)
             {
-                // The inner line's centre is half of each line and the gap inside the outer line's centre.
+                Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern);
+            }
+            else
+            {
+                // The inner line's centre is half of each line and the gap inside the outer line's centre. A rounded
+                // box's inner line is drawn first, and its outer line's corners are the inner's, grown by that.
                 int inset = outer / 2 + gap + inner / 2;
-                Loop(b, p.OutlineLeft + inset, p.OutlineTop + inset, p.OutlineRight - inset, p.OutlineBottom - inset,
-                    inner, borderColour, pattern);
+                int l = p.OutlineLeft + inset, t = p.OutlineTop + inset, r = p.OutlineRight - inset, bottom = p.OutlineBottom - inset;
+                if (_boxShape == BorderRecord.BoxShape.Rounded)
+                {
+                    int diameter = 2 * Corner(r - l, bottom - t, RoundedCorner);
+                    Loop(b, l, t, r, bottom, inner, borderColour, pattern);
+                    Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern,
+                        diameter + 2 * inset);
+                }
+                else
+                {
+                    Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern);
+                    Loop(b, l, t, r, bottom, inner, borderColour, pattern);
+                }
             }
         }
+
+        _boxShape = BorderRecord.BoxShape.Rectangle;
+    }
+
+    private const double RoundedCorner = 0.25, OctagonCorner = 0.2;
+
+    /// <summary>
+    /// The size of a shaped box's corner (the program's <c>0x42D580</c>): the shorter side × the factor (at most
+    /// 0.4), truncated, then rounded up to even. A rounded corner's ellipse is twice it; an octagon's cut is it.
+    /// </summary>
+    internal static int Corner(int width, int height, double factor)
+    {
+        int size = (int)(Math.Min(Math.Abs(width), Math.Abs(height)) * Math.Min(factor, 0.4));
+        return size % 2 != 0 ? size + 1 : size;
+    }
+
+    /// <summary>
+    /// A box's fill, or a drop shadow, over its outline from (l, t) to (r, b): a rectangle, a rounded rectangle whose
+    /// corners are sized from the outline grown by half the border's outer width each side, or an octagon cut from
+    /// the outline.
+    /// </summary>
+    private void Fill(int box, int outer, int l, int t, int r, int b, int colour)
+    {
+        switch (_boxShape)
+        {
+            case BorderRecord.BoxShape.Rounded:
+                int diameter = 2 * Corner(r - l + outer, b - t + outer, RoundedCorner);
+                _primitives.Add(new Primitive(PrimitiveKind.RoundRectangle, box, l, t, r + 1, b + 1, 0, colour,
+                    points: new[] { diameter, diameter }, shape: _shape, connector: _connector));
+                break;
+            case BorderRecord.BoxShape.Octagon:
+                _primitives.Add(new Primitive(PrimitiveKind.Polygon, box, l, t, r, b, 0, colour,
+                    points: Octagon(l, t, r, b), shape: _shape, connector: _connector));
+                break;
+            default:
+                _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, box, l, t, r, b, 0, colour, shape: _shape,
+                    connector: _connector));
+                break;
+        }
+    }
+
+    /// <summary>An octagon's corners, from the top of its left edge clockwise and back: each corner cut <see cref="Corner"/> along both edges.</summary>
+    private static int[] Octagon(int l, int t, int r, int b)
+    {
+        int c = Corner(r - l, b - t, OctagonCorner);
+        return new[] { l, t + c, l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c };
     }
 
     /// <summary>
@@ -300,8 +381,7 @@ public sealed class ChartDrawing
         switch (shadow.Type)
         {
             case ShadowRecord.ShadowType.Drop:
-                _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, b, l + h + sh, t + v + sv, r + h + sh,
-                    bottom + v + sv, 0, colour, shape: _shape, connector: _connector));
+                Fill(b, outer, l + h + sh, t + v + sv, r + h + sh, bottom + v + sv, colour);
                 break;
             case ShadowRecord.ShadowType.Block:
                 for (int k = 1; k <= n; k++)
@@ -451,7 +531,17 @@ public sealed class ChartDrawing
             int k = first ? 0 : p.Length - 2, j = first ? 2 : p.Length - 4;
             int tx = p[k], ty = p[k + 1];
             int dx = Math.Sign(p[j] - tx), dy = Math.Sign(p[j + 1] - ty);
-            Head(tx, ty, dx, dy, width, colour);
+            if (connector.LineShadow is { } headShadow)
+            {
+                // The shadow's copies of the head, moved as the line's end is (a frame's not along the end's piece).
+                foreach (var (sx, sy, shade, frame) in ShadowSteps(headShadow))
+                {
+                    int hx = tx + (frame && dx != 0 ? 0 : sx), hy = ty + (frame && dy != 0 ? 0 : sy);
+                    Head(hx, hy, hx + dx, hy + dy, false, width, shade);
+                }
+            }
+
+            Head(tx, ty, tx + dx, ty + dy, false, width, colour);
             p[k] += dx * width;
             p[k + 1] += dy * width;
         }
@@ -557,7 +647,7 @@ public sealed class ChartDrawing
     /// A drawn line: a horizontal one at its top + half the pen width, from its left to its right, a vertical one at
     /// its left + half the pen width, from its top down, each clipped to its length with the margin to the sides; a
     /// free line from its top left to its bottom right (diagonal flag 0) or bottom left to top right (1), unclipped.
-    /// An arrowhead is a triangle 4.25 × the pen width long and 2.5 × wide each side (the width at least 2), its tip
+    /// An arrowhead is a triangle whose corners are 5 pen widths from its tip, 30° either side (see <see cref="Head"/>), its tip
     /// on the end, and the line stops ⌊2.5 × the pen width⌋ short of that end (Display.md §9).
     /// </summary>
     private void DrawLineShape(ChartShape shape, int left, int top, int right, int bottom)
@@ -603,7 +693,15 @@ public sealed class ChartDrawing
                 (sx2, sy2) = (x2 + (int)(back * dx), y2 + (int)(back * dy));
             }
 
-            Head(tx, ty, dx, dy, width, colour);
+            if (shape.LineShadow is { } headShadow)
+            {
+                foreach (var (sx, sy, shade, _) in ShadowSteps(headShadow))
+                {
+                    Head(x1 + sx, y1 + sy, x2 + sx, y2 + sy, !start, width, shade); // the shadow's copies, moved as the line is
+                }
+            }
+
+            Head(x1, y1, x2, y2, !start, width, colour);
         }
 
         ClipRectangle? clip = shape.Type switch
@@ -627,28 +725,113 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// An arrowhead: a triangle with its tip at (tx, ty), its base ⌊4.25 × w⌋ back along (dx, dy) (from the tip into
-    /// the line) and its corners ⌊2.5 × w⌋ to each side, with w the pen width but at least 2 (Display.md §9).
+    /// An arrowhead on the line from (x1, y1) to (x2, y2), at its start or its end, as the program's <c>0x458126</c>
+    /// draws it (Display.md §9): with w the pen width but at least 2, a triangle whose two corners are 5w from the tip,
+    /// at the angle asin(⌊5w/2⌋ / 5w) (30° for even w) either side of the line, each offset truncated. Listed tip, then
+    /// the corner on the line's angle + that, then the one on the angle − that, the line's angle being
+    /// atan2(y2 − y1, x1 − x2).
     /// </summary>
-    private void Head(int tx, int ty, double dx, double dy, int width, int colour)
+    private void Head(int x1, int y1, int x2, int y2, bool atEnd, int width, int colour)
     {
-        int head = Math.Max(width, 2);
-        // Each offset truncated: exact for horizontal and vertical lines, which are all the samples have.
-        // 🟡 On a slope the program rounds a unit differently.
-        int bx = tx + (int)(4.25 * head * dx), by = ty + (int)(4.25 * head * dy);
-        int wx = (int)(2.5 * head * dy), wy = (int)(2.5 * head * dx);
-        var corners = new[] { tx, ty, bx + wx, by - wy, bx - wx, by + wy };
-        _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, tx, ty, 0, 0, 0, colour, shape: _shape, points: corners,
-            connector: _connector));
+        int w = Math.Max(width, 2), length = 5 * w;
+        double spread = Math.Asin((double)(5 * w / 2) / length);
+        double angle = Math.Atan2(y2 - y1, x1 - x2);
+        int ax = Truncate(Math.Cos(angle + spread) * length), ay = Truncate(Math.Sin(angle + spread) * length);
+        int bx = Truncate(Math.Cos(angle - spread) * length), by = Truncate(Math.Sin(angle - spread) * length);
+        var corners = atEnd
+            ? new[] { x2, y2, x2 + ax, y2 - ay, x2 + bx, y2 - by }
+            : new[] { x1, y1, x1 - ax, y1 + ay, x1 - bx, y1 + by };
+        _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, corners[0], corners[1], 0, 0, 0, colour, shape: _shape,
+            points: corners, connector: _connector));
+    }
+
+    /// <summary>
+    /// Truncated towards zero, as the program's <c>_ftol</c> does; a value within 1e-9 of a whole number is taken as
+    /// it, since the program works in the FPU's extended precision, where sin 210° × 10 is −5 and not −4.999….
+    /// </summary>
+    private static int Truncate(double value)
+    {
+        double whole = Math.Round(value);
+        return Math.Abs(value - whole) < 1e-9 ? (int)whole : (int)value;
     }
 
     /// <summary>A rectangle's outline as the box painter draws it: top, right, bottom, then left.</summary>
-    private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style)
+    private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int diameter = -1)
     {
+        switch (_boxShape)
+        {
+            case BorderRecord.BoxShape.Rounded:
+                Rounded(box, l, t, r, b, width, colour, style, diameter >= 0 ? diameter : 2 * Corner(r - l, b - t, RoundedCorner));
+                return;
+            case BorderRecord.BoxShape.Octagon:
+                OctagonLoop(box, l, t, r, b, width, colour, style);
+                return;
+        }
+
         Edge(box, l, t, r, t, width, colour, style);
         Edge(box, r, t, r, b, width, colour, style);
         Edge(box, r, b, l, b, width, colour, style);
         Edge(box, l, b, l, t, width, colour, style);
+    }
+
+    /// <summary>
+    /// A rounded outline (Display.md §10): four quarter arcs of a circle <paramref name="d"/> across, then the four
+    /// straight edges between them. Solid edges run from one arc's end to a unit or two short of the next; a dotted or
+    /// dashed outline draws each arc solid in a clip on its corner, and each edge patterned a unit clear of the arcs.
+    /// </summary>
+    private void Rounded(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int d)
+    {
+        int h = d / 2;
+        bool patterned = style == LineStyle.Dotted || style == LineStyle.Dashed;
+        void Arc(int x1, int y1, int x2, int y2, int[] ends, ClipRectangle clip) =>
+            _primitives.Add(new Primitive(PrimitiveKind.Arc, box, x1, y1, x2, y2, width, colour, points: ends,
+                clip: patterned ? clip : null, shape: _shape, connector: _connector));
+        Arc(l, t, l + d, t + d, new[] { l + h, t, l, t + h }, new ClipRectangle(l - Margin, t - Margin, l + h, t + h));
+        Arc(r - d, t, r, t + d, new[] { r, t + h - 1, r - h, t }, new ClipRectangle(r - h, t - Margin, r + Margin, t + h - 1));
+        Arc(l, b - d, l + d, b, new[] { l, b - h, l + h, b }, new ClipRectangle(l - Margin, b - h, l + h, b + Margin));
+        Arc(r - d, b - d, r, b, new[] { r - h, b, r, b - h }, new ClipRectangle(r - h, b - h, r + Margin, b + Margin));
+        if (!patterned)
+        {
+            Edge(box, r - h, t, l + h - 1, t, width, colour, style);
+            Edge(box, r, b - h, r, t + h - 2, width, colour, style);
+            Edge(box, r - h, b, l + h - 1, b, width, colour, style);
+            Edge(box, l, b - h, l, t + h - 1, width, colour, style);
+            return;
+        }
+
+        int unit = Math.Max(2, Math.Min(6, width));
+        Edge(box, l + h + unit, t, r - h - unit, t, width, colour, style, exact: true);
+        Edge(box, r, t + h + unit, r, b - h - unit, width, colour, style, exact: true);
+        Edge(box, l + h + unit, b, r - h - unit, b, width, colour, style, exact: true);
+        Edge(box, l, t + h + unit, l, b - h - unit, width, colour, style, exact: true);
+    }
+
+    /// <summary>
+    /// An octagonal outline (Display.md §10): one polygon with a null brush; a dotted or dashed one is drawn side by
+    /// side, each cut corner solid in a clip on its corner and each straight edge patterned a unit clear of them.
+    /// </summary>
+    private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style)
+    {
+        var points = Octagon(l, t, r, b);
+        if (style != LineStyle.Dotted && style != LineStyle.Dashed)
+        {
+            _primitives.Add(new Primitive(PrimitiveKind.PolygonOutline, box, l, t, r, b, width, colour, points: points,
+                shape: _shape, connector: _connector));
+            return;
+        }
+
+        int c = points[1] - t, unit = Math.Max(2, Math.Min(6, width));
+        void Cut(int x1, int y1, int x2, int y2, ClipRectangle clip) =>
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, clip: clip,
+                shape: _shape, connector: _connector));
+        Cut(l, t + c, l + c, t, new ClipRectangle(l - Margin, t - Margin, l + c, t + c));
+        Edge(box, l + c + unit, t, r - c - unit, t, width, colour, style, exact: true);
+        Cut(r - c, t, r, t + c, new ClipRectangle(r - c, t - Margin, r + Margin, t + c));
+        Edge(box, r, t + c + unit, r, b - c - unit, width, colour, style, exact: true);
+        Cut(r, b - c, r - c, b, new ClipRectangle(r - c, b - c, r + Margin, b + Margin));
+        Edge(box, l + c + unit, b, r - c - unit, b, width, colour, style, exact: true);
+        Cut(l + c, b, l, b - c, new ClipRectangle(l - Margin, b - c, l + c, b + Margin));
+        Edge(box, l, t + c + unit, l, b - c - unit, width, colour, style, exact: true);
     }
 
     /// <summary>
@@ -660,7 +843,7 @@ public sealed class ChartDrawing
     /// round ends stay.
     /// </summary>
     private void Edge(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style,
-        ClipRectangle? outer = null)
+        ClipRectangle? outer = null, bool exact = false)
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
@@ -688,42 +871,50 @@ public sealed class ChartDrawing
         for (int s = 0; s < stop; s += period)
         {
             int end = Math.Min(s + on, stop);
-            int from = s == 0 ? -Margin : s;
+            int from = s == 0 && !exact ? -Margin : s; // a shaped box's edges are clipped to their length
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x1 + dx * end, y1 + dy * end, width, colour,
                 LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer), shape: _shape, connector: _connector));
         }
 
         _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1 + dx * stop, y1 + dy * stop, x2, y2, width, colour,
-            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer), shape: _shape, connector: _connector));
+            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + (exact ? 0 : Margin)), outer), shape: _shape, connector: _connector));
     }
 
     /// <summary>
-    /// A patterned line on a slope (measured 1 to 12 wide): the unit is the pen width, a dash 3 units and
-    /// a dot 1, each followed by 2 off; each piece is drawn on its own, unclipped, its ends placed along the line with
-    /// their offsets truncated; once a whole piece no longer fits, the rest of the line is drawn solid.
+    /// A patterned line on a slope, as the program's line painter (<c>0x42C754</c>) draws it: with w the pen width, a
+    /// dot w long or a dash 3w, each followed by 2w off, along a line of length L truncated to n. Each piece's ends are
+    /// placed along the line with their offsets truncated. A piece is started only while n less the piece (less 3 when
+    /// w is under 3) is beyond where it would start, and the line is ended once a gap runs past that. Then one more
+    /// line runs from where the pen is, the next piece's start or the last piece's end, to n along the line, even if
+    /// that is no length at all (Display.md §10).
     /// </summary>
     private void Slope(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style)
     {
         double length = Math.Sqrt((double)(x2 - x1) * (x2 - x1) + (double)(y2 - y1) * (y2 - y1));
         double ux = (x2 - x1) / length, uy = (y2 - y1) / length;
         int unit = Math.Max(1, width);
-        int on = style == LineStyle.Dashed ? 3 * unit : unit, period = on + 2 * unit;
+        int on = style == LineStyle.Dashed ? 3 * unit : unit, off = 2 * unit;
+        int whole = (int)length, keep = unit < 3 ? 3 : on;
         (int, int) At(int along) => (x1 + (int)(along * ux), y1 + (int)(along * uy));
-        int done = 0;
-        for (int at = 0; at + on <= length; at += period)
+        var (cx, cy) = (x1, y1);
+        int at = 0;
+        while (whole - keep > at)
         {
-            var (ax, ay) = At(at);
-            var (bx, by) = At(at + on);
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, ax, ay, bx, by, width, colour, shape: _shape, connector: _connector));
-            done = at + on;
+            at += on;
+            var (ex, ey) = At(at);
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, ex, ey, width, colour, shape: _shape, connector: _connector));
+            (cx, cy) = (ex, ey);
+            at += off;
+            if (whole - keep < at)
+            {
+                break;
+            }
+
+            (cx, cy) = At(at);
         }
 
-        var (cx, cy) = At(done);
-        var (ex, ey) = At((int)length); // the end too is placed along the line, a unit short of it on this slope
-        if ((cx, cy) != (ex, ey))
-        {
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, ex, ey, width, colour, shape: _shape, connector: _connector));
-        }
+        var (fx, fy) = At(whole);
+        _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, fx, fy, width, colour, shape: _shape, connector: _connector));
     }
 
     /// <summary>A dash's clip within the line's own (a connecting line clipped at a box): the program narrows one by the other.</summary>

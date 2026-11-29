@@ -13,7 +13,8 @@ public class BorderRecord : OrganizationChartRecord
     public BorderStyle Style { get; set; }
 
     /// <summary>
-    /// The box's shape. Microsoft Organization Chart always writes <see cref="BoxShape.Rectangle"/>.
+    /// The box's shape. Microsoft Organization Chart has no command for it, but lays out and draws any shape it reads
+    /// (Display.md §4 and §10).
     /// </summary>
     public BoxShape Shape { get; set; }
 
@@ -77,10 +78,10 @@ public class BorderRecord : OrganizationChartRecord
     {
         Rectangle = 0,
 
-        /// <summary>A rounded rectangle whose corner radius is a quarter of the box's shorter side.</summary>
+        /// <summary>A rounded rectangle whose corner radius is about a quarter of the box's shorter side.</summary>
         Rounded = 1,
 
-        /// <summary>A rectangle with each corner cut off diagonally, a fifth of the shorter side along each edge.</summary>
+        /// <summary>A rectangle with each corner cut off diagonally, about a fifth of the shorter side along each edge.</summary>
         Octagon = 2,
     }
 

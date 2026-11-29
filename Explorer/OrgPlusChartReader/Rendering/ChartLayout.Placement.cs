@@ -481,7 +481,7 @@ public sealed partial class ChartLayout
         // A group below co-managers is centred on the stem by its own row, even under a top-level box.
         var parentGroup = _chart.Groups[group].ParentGroup;
         bool belowCoManagers = parentGroup >= 0 && _chart.Groups[parentGroup].IsCoManager;
-        bool wholeSpan = !belowCoManagers && (parent < 0 || _chart.Boxes[parent].Group == _chart.RootGroup);
+        bool wholeSpan = !belowCoManagers && parent >= 0 && _chart.Boxes[parent].Group == _chart.RootGroup;
         int middle = RowParentCentre(group, centres, combined, wholeSpan);
         if (parent < 0)
         {
@@ -619,6 +619,21 @@ public sealed partial class ChartLayout
     /// <i>t</i> its border's whole width (outer + gap + inner), and the boxes
     /// stack to its right with their left edges lined up, far enough right that no subtree crosses the line.
     /// </summary>
+    /// <summary>
+    /// Where a column's line leaves a rounded or octagonal parent (the program at <c>0x423619</c>), in the parent's
+    /// own terms: from the left of its outline grown by half its outer width, rounded up, each side, that rectangle's
+    /// width / 8, or, when the shape's corner for that rectangle is larger, the corner + 3.
+    /// </summary>
+    private int ShapedColumnLine(int parent, int left, BorderRecord.BoxShape shape)
+    {
+        var (el, et, er, eb) = BoxExtent(parent);
+        int grow = Outer(parent) - Outer(parent) / 2;
+        int width = _width[parent] + el + er + 2 * grow, height = _height[parent] + et + eb + 2 * grow;
+        int offset = width / 8;
+        int corner = ChartDrawing.Corner(width, height, shape == BorderRecord.BoxShape.Rounded ? 0.25 : 0.2);
+        return left - el - grow + (corner > offset ? corner + 3 : offset);
+    }
+
     private Shape PlaceColumn(int group, int parent, Shape[] shapes)
     {
         var boxes = _chart.Groups[group].Boxes;
@@ -627,8 +642,10 @@ public sealed partial class ChartLayout
         {
             int width = _width[parent], left = -(width / 2);
             var (outer, gap, inner) = BorderWidths(_chart.Boxes[parent].Border.Style);
+            var parentShape = _chart.Boxes[parent].Border.Shape;
             line = IsTextList(parent) ? left + (width - 7) / 8 // a text list's box: its text's width / 8, rounded up
                 : IsStacked(parent) ? left + width / 8 // a stacked box: whatever its border
+                : parentShape != BorderRecord.BoxShape.Rectangle ? ShapedColumnLine(parent, left, parentShape)
                 : left + FloorDiv(width - 6 * (outer + gap + inner), 8);
         }
 

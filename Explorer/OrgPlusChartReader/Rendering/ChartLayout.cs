@@ -210,6 +210,7 @@ public sealed partial class ChartLayout
     private int[] _firstLine = Array.Empty<int>(); // per box: the height of its first line of text, or 0
     private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
     private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
+    private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
     private int _pagesAcross = 1;
 
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
@@ -270,6 +271,7 @@ public sealed partial class ChartLayout
         _centre = new int[n];
         _top = new int[n];
         _firstLine = new int[n];
+        _shapeInset = new int[n];
         _joining = new int[_chart.Groups.Length];
         _frameTop = new int[_chart.Groups.Length];
         _secondLine = new int[_chart.Groups.Length];
@@ -354,6 +356,18 @@ public sealed partial class ChartLayout
         var sharedHeight = new int[levels];
         var widthBelow = new int[levels];
         var subtree = new List<int>(n);
+        // 🟡 When any top-level tree has levels below its top, every box with text gives its width to its level
+        // across all the trees; otherwise widths only carry on to the trees after (fitted: Display.md §4.1).
+        bool deep = levels > 1;
+        for (int b = 0; deep && b < n; b++)
+        {
+            if (!IsTextList(b) && !IsSilent(b) && _chart.Boxes[b].Record.SharesWidth && _level[b] >= 0 && _level[b] < levels
+                && HasText(b))
+            {
+                sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
+            }
+        }
+
         foreach (int top in _chart.Groups[_chart.RootGroup].Boxes)
         {
             subtree.Clear();
@@ -371,10 +385,6 @@ public sealed partial class ChartLayout
                     sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
                 }
 
-                if (record.SharesHeight && !IsStacked(b)) // a stack's boxes share widths but not heights
-                {
-                    sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
-                }
             }
 
             // A box shares the widest width at its level or any level below it.
@@ -401,15 +411,78 @@ public sealed partial class ChartLayout
                 }
 
                 _width[b] = record.SharesWidth ? widthBelow[_level[b]] : naturalWidth[b];
-                _height[b] = record.SharesHeight && !IsStacked(b) ? sharedHeight[_level[b]] : naturalHeight[b];
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
                     _width[b] = Math.Max(_width[b], (int)stored.BoxWidth);
+                }
+
+                // A box with wrapping fields takes its height from its text wrapped to its final width (Display.md §4).
+                if (HasWrapping(b))
+                {
+                    _wrapWidth = TextWidthOf(b);
+                    Measure(b, out _, out naturalHeight[b]);
+                    _wrapWidth = -1;
+                }
+
+                if (record.SharesHeight && !IsStacked(b)) // a stack's boxes share widths but not heights
+                {
+                    sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
+                }
+            }
+
+            foreach (int b in subtree)
+            {
+                var record = _chart.Boxes[b].Record;
+                if (IsSilent(b) || IsTextList(b))
+                {
+                    continue;
+                }
+
+                _height[b] = record.SharesHeight && !IsStacked(b) ? sharedHeight[_level[b]] : naturalHeight[b];
+                if (!record.SharesWidth && !record.SharesHeight)
+                {
+                    var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
                     _height[b] = Math.Max(_height[b], (int)stored.BoxHeight);
                 }
             }
         }
+    }
+
+    private bool HasText(int b)
+    {
+        foreach (var field in _chart.Boxes[b].Fields)
+        {
+            if (field.Text.Length > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether any of a box's fields wraps.</summary>
+    private bool HasWrapping(int b)
+    {
+
+        foreach (var field in _chart.Boxes[b].Fields)
+        {
+            if (field.Style.Wrap)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The width a box's text has: its width less its left and right insets.</summary>
+    private int TextWidthOf(int b)
+    {
+        _chart.Templates.TryGetValue(_chart.Boxes[b].Record.TemplateId, out var template);
+        int left = template != null ? Inset(template, 1) : 8, right = template != null ? Inset(template, 3) : 8;
+        return _width[b] - left - right - 2 * _shapeInset[b];
     }
 
     private void CollectSubtree(int box, List<int> into)
@@ -452,6 +525,32 @@ public sealed partial class ChartLayout
     private readonly List<List<ChartField>> _lines = new();
     private int _lineCount;
 
+    /// <summary>The width wrapping fields are broken to, or −1 while measuring boxes' natural widths.</summary>
+    private int _wrapWidth = -1;
+
+    /// <summary>Each line's extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
+    private readonly List<int> _lineExtras = new();
+
+    private (string Word, int Extra) WidestWord(ChartField field)
+    {
+        var size = FontFor(field.Style);
+        var words = field.Text.Split(' ');
+        string widest = "";
+        int best = -1, extra = 0;
+        for (int i = 0; i < words.Length; i++)
+        {
+            bool last = i == words.Length - 1;
+            string token = last ? words[i] : words[i] + " ";
+            int width = size.TextWidth(token) + (last ? 1 : 0);
+            if (width > best)
+            {
+                (widest, best, extra) = (token, width, last ? 1 : 0);
+            }
+        }
+
+        return (widest, extra);
+    }
+
     /// <summary>
     /// The lines of text a box shows, into <see cref="_lines"/>[0.._lineCount): each template line's fields that are
     /// shown and not empty, leaving out lines with none. A text list shows only the lines from the template's first
@@ -461,7 +560,9 @@ public sealed partial class ChartLayout
     {
         _lineCount = 0;
         var box = _chart.Boxes[b];
-        if (!_chart.Templates.TryGetValue(box.Record.TemplateId, out var template))
+        // The lines come from the master template (id 0): a box's own template only lists its non-empty fields, which
+        // the master's lines give anyway, but an empty wrapping field still takes a line (Display.md §4).
+        if (!_chart.Templates.TryGetValue(0, out var template) && !_chart.Templates.TryGetValue(box.Record.TemplateId, out template))
         {
             return;
         }
@@ -488,9 +589,65 @@ public sealed partial class ChartLayout
 
                 bool hidden = i + 1 < instructions.Count && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
                 if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
-                    && TryGetField(box, instruction.Operand, out var field) && field.Text.Length > 0)
+                    && TryGetField(box, instruction.Operand, out var field) && (field.Text.Length > 0 || field.Style.Wrap))
                 {
-                    line.Add(field);
+                    if (!field.Style.Wrap && field.Runs.Length > 0)
+                    {
+                        // A field with style runs is drawn piece by piece, each in its run's style (Display.md §4).
+                        int from = 0;
+                        var pieceStyle = field.Style;
+                        foreach (var (start, runStyle) in field.Runs)
+                        {
+                            int until = Math.Min(start, field.Text.Length);
+                            if (until > from)
+                            {
+                                line.Add(new ChartField(field.Index, field.Text.Substring(from, until - from), pieceStyle));
+                            }
+
+                            from = Math.Max(from, until);
+                            pieceStyle = runStyle;
+                        }
+
+                        if (from < field.Text.Length)
+                        {
+                            line.Add(new ChartField(field.Index, field.Text.Substring(from), pieceStyle));
+                        }
+                    }
+                    else if (!field.Style.Wrap)
+                    {
+                        line.Add(field);
+                    }
+                    else if (_wrapWidth < 0)
+                    {
+                        // Measuring the natural width: a wrapping field counts as its widest word with the space after
+                        // it, or one more for the last word (Display.md §4).
+                        var (word, extra) = WidestWord(field);
+                        line.Add(new ChartField(field.Index, word, field.Style));
+                        _lineExtras[_lineCount] = Math.Max(_lineExtras[_lineCount], extra);
+                    }
+                    else
+                    {
+                        // Broken between words to fit the box's text width; an empty field still takes a line.
+                        var size = FontFor(field.Style);
+                        string current = "";
+                        foreach (var word in field.Text.Split(' '))
+                        {
+                            string tried = current.Length == 0 ? word : current + " " + word;
+                            if (current.Length > 0 && size.TextWidth(tried) > _wrapWidth)
+                            {
+                                line.Add(new ChartField(field.Index, current, field.Style));
+                                _lineCount++;
+                                line = NextLine();
+                                current = word;
+                            }
+                            else
+                            {
+                                current = tried;
+                            }
+                        }
+
+                        line.Add(new ChartField(field.Index, current, field.Style));
+                    }
                 }
 
                 continue;
@@ -508,9 +665,11 @@ public sealed partial class ChartLayout
             if (_lineCount == _lines.Count)
             {
                 _lines.Add(new List<ChartField>());
+                _lineExtras.Add(0);
             }
 
             _lines[_lineCount].Clear();
+            _lineExtras[_lineCount] = 0;
             return _lines[_lineCount];
         }
     }
@@ -554,7 +713,7 @@ public sealed partial class ChartLayout
                 wider = Math.Max(wider, extraWidth);
             }
 
-            lineWidth += wider;
+            lineWidth += wider + _lineExtras[k];
 
             if (k == 0)
             {
@@ -576,6 +735,29 @@ public sealed partial class ChartLayout
             width = Math.Max((int)stored.BoxWidth, MinEmptyWidth) - (IsTextList(b) ? 2 : 0);
             height = Math.Max((int)stored.BoxHeight, MinEmptyHeight);
         }
+
+        // A rounded or octagonal box keeps its text clear of the corners: each inset grows (Display.md §4). An empty
+        // one grows as wide, but loses as much height, down to the least height grown.
+        int extra = IsTextList(b) || IsStacked(b) ? 0 : BoxShapeInset(box.Border.Shape, Math.Min(width, height));
+        _shapeInset[b] = extra;
+        width += 2 * extra;
+        height = _lineCount > 0 ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);
+    }
+
+    /// <summary>
+    /// How much a box's shape adds to each inset (the program's <c>0x440CD6</c>): with the corner factor f (0.25 for a
+    /// rounded box, 0.2 for an octagon) and k = 0.3f or 0.5f, ⌊m × k / (1 − 2k)⌋, m the shorter side of the box's
+    /// natural size.
+    /// </summary>
+    internal static int BoxShapeInset(BorderRecord.BoxShape shape, int m)
+    {
+        double k = shape switch
+        {
+            BorderRecord.BoxShape.Rounded => 0.25 * 0.3,
+            BorderRecord.BoxShape.Octagon => 0.2 * 0.5,
+            _ => 0,
+        };
+        return k == 0 ? 0 : (int)(m * k / (1 - k * 2.0));
     }
 
     /// <summary>
@@ -697,6 +879,23 @@ public sealed partial class ChartLayout
             return (l, t, r, b);
         }
 
+        var (sl, st, sr, sb) = ShadowRoom(shadow);
+        return (l + sl, t + st, r + sr, b + sb);
+    }
+
+    /// <summary>
+    /// The room a shadow reserves beyond what it shades, on each side (Display.md §5.2): a drop, block or outline
+    /// shadow its offsets on the sides they point to; a tapered one only its vertical offset; a flared one its
+    /// horizontal offset on both sides and its vertical offset on one; the raised, sunken and frame types both offsets
+    /// on every side.
+    /// </summary>
+    internal static (int Left, int Top, int Right, int Bottom) ShadowRoom(ShadowRecord? shadow)
+    {
+        if (shadow == null)
+        {
+            return (0, 0, 0, 0);
+        }
+
         int h = shadow.OffsetX, v = shadow.OffsetY;
         int ah = Math.Abs(h), av = Math.Abs(v);
         switch (shadow.Type)
@@ -704,18 +903,18 @@ public sealed partial class ChartLayout
             case ShadowRecord.ShadowType.Drop:
             case ShadowRecord.ShadowType.Block:
             case ShadowRecord.ShadowType.Outline:
-                return (l + (h < 0 ? ah : 0), t + (v < 0 ? av : 0), r + (h > 0 ? ah : 0), b + (v > 0 ? av : 0));
+                return (h < 0 ? ah : 0, v < 0 ? av : 0, h > 0 ? ah : 0, v > 0 ? av : 0);
             case ShadowRecord.ShadowType.Tapered:
-                return (l, t + (v < 0 ? av : 0), r, b + (v > 0 ? av : 0));
+                return (0, v < 0 ? av : 0, 0, v > 0 ? av : 0);
             case ShadowRecord.ShadowType.Flared:
-                return (l + ah, t + (v < 0 ? av : 0), r + ah, b + (v > 0 ? av : 0));
+                return (ah, v < 0 ? av : 0, ah, v > 0 ? av : 0);
             case ShadowRecord.ShadowType.Raised:
             case ShadowRecord.ShadowType.Sunken:
             case ShadowRecord.ShadowType.RaisedFrame:
             case ShadowRecord.ShadowType.SunkenFrame:
-                return (l + ah, t + av, r + ah, b + av);
+                return (ah, av, ah, av);
             default:
-                return (l, t, r, b);
+                return (0, 0, 0, 0);
         }
     }
 

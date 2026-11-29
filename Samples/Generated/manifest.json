@@ -27,6 +27,48 @@
     "file": "Arrow/ConnectorEnd.opx"
   },
   {
+    "name": "Arrow/ConnectorShadowBlock",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the end of a connector with a block line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000",
+      "insert=0x0056#1:0x0093:10000200030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorShadowBlock.opx"
+  },
+  {
+    "name": "Arrow/ConnectorShadowDrop",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the end of a connector with a drop line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000",
+      "insert=0x0056#1:0x0093:10000100030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorShadowDrop.opx"
+  },
+  {
+    "name": "Arrow/ConnectorShadowFrame",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "an arrowhead at the end of a connector with a frame line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0056#1:0x0094:0e00000000000000010000000000",
+      "insert=0x0056#1:0x0093:10000700030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/ConnectorShadowFrame.opx"
+  },
+  {
     "name": "Arrow/ConnectorStart",
     "base": "Samples/Generated/Connector/BottomToBottom.opx",
     "note": "an arrowhead at the start of a connector",
@@ -65,6 +107,48 @@
     "messages": [],
     "dialogs": [],
     "file": "Arrow/LineEnd.opx"
+  },
+  {
+    "name": "Arrow/LineShadowBlock",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the end of a drawn line with a block line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000",
+      "insert=0x0083:0x0093:10000200030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineShadowBlock.opx"
+  },
+  {
+    "name": "Arrow/LineShadowDrop",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the end of a drawn line with a drop line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000",
+      "insert=0x0083:0x0093:10000100030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineShadowDrop.opx"
+  },
+  {
+    "name": "Arrow/LineShadowFrame",
+    "base": "Samples/Generated/Draw/LineStraight.opx",
+    "note": "an arrowhead at the end of a drawn line with a frame line shadow",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0094:0e00000000000000010000000000",
+      "insert=0x0083:0x0093:10000700030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Arrow/LineShadowFrame.opx"
   },
   {
     "name": "Arrow/LineStart",
@@ -2116,6 +2200,32 @@
     "file": "Connector/Two.opx"
   },
   {
+    "name": "Draw/AnchoredLine",
+    "base": "Samples/Generated/Draw/LineDiagonal.opx",
+    "note": "the shape anchored to the box, its centre -251, 31 from the box's",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0097:16000000010005ffffff1f0000008c00000086000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/AnchoredLine.opx"
+  },
+  {
+    "name": "Draw/AnchoredRectangle",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "the shape anchored to the box, its centre 100, 50 from the box's",
+    "commands": [],
+    "edits": [
+      "insert=0x0083:0x0097:16000000010064000000320000008c00000086000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/AnchoredRectangle.opx"
+  },
+  {
     "name": "Draw/LineDiagonal",
     "base": "Samples/Layout/OneBox.opx",
     "note": "the diagonal line tool",
@@ -2862,6 +2972,730 @@
     "messages": [],
     "dialogs": [],
     "file": "Shadow/Shadow8.opx"
+  },
+  {
+    "name": "Shape/Octagon",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box",
+    "commands": [],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/Octagon.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 1",
+    "commands": [
+      1101,
+      1500
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder1.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 10",
+    "commands": [
+      1101,
+      1524
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder10.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 11",
+    "commands": [
+      1101,
+      1526
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder11.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 12",
+    "commands": [
+      1101,
+      1528
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder12.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 2",
+    "commands": [
+      1101,
+      1502
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder2.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 3",
+    "commands": [
+      1101,
+      1506
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder3.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 4",
+    "commands": [
+      1101,
+      1542
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder4.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 5",
+    "commands": [
+      1101,
+      1562
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder5.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 6",
+    "commands": [
+      1101,
+      1582
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder6.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 7",
+    "commands": [
+      1101,
+      1501
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder7.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 8",
+    "commands": [
+      1101,
+      1504
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder8.opx"
+  },
+  {
+    "name": "Shape/OctagonBorder9",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Style > 9",
+    "commands": [
+      1101,
+      1508
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonBorder9.opx"
+  },
+  {
+    "name": "Shape/OctagonChart",
+    "base": "Samples/Lots.opx",
+    "note": "every box octagon",
+    "commands": [],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonChart.opx"
+  },
+  {
+    "name": "Shape/OctagonDotted",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Border Line Style > Dotted",
+    "commands": [
+      1101,
+      2102
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonDotted.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 1",
+    "commands": [
+      1101,
+      1601
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow1.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 2",
+    "commands": [
+      1101,
+      1602
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow2.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 3",
+    "commands": [
+      1101,
+      1603
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow3.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 4",
+    "commands": [
+      1101,
+      1604
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow4.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 5",
+    "commands": [
+      1101,
+      1605
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow5.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 6",
+    "commands": [
+      1101,
+      1606
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow6.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 7",
+    "commands": [
+      1101,
+      1607
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow7.opx"
+  },
+  {
+    "name": "Shape/OctagonShadow8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a octagon box, then Boxes > Shadow > 8",
+    "commands": [
+      1101,
+      1608
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonShadow8.opx"
+  },
+  {
+    "name": "Shape/Rounded",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box",
+    "commands": [],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/Rounded.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 1",
+    "commands": [
+      1101,
+      1500
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder1.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder10",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 10",
+    "commands": [
+      1101,
+      1524
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder10.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder11",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 11",
+    "commands": [
+      1101,
+      1526
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder11.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder12",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 12",
+    "commands": [
+      1101,
+      1528
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder12.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 2",
+    "commands": [
+      1101,
+      1502
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder2.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 3",
+    "commands": [
+      1101,
+      1506
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder3.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 4",
+    "commands": [
+      1101,
+      1542
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder4.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 5",
+    "commands": [
+      1101,
+      1562
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder5.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 6",
+    "commands": [
+      1101,
+      1582
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder6.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 7",
+    "commands": [
+      1101,
+      1501
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder7.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 8",
+    "commands": [
+      1101,
+      1504
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder8.opx"
+  },
+  {
+    "name": "Shape/RoundedBorder9",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Style > 9",
+    "commands": [
+      1101,
+      1508
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedBorder9.opx"
+  },
+  {
+    "name": "Shape/RoundedChart",
+    "base": "Samples/Lots.opx",
+    "note": "every box rounded",
+    "commands": [],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedChart.opx"
+  },
+  {
+    "name": "Shape/RoundedDotted",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Border Line Style > Dotted",
+    "commands": [
+      1101,
+      2102
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedDotted.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 1",
+    "commands": [
+      1101,
+      1601
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow1.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow2",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 2",
+    "commands": [
+      1101,
+      1602
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow2.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow3",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 3",
+    "commands": [
+      1101,
+      1603
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow3.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow4",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 4",
+    "commands": [
+      1101,
+      1604
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow4.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow5",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 5",
+    "commands": [
+      1101,
+      1605
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow5.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow6",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 6",
+    "commands": [
+      1101,
+      1606
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow6.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow7",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 7",
+    "commands": [
+      1101,
+      1607
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow7.opx"
+  },
+  {
+    "name": "Shape/RoundedShadow8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a rounded box, then Boxes > Shadow > 8",
+    "commands": [
+      1101,
+      1608
+    ],
+    "edits": [
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/RoundedShadow8.opx"
   },
   {
     "name": "Structure/Assistant",

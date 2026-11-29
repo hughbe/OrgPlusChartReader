@@ -892,7 +892,7 @@ The program resets all six spacing values (offsets 10–16, the separate stackin
 |---|---|---|---|
 | 0 | u16 | cb = 16 | ✅ |
 | 2 | u16 | border style | ✅ §5.1 |
-| 4 | u16 | ✅ **box shape** | 0 rectangle, 1 rounded rectangle, 2 octagon (§5.10). The value set by the exported `_PGSetShape`. Microsoft's edition has no command for it; 0 in every sample. |
+| 4 | u16 | ✅ **box shape** | 0 rectangle, 1 rounded rectangle, 2 octagon (§5.10). The value set by the exported `_PGSetShape`. Microsoft's edition has no command for it; 0 in every sample but `Generated/Shape`, which sets it by edit before the program opens the chart. How the program sizes and draws the shapes is in `Display.md` §4 and §10. |
 | 6 | u16 | shadow preset | ✅ §5.3. A summary of the `0x0092` that follows, kept for older readers. |
 | 8 | u16 | line style | ✅ §5.2. On read, 1 and 2 are solid, 3 dotted and 4 dashed; 0 and anything else leave the border solid, because "no border" is carried by border style 0. |
 | 10 | RBG4 | border colour | ✅ flag byte always 0 |
@@ -1039,10 +1039,10 @@ The fields are edges, not a position and size. For example, a horizontal line ha
 | 4 | u16 | ✅ the box's number, as in `0x0050` BoxIndex |
 | 6 | i32 | ✅ x offset of the shape's centre from the box's centre (view units) |
 | 10 | i32 | ✅ y offset of the shape's centre from the box's centre |
-| 14 | i32 | ✅ the box's width when it was anchored: its rectangle minus its left and right inner margins |
+| 14 | i32 | ✅ the box's width when it was anchored: its drawn outline's width plus its border's outer width (158 for a default box whose outline is 156 wide) |
 | 18 | i32 | ✅ the box's height when it was anchored, measured the same way |
 
-✅ **Measured:** an anchored shape is drawn with its centre at the box's centre plus offsets 6 and 10, whatever its own stored position; changing offsets 14 and 18 didn't change its size. The reader checks the target: a group id that doesn't exist refuses the file with code 11 ("Unable to open file. You may be out of memory…"), and a box number that isn't in the group with "The peergroup structure of this file is invalid."
+✅ **Measured:** an anchored shape is drawn with its centre at the box's centre plus offsets 6 and 10, whatever its own stored position. Offsets 14 and 18 don't change its size, but when the shape lies clear of the box as it was then, the box's growth since moves it (`Display.md` §10). When it saves, the program writes the offsets the shape was drawn at and the box's size now: `Generated/Draw/AnchoredLine`, added with an x offset of −251 against a width of 140, was saved with −260 and 158. The reader checks the target: a group id that doesn't exist refuses the file with code 11 ("Unable to open file. You may be out of memory…"), and a box number that isn't in the group with "The peergroup structure of this file is invalid."
 
 #### Pictures (program only)
 

@@ -4,7 +4,7 @@ Charts written by Microsoft Organization Chart's own save code: the 1995 build o
 
 `manifest.json` says how each file was made:
 - `base`: the sample it started from;
-- `edits`: for `Arrow` and `Palette`, the records added to the sample before the program opened it, because no menu makes them;
+- `edits`: for `Arrow`, `Palette`, `Shape` and the anchored `Draw` shapes, the records added or changed in the sample before the program opened it, because no menu makes them;
 - `commands`: the menu commands and mouse steps;
 - `note`: what the steps did;
 - `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
@@ -22,11 +22,12 @@ The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again
 | `Colour` | every colour swatch, for text, box fill, border, line and background |
 | `Font` | font faces, sizes and styles |
 | `Structure` | subordinates, co-workers, managers, assistants and co-managers |
-| `Draw` | straight and diagonal lines and rectangles |
+| `Draw` | straight and diagonal lines and rectangles, and a rectangle and a line anchored to the box (by edit) |
 | `Connector` | connectors between every pair of anchor sides |
 | `Picture` | bitmaps of 1, 4, 8 and 24 bits pasted from the clipboard, including one stored in two chunks and one scaled down to fit |
-| `Arrow` | arrowheads at the start, end or both ends of a drawn line and of a connector |
+| `Arrow` | arrowheads at the start, end or both ends of a drawn line and of a connector, and at the end of each with a line shadow |
 | `Palette` | a chart palette whose first entry is then picked in the Color dialog for the box fill |
+| `Shape` | rounded and octagonal boxes (`0x0053` offset 4, which Microsoft's edition has no command for), alone, in a chart, and with every border style, shadow and the dotted border line |
 
 Unlike the other samples, these come from the same build as the open and save code described in `Notes.md`. They begin with the banner record `0x0D0A` and write `0x0089` (DevMode).
 

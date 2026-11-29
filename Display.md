@@ -116,16 +116,23 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 ✅ **Wrapping** (text-style property `0x06`, set on the field: each field's own style section overrides the canvas default, and the samples' fields have it off):
 
-- a wrapping field adds only its **longest word** to the box's natural width;
+- a wrapping field adds only its **widest word** to the box's natural width, counted with the space after it, or one more for the field's last word: "wraps x" gives "wraps " (83), "x wraps" 75 + 1 (measured on 13 texts and 7 trees);
 - its text is then word-wrapped to the box's final width, after the level's widths are shared;
 - so a box alone at its level wraps one word per line, a box beside a 180-wide sibling wraps "The quick / brown fox / jumps", and a box beside a wide sibling fits it all on one line;
-- an empty field still takes a line's height when wrapping.
+- the line breaks fit the words without a trailing space: "with a" (74) stays on one line in 79;
+- an empty field still takes a line's height when wrapping. The lines come from the master template (id 0): a box's own template lists only its non-empty fields, so a box whose template leaves out an empty wrapping field still gets its line.
+
+✅ **Style runs** (text-style records with a character position, `Notes.md` §4.6): a field is measured and drawn piece by piece, each piece from its run's start in its run's style (the style before it with the run's properties applied), the next piece starting where the last ends, on one baseline. `Connectors/Co6.opx` draws "Other Co" in the field's font and "-Worker" in font 1 right after it.
 
 ✅ **Field labels** (text-style property `0x05`): when set, the field definition's label and ": " are drawn at the left inset, the value is aligned in the rest of the line, and the box widens to the widest label plus value.
 
 ✅ **A picture in box text** is drawn at exactly the size in its `0x0080` (offset 2), and the box grows to fit it.
 
 ✅ **A box whose fields are all empty** uses the stored size instead (`0x0054` offsets 6 and 8), at least 34 × 25.
+
+✅ **A rounded or octagonal box** (`0x0053` offset 4) keeps its text clear of its corners: each of its four insets grows by *e* = ⌊*m* × *k* ÷ (1 − 2*k*)⌋, where *m* is the shorter side of the box's natural size (text and insets) and *k* is 0.3 × 0.25 = 0.075 for a rounded box and 0.5 × 0.2 = 0.1 for an octagon (read from `0x440CD6`). So the box is 2*e* wider and taller, and its text 2*e* narrower than the box less its insets. A box with "Name" and "Title" grows by 4 each side when rounded and 6 when octagonal. An **empty** shaped box grows 2*e* wider but loses 2*e* of height, down to 25 + 2*e* (*m* from the stored size, after the 34 × 25 minimum). Text lists and stacked boxes don't grow. Measured on 3 texts and 13 stored sizes, both shapes, and on every border style, shadow and the dotted border line (`Generated/Shape`).
+
+🟡 **A shaped box with a wrapping field** is measured again after it wraps, and grows again when its text width gives a larger *e* (`0x442CA2`). Which width that is isn't pinned down: the program measures the box several times while sharing widths, and a box wrapped to 239 ends up 4 shorter than growing from its natural size gives.
 
 ✅ **Box shadows don't change a box's size**, whatever their type or offsets (§5).
 
@@ -155,7 +162,7 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 Measured on a root with a text box and an empty box below it: clearing offset 10 on the text box let its sibling shrink to its own width, and clearing both made the text box the stored 300 × 200. Files from this edition always have both set.
 
-🟡 Whether a tree's deep levels widen a *later* tree's upper levels through the carried widths hasn't been measured on its own.
+🟡 **When a top-level tree has levels below it**, widths aren't carried tree by tree: every box with text gives its width to its level across all the top-level trees (an empty box's stored width still only carries on). In `Connectors/Co6.opx`, whose first top box has a subordinate and assistants, any of the three top boxes made wider widens all three, and so does the subordinate; with the subordinate removed, the same three boxes come out 100, 168 and 244, carried in turn. Fitted to that; why the program differs hasn't been read.
 
 ## 5. Borders and shadows: what a box occupies
 
@@ -255,6 +262,8 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 
 ✅ **The boxes are nearer** by half the line's pen width, ⌊*w*/2⌋ (offset 14 + *o*/2 − 1, 22, with the default pen), when every box of the column but the last has a column or text list below it. Measured with pens 1 to 8: a single box stands 23, 22, 21, 20 and 19 from a line of 1, 2, 4, 6 and 8. A column of one box always is. Measured on columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes: one nearer only when all but the last have a column or text list (whatever the last has), as in `StyledTrees/Styled27`.
 
+✅ **Under a rounded or octagonal box** the line is at the left of its outline grown by half its outer width, rounded up, on each side, + that rectangle's width ÷ 8, truncated; or, when the shape's corner (§10) for that rectangle is larger, + the corner + 3 (read from `0x423619`). So a narrow box's line stays clear of its rounded or cut corner. Measured with seven borders and four widths for each shape.
+
 ✅ **Under a stacked box** (style 6, §8.6) the line is at its rectangle's left + ⌊width ÷ 8⌋: the same rule applied to the rectangle shrunk by 2 on each side, whatever the border. Measured with widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
 
 ✅ **What a box's subtree reaches left of the box** (its overhang), beyond what moving the column out has cleared, the program keeps clear to the left of the line instead. The kept space runs to offset 14 + 1 (23) left of the leftmost reach of the column's subtrees, whatever the borders. That space counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line. Measured with every border style under a column box over a row of three of three widths: the chart's page offset moves by one or two units with the border width, as this rule says.
@@ -353,7 +362,7 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
   - the **joining line**, at the height of §7, from the first child's centre to the last child's;
   - a **drop** from the joining line to each child's outline top, at the child's centre.
 - **The joining line is drawn in pieces**: one for each gap between neighbouring children, with the gap the stem meets (the first one with left ≤ stem ≤ right) split in two at the stem. So three children under a centred parent give pieces 406..612, 612..612 (no length, not drawn) and 612..818.
-- **Top-level boxes.** When the root group has more than one box (co-workers at the top), they hang from a joining line too. It is at the anchor (§3.2): top + `0x0054` offset 10 + the group's drop. The stem position is where a parent would be centred over them (§6), and no stem is drawn above it.
+- **Top-level boxes.** When the root group has more than one box (co-workers at the top), they hang from a joining line too. It is at the anchor (§3.2): top + `0x0054` offset 10 + the group's drop. The stem position is where a parent would be centred over them (§6): over the top boxes themselves, not their subtrees (in `Co6` the joining line splits at 629, midway between the first and last top boxes' centres, though the first box's subtree reaches further left). No stem is drawn above it.
 
 ✅ **Column arrangements' lines** (styles 2–5), in the program's drawing order:
 
@@ -392,6 +401,8 @@ A copy is clipped as the segment is, from its own ends. Measured with every type
 
 ✅ **Connectors and drawn lines** take shadows the same way (`0x0093` after their `0x0056`; a connector without one has the canvas default). A connector's copies are its whole path moved, piece by piece with their clips; a frame's keep the path's first and last points, the ends on boxes, where they are along their pieces. A drawn line's copies are the line moved, clip and all, frames included. Measured with every type and three offset pairs on connectors bottom to bottom, top to top, left to right and bottom to left between boxes in a row, and on horizontal, vertical and diagonal drawn lines.
 
+✅ **Arrowheads take their line's shadow**: a copy of the head, filled in the copy's colour, for each of the line's copies, moved as the line's end is (so a connector's frame copies don't move along the end's piece). Measured with every type and three offset pairs on heads at one and both ends of a drawn line and of a connector; `Generated/Arrow/LineShadow…` and `ConnectorShadow…` keep a drop, a block and a raised frame.
+
 ✅ **Line patterns** (the line painter `0x42C754`), measured on dashed and dotted borders. The painter takes a unit equal to the pen width, kept between 2 and 6. It draws a patterned straight line as one GDI line per dash, clipped to the dash:
 
 - **Dashes.** A dash is 3 units and a dot 1, each followed by 1 unit off. They are counted from the line's left or top end, whichever way the line is drawn, so a dashed box's bottom edge runs left to right and its left edge top to bottom. The pattern stops 1 unit short of the far end, cutting the last dash there.
@@ -419,7 +430,7 @@ Each clip also reaches 100 to the sides. The joining line's pieces aren't clippe
 
 - End 0 is the start of the line as drawn: the first point of a drawn line, or the start box of a connector (`0x0055` offset 2). End 1 is the other end.
 - On a group's connecting lines, end 0 is a segment's upper end and end 1 its lower end, so `{end 1, item n}` puts a head on child *n*'s drop, pointing at it.
-- The head is a filled triangle with its tip on the line's end point. Its length is 4.25 × the line thickness and its half-width 2.5 × the thickness, in view units, with the thickness taken as at least 2. So a 1 pt line (thickness 2) gets a head 8 long and 10 wide, and a 6 pt line (12) one 51 long and 60 wide.
+- The head is a filled triangle with its tip on the line's end point (read from `0x458126`). With *w* the line thickness, at least 2, its two corners are 5*w* from the tip, at asin(⌊5*w*/2⌋ ÷ 5*w*) either side of the line (30° for an even *w*). With θ = atan2(*y*₂ − *y*₁, *x*₁ − *x*₂) for the line from (*x*₁, *y*₁) to (*x*₂, *y*₂), each corner's offsets are 5*w* cos(θ ± that) and 5*w* sin(θ ± that), truncated: added to the end's tip (the sine subtracted), or taken from the start's (the sine added). The polygon lists the tip, the + corner, then the − corner. So on a horizontal line the head is ⌊4.33*w*⌋ long and 2.5*w* each side: a 1 pt line (thickness 2) gets a head 8 long and 10 wide, a 6 pt line (12) one 51 long and 60 wide. The program works in the FPU's extended precision, so a sine of 30° comes out a whole 5 where doubles give 4.999…. Measured on horizontal and vertical lines with pens 1 to 12, and on 34 sloped lines.
 - The line itself stops inside the head rather than at the tip.
 
 ✅ **Connectors** (`0x0055`) are elbow lines of up to three movable middle segments. Each segment offset places a segment at that distance from the edge it is measured from. Before drawing, the program swaps the two ends so the higher-priority anchor side comes first: top, then bottom, left, right, any.
@@ -470,11 +481,13 @@ A box is drawn after everything below it. For each of its groups in turn, the gr
 - **A double border** adds four lines of its inner width. They lie inside the outer line by half the outer width + the gap + half the inner width: 5, 6 or 7 for the six double styles (measured; all their widths are even).
 - **A dotted or dashed border** is drawn with the pattern of §9, edge by edge.
 - A fill with the default flag (flag byte 1, `Notes.md` §1.1) isn't painted at all: only the border's four lines are printed (`Generated/Colour/BoxDefault`). An explicit white fill (flag 0, as in every program-written chart) is painted.
-- The shape (`0x0053` offset 4) is a rectangle, a rounded rectangle or an octagon. Let *m* be the shorter of the box's width and height:
-  - a rounded rectangle is drawn with `RoundRect` with a corner ellipse 2 × 0.25 × *m* wide and high;
-  - an octagon cuts each corner 0.2 × *m* along each edge;
-  - the corner size is rounded up to an even number, and a factor above 0.4 is treated as 0.4;
-  - shadows and double borders follow the same shape.
+- The shape (`0x0053` offset 4) is a rectangle, a rounded rectangle or an octagon. A rectangle's **corner** is its shorter side × 0.25 (rounded) or 0.2 (octagon), the factor at most 0.4, truncated and rounded up to even (`0x42D580`). Every outline of the box, its fill and its shadows follow the shape:
+  - **a rounded box's fill** is a `RoundRect` with a null pen over the outline (its right and bottom one past it), its corner ellipse twice the corner of the outline grown by the outer width;
+  - **a rounded outline** is four `Arc`s, anticlockwise, then four lines between them. With *d* twice the corner of the line's own rectangle (l, t, r, b) and *h* = *d*/2, the arcs are the circles in its corners, from (l + h, t) to (l, t + h) and so on round; the top line runs from (r − h, t) to (l + h − 1, t), the right from (r, b − h) to (r, t + h − 2), the bottom and left likewise, one short at the top. A double border draws its inner line first, and the outer line's circles are the inner's grown by the inset (§10 Boxes);
+  - **an octagon** is cut by the corner of each outline along both edges: the fill a polygon with a null pen, each outline a polygon with a null brush, the outer line first;
+  - **a dotted or dashed** shaped border draws each arc or cut solid, clipped to its corner square reaching 100 outwards, and each straight edge patterned (§9) from a unit clear of the corners, with clips that stop at its ends;
+  - **shadows** are outlines and fills of the same shape at their offsets, an octagon's corner taken from each copy's rectangle.
+  Measured on `Generated/Shape`: both shapes with every border style, every shadow and the dotted border line, and both on `Lots.opx`.
 
 ✅ **Text.**
 
@@ -535,19 +548,26 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
 - **Lines** (types 3, 4 and 5) use their own `0x0056`, or the canvas default line.
   - A horizontal line runs from the stored left to the right at the top + ⌊pen/2⌋, and is clipped to its length with 100 to each side. A vertical line likewise down from the top, at the left + ⌊pen/2⌋.
   - A free line runs corner to corner, from the top left to the bottom right with diagonal flag 0 and from the bottom left to the top right with flag 1, unclipped.
-- **Arrowheads** on drawn lines (`0x0094`, §9). The head's base is ⌊4.25 × *t*⌋ back from the tip along the line, and its corners ⌊2.5 × *t*⌋ to each side, with *t* the pen width but at least 2. The corners are listed tip, then base + (across), then base − (across). The line stops ⌊2.5 × pen⌋ short of a headed end, with the pen width as it is (2 for a hairline's 1), and its clip stops with it. Measured with pens 1 to 12 on horizontal lines. 🟡 On a slope each offset is truncated along the line too, but the head's corners come out a unit different from that.
-- ✅ **Patterned lines on a slope** aren't cut the way §9's straight ones are (measured with dashes and dots 1 to 12 wide):
-  - the unit is the pen width, not kept between 2 and 6;
-  - a dash is 3 units and a dot 1, each followed by 2 units off;
-  - each piece is drawn on its own, unclipped, its ends placed along the line with their offsets truncated;
-  - once a whole piece no longer fits, the rest is drawn solid, to the line's length truncated. 🟡 A 1-wide dotted line merges its last dot into that solid end, which the renderer doesn't.
+- **Arrowheads** on drawn lines (`0x0094`, §9): the head's corners are as §9 says, on any slope, and copies of it go with the line's shadow. The line stops ⌊2.5 × pen⌋ short of a headed end, with the pen width as it is (2 for a hairline's 1), and its clip stops with it. Measured with pens 1 to 12 on horizontal lines and on 34 sloped lines.
+- ✅ **Patterned lines on a slope** aren't cut the way §9's straight ones are (read from the line painter, `0x42C754`, and measured with dashes and dots 1 to 12 wide on 66 slopes). With *w* the pen width (not kept between 2 and 6), a dot is *w* long and a dash 3*w*, each followed by 2*w* off; *L* is the line's length and *n* = ⌊*L*⌋; a point *a* along the line is the start plus *a* × the unit direction, each offset truncated:
+  - the pen starts at the line's start; while *n* − *k* is beyond the distance so far (*k* the piece's length, but 3 when *w* is under 3), a piece is drawn from the pen to the point a piece further on;
+  - then the gap is added: if that runs past *n* − *k*, the pen stays where the piece ended; otherwise it moves to the next piece's start;
+  - last, one line is drawn from the pen to the point *n* along, even when that has no length. So the last dot or dash merges into that end, or the last gap is drawn solid.
 - **Pictures** (types 6 and 8) print only their bitmap, below.
 
 ✅ **Pictures.**
 
 - A pasted bitmap is drawn with `StretchDIBits`, 4 view units inside the shape's rectangle, one view unit per pixel, scaled down to fit 720 × 576 if larger.
 - A picture shape is drawn to its `0x0083` rectangle.
-- An anchored shape (`0x0097`) is drawn with its centre at its box's centre plus the anchor's offsets.
+✅ **Anchored shapes** (`0x0097`, `Notes.md` §4.8) of every type:
+
+- The shape, with the room its shadow reserves (as a box's, §5.2), is centred on its box's rectangle's centre plus the anchor's offsets (6 and 10), whatever its stored position. A text box is sized first.
+- Along each axis on which it then lies wholly clear of the box as big as it was when anchored (the anchor's offsets 14 and 18, centred the same way; touching counts as overlapping), it moves out by half what the box has grown since, truncated, so it keeps its distance from that edge of the box. The box's size here is its outline's plus its outer width. So a 300-wide rectangle anchored 221 left of a box stored as 140 wide, now 158, is drawn 9 further left, and one 220 left isn't moved.
+- Then it is kept on the page as an unanchored shape is.
+
+Measured on rectangles, straight and diagonal lines, lines with arrowheads and text boxes with and without shadows, against boxes with no border, a hairline, 2, 6, a double and a thick double, with offsets up to 500 each way and stored sizes from 0 to 300 (`Generated/Draw/AnchoredRectangle` and `AnchoredLine`).
+
+🟡 **Near the top of the page** a line with arrowheads is kept with its line at least 13 down and a text box with a block shadow further in than 6, anchored or not; the rule for those hasn't been worked out. A stored top below 0 is read as a large unsigned number, which puts the shape at the bottom of the page.
 
 ## 11. The C# renderer
 
@@ -558,7 +578,7 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index; each box has its record, layout, border, shadow and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. |
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
-| `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, a line with its pen width, colour and clip, or a string. |
+| `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, polygon or rounded rectangle, a line or arc with its pen width, colour and clip, a polygon's outline, or a string. |
 | `ChartLayout` | §3–§9 and the text of §10. `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), each stack's frame (`Frames`), each drawing shape's rectangle and outline (`Shapes`), each connector's path (`Connectors`), and every string with its baseline position and font (`Texts`). |
 
 **Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 365 samples, parsing takes about 22 µs a chart, building the `Chart` 13 µs, the layout, with its lines, frames, shapes, connectors and text, about 19 µs, and the drawing's primitives about 3 µs. On large charts built record by record:
@@ -577,21 +597,18 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), with no text shadows or style runs, drawing shapes and connectors included: 358 charts. On 349 of them the renderer matches the program exactly on four counts (§12 has the other nine):
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart in the goldens, whose groups are all in styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes and anchored shapes included: 442 charts. The renderer matches the program exactly on all of them, on four counts (the first two leave out shaped boxes, whose outlines aren't rectangles):
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
 - **Text:** every string, at its position, in its font and colour.
-- **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
+- **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
 
-Still to do, in order:
-
-1. word wrapping in boxes (§4) and style runs;
-2. rounded and octagonal boxes, which no covered sample has, and arrowheads' shadows;
-3. anchored shapes;
-4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
+Still to do: turning the primitives into pixels as GDI does (round ends cut by clips, pen widths centred on the line, and the order of §10). The harness records GDI calls, not pixels, so this needs another reference to check against.
 
 ## 12. Open questions
 
 - ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's: the side starts at their sum (196 from the left box), and the last box keeps the position it was packed to against the left side (197), which is further out. Placing it so moves our fourth box one short, the unit the packing gap is counted in not being pinned down (22 between reaches fits `Styled25` and `L_row`, 23 this group).
-- 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
+- 🟡 Why a top-level tree with levels below makes widths shared across all the trees (§4.1).
+- 🟡 Which width a shaped box with a wrapping field grows again from (§4).
+- 🟡 How far in from the top of the page a line with arrowheads, or a text box with a shadow, is kept (§10).

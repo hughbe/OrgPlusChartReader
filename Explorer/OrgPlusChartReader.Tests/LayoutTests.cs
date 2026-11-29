@@ -25,8 +25,7 @@ public class LayoutTests
     private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6, 25, 34 };
 
     /// <summary>
-    /// Charts the layout covers completely: every group in a covered style, and no style runs (which the renderer
-    /// doesn't apply yet: Display.md §11).
+    /// Charts the layout covers completely: every group in a covered style.
     /// </summary>
     public static IEnumerable<object[]> RowStyleCharts()
     {
@@ -35,14 +34,15 @@ public class LayoutTests
             var chart = Load(path);
             if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style))
                 && chart.Boxes.All(b => b.Type is BoxRecord.BoxType.Normal or BoxRecord.BoxType.Assistant
-                    or BoxRecord.BoxType.SilentPosition or BoxRecord.BoxType.CoManager)
-
-                && !HasStyleRuns(path))
+                    or BoxRecord.BoxType.SilentPosition or BoxRecord.BoxType.CoManager))
             {
                 yield return new object[] { path };
             }
         }
     }
+
+    private static bool HasShapedBoxes(Chart chart) =>
+        chart.Boxes.Any(b => b.Border.Shape != BorderRecord.BoxShape.Rectangle);
 
     private static Chart Load(string path) =>
         Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
@@ -58,16 +58,6 @@ public class LayoutTests
         var lots = Load("Lots.opx");
         Assert.False(lots.FromOtherEdition);
         Assert.All(lots.Groups, g => Assert.Null(g.LineShadow)); // type 0: none
-    }
-
-    /// <summary>Whether any text has style runs (a text style starting after its first character), not drawn yet.</summary>
-    private static bool HasStyleRuns(string path)
-    {
-        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
-        return Contains(file.Records);
-
-        static bool Contains(IEnumerable<OrganizationChartRecord> records) => records.Any(r =>
-            r is TextStyleRecord { CharacterPosition: > 0 } || r is OrganizationChartSubstream s && Contains(s.Records));
     }
 
     private static bool HasConnectors(string path)
@@ -136,13 +126,14 @@ public class LayoutTests
     {
         var golden = s_goldens.Value[path];
         var segments = new HashSet<(int, int, int, int)>();
-        var pens = new Dictionary<(int, int, int, int), string>();
+        var pens = new Dictionary<(int, int, int, int), HashSet<string>>(); // a shadow can redraw a segment in another colour
         foreach (var line in golden.GetProperty("lines").EnumerateArray())
         {
             var segment = Segment(line[0][0].GetInt32(), line[0][1].GetInt32(), line[1][0].GetInt32(), line[1][1].GetInt32());
             segments.Add(segment);
             var pen = line[2];
-            pens[segment] = pen.ValueKind == JsonValueKind.Null ? "no pen" : $"{pen[1].GetInt32()}/{pen[2].GetInt32():X6}";
+            (pens.TryGetValue(segment, out var set) ? set : pens[segment] = new HashSet<string>())
+                .Add(pen.ValueKind == JsonValueKind.Null ? "no pen" : $"{pen[1].GetInt32()}/{pen[2].GetInt32():X6}");
         }
 
         var rectangles = new List<(int L, int T, int R, int B)>();
@@ -162,7 +153,8 @@ public class LayoutTests
             s.Item2 == s.Item4 && (s.Item2 == r.T || s.Item2 == r.B) && s.Item1 >= r.L && s.Item3 <= r.R
             || s.Item1 == s.Item3 && (s.Item1 == r.L || s.Item1 == r.R) && s.Item2 >= r.T && s.Item4 <= r.B));
 
-        return segments.Select(s => $"{s.Item1},{s.Item2},{s.Item3},{s.Item4} {pens[s]}").OrderBy(s => s, StringComparer.Ordinal).ToList();
+        return segments.SelectMany(s => pens[s].Select(pen => $"{s.Item1},{s.Item2},{s.Item3},{s.Item4} {pen}"))
+            .OrderBy(s => s, StringComparer.Ordinal).ToList();
     }
 
     [Theory]
@@ -170,6 +162,11 @@ public class LayoutTests
     public void ConnectingLines_MatchTheProgram(string path)
     {
         var chart = Load(path);
+        if (HasShapedBoxes(chart))
+        {
+            return; // rounded and octagonal outlines aren't rectangles: compared by Picture_MatchesTheProgram
+        }
+
         var layout = ChartLayout.Compute(chart, s_fonts);
         var actual = new List<string>();
         foreach (var line in layout.Lines)
@@ -283,11 +280,38 @@ public class LayoutTests
             expected.Add($"text {t[0].GetInt32()},{t[1].GetInt32()} {t[2].GetString()}");
         }
 
+        string Clip(JsonElement item, int at) => item.GetArrayLength() > at
+            ? $" clip {item[at][0].GetInt32()},{item[at][1].GetInt32()},{item[at][2].GetInt32()},{item[at][3].GetInt32()}"
+            : "";
+        string Points(IEnumerable<int> values)
+        {
+            var v = values.ToArray();
+            return string.Join(" ", Enumerable.Range(0, v.Length / 2).Select(i => $"{v[2 * i]},{v[2 * i + 1]}"));
+        }
+
+        // A polygon with a null brush (style 1) is an octagonal box's outline, drawn with a pen.
         var brushes = golden.GetProperty("polygon_brushes").EnumerateArray().ToList();
+        var polygonPens = golden.GetProperty("polygon_pens").EnumerateArray().ToList();
         int k = 0;
         foreach (var polygon in golden.GetProperty("polygons").EnumerateArray())
         {
-            expected.Add($"polygon {string.Join(" ", polygon.EnumerateArray().Select(p => $"{p[0].GetInt32()},{p[1].GetInt32()}"))} {brushes[k++][1].GetInt32():X6}");
+            string points = Points(polygon.EnumerateArray().SelectMany(p => new[] { p[0].GetInt32(), p[1].GetInt32() }));
+            expected.Add(brushes[k][0].GetInt32() == 1
+                ? $"outline {points} {polygonPens[k][1].GetInt32()}/{polygonPens[k][2].GetInt32():X6}"
+                : $"polygon {points} {brushes[k][1].GetInt32():X6}");
+            k++;
+        }
+
+        foreach (var r in golden.GetProperty("round_rects").EnumerateArray())
+        {
+            expected.Add($"roundrect {r[0].GetInt32()},{r[1].GetInt32()},{r[2].GetInt32()},{r[3].GetInt32()} " +
+                $"{r[4].GetInt32()},{r[5].GetInt32()} {r[6][1].GetInt32():X6}");
+        }
+
+        foreach (var a in golden.GetProperty("arcs").EnumerateArray())
+        {
+            expected.Add($"arc {a[0].GetInt32()},{a[1].GetInt32()},{a[2].GetInt32()},{a[3].GetInt32()} " +
+                $"{a[4].GetInt32()},{a[5].GetInt32()} {a[6].GetInt32()},{a[7].GetInt32()} {a[8][1].GetInt32()}/{a[8][2].GetInt32():X6}{Clip(a, 9)}");
         }
 
         var actual = new List<string>();
@@ -298,7 +322,11 @@ public class LayoutTests
                 PrimitiveKind.FillRectangle => $"fill {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Colour:X6}",
                 PrimitiveKind.Line => Line(p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour,
                     p.Clip is { } c ? $" clip {c.Left},{c.Top},{c.Right},{c.Bottom}" : ""),
-                PrimitiveKind.Polygon => $"polygon {string.Join(" ", Enumerable.Range(0, p.Points!.Length / 2).Select(i => $"{p.Points[2 * i]},{p.Points[2 * i + 1]}"))} {p.Colour:X6}",
+                PrimitiveKind.Polygon => $"polygon {Points(p.Points!)} {p.Colour:X6}",
+                PrimitiveKind.PolygonOutline => $"outline {Points(p.Points!)} {p.Width}/{p.Colour:X6}",
+                PrimitiveKind.RoundRectangle => $"roundrect {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Colour:X6}",
+                PrimitiveKind.Arc => $"arc {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Points[2]},{p.Points[3]} " +
+                    $"{p.Width}/{p.Colour:X6}" + (p.Clip is { } a ? $" clip {a.Left},{a.Top},{a.Right},{a.Bottom}" : ""),
                 _ => $"text {p.X1},{p.Y1} {layout.Texts[p.Text].Text}",
             });
         }
@@ -334,6 +362,11 @@ public class LayoutTests
     {
         var chart = Load(path);
         var layout = ChartLayout.Compute(chart, s_fonts);
+
+        if (HasShapedBoxes(chart))
+        {
+            return; // rounded and octagonal outlines aren't rectangles: compared by Picture_MatchesTheProgram
+        }
 
         var printed = PrintedRectangles(path);
         var outlines = PrintedOutlines(path);

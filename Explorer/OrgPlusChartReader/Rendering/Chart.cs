@@ -214,7 +214,7 @@ public sealed class Chart
         var titleSection = FindSection(file.Records, OrganizationChartRecordId.TitleSection);
         var titleParts = titleSection != null ? ReadFields(titleSection, defaultStyle) : Array.Empty<ChartField>();
 
-        var shapes = shapesSection != null ? ReadShapes(shapesSection, defaultStyle) : Array.Empty<ChartShape>();
+        var shapes = shapesSection != null ? ReadShapes(shapesSection, defaultStyle, boxByGroupAndNumber) : Array.Empty<ChartShape>();
         var connectors = connectorsSection != null
             ? ReadConnectors(connectorsSection, boxByGroupAndNumber)
             : Array.Empty<ChartConnector>();
@@ -346,7 +346,8 @@ public sealed class Chart
         return connectors.ToArray();
     }
 
-    private static ChartShape[] ReadShapes(OrganizationChartSubstream section, TextStyle defaultStyle)
+    private static ChartShape[] ReadShapes(OrganizationChartSubstream section, TextStyle defaultStyle,
+        Dictionary<(int, int), int> boxByGroupAndNumber)
     {
         var shapes = new List<ChartShape>();
         ChartShape? shape = null;
@@ -376,6 +377,15 @@ public sealed class Chart
                 case ArrowRecord arrow when shape != null:
                     shape.Arrows.Add(arrow.End);
                     break;
+                case AnchorRecord anchor when shape != null:
+                    // A box that doesn't exist makes the program refuse the file.
+                    if (boxByGroupAndNumber.TryGetValue((anchor.GroupId, anchor.BoxIndex), out int anchorBox))
+                    {
+                        shape.Anchor = anchor;
+                        shape.AnchorBox = anchorBox;
+                    }
+
+                    break;
                 case TextRecord text when shape != null:
                     shape.Text = text.Value;
                     break;
@@ -394,12 +404,15 @@ public sealed class Chart
         int index = -1;
         string text = "";
         var style = defaultStyle;
+        (int, TextStyle)[]? runs = null;
         void Flush()
         {
             if (index >= 0)
             {
-                fields.Add(new ChartField(index, text, style));
+                fields.Add(new ChartField(index, text, style, runs));
             }
+
+            runs = null;
         }
 
         foreach (var record in section.Records)
@@ -423,6 +436,7 @@ public sealed class Chart
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles:
                     style = TextStyle.Apply(style, styles.Records);
+                    runs = TextStyle.Runs(style, styles.Records);
                     break;
             }
         }
@@ -519,6 +533,12 @@ public sealed class ChartShape
     public string Text { get; internal set; } = "";
 
     public TextStyle TextStyle { get; internal set; }
+
+    /// <summary>The shape's anchor (<c>0x0097</c>), or null: it is centred on <see cref="AnchorBox"/>'s centre plus the anchor's offsets.</summary>
+    public AnchorRecord? Anchor { get; internal set; }
+
+    /// <summary>The box the shape is anchored to (an index in <see cref="Chart.Boxes"/>), or -1.</summary>
+    public int AnchorBox { get; internal set; } = -1;
 }
 
 public sealed class ChartGroup
@@ -607,12 +627,19 @@ public sealed class ChartBox
 /// <summary>One text field of a box: its field index, text and style.</summary>
 public readonly struct ChartField
 {
-    public ChartField(int index, string text, TextStyle style)
+    public ChartField(int index, string text, TextStyle style, (int Start, TextStyle Style)[]? runs = null)
     {
         Index = index;
         Text = text;
         Style = style;
+        Runs = runs ?? Array.Empty<(int, TextStyle)>();
     }
+
+    /// <summary>
+    /// The style runs after the first character: from each start (a character index) the text takes that style, the
+    /// one before with the run's properties applied (<c>0x0061</c> offset 6, <c>Notes.md</c> §4.6).
+    /// </summary>
+    public (int Start, TextStyle Style)[] Runs { get; }
 
     public int Index { get; }
 
@@ -682,14 +709,34 @@ public readonly struct TextStyle
     /// The style after a text-style section's properties. Only the properties at the start of the text
     /// (character position 0) apply; later runs are for formatting part-way through.
     /// </summary>
-    internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records)
+    /// <summary>The style runs a style section sets after the first character, each building on the one before.</summary>
+    internal static (int Start, TextStyle Style)[]? Runs(TextStyle style, IEnumerable<OrganizationChartRecord> records)
+    {
+        var starts = records.OfType<TextStyleRecord>().Where(r => r.CharacterPosition > 0)
+            .Select(r => (int)r.CharacterPosition).Distinct().OrderBy(x => x).ToList();
+        if (starts.Count == 0)
+        {
+            return null;
+        }
+
+        var runs = new (int, TextStyle)[starts.Count];
+        for (int i = 0; i < starts.Count; i++)
+        {
+            style = Apply(style, records, starts[i]);
+            runs[i] = (starts[i], style);
+        }
+
+        return runs;
+    }
+
+    internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records, int position = 0)
     {
         int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment, colour = style.Colour;
         int shadow = style.ShadowType, sx = style.ShadowX, sy = style.ShadowY, sc = style.ShadowColour, sc2 = style.ShadowColour2;
         bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap;
         foreach (var record in records)
         {
-            if (record is not TextStyleRecord property || property.CharacterPosition != 0)
+            if (record is not TextStyleRecord property || property.CharacterPosition != position)
             {
                 continue;
             }
