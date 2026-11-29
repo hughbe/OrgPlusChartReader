@@ -28,6 +28,107 @@ public readonly struct BoxPlacement
     public int CentreX => (Left + Right) / 2;
 }
 
+/// <summary>Which part of a group's connecting lines a segment is (Display.md §9).</summary>
+public enum ConnectingLinePart
+{
+    /// <summary>The line down from the parent box to the joining line, or, for a group of one, to the child.</summary>
+    Stem,
+
+    /// <summary>A piece of the horizontal joining line, between two neighbouring child centres or the stem.</summary>
+    Joining,
+
+    /// <summary>The short line down from the joining line to a child's top.</summary>
+    Drop,
+}
+
+/// <summary>
+/// A straight piece of a group's connecting lines, in page view units, from (X1, Y1) to (X2, Y2), and the pen it is
+/// drawn with.
+/// </summary>
+public readonly struct ConnectingLine
+{
+    public ConnectingLine(int group, int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style,
+        int thickness, int colour)
+    {
+        Group = group;
+        Index = index;
+        Part = part;
+        Style = style;
+        Thickness = thickness;
+        Colour = colour;
+        X1 = x1;
+        Y1 = y1;
+        X2 = x2;
+        Y2 = y2;
+    }
+
+    /// <summary>The index of the group in <see cref="Chart.Groups"/>.</summary>
+    public int Group { get; }
+
+    /// <summary>
+    /// The segment's number, as a lines section's <see cref="LineRecord.ItemIndex"/> counts them: 0 the stem, 1 to n
+    /// the drops to the n children, then the joining line's pieces from left to right.
+    /// </summary>
+    public int Index { get; }
+
+    public ConnectingLinePart Part { get; }
+
+    /// <summary>The line style: <see cref="LineStyle.None"/> for a segment that isn't drawn.</summary>
+    public LineStyle Style { get; }
+
+    /// <summary>The pen width in view units: 1 for a hairline.</summary>
+    public int Thickness { get; }
+
+    /// <summary>The colour as a Windows COLORREF (0x00BBGGRR).</summary>
+    public int Colour { get; }
+    public int X1 { get; }
+    public int Y1 { get; }
+    public int X2 { get; }
+    public int Y2 { get; }
+}
+
+/// <summary>
+/// A string the program draws, with the font it asks GDI for: at (X, Y), the left end of its baseline (text alignment
+/// <c>TA_BASELINE</c>), in page view units.
+/// </summary>
+public readonly struct TextPlacement
+{
+    public TextPlacement(int box, int x, int y, string text, string face, int height, bool bold, bool italic,
+        bool underline, int colour)
+    {
+        Box = box;
+        X = x;
+        Y = y;
+        Text = text;
+        Face = face;
+        Height = height;
+        Bold = bold;
+        Italic = italic;
+        Underline = underline;
+        Colour = colour;
+    }
+
+    /// <summary>The index of the box in <see cref="Chart.Boxes"/>, or -1 for the chart title.</summary>
+    public int Box { get; }
+
+    public int X { get; }
+    public int Y { get; }
+    public string Text { get; }
+
+    /// <summary>The face name as the chart's font table gives it (Windows substitutes a face it doesn't have).</summary>
+    public string Face { get; }
+
+    /// <summary>The <c>LOGFONT</c> height: −2 × the point size.</summary>
+    public int Height { get; }
+
+    public bool Bold { get; }
+    public bool Italic { get; }
+    public bool Underline { get; }
+
+    /// <summary>The colour as a Windows COLORREF (0x00BBGGRR).</summary>
+    public int Colour { get; }
+}
+
 /// <summary>
 /// Lays a chart out the way Microsoft Organization Chart does (Display.md): box sizes from their text, shared
 /// by level; each group's subtrees packed row by row; each parent centred over its children's subtrees; the levels
@@ -52,8 +153,17 @@ public sealed class ChartLayout
     private int[] _height = Array.Empty<int>();
     private int[] _centre = Array.Empty<int>();
     private int[] _top = Array.Empty<int>();
+    private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
+    private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
+    private int _pagesAcross = 1;
 
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
+
+    /// <summary>The connecting lines of every group, in group order.</summary>
+    public ConnectingLine[] Lines { get; private set; } = Array.Empty<ConnectingLine>();
+
+    /// <summary>Every string drawn: the chart title, then each box's lines in box order.</summary>
+    public TextPlacement[] Texts { get; private set; } = Array.Empty<TextPlacement>();
 
     private ChartLayout(Chart chart, FontCatalog fonts, int pageWidth)
     {
@@ -88,6 +198,7 @@ public sealed class ChartLayout
         _height = new int[n];
         _centre = new int[n];
         _top = new int[n];
+        _joining = new int[_chart.Groups.Length];
         Boxes = new BoxPlacement[n];
         if (_chart.RootGroup < 0)
         {
@@ -99,6 +210,7 @@ public sealed class ChartLayout
 
         var rootContour = PlaceGroup(_chart.RootGroup, out int[] rootCentres);
         var root = _chart.Groups[_chart.RootGroup];
+        _rootStem = ParentCentre(_chart.RootGroup, rootCentres, rootContour, wholeSpan: true);
         for (int i = 0; i < root.Boxes.Count; i++)
         {
             _centre[root.Boxes[i]] = rootCentres[i];
@@ -106,7 +218,8 @@ public sealed class ChartLayout
         }
 
         PlaceVertically();
-        CentreOnPage(rootContour);
+        int shift = CentreOnPage(rootContour);
+        _rootStem += shift;
 
         for (int b = 0; b < n; b++)
         {
@@ -115,6 +228,261 @@ public sealed class ChartLayout
             Boxes[b] = new BoxPlacement(left, _top[b], left + _width[b], _top[b] + _height[b],
                 left - el, _top[b] - et, left + _width[b] + er, _top[b] + _height[b] + eb);
         }
+
+        Lines = ConnectLines();
+        Texts = PlaceTexts();
+    }
+
+    // ----- text ----------------------------------------------------------------------------------------------------
+
+    private TextPlacement[] PlaceTexts()
+    {
+        var texts = new List<TextPlacement>();
+        PlaceTitle(texts);
+        var line = new List<ChartField>();
+        for (int b = 0; b < _chart.Boxes.Length; b++)
+        {
+            var box = _chart.Boxes[b];
+            if (!_chart.Templates.TryGetValue(box.Record.TemplateId, out var template))
+            {
+                continue;
+            }
+
+            var p = Boxes[b];
+            int top = template.Margins[0], left = template.Margins[1], right = template.Margins[3];
+            int y = p.Top + top;
+            var instructions = template.Instructions;
+            for (int i = 0; i <= instructions.Count; i++)
+            {
+                bool end = i == instructions.Count || instructions[i].Opcode == BoxTemplateRecord.Opcode.EndOfLine;
+                if (!end)
+                {
+                    var instruction = instructions[i];
+                    bool hidden = i + 1 < instructions.Count && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
+                    if (instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
+                        && TryGetField(box, instruction.Operand, out var field) && field.Text.Length > 0)
+                    {
+                        line.Add(field);
+                    }
+
+                    continue;
+                }
+
+                if (line.Count == 0)
+                {
+                    continue;
+                }
+
+                // The line's height and baseline come from its tallest font; it is aligned as its first field says.
+                int width = 0, ascent = 0, height = 0;
+                foreach (var field in line)
+                {
+                    var size = FontFor(field.Style);
+                    width += size.TextWidth(field.Text);
+                    ascent = Math.Max(ascent, size.Ascent);
+                    height = Math.Max(height, size.Height + 2);
+                }
+
+                int space = p.Right - p.Left - left - right;
+                int x = p.Left + left + Align(line[0].Style.Alignment, space, width);
+                foreach (var field in line)
+                {
+                    var size = FontFor(field.Style);
+                    texts.Add(Text(b, x, y + ascent, field.Text, field.Style));
+                    x += size.TextWidth(field.Text);
+                }
+
+                y += height;
+                line.Clear();
+            }
+        }
+
+        return texts.ToArray();
+    }
+
+    /// <summary>
+    /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
+    /// 4 + its ascent below the top margin.
+    /// </summary>
+    private void PlaceTitle(List<TextPlacement> texts)
+    {
+        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        if (at < 0 || _chart.TitleParts[at].Text.Length == 0)
+        {
+            return;
+        }
+
+        var part = _chart.TitleParts[at];
+        var page = _chart.PageSetup;
+        int y = (int)page.TopMargin + 4;
+        foreach (string line in part.Text.Split('\r'))
+        {
+            var size = FontFor(part.Style);
+            int space = _pagesAcross * Math.Max(1, _pageWidth - (int)page.LeftMargin - (int)page.RightMargin);
+            if (line.Length > 0)
+            {
+                int x = (int)page.LeftMargin + Align(part.Style.Alignment, space, size.TextWidth(line));
+                texts.Add(Text(-1, x, y + size.Ascent, line, part.Style));
+            }
+
+            y += size.Height + 2;
+        }
+    }
+
+    /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
+    private static int Align(int alignment, int space, int width) => alignment switch
+    {
+        1 => FloorHalf(space - width),
+        2 => space - width,
+        _ => 0,
+    };
+
+    private TextPlacement Text(int box, int x, int y, string text, TextStyle style) =>
+        new(box, x, y, text, FaceName(style), -2 * style.PointSize, style.Bold, style.Italic, style.Underline,
+            style.Colour);
+
+    // ----- connecting lines --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Each group's connecting lines (Display.md §9). A group of one box hangs from a single line between the parent's
+    /// outline and the child's. A larger group has a stem from the parent down to the joining line, a drop to each
+    /// child, and the joining line in pieces: one for each gap between neighbouring children, with the gap the stem
+    /// meets split in two at the stem. The top-level boxes, when there are several, hang from a joining line too,
+    /// with no stem above it. Segments are numbered in that order (stem, drops, pieces), and a piece of no length
+    /// keeps its number but isn't listed.
+    /// </summary>
+    private ConnectingLine[] ConnectLines()
+    {
+        var lines = new List<ConnectingLine>();
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            var group = _chart.Groups[g];
+            var boxes = group.Boxes;
+            if (boxes.Count == 0)
+            {
+                continue;
+            }
+
+            int parent = group.ParentBox;
+            bool top = g == _chart.RootGroup;
+            if (top && boxes.Count == 1 || !top && parent < 0)
+            {
+                continue;
+            }
+
+            var pens = new GroupPens(_chart, group);
+            if (!top && boxes.Count == 1)
+            {
+                int x = _centre[boxes[0]];
+                Add(lines, pens, g, 0, ConnectingLinePart.Stem, x, Boxes[parent].OutlineBottom, x, Boxes[boxes[0]].OutlineTop);
+                continue;
+            }
+
+            int y = _joining[g];
+            int stem = top ? _rootStem : _centre[parent];
+            if (!top)
+            {
+                Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, Boxes[parent].OutlineBottom, stem, y);
+            }
+
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                int x = _centre[boxes[i]];
+                Add(lines, pens, g, 1 + i, ConnectingLinePart.Drop, x, y, x, Boxes[boxes[i]].OutlineTop);
+            }
+
+            int index = 1 + boxes.Count;
+            bool split = false;
+            for (int i = 0; i + 1 < boxes.Count; i++)
+            {
+                int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
+                if (!split && left <= stem && stem <= right)
+                {
+                    split = true;
+                    Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, stem, y);
+                    Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, right, y);
+                }
+                else
+                {
+                    Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
+                }
+            }
+        }
+
+        return lines.ToArray();
+    }
+
+    private static void Add(List<ConnectingLine> lines, in GroupPens pens, int group, int index, ConnectingLinePart part,
+        int x1, int y1, int x2, int y2)
+    {
+        if (x1 == x2 && y1 == y2)
+        {
+            return; // a piece of no length: the stem met a child's centre
+        }
+
+        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, pens.Style(index), pens.Thickness, pens.Colour));
+    }
+
+    /// <summary>
+    /// How a group's lines are drawn. They start from the canvas default line. In the group's lines section, an entry
+    /// for segment 0 sets the thickness and colour of every segment, and an entry for any segment sets that segment's
+    /// style; the last entry for a segment wins, and one numbered beyond the group's segment count is ignored.
+    /// </summary>
+    private readonly struct GroupPens
+    {
+        private readonly LineStyle _defaultStyle;
+        private readonly List<LineRecord> _entries;
+        private readonly int _count;
+
+        public GroupPens(Chart chart, ChartGroup group)
+        {
+            var line = chart.DefaultLine;
+            _defaultStyle = Normalise(line?.Style ?? LineStyle.Solid);
+            Thickness = line?.Thickness ?? 2;
+            int colour = line != null ? ToColorRef(line.Color) : 0;
+            _entries = group.LineEntries;
+            _count = group.Layout?.LineSegmentCount ?? int.MaxValue;
+            foreach (var entry in _entries)
+            {
+                if (entry.ItemIndex == 0 && entry.ItemIndex < _count)
+                {
+                    Thickness = entry.Thickness;
+                    colour = ToColorRef(entry.Color);
+                }
+            }
+
+            Colour = colour;
+        }
+
+        public int Thickness { get; }
+
+        public int Colour { get; }
+
+        public LineStyle Style(int index)
+        {
+            var style = _defaultStyle;
+            if (index < _count)
+            {
+                foreach (var entry in _entries)
+                {
+                    if (entry.ItemIndex == index)
+                    {
+                        style = Normalise(entry.Style);
+                    }
+                }
+            }
+
+            return style;
+        }
+
+        /// <summary>As the reader takes a line style: 0 no line, 3 dotted, 4 dashed, anything else solid.</summary>
+        private static LineStyle Normalise(LineStyle style) => style switch
+        {
+            LineStyle.None or LineStyle.Dotted or LineStyle.Dashed => style,
+            _ => LineStyle.Solid,
+        };
+
+        private static int ToColorRef(System.Drawing.Color colour) => colour.R | colour.G << 8 | colour.B << 16;
     }
 
     private int AssignLevels(int group, int level)
@@ -288,7 +656,21 @@ public sealed class ChartLayout
         return false;
     }
 
+    private readonly Dictionary<(int, int, bool, bool), FontSize> _sizes = new();
+
     private FontSize FontFor(TextStyle style)
+    {
+        var key = (style.FontIndex, style.PointSize, style.Bold, style.Italic);
+        if (!_sizes.TryGetValue(key, out var size))
+        {
+            size = _fonts.GetFace(FaceName(style), style.Bold, style.Italic).AtHeight(-2 * style.PointSize);
+            _sizes[key] = size;
+        }
+
+        return size;
+    }
+
+    private string FaceName(TextStyle style)
     {
         if (!_chart.Fonts.TryGetValue(style.FontIndex, out string? face))
         {
@@ -305,7 +687,7 @@ public sealed class ChartLayout
             }
         }
 
-        return _fonts.GetFace(face, style.Bold, style.Italic).AtHeight(-2 * style.PointSize);
+        return face;
     }
 
     // ----- borders ---------------------------------------------------------------------------------------------
@@ -535,6 +917,7 @@ public sealed class ChartLayout
         {
             var (_, et, _, _) = Reach(b);
             int line = anchor + spacing.ParentToLineGap + drop;
+            _joining[_chart.RootGroup] = line;
             _top[b] = line + spacing.LineToBoxGap + Outer(b) / 2 + et;
             PlaceChildren(b);
         }
@@ -576,6 +959,7 @@ public sealed class ChartLayout
         {
             int drop = (int)(_chart.Groups[g].Layout?.ExtraDrop ?? 0);
             int line = bottom + spacing.ParentToLineGap + drop + Outer(box) / 2;
+            _joining[g] = line;
             foreach (int child in _chart.Groups[g].Boxes)
             {
                 var (_, et, _, _) = Reach(child);
@@ -587,7 +971,8 @@ public sealed class ChartLayout
 
     // ----- the page ------------------------------------------------------------------------------------------------
 
-    private void CentreOnPage(Contour rootContour)
+    /// <summary>Moves the chart across the page (Display.md §3.1), and returns how far.</summary>
+    private int CentreOnPage(Contour rootContour)
     {
         var page = _chart.PageSetup;
         int pageWidth = _pageWidth;
@@ -607,6 +992,7 @@ public sealed class ChartLayout
             int usable = Math.Max(1, pageWidth - (int)page.LeftMargin - (int)page.RightMargin);
             int extent = max - min;
             int pages = Math.Max(1, (extent + usable - 1) / usable);
+            _pagesAcross = pages;
             offset = (int)page.LeftMargin + FloorHalf(pages * usable - extent) - min;
         }
         else
@@ -619,5 +1005,7 @@ public sealed class ChartLayout
         {
             _centre[b] += offset;
         }
+
+        return offset;
     }
 }

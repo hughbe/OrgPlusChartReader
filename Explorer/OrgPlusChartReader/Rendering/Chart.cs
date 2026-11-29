@@ -20,6 +20,9 @@ public sealed class Chart
     /// <summary>The canvas default border (0x0053 in the canvas section).</summary>
     public BorderRecord DefaultBorder { get; }
 
+    /// <summary>The canvas default line (0x0056 in the canvas section), which every group's lines start from.</summary>
+    public LineRecord? DefaultLine { get; }
+
     /// <summary>The canvas default text style (0x4010 in the canvas section).</summary>
     public TextStyle DefaultTextStyle { get; }
 
@@ -39,8 +42,10 @@ public sealed class Chart
 
     private Chart(ChartGroup[] groups, ChartBox[] boxes, int rootGroup, BoxLayoutRecord defaultLayout,
         BorderRecord defaultBorder, TextStyle defaultTextStyle, IReadOnlyDictionary<int, string> fonts,
-        IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts)
+        IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts,
+        LineRecord? defaultLine)
     {
+        DefaultLine = defaultLine;
         TitleParts = titleParts;
         Groups = groups;
         Boxes = boxes;
@@ -68,6 +73,7 @@ public sealed class Chart
         BoxLayoutRecord? defaultLayout = null;
         BorderRecord? defaultBorder = null;
         ShadowRecord? defaultShadow = null;
+        LineRecord? defaultLine = null;
         PageSetupRecord? pageSetup = null;
         var defaultStyle = TextStyle.Default;
         var fonts = new Dictionary<int, string>();
@@ -86,6 +92,9 @@ public sealed class Chart
                     break;
                 case ShadowRecord shadow when shadow.Id == OrganizationChartRecordId.Shadow:
                     defaultShadow = shadow;
+                    break;
+                case LineRecord line:
+                    defaultLine = line;
                     break;
                 case PageSetupRecord setup:
                     pageSetup = setup;
@@ -180,7 +189,7 @@ public sealed class Chart
         var titleParts = titleSection != null ? ReadFields(titleSection, defaultStyle) : Array.Empty<ChartField>();
 
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
-            fonts, templates, pageSetup, titleParts);
+            fonts, templates, pageSetup, titleParts, defaultLine);
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
@@ -200,6 +209,16 @@ public sealed class Chart
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxesSection } boxSection when group != null:
                     ReadBoxes(boxSection, group, groups.Count - 1, boxes, defaultBorder, defaultStyle);
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.LinesSection } lines when group != null:
+                    foreach (var line in lines.Records)
+                    {
+                        if (line is LineRecord l)
+                        {
+                            group.LineEntries.Add(l);
+                        }
+                    }
+
                     break;
             }
         }
@@ -342,6 +361,12 @@ public sealed class ChartGroup
 
     /// <summary>For a co-manager group, the groups that hang below the co-managers.</summary>
     public List<int> CoManagerChildren { get; } = new();
+
+    /// <summary>
+    /// The group's lines section (0x400C): a line for each connecting-line segment that differs from the canvas
+    /// default, numbered by <see cref="LineRecord.ItemIndex"/> (Display.md §9).
+    /// </summary>
+    public List<LineRecord> LineEntries { get; } = new();
 }
 
 /// <summary>A box: its type, flags, size and border overrides, and text.</summary>
@@ -400,10 +425,12 @@ public readonly struct ChartField
 /// <summary>The text-style properties that measuring and drawing text need (0x0061 records, §5.5).</summary>
 public readonly struct TextStyle
 {
-    public static readonly TextStyle Default = new(0, 12, false, false, false, 1, false);
+    public static readonly TextStyle Default = new(0, 12, false, false, false, 1, false, 0);
 
-    public TextStyle(int fontIndex, int pointSize, bool bold, bool italic, bool underline, int alignment, bool wrap)
+    public TextStyle(int fontIndex, int pointSize, bool bold, bool italic, bool underline, int alignment, bool wrap,
+        int colour)
     {
+        Colour = colour;
         FontIndex = fontIndex;
         PointSize = pointSize;
         Bold = bold;
@@ -423,8 +450,11 @@ public readonly struct TextStyle
 
     public bool Underline { get; }
 
-    /// <summary>0 left, 1 centre, 2 right.</summary>
+    /// <summary>The value of property 7 as stored. The program takes 1 as centre, 2 as right and anything else as left.</summary>
     public int Alignment { get; }
+
+    /// <summary>The text colour (property 3) as a Windows COLORREF (0x00BBGGRR).</summary>
+    public int Colour { get; }
 
     public bool Wrap { get; }
 
@@ -434,7 +464,7 @@ public readonly struct TextStyle
     /// </summary>
     internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records)
     {
-        int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment;
+        int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment, colour = style.Colour;
         bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap;
         foreach (var record in records)
         {
@@ -463,9 +493,12 @@ public readonly struct TextStyle
                 case TextStyleRecord.TextStyleProperty.WrapText:
                     wrap = value != 0;
                     break;
+                case TextStyleRecord.TextStyleProperty.TextColor:
+                    colour = (int)(value & 0xFFFFFF); // RGB4: red, green, blue, as a COLORREF
+                    break;
             }
         }
 
-        return new TextStyle(font, size, bold, italic, underline, alignment, wrap);
+        return new TextStyle(font, size, bold, italic, underline, alignment, wrap, colour);
     }
 }

@@ -95,7 +95,13 @@ With the defaults (22, 0, 22, *o* = 2) a chart at the limit starts at 86.
 
 ### 3.3 What is printed
 
-✅ The metafile holds the first page. Lines are printed even where they run past the page's right edge, but a box whose outline starts beyond it isn't.
+✅ The metafile holds the first page.
+
+- A box is printed when its outline starts on the page (its left edge at most 1224), even if it runs past the edge. A box starting beyond the edge isn't printed, and neither is its text.
+- Lines can be printed past the edge. A group whose lines start on the page always has them all printed, including drops to boxes that aren't printed.
+- ❓ Groups whose lines start beyond the edge are sometimes printed and sometimes not (§12).
+
+The renderer lays out the whole chart, so this only matters when comparing with the goldens.
 
 ✅ The program refuses a chart larger than about 20 × 15 inches (`Notes.md` §6).
 
@@ -228,15 +234,31 @@ These are measured but not yet in the C# renderer. The style codes and what each
 
 ## 9. Connecting lines and connectors
 
-✅ **Connecting lines** (a group's `0x400C`):
+✅ **Connecting lines**, measured on all 209 row-style charts. A group's lines are drawn after the chart is laid out, from the box positions:
 
-- A parent with one child has a single vertical line from the middle of its bottom edge to the middle of the child's top edge.
-- With more children, there are three parts:
-  - a vertical stem from the parent down to the joining line;
-  - the joining line, from the first child's centre to the last child's;
-  - a short vertical drop to the top of each child.
-- The segments are numbered: 0 is the stem below the parent, then 1, 2, 3… are the drops to each child in order (`Notes.md` §4.6 `0x0094`).
-- Lines are drawn with the group's `0x0056` (style, thickness, colour) and any `0x0093` line shadow.
+- **A group of one box** hangs from a single vertical line, from the middle of the parent's outline bottom to the middle of the child's outline top.
+- **A larger group** has three parts:
+  - a **stem**, straight down from the parent's centre, from its outline bottom to the joining line;
+  - the **joining line**, at the height of §7, from the first child's centre to the last child's;
+  - a **drop** from the joining line to each child's outline top, at the child's centre.
+- **The joining line is drawn in pieces**: one for each gap between neighbouring children, with the gap the stem meets (the first one with left ≤ stem ≤ right) split in two at the stem. So three children under a centred parent give pieces 406..612, 612..612 (no length, not drawn) and 612..818.
+- **Top-level boxes.** When the root group has more than one box (co-workers at the top), they hang from a joining line too. It is at the anchor (§3.2): top + `0x0054` offset 10 + the group's drop. The stem position is where a parent would be centred over them (§6), and no stem is drawn above it.
+
+✅ **Segment numbers.** The segments are numbered in the order the program keeps them. This is the numbering a lines section's `ItemIndex` refers to (`Notes.md` §3.2):
+
+- 0 is the stem;
+- 1 to *n* are the drops to the *n* children, in order;
+- *n* + 1 onwards are the joining line's pieces, from left to right, the stem's gap counting as two.
+
+A group of *n* ≥ 2 children has 2*n* + 1 segments. Measured on groups of one to four children by turning each segment's line off in turn: with three children, segment 5 is the piece of no length.
+
+✅ **Pens.** A group's lines start from the canvas default line (`0x0056` in the canvas section). In the group's lines section:
+
+- the last entry for segment 0 sets the **thickness and colour of every segment**;
+- each entry sets the **style of its own segment** only: style 0 hides it;
+- an entry for another segment changes nothing else, and one numbered at or beyond the group's segment count (`0x0042` offset 10) is ignored.
+
+A solid line is printed as one line with a pen of the line's thickness and colour. Measured by giving each entry its own thickness and style. Line shadows (`0x0093`) aren't drawn by the renderer yet.
 
 ✅ **Line patterns** (the line painter `0x42C754`). The painter takes a unit equal to the pen width, kept between 2 and 6 device units. A dotted line alternates one unit on and one unit off; a dashed line alternates three units on and one unit off. The pattern restarts on each straight segment.
 
@@ -263,9 +285,14 @@ These are measured but not yet in the C# renderer. The style codes and what each
 
 ✅ **Text.**
 
-- Each line is centred between the insets, or aligned as text-style property `0x07` says, and drawn on its baseline.
-- The first baseline is *o*/2 + the top inset + the font's ascent below the box's outline (34 at 14 points, 20 at 6, 139 at 72). Each further line is one line height lower.
-- Text is drawn with `SetTextAlign` 24 (baseline, left) at the computed x.
+Measured on all 209 row-style charts:
+
+- **Lines.** A template line's fields are drawn one after another. The line is as tall as its tallest font's cell + 2, and its baseline is that font's ascent below the line's top. The first line's top is the box's rectangle top + the top inset, so the first baseline is 87 + 8 + 25 = 120 for a box whose outline starts at 86.
+- **Alignment.** Each line is aligned between the insets as its first field's text-style property `0x07` says: 1 centre, 2 right, anything else left. Centring takes the floor: "Name" (75 wide) in a 154-wide box starts at its left + 8 + ⌊(138 − 75)/2⌋.
+- **Drawing.** Text is drawn with `SetTextAlign` 24 (baseline, left) at the computed x. The font is created with the chart's face name (Windows substitutes a face it doesn't have, §2), −2 × the point size, weight 700 for bold or 400, the italic and underline flags, and the text colour (property `0x03`).
+- **The title.** Part 1 is centred between the margins, and across as many pages as the chart is wide (§3.1). Its lines are separated by carriage returns, and each takes the cell height + 2.
+
+🟡 A template line with several fields, and wrapping fields, aren't in the samples the test covers.
 
 ✅ **Lines inside boxes** (template opcodes `02` and `03`) are drawn by the box painter (`DrawPosition`, `0x431EDC`) after the field's text:
 
@@ -317,33 +344,35 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index; each box has its record, layout, border, shadow and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. |
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
-| `ChartLayout` | §3–§7 for the row style: `ChartLayout.Compute(chart, fonts, pageWidth)` gives each box's rectangle and drawn outline. |
+| `ChartLayout` | §3–§7, §9 and the text of §10 for the row style. `ChartLayout.Compute(chart, fonts, pageWidth)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), and every string with its baseline position and font (`Texts`). |
 
-**Performance** (Release build, Apple silicon). Over all 327 samples, parsing takes 25 µs a chart, building the `Chart` 11 µs and the layout 4 µs. On large charts built record by record:
+**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 327 samples, parsing takes about 20 µs a chart, building the `Chart` 11 µs, and the layout, with its lines and text, 7–9 µs. On large charts built record by record:
 
 | Chart | Parse | `Chart` | Layout |
 |---|---|---|---|
-| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.4 ms | 1.9 ms | 1.1 ms |
-| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 2.1 ms |
-| a chain 402 deep (118 KB) | 1.0 ms | 0.4 ms | 2.5 ms |
+| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.3 ms | 1.8 ms | 1.5 ms |
+| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 1.9 ms |
+| a chain 402 deep (118 KB) | 0.6 ms | 0.4 ms | 1.5 ms |
 
 How the layout keeps those costs down:
 
 - Packing is linear: each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree.
 - Only the contours grow with depth.
-- Text measurement allocates nothing: each face's widths are pre-scaled per size and cached, and characters map to Windows-1252 bytes through a table.
+- Text measurement allocates nothing: each face's widths are pre-scaled per size and cached, the layout keeps the sizes it has resolved by font index, size, bold and italic, and characters map to Windows-1252 bytes through a table.
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens: every box outline the renderer computes must be printed by the program, either as a rectangle or as four lines, and every rectangle the program printed must be a box or a drop shadow. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. **209 charts match exactly.**
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all row-style, with no assistants, co-managers, drawing objects or text shadows. On all **209** of them, the renderer matches the program exactly on three counts:
+
+- **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
+- **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
+- **Text:** every string, at its position, in its font and colour.
 
 Still to do, in order:
 
 1. the other styles (§8);
-2. connecting lines (§9);
-3. text positions;
-4. borders and shadows as drawn primitives;
-5. drawing objects and pictures.
+2. borders, fills and shadows as drawn primitives, and dotted and dashed lines;
+3. drawing objects and pictures.
 
 With all of those, the whole printed picture in the goldens can be compared.
 
@@ -353,4 +382,4 @@ With all of those, the whole printed picture in the goldens can be compared.
 - 🟡 Centring a chart wider than one page between non-zero margins (§3.1).
 - ❓ Centre vertically (`0x0022` offset 8) and the extra space before a box (`0x0051` offset 20) haven't been measured.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
-- 🟡 The rule for which boxes beyond the first page's right edge are printed (§3.3).
+- ❓ **Which lines beyond the first page's right edge are printed** (§3.3). Groups whose lines start at 1239, 1273 and 1378 were printed. Groups starting at 1414, 1715 and 1785 weren't, and neither were their parents. A top-level box's single-child line at 1434 was printed. The goldens come from the harness's picture of page 1, so this is about the metafile's clipping rather than the layout.

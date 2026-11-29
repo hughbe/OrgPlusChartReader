@@ -309,7 +309,7 @@ Each box in a boxes section is:
 ([0x0056 Line], [0x0094 Arrow], [0x0094 Arrow], [0x0088 Selected])*
 ```
 
-✅ The line's `ItemIndex` (offset 6) is the zero-based number of the segment it styles. The number of segments is in the group's `0x0042` offset 10. The program's lines-section writer loops over the group's segment table (20-byte entries) and passes the loop counter as this index.
+✅ The line's `ItemIndex` (offset 6) is the zero-based number of the segment it styles. The number of segments is in the group's `0x0042` offset 10. The program's lines-section writer loops over the group's segment table (20-byte entries) and passes the loop counter as this index. ✅ Segment 0 is the stem below the parent, 1 to *n* the drops to the group's *n* boxes in order, and the rest the pieces of the joining line from left to right (`Display.md` §9).
 
 ✅ When reading, a `0x0056` for segment 0 sets the thickness and colour of **all** the group's lines; one for any other segment only sets that segment's line style. A `0x0056` whose index is not below the group's segment count is ignored. A `0x0088` in this section selects the segment whose number is its value.
 
