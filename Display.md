@@ -246,13 +246,14 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
   - The renderer keeps its band packing and adds these terms (`PlacePairs`, `PlaceFours`).
 - ✅ **To what is beside them**, each side of a pairs group, and the boxes of a column, count as a block. The block runs from the side's first box's top down to the lowest of its subtrees that reach the heights the line runs, as far out as they reach. A subtree hanging below where the line ends doesn't make a block. Measured with wide rows under the first or last box of pairs groups of two and four, beside a neighbour's row (`lb_`, `rb_` cases), and in `Styled25` and `Styled27`.
 - **Packing.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth.
-- 🟡 **A line's edges.** A line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them but two match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
+- ✅ **A column's line** (style 2), against what is packed beside it, reaches x + 1 − ⌊*w*/2⌋ (with the usual 24 between, so 22 from its pen's left edge), *w* its pen width; a column of one box with nothing below reaches twice as far, x + 1 − 2⌊*w*/2⌋. Measured with pens of 1, 2, 4, 6 and 8 beside a neighbour's row, under columns of one and two boxes with and without groups below (`lw_` and `fc_` cases), and in `StyledTrees/Styled05` and `Styled18`.
+- 🟡 **Other lines' edges.** A pairs, fours or text-list line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them but two match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
 
 ### 8.2 Column (style 2)
 
 ✅ One line with every box to its right. The line is at the parent's rectangle left + ⌊(*width* − 6*t*) ÷ 8⌋, with *width* the rectangle's width and *t* the parent's whole border width, outer + gap + inner (0 for none, 1 for a hairline, 2 for the default, 8 for a 4 + 2 + 2 double). With the default border that is round(width ÷ 8) − 2, halves up. Measured for widths of 38 to 848 with every border style but one double (`0x29`), and on charts with up to three boxes below the column. The program's own columns of every border style are `Generated/Border/ColumnBorder1` to `12` (`Lots.opx` with style 2 and each Border Style menu item). The boxes' left edges line up, at the line + the near gap, moved out as §8.1 says.
 
-✅ **The boxes are one nearer** (offset 14 + *o*/2 − 1, 22) when every box of the column but the last has a column or text list below it. A column of one box always is. Measured on columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes: one nearer only when all but the last have a column or text list (whatever the last has), as in `StyledTrees/Styled27`.
+✅ **The boxes are nearer** by half the line's pen width, ⌊*w*/2⌋ (offset 14 + *o*/2 − 1, 22, with the default pen), when every box of the column but the last has a column or text list below it. Measured with pens 1 to 8: a single box stands 23, 22, 21, 20 and 19 from a line of 1, 2, 4, 6 and 8. A column of one box always is. Measured on columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes: one nearer only when all but the last have a column or text list (whatever the last has), as in `StyledTrees/Styled27`.
 
 ✅ **Under a stacked box** (style 6, §8.6) the line is at its rectangle's left + ⌊width ÷ 8⌋: the same rule applied to the rectangle shrunk by 2 on each side, whatever the border. Measured with widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
 
@@ -575,7 +576,7 @@ Parsing is now the largest cost, because the reader copies each record's payload
 
 Still to do, in order:
 
-1. the three text-list styled trees of §12, word wrapping in boxes (§4) and style runs;
+1. `StyledTrees/Styled06` (§12), word wrapping in boxes (§4) and style runs;
 2. line shadows and rounded and octagonal boxes, which no covered sample has;
 3. anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
@@ -583,6 +584,6 @@ Still to do, in order:
 ## 12. Open questions
 
 - ❓ **The style file `OPS/3DGOLD.OPS`** is drawn with template insets of 8, though its templates say 4. When the program opens it, it rewrites its templates: what it saves has a master listing all four fields and a Name-and-Title template, both with insets of 8. On ordinary charts the master template's insets (id 0, not the box's own template) are what boxes use, whatever fields the master lists. Neither the template ids, the master, the number of fields defined, the version nor the GlobalInfo fields trigger the rewrite.
-- ❓ **Three styled trees are off**, by one unit: `Styled05` and `Styled18` (text lists), and `Styled06`, where only the pairs under a text list's box 115 wide hang one unit right of its centre (the pairs under an odd-width text-list box in `Styled08` don't). In `Styled05` what meets is a column's line beside a fours line: how the program counts a line's pen when packing (from x − 1 or x − 2) differs between the cases traced, and no single rule fits them all. Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
-- ❓ A pairs group of four with pairs and rows below (`dbl_a` in the harness experiments) is one unit off on its right side.
+- ❓ **`StyledTrees/Styled06`** is off by one unit in one text list: its boxes (and so the pairs under its last box) are one unit right of ours in the program, which draws their text where we do. The program's boxes fit a widest line of 137 (`Operations`) where we size them for 139; which of the box's lines we measure two wider hasn't been found. Several one-unit rules around text lists (§8.5) were fitted to the other trees.
+- ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's; which rule moves one box of a side hasn't been found.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
