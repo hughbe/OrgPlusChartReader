@@ -1013,7 +1013,7 @@ The reader accepts them in any order, and starts each connector from the canvas 
 | 8 | u32 | **left** | ✅ |
 | 12 | u32 | **right** | ✅ |
 | 16 | u32 | **bottom** | ✅ |
-| 20 | u16 | flag | ✅ For lines, shape flag `0x04`: which diagonal of the bounding box is drawn. 0 for most other shapes. |
+| 20 | u16 | flag | ✅ For lines, shape flag `0x04`: which diagonal of the bounding box is drawn, 0 from the top left to the bottom right and 1 from the bottom left to the top right (`Display.md` §10). 0 for most other shapes. |
 
 The fields are edges, not a position and size. For example, a horizontal line has `top = 486, bottom = 488`, and a vertical line has `left = 1011, right = 1013`. ✅ The file holds the shape's own geometry. In memory the program's rectangle is larger, and the writer shrinks it: for lines (types 3, 4) it removes the allowance for arrowheads and the line shadow, and for text boxes and pictures (types 2, 6) the border widths and shadow edges. Rectangles (type 1) are written as they are.
 
@@ -1370,7 +1370,7 @@ A shadow on the left or right also moves the chart anchor (`0x0022` offset 36) b
 | 5 | 13 | column | ✅ a **text list**: as 2, but the boxes are drawn without outlines, each box shows only the lines of its template between the markers `04` and `05` (all of them when there are no markers), and the line joins each box at its **first line shown** instead of the middle of the box (`Display.md` §8). The vertical gap is its own value (`0x0054` offset 16) |
 | 3 | 5 | column | two boxes per row, one on each side of a central vertical line |
 | 4 | 3 | column | four boxes per row around **two** vertical lines: box, line, two boxes, line, box. Each line has a box on either side, as in style 3. A group of one box is laid out as style 3. |
-| 6 | 14 | column | one box per row, stacked directly under the parent box with no gap beside a line: the boxes are offset by the parent's border and margins, and the group has a single line segment |
+| 6 | 14 | column | ✅ a **stack**: one box per row inside a frame, hung from the parent by a single line. Each box is drawn as a fill without a border or top and bottom insets; the frame is drawn with the first box's border round all the boxes and their subtrees (`Display.md` §8.6) |
 | 25 | 25 | column | assistants: laid out as style 3, two per row on either side of the line down from the manager |
 
 ✅ File styles 2 and 5 hang their boxes to the right of the line. The Org Plus-only single-column styles such as internal 16 are their mirror images (`Display.md` §8).

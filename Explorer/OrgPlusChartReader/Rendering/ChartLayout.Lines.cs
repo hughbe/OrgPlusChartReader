@@ -41,6 +41,15 @@ public sealed partial class ChartLayout
                 case Arrangement.Fours:
                     ConnectFours(lines, pens, g, parent, boxes);
                     break;
+                case Arrangement.Stack:
+                    if (parent >= 0)
+                    {
+                        // A stack hangs from a single line from its parent to its frame.
+                        int x = _centre[parent];
+                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, StemTop(parent), x, _frameTop[g]);
+                    }
+
+                    break;
                 default:
                     if (!(top && boxes.Count == 1))
                     {
@@ -59,7 +68,7 @@ public sealed partial class ChartLayout
         if (!top && boxes.Count == 1)
         {
             int x = _centre[boxes[0]];
-            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, Boxes[parent].OutlineBottom, x, Boxes[boxes[0]].OutlineTop);
+            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, StemTop(parent), x, Boxes[boxes[0]].OutlineTop);
             return;
         }
 
@@ -67,7 +76,7 @@ public sealed partial class ChartLayout
         int stem = top ? _rootStem : _centre[parent];
         if (!top)
         {
-            Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, Boxes[parent].OutlineBottom, stem, y);
+            Add(lines, pens, g, 0, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
         }
 
         for (int i = 0; i < boxes.Count; i++)
@@ -105,7 +114,7 @@ public sealed partial class ChartLayout
         int first = Middle(boxes[0]);
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, Boxes[parent].OutlineBottom, x, first);
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, StemTop(parent), x, first);
         }
 
         index++;
@@ -125,7 +134,7 @@ public sealed partial class ChartLayout
         int index = 0;
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, Boxes[parent].OutlineBottom, stem, y);
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
         }
 
         index++;

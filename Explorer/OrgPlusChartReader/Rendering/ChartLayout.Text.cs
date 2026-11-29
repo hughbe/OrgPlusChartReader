@@ -17,9 +17,10 @@ public sealed partial class ChartLayout
             }
 
             var p = Boxes[b];
-            // A text list's text starts one below its top and an inset less one from its left.
+            // A text list's text starts one below its top and an inset less one from its left; a stacked box's at
+            // its top.
             bool textList = IsTextList(b);
-            int top = textList ? 1 : template.Margins[0], left = template.Margins[1] - (textList ? 1 : 0);
+            int top = textList ? 1 : IsStacked(b) ? 0 : template.Margins[0], left = template.Margins[1] - (textList ? 1 : 0);
             int right = template.Margins[3];
             int y = p.Top + top;
             TemplateLines(b);
@@ -50,8 +51,126 @@ public sealed partial class ChartLayout
             }
         }
 
+        PlaceShapes(texts);
         return texts.ToArray();
     }
+
+    /// <summary>
+    /// Places the drawing shapes (Display.md §10) and the text boxes' lines. A shape is kept 6 from the page's left
+    /// and top. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
+    /// wraps keeps its stored width; either grows down to fit its lines + 4 above and below, and its lines are broken between words to fit inside the insets, or within a word
+    /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
+    /// width between the insets.
+    /// </summary>
+    private void PlaceShapes(List<TextPlacement> texts)
+    {
+        Shapes = new BoxPlacement[_chart.Shapes.Length];
+        for (int s = 0; s < _chart.Shapes.Length; s++)
+        {
+            var shape = _chart.Shapes[s];
+            var r = shape.Record;
+            int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            // 🟡 Seen only with shapes stored at 0.
+            int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
+            left += dx;
+            right += dx;
+            top += dy;
+            bottom += dy;
+
+            var lines = new List<string>();
+            var size = FontFor(shape.TextStyle);
+            if (shape.Type == ShapeRecord.ShapeType.Text)
+            {
+                int widest = 0;
+                foreach (string raw in shape.Text.Split('\r'))
+                {
+                    string line = raw.TrimEnd('\n');
+                    if (shape.TextStyle.Wrap)
+                    {
+                        Wrap(line, right - left - 2 * ShapeInset, size, lines);
+                    }
+                    else
+                    {
+                        lines.Add(line);
+                        widest = Math.Max(widest, size.TextWidth(line));
+                    }
+                }
+
+                if (!shape.TextStyle.Wrap)
+                {
+                    right = left + widest + 2 * ShapeInset;
+                }
+
+                // It grows down to fit its lines.
+                bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
+            }
+
+            var border = shape.Border ?? _chart.DefaultBorder;
+            int outer = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
+                ? BorderWidths(border.Style).Outer : 0;
+            int larger = outer - outer / 2;
+            // A rectangle's border is drawn inside its edges; a text box's outside, as a box's is.
+            Shapes[s] = shape.Type == ShapeRecord.ShapeType.Rectangle
+                ? new BoxPlacement(left, top, right, bottom, left + outer / 2, top + outer / 2, right - larger, bottom - larger)
+                : new BoxPlacement(left, top, right, bottom, left - larger, top - larger, right + outer / 2, bottom + outer / 2);
+
+            int y = top + ShapeInset;
+            int space = right - left - 2 * ShapeInset;
+            foreach (string text in lines)
+            {
+                if (text.Length > 0)
+                {
+                    int x = left + ShapeInset + Align(shape.TextStyle.Alignment, space, size.TextWidth(text));
+                    var t = Text(-1, x, y + size.Ascent, text, shape.TextStyle);
+                    texts.Add(new TextPlacement(-1, t.X, t.Y, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline,
+                        t.Colour, s));
+                }
+
+                y += size.Height + 2;
+            }
+        }
+    }
+
+    /// <summary>Breaks a line into pieces that fit a width: between words, or within a word too long on its own.</summary>
+    private static void Wrap(string line, int width, FontSize size, List<string> into)
+    {
+        int start = 0;
+        while (start < line.Length)
+        {
+            int end = start, lastBreak = -1;
+            while (end < line.Length && size.TextWidth(line.Substring(start, end - start + 1)) <= width)
+            {
+                if (line[end] == ' ')
+                {
+                    lastBreak = end;
+                }
+
+                end++;
+            }
+
+            if (end == line.Length)
+            {
+                into.Add(line.Substring(start));
+                return;
+            }
+
+            int cut = lastBreak > start ? lastBreak : Math.Max(end, start + 1);
+            into.Add(line.Substring(start, cut - start).TrimEnd(' '));
+            start = cut;
+            while (start < line.Length && line[start] == ' ')
+            {
+                start++;
+            }
+        }
+
+        if (line.Length == 0)
+        {
+            into.Add("");
+        }
+    }
+
+    private const int ShapeEdge = 6;
+    private const int ShapeInset = 4;
 
     /// <summary>
     /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline

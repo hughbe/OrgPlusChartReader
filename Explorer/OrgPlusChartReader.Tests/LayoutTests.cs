@@ -18,13 +18,12 @@ public class LayoutTests
         return document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     });
 
-    /// <summary>The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4) and a text list (5).</summary>
-    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5 };
+    /// <summary>The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5) and a stack (6).</summary>
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6 };
 
     /// <summary>
-    /// Charts the layout covers completely: every group in a covered style, no assistants or co-managers, no drawing
-    /// objects or connectors (which the program prints among the boxes), and no text shadows (which enlarge boxes in
-    /// a way not yet measured: Display.md, open questions).
+    /// Charts the layout covers completely: every group in a covered style, no assistants or co-managers, no connectors,
+    /// and no text shadows (which the renderer doesn't apply yet: Display.md, open questions).
     /// </summary>
     public static IEnumerable<object[]> RowStyleCharts()
     {
@@ -33,7 +32,7 @@ public class LayoutTests
             var chart = Load(path);
             if (chart.Groups.All(g => s_laidOutStyles.Contains(g.Style) && !g.IsCoManager)
                 && chart.Boxes.All(b => b.Type == BoxRecord.BoxType.Normal)
-                && !HasDrawingObjects(path)
+                && !HasConnectors(path)
                 && !HasTextShadows(path))
             {
                 yield return new object[] { path };
@@ -54,17 +53,26 @@ public class LayoutTests
             || r is OrganizationChartSubstream s && Contains(s.Records));
     }
 
-    private static bool HasDrawingObjects(string path)
+    private static bool HasConnectors(string path)
     {
         var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
         return Contains(file.Records);
 
         static bool Contains(IEnumerable<OrganizationChartRecord> records) => records.Any(r =>
             r is OrganizationChartSubstream s
-            && (s.Id is OrganizationChartRecordId.ShapesSection or OrganizationChartRecordId.ConnectorsSection
-                    && s.Records.Count > 0
-                || Contains(s.Records)));
+            && (s.Id == OrganizationChartRecordId.ConnectorsSection && s.Records.Count > 0 || Contains(s.Records)));
     }
+
+    /// <summary>The lines our drawing gives the drawn lines (not rectangles or text boxes), as "l,t,r,b width/colour".</summary>
+    private static IEnumerable<string> ShapeLines(Chart chart, ChartLayout layout) =>
+        ChartDrawing.Draw(chart, layout).Primitives
+            .Where(p => p.Kind == PrimitiveKind.Line && p.Shape >= 0
+                && chart.Shapes[p.Shape].Type is not (ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text))
+            .Select(p =>
+            {
+                var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
+                return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
+            });
 
     /// <summary>The rectangles the program printed as rectangles: filled boxes and drop shadows.</summary>
     private static List<string> PrintedRectangles(string path) =>
@@ -99,9 +107,6 @@ public class LayoutTests
 
         return found;
     }
-
-    private static bool OnFirstPage(BoxPlacement p) =>
-        p.OutlineRight >= 0 && p.OutlineLeft <= 1224 && p.OutlineBottom >= 0 && p.OutlineTop <= 1584;
 
     private static (int, int, int, int) Segment(int x1, int y1, int x2, int y2) =>
         (Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2));
@@ -149,8 +154,6 @@ public class LayoutTests
     {
         var chart = Load(path);
         var layout = ChartLayout.Compute(chart, s_fonts);
-        // Only lines that start on the page are compared: which lines beyond it the program prints isn't settled
-        // (Display.md §12).
         var actual = new List<string>();
         foreach (var line in layout.Lines)
         {
@@ -167,11 +170,34 @@ public class LayoutTests
             actual.Add($"{l},{t},{r},{b} {line.Thickness}/{line.Colour:X6}");
         }
 
-        actual.RemoveAll(s => int.Parse(s.Split(',')[0]) > 1224);
+        actual.AddRange(ShapeLines(chart, layout));
         actual.Sort(StringComparer.Ordinal);
-        var expected = PrintedConnectingLines(path);
-        expected.RemoveAll(s => int.Parse(s.Split(',')[0]) > 1224);
-        Assert.Equal(expected, actual);
+        Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
+    }
+
+    [Fact]
+    public void Stack_IsFramedAndItsBoxesAreFillsAlone()
+    {
+        // Style 6: the boxes are drawn as fills to their rectangles, in one frame drawn along the program's lines.
+        const string path = "Generated/Style/Style26.opx";
+        var chart = Load(path);
+        var layout = ChartLayout.Compute(chart, s_fonts);
+        Assert.NotEmpty(layout.Frames);
+        var printed = new HashSet<(int, int, int, int)>(s_goldens.Value[path].GetProperty("lines").EnumerateArray()
+            .Select(l => Segment(l[0][0].GetInt32(), l[0][1].GetInt32(), l[1][0].GetInt32(), l[1][1].GetInt32())));
+        foreach (var frame in layout.Frames)
+        {
+            var stacked = chart.Groups[frame.Group].Boxes;
+            Assert.Equal(6, chart.Groups[frame.Group].Style);
+            Assert.All(stacked, b => Assert.Equal(
+                (layout.Boxes[b].Left, layout.Boxes[b].Top, layout.Boxes[b].Right, layout.Boxes[b].Bottom),
+                (layout.Boxes[b].OutlineLeft, layout.Boxes[b].OutlineTop, layout.Boxes[b].OutlineRight, layout.Boxes[b].OutlineBottom)));
+            Assert.Contains((frame.Left, frame.Top, frame.Right, frame.Top), printed);
+            Assert.Contains((frame.Left, frame.Bottom, frame.Right, frame.Bottom), printed);
+            Assert.Contains((frame.Left, frame.Top, frame.Left, frame.Bottom), printed);
+            Assert.Contains((frame.Right, frame.Top, frame.Right, frame.Bottom), printed);
+            Assert.All(stacked, b => Assert.True(frame.Left < layout.Boxes[b].Left && layout.Boxes[b].Right < frame.Right));
+        }
     }
 
     [Fact]
@@ -244,29 +270,29 @@ public class LayoutTests
             expected.Add($"text {t[0].GetInt32()},{t[1].GetInt32()} {t[2].GetString()}");
         }
 
-        Assert.Empty(golden.GetProperty("polygons").EnumerateArray());
+        var brushes = golden.GetProperty("polygon_brushes").EnumerateArray().ToList();
+        int k = 0;
+        foreach (var polygon in golden.GetProperty("polygons").EnumerateArray())
+        {
+            expected.Add($"polygon {string.Join(" ", polygon.EnumerateArray().Select(p => $"{p[0].GetInt32()},{p[1].GetInt32()}"))} {brushes[k++][1].GetInt32():X6}");
+        }
+
         var actual = new List<string>();
         foreach (var p in drawing.Primitives)
         {
-            if (p.Box >= 0 && !OnFirstPage(layout.Boxes[p.Box]))
-            {
-                continue; // a box beyond the first page isn't printed
-            }
-
             actual.Add(p.Kind switch
             {
                 PrimitiveKind.FillRectangle => $"fill {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Colour:X6}",
                 PrimitiveKind.Line => Line(p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour,
                     p.Clip is { } c ? $" clip {c.Left},{c.Top},{c.Right},{c.Bottom}" : ""),
+                PrimitiveKind.Polygon => $"polygon {string.Join(" ", Enumerable.Range(0, p.Points!.Length / 2).Select(i => $"{p.Points[2 * i]},{p.Points[2 * i + 1]}"))} {p.Colour:X6}",
                 _ => $"text {p.X1},{p.Y1} {layout.Texts[p.Text].Text}",
             });
         }
 
-        // Lines that start beyond the first page aren't compared (Display.md §12).
-        static bool Compared(string s) => !s.StartsWith("line ", StringComparison.Ordinal) || int.Parse(s.Substring(5).Split(',')[0]) <= 1224;
         // The program draws some column lines twice, once each way: the same pixels, so lines are compared as a set.
-        expected = expected.Where(Compared).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
-        actual = actual.Where(Compared).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        expected = expected.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        actual = actual.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
         Assert.Equal(expected, actual);
     }
 
@@ -283,7 +309,6 @@ public class LayoutTests
                 $"{font[2].GetInt32()} {font[3].GetInt32()}{font[4].GetInt32()} {font[5].GetInt32():X6}";
         }).OrderBy(s => s, StringComparer.Ordinal).ToList();
         var actual = layout.Texts
-            .Where(t => t.Box < 0 || OnFirstPage(layout.Boxes[t.Box]))
             .Select(t => $"{t.X},{t.Y} \"{t.Text}\" {t.Face} {t.Height} {(t.Bold ? 700 : 400)} " +
                 $"{(t.Italic ? 1 : 0)}{(t.Underline ? 1 : 0)} {t.Colour:X6}")
             .OrderBy(s => s, StringComparer.Ordinal).ToList();
@@ -303,9 +328,9 @@ public class LayoutTests
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
             var p = layout.Boxes[b];
-            if (!OnFirstPage(p) || chart.Groups[chart.Boxes[b].Group].Style == 5)
+            if (chart.Groups[chart.Boxes[b].Group].Style == 5)
             {
-                continue; // off the printed page, which is all the golden holds, or a text list's (no outline)
+                continue; // a text list's box has no outline
             }
 
             string outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OutlineBottom}";
@@ -320,6 +345,15 @@ public class LayoutTests
             {
                 int dx = shadow.OffsetX + Math.Sign(shadow.OffsetX), dy = shadow.OffsetY + Math.Sign(shadow.OffsetY);
                 printed.Remove($"{p.OutlineLeft + dx},{p.OutlineTop + dy},{p.OutlineRight + dx},{p.OutlineBottom + dy}");
+            }
+        }
+
+        // Text boxes' fills and shadows are printed as rectangles too.
+        foreach (var p in ChartDrawing.Draw(chart, layout).Primitives)
+        {
+            if (p.Kind == PrimitiveKind.FillRectangle && p.Shape >= 0)
+            {
+                printed.Remove($"{p.X1},{p.Y1},{p.X2},{p.Y2}");
             }
         }
 

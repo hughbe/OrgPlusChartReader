@@ -99,14 +99,39 @@ public readonly struct ConnectingLine
 }
 
 /// <summary>
+/// The frame round a stacked group (style 6), in page view units: the rectangle its four lines are drawn along, with
+/// the pen of its first box's border (Display.md §8.6).
+/// </summary>
+public readonly struct GroupFrame
+{
+    public GroupFrame(int group, int left, int top, int right, int bottom)
+    {
+        Group = group;
+        Left = left;
+        Top = top;
+        Right = right;
+        Bottom = bottom;
+    }
+
+    /// <summary>The index of the group in <see cref="Chart.Groups"/>.</summary>
+    public int Group { get; }
+
+    public int Left { get; }
+    public int Top { get; }
+    public int Right { get; }
+    public int Bottom { get; }
+}
+
+/// <summary>
 /// A string the program draws, with the font it asks GDI for: at (X, Y), the left end of its baseline (text alignment
 /// <c>TA_BASELINE</c>), in page view units.
 /// </summary>
 public readonly struct TextPlacement
 {
     public TextPlacement(int box, int x, int y, string text, string face, int height, bool bold, bool italic,
-        bool underline, int colour)
+        bool underline, int colour, int shape = -1)
     {
+        Shape = shape;
         Box = box;
         X = x;
         Y = y;
@@ -119,8 +144,11 @@ public readonly struct TextPlacement
         Colour = colour;
     }
 
-    /// <summary>The index of the box in <see cref="Chart.Boxes"/>, or -1 for the chart title.</summary>
+    /// <summary>The index of the box in <see cref="Chart.Boxes"/>, or -1 for the chart title and text boxes.</summary>
     public int Box { get; }
+
+    /// <summary>The index of the text box in <see cref="Chart.Shapes"/>, or -1.</summary>
+    public int Shape { get; }
 
     public int X { get; }
     public int Y { get; }
@@ -178,6 +206,15 @@ public sealed partial class ChartLayout
     /// <summary>The connecting lines of every group, in group order.</summary>
     public ConnectingLine[] Lines { get; private set; } = Array.Empty<ConnectingLine>();
 
+    /// <summary>
+    /// Each drawing shape's rectangle as the program holds it and the outline its border is drawn along, in the order
+    /// of <see cref="Chart.Shapes"/>.
+    /// </summary>
+    public BoxPlacement[] Shapes { get; private set; } = Array.Empty<BoxPlacement>();
+
+    /// <summary>The frames round the stacked groups, in group order.</summary>
+    public GroupFrame[] Frames { get; private set; } = Array.Empty<GroupFrame>();
+
     /// <summary>Every string drawn: the chart title, then each box's lines in box order.</summary>
     public TextPlacement[] Texts { get; private set; } = Array.Empty<TextPlacement>();
 
@@ -223,6 +260,8 @@ public sealed partial class ChartLayout
         _top = new int[n];
         _firstLine = new int[n];
         _joining = new int[_chart.Groups.Length];
+        _frameTop = new int[_chart.Groups.Length];
+        _frameBottom = new int[_chart.Groups.Length];
         Boxes = new BoxPlacement[n];
         if (_chart.RootGroup < 0)
         {
@@ -236,6 +275,8 @@ public sealed partial class ChartLayout
         PlaceVertically();
         _lineX = new int[_chart.Groups.Length];
         _lineX2 = new int[_chart.Groups.Length];
+        _frameLeft = new int[_chart.Groups.Length];
+        _frameRight = new int[_chart.Groups.Length];
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {
@@ -254,6 +295,7 @@ public sealed partial class ChartLayout
         }
 
         Lines = ConnectLines();
+        Frames = PlaceFrames();
         Texts = PlaceTexts();
     }
 
@@ -310,7 +352,7 @@ public sealed partial class ChartLayout
                     sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
                 }
 
-                if (record.SharesHeight)
+                if (record.SharesHeight && !IsStacked(b)) // a stack's boxes share widths but not heights
                 {
                     sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
                 }
@@ -334,7 +376,7 @@ public sealed partial class ChartLayout
                 }
 
                 _width[b] = record.SharesWidth ? widthBelow[_level[b]] : naturalWidth[b];
-                _height[b] = record.SharesHeight ? sharedHeight[_level[b]] : naturalHeight[b];
+                _height[b] = record.SharesHeight && !IsStacked(b) ? sharedHeight[_level[b]] : naturalHeight[b];
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
@@ -359,6 +401,12 @@ public sealed partial class ChartLayout
 
     /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (Display.md §8).</summary>
     private bool IsTextList(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 5;
+
+    /// <summary>
+    /// Whether a box is stacked (style 6): a fill without a border or top and bottom insets, in a frame drawn round the
+    /// whole stack (Display.md §8.6).
+    /// </summary>
+    private bool IsStacked(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 6;
 
     private readonly List<List<ChartField>> _lines = new();
     private int _lineCount;
@@ -428,7 +476,8 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// A box's own size: its text's, or the stored size when it has none. A line is as tall as its tallest font's
-    /// cell + 2. A text list's box has no top or bottom inset and is one narrower (Display.md §8).
+    /// cell + 2. A text list's box has no top or bottom inset and is one narrower; a stacked box has no top or bottom
+    /// inset (Display.md §8).
     /// </summary>
     private void Measure(int b, out int width, out int height)
     {
@@ -444,7 +493,7 @@ public sealed partial class ChartLayout
             right = template.Margins[3];
         }
 
-        if (IsTextList(b))
+        if (IsTextList(b) || IsStacked(b))
         {
             top = bottom = 0;
         }
@@ -570,6 +619,14 @@ public sealed partial class ChartLayout
     /// </summary>
     private (int Left, int Top, int Right, int Bottom) Reach(int box)
     {
+        if (IsStacked(box))
+        {
+            // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
+            // on its left and top and the rest on its right and bottom (Display.md §8.6).
+            int o = Outer(box);
+            return (-(o / 2), -(o / 2), -(o - o / 2), -(o - o / 2));
+        }
+
         var (l, t, r, b) = BoxExtent(box);
         var shadow = _chart.Boxes[box].Shadow;
         if (shadow == null || IsTextList(box))
@@ -599,9 +656,9 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>How far a box's drawn outline reaches beyond its rectangle: nothing for a text list's box.</summary>
+    /// <summary>How far a box's drawn outline reaches beyond its rectangle: nothing for a text list's or a stacked box.</summary>
     private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) =>
-        IsTextList(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
+        IsTextList(box) || IsStacked(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
 
     private int Outer(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
 }

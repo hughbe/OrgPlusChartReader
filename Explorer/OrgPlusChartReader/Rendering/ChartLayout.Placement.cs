@@ -9,6 +9,7 @@ public sealed partial class ChartLayout
         Column,     // 2: one column to the right of a line from the parent
         Pairs,      // 3: two columns either side of a line down from the parent's centre
         Fours,      // 4: two lines, each with a column either side, hung from a joining line
+        Stack,      // 6: one column of borderless boxes in a frame, hung from a single line
     }
 
     private Arrangement ArrangementOf(int group)
@@ -19,6 +20,7 @@ public sealed partial class ChartLayout
             2 or 5 => Arrangement.Column, // a text list (5) is a column of boxes drawn without outlines
             3 => Arrangement.Pairs,
             4 => count == 1 ? Arrangement.Pairs : Arrangement.Fours, // a group of one is laid out as style 3
+            6 => Arrangement.Stack,
             _ => Arrangement.Row,
         };
     }
@@ -27,7 +29,7 @@ public sealed partial class ChartLayout
     private static int PerRow(Arrangement arrangement, int count) => arrangement switch
     {
         Arrangement.Row => Math.Max(1, count),
-        Arrangement.Column => 1,
+        Arrangement.Column or Arrangement.Stack => 1,
         Arrangement.Pairs => 2,
         _ => 4,
     };
@@ -35,6 +37,8 @@ public sealed partial class ChartLayout
     // ----- vertical placement ------------------------------------------------------------------------------------
 
     private int[] _subtreeBottom = Array.Empty<int>(); // per box: the lowest reach of its subtree
+    private int[] _frameTop = Array.Empty<int>(); // per stacked group: the y of its frame's top and bottom lines
+    private int[] _frameBottom = Array.Empty<int>();
 
     /// <summary>
     /// Places every box vertically, top down (Display.md §3.2, §7, §8). A row hangs its boxes from the group's
@@ -84,6 +88,8 @@ public sealed partial class ChartLayout
         for (int g = 0; g < _joining.Length; g++)
         {
             _joining[g] += shift;
+            _frameTop[g] += shift;
+            _frameBottom[g] += shift;
         }
     }
 
@@ -91,7 +97,13 @@ public sealed partial class ChartLayout
     {
         var spacing = _chart.DefaultLayout;
         var boxes = _chart.Groups[group].Boxes;
-        int perRow = PerRow(ArrangementOf(group), boxes.Count);
+        var arrangement = ArrangementOf(group);
+        if (arrangement == Arrangement.Stack)
+        {
+            return PlaceStackVertically(group, line);
+        }
+
+        int perRow = PerRow(arrangement, boxes.Count);
         int bottom = int.MinValue, rowBottom = 0;
         for (int start = 0; start < boxes.Count; start += perRow)
         {
@@ -115,6 +127,30 @@ public sealed partial class ChartLayout
         return bottom;
     }
 
+    /// <summary>
+    /// A stack (style 6): its frame's top line is where a row's outlines would start, but with the larger half of the
+    /// border's outer width; each box's rectangle starts that much below the frame or, after the first, the vertical
+    /// gap + that much below the lowest reach of the subtree above; the frame's bottom line is the outer width below
+    /// the last subtree's. Returns the frame's bottom (Display.md §8.6).
+    /// </summary>
+    private int PlaceStackVertically(int group, int line)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int o = Outer(boxes[0]), larger = o - o / 2;
+        int frame = line + _chart.DefaultLayout.LineToBoxGap + larger;
+        int bottom = 0;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int b = boxes[i];
+            _top[b] = i == 0 ? frame + larger : bottom + _chart.DefaultLayout.VerticalGap + larger;
+            bottom = PlaceBoxSubtree(b);
+        }
+
+        _frameTop[group] = frame;
+        _frameBottom[group] = bottom + o;
+        return _frameBottom[group];
+    }
+
     /// <summary>Places a box's groups below it, and returns the lowest reach of its subtree.</summary>
     private int PlaceBoxSubtree(int box)
     {
@@ -125,7 +161,10 @@ public sealed partial class ChartLayout
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
             int drop = (int)(_chart.Groups[g].Layout?.ExtraDrop ?? 0);
-            int line = bottom + spacing.ParentToLineGap + drop + Outer(box) / 2;
+            // A stacked box's groups hang from its rectangle's bottom.
+            int line = IsStacked(box)
+                ? _top[box] + _height[box] + spacing.ParentToLineGap + drop
+                : bottom + spacing.ParentToLineGap + drop + Outer(box) / 2;
             _joining[g] = line;
             lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
         }
@@ -293,6 +332,8 @@ public sealed partial class ChartLayout
 
     private int[] _lineX = Array.Empty<int>(); // per group: its first vertical line, relative to the parent's centre
     private int[] _lineX2 = Array.Empty<int>(); // per group: a style 4 group's second line (or int.MinValue)
+    private int[] _frameLeft = Array.Empty<int>(); // per group: a stack's frame's left and right lines (or int.MinValue)
+    private int[] _frameRight = Array.Empty<int>();
 
     /// <summary>A box's own band: its reach, relative to its centre.</summary>
     private Band OwnBand(int box)
@@ -340,9 +381,10 @@ public sealed partial class ChartLayout
             shapes[i] = Subtree(boxes[i]);
         }
 
-        _lineX[group] = _lineX2[group] = int.MinValue;
+        _lineX[group] = _lineX2[group] = _frameLeft[group] = _frameRight[group] = int.MinValue;
         return ArrangementOf(group) switch
         {
+            Arrangement.Stack => PlaceStack(group, shapes),
             Arrangement.Column => PlaceColumn(group, parent, shapes),
             Arrangement.Pairs => PlacePairs(group, parent, shapes),
             Arrangement.Fours => PlaceFours(group, parent, shapes),
@@ -480,8 +522,22 @@ public sealed partial class ChartLayout
 
     /// <summary>Where a column's line starts: the parent's outline bottom, or for the root group its first box's middle.</summary>
     private int LineTop(int group, int parent) =>
-        parent >= 0 ? _top[parent] + _height[parent] + BoxExtent(parent).Bottom
-            : Middle(_chart.Groups[group].Boxes[0]);
+        parent >= 0 ? StemTop(parent) : Middle(_chart.Groups[group].Boxes[0]);
+
+    /// <summary>
+    /// Where the lines down from a box start: its outline's bottom; for a stacked box, its rectangle's bottom less the
+    /// larger half of its border's outer width.
+    /// </summary>
+    private int StemTop(int box)
+    {
+        if (IsStacked(box))
+        {
+            int o = Outer(box);
+            return _top[box] + _height[box] - (o - o / 2);
+        }
+
+        return _top[box] + _height[box] + BoxExtent(box).Bottom;
+    }
 
     /// <summary>
     /// A column (style 2): the line comes down from the parent's rectangle left + round(width / 8) − 2, and the boxes
@@ -493,10 +549,17 @@ public sealed partial class ChartLayout
         int line = 0;
         if (parent >= 0)
         {
-            int width = _width[parent];
+            int width = _width[parent], left = -(width / 2);
+            if (IsStacked(parent))
+            {
+                // A stacked box: as from its rectangle shrunk by 2 on each side, whatever its border.
+                left += 2;
+                width -= 4;
+            }
+
             line = IsTextList(parent)
-                ? -(width / 2) + (width - 8) / 8 // a text list's box: its text's width / 8, rounded up
-                : -(width / 2) + (width + 4) / 8 - 2; // round(width / 8), halves up
+                ? left + (width - 8) / 8 // a text list's box: its text's width / 8, rounded up
+                : left + (width + 4) / 8 - 2; // round(width / 8), halves up
         }
 
         int top = LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
@@ -591,9 +654,9 @@ public sealed partial class ChartLayout
             shape.AddAll(shapes[i], centre);
         }
 
-        // A right box stands as far from the line as its subtree below starts right of its own left, + 1, when
-        // that is more than the near gap (Display.md §8).
-        for (int i = 1; i < boxes.Count; i += 2)
+        // The right side stands as far from the line as the group's last box's subtree below starts right of the
+        // box's own left, + 1, when that box is on the right and that is more than the near gap (Display.md §8.3).
+        for (int i = boxes.Count - 1; i == boxes.Count - 1 && i % 2 == 1; i++)
         {
             var own = OwnBand(boxes[i]);
             int below = int.MaxValue;
@@ -735,6 +798,57 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// A stack (style 6): each box's subtree is centred within the widest of them (halves to the left), the parent is
+    /// over the middle of that width (halves to the left), and the frame is drawn the boxes' border's outer width
+    /// outside it. Boxes beside the stack are packed against its frame's lines (Display.md §8.6).
+    /// </summary>
+    private Shape PlaceStack(int group, Shape[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int widest = 0;
+        foreach (var subtree in shapes)
+        {
+            widest = Math.Max(widest, subtree.Right - subtree.Left);
+        }
+
+        int left = -(widest / 2);
+        int o = Outer(boxes[0]);
+        int frameLeft = int.MaxValue, frameRight = int.MinValue;
+        var shape = new Shape();
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int centre = left + (widest - (shapes[i].Right - shapes[i].Left)) / 2 - shapes[i].Left;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+
+            // The frame is the outer width outside the subtrees. ❓ Not always: by one or two less, or one more, round
+            // some subtrees with a column or a stack below (Display.md §12).
+            frameLeft = Math.Min(frameLeft, centre + shapes[i].Left - o);
+            frameRight = Math.Max(frameRight, centre + shapes[i].Right + o);
+        }
+
+        _frameLeft[group] = frameLeft;
+        _frameRight[group] = frameRight;
+        shape.Add(new Band(_frameTop[group], _frameBottom[group], _frameLeft[group], _frameRight[group]), 0);
+        return shape;
+    }
+
+    /// <summary>The frames round the stacked groups.</summary>
+    private GroupFrame[] PlaceFrames()
+    {
+        var frames = new List<GroupFrame>();
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            if (_frameLeft[g] != int.MinValue && Outer(_chart.Groups[g].Boxes[0]) > 0)
+            {
+                frames.Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
+            }
+        }
+
+        return frames.ToArray();
+    }
+
+    /// <summary>
     /// A column's line, as a band down from where it starts. It reaches to x − 1, the left edge of its pen (for a
     /// top-level group's line, from x).
     /// </summary>
@@ -781,6 +895,12 @@ public sealed partial class ChartLayout
                 _lineX2[g] += _centre[box];
             }
 
+            if (_frameLeft[g] != int.MinValue)
+            {
+                _frameLeft[g] += _centre[box];
+                _frameRight[g] += _centre[box];
+            }
+
             foreach (int child in _chart.Groups[g].Boxes)
             {
                 _centre[child] += _centre[box];
@@ -794,7 +914,6 @@ public sealed partial class ChartLayout
     /// <summary>Moves the chart across the page (Display.md §3.1), and returns how far.</summary>
     private int CentreOnPage(Shape chart)
     {
-
         var page = _chart.PageSetup;
         int offset;
         if (page.CenterHorizontally)
@@ -830,6 +949,12 @@ public sealed partial class ChartLayout
             if (_lineX2[g] != int.MinValue)
             {
                 _lineX2[g] += offset;
+            }
+
+            if (_frameLeft[g] != int.MinValue)
+            {
+                _frameLeft[g] += offset;
+                _frameRight[g] += offset;
             }
         }
 

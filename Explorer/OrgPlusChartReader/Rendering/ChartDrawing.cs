@@ -11,6 +11,9 @@ public enum PrimitiveKind : byte
 
     /// <summary>A string: <see cref="ChartLayout.Texts"/>[<see cref="Primitive.Text"/>].</summary>
     Text,
+
+    /// <summary>A polygon filled with <see cref="Primitive.Colour"/>: an arrowhead, its corners in <see cref="Primitive.Points"/>.</summary>
+    Polygon,
 }
 
 /// <summary>A clip rectangle in page view units, as <c>IntersectClipRect</c> takes it.</summary>
@@ -38,8 +41,11 @@ public readonly struct ClipRectangle
 public readonly struct Primitive
 {
     public Primitive(PrimitiveKind kind, int box, int x1, int y1, int x2, int y2, int width, int colour,
-        LineStyle style = LineStyle.Solid, int text = -1, ClipRectangle? clip = null)
+        LineStyle style = LineStyle.Solid, int text = -1, ClipRectangle? clip = null, int shape = -1,
+        int[]? points = null)
     {
+        Shape = shape;
+        Points = points;
         Clip = clip;
         Kind = kind;
         Box = box;
@@ -77,6 +83,12 @@ public readonly struct Primitive
 
     /// <summary>The clip rectangle a line is drawn in, or null.</summary>
     public ClipRectangle? Clip { get; }
+
+    /// <summary>The drawing shape the primitive belongs to (an index in <see cref="Chart.Shapes"/>), or -1.</summary>
+    public int Shape { get; }
+
+    /// <summary>A polygon's corners, as x, y pairs; null for the other kinds.</summary>
+    public int[]? Points { get; }
 }
 
 /// <summary>
@@ -94,6 +106,8 @@ public sealed class ChartDrawing
     private readonly List<Primitive> _primitives = new();
     private readonly List<ConnectingLine>[] _linesByGroup;
     private readonly List<int>[] _textsByBox;
+    private readonly int[] _frameByGroup;
+    private int _shape = -1; // the shape being drawn, which its primitives are tagged with
 
     public IReadOnlyList<Primitive> Primitives => _primitives;
 
@@ -107,6 +121,13 @@ public sealed class ChartDrawing
             (_linesByGroup[line.Group] ??= new List<ConnectingLine>()).Add(line);
         }
 
+        _frameByGroup = new int[chart.Groups.Length];
+        _frameByGroup.AsSpan().Fill(-1);
+        for (int f = 0; f < layout.Frames.Length; f++)
+        {
+            _frameByGroup[layout.Frames[f].Group] = f;
+        }
+
         _textsByBox = new List<int>[chart.Boxes.Length];
         for (int t = 0; t < layout.Texts.Length; t++)
         {
@@ -115,7 +136,7 @@ public sealed class ChartDrawing
             {
                 (_textsByBox[box] ??= new List<int>()).Add(t);
             }
-            else
+            else if (layout.Texts[t].Shape < 0)
             {
                 _primitives.Add(new Primitive(PrimitiveKind.Text, -1, layout.Texts[t].X, layout.Texts[t].Y, 0, 0, 0,
                     layout.Texts[t].Colour, text: t));
@@ -130,6 +151,11 @@ public sealed class ChartDrawing
         if (chart.RootGroup >= 0)
         {
             drawing.DrawGroup(chart.RootGroup);
+        }
+
+        for (int s = 0; s < chart.Shapes.Length; s++)
+        {
+            drawing.DrawShape(s);
         }
 
         return drawing;
@@ -169,7 +195,19 @@ public sealed class ChartDrawing
         {
             DrawBox(box);
         }
+
+        if (_frameByGroup[group] >= 0)
+        {
+            // A stack's frame is drawn with its first box's border.
+            var frame = _layout.Frames[_frameByGroup[group]];
+            var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
+            int outer = ChartLayout.BorderWidths(border.Style).Outer;
+            Loop(-1, frame.Left, frame.Top, frame.Right, frame.Bottom, outer, ToColorRef(border.Color), Pattern(border));
+        }
     }
+
+    private static LineStyle Pattern(BorderRecord border) =>
+        border.LineStyle == LineStyle.Dotted || border.LineStyle == LineStyle.Dashed ? border.LineStyle : LineStyle.Solid;
 
     private void DrawBox(int b)
     {
@@ -180,10 +218,12 @@ public sealed class ChartDrawing
 
         var box = _chart.Boxes[b];
         var p = _layout.Boxes[b];
-        bool textList = _chart.Groups[box.Group].Style == 5; // drawn as text alone
-        var (outer, gap, inner) = textList ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
+        int style = _chart.Groups[box.Group].Style;
+        bool textList = style == 5; // drawn as text alone
+        bool stacked = style == 6; // a fill and text, in its stack's frame
+        var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
         int borderColour = ToColorRef(box.Border.Color);
-        if (!textList)
+        if (!textList && !stacked)
         {
             DrawShadow(b, p, outer);
         }
@@ -205,15 +245,14 @@ public sealed class ChartDrawing
 
         if (outer > 0)
         {
-            var style = box.Border.LineStyle == LineStyle.Dotted || box.Border.LineStyle == LineStyle.Dashed
-                ? box.Border.LineStyle : LineStyle.Solid;
-            Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, style);
+            var pattern = Pattern(box.Border);
+            Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern);
             if (inner > 0)
             {
                 // The inner line's centre is half of each line and the gap inside the outer line's centre.
                 int inset = outer / 2 + gap + inner / 2;
                 Loop(b, p.OutlineLeft + inset, p.OutlineTop + inset, p.OutlineRight - inset, p.OutlineBottom - inset,
-                    inner, borderColour, style);
+                    inner, borderColour, pattern);
             }
         }
     }
@@ -222,9 +261,10 @@ public sealed class ChartDrawing
     /// The shadow under a box (Display.md §10): a drop shadow is a filled copy of the outline one unit further out
     /// than its offsets; a block, tapered or flared shadow is n stepped outlines in the shadow colour, nearest first.
     /// </summary>
-    private void DrawShadow(int b, BoxPlacement p, int outer)
+    private void DrawShadow(int b, BoxPlacement p, int outer) => DrawShadow(b, _chart.Boxes[b].Shadow, p, outer);
+
+    private void DrawShadow(int b, ShadowRecord? shadow, BoxPlacement p, int outer)
     {
-        var shadow = _chart.Boxes[b].Shadow;
         if (shadow == null)
         {
             return;
@@ -240,7 +280,7 @@ public sealed class ChartDrawing
         {
             case ShadowRecord.ShadowType.Drop:
                 _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, b, l + h + sh, t + v + sv, r + h + sh,
-                    bottom + v + sv, 0, colour));
+                    bottom + v + sv, 0, colour, shape: _shape));
                 break;
             case ShadowRecord.ShadowType.Block:
                 for (int k = 1; k <= n; k++)
@@ -265,6 +305,129 @@ public sealed class ChartDrawing
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// A drawing shape (Display.md §10), where the layout placed it. A rectangle's or text box's fill, shadow and
+    /// border follow its outline as a box's do. A line is drawn with its own pen or the canvas default, horizontal and vertical lines
+    /// through the middle of their stored edges and clipped to their length, free lines corner to corner. Pictures
+    /// are a bitmap only.
+    /// </summary>
+    private void DrawShape(int s)
+    {
+        _shape = s;
+        var shape = _chart.Shapes[s];
+        var placed = _layout.Shapes[s];
+        int left = placed.Left, top = placed.Top, right = placed.Right, bottom = placed.Bottom;
+        switch (shape.Type)
+        {
+            case ShapeRecord.ShapeType.Rectangle:
+            case ShapeRecord.ShapeType.Text:
+            {
+                var border = shape.Border ?? _chart.DefaultBorder;
+                int outer = ChartLayout.BorderWidths(border.Style).Outer;
+                var o = _layout.Shapes[s];
+                DrawShadow(-1, shape.Shadow, o, outer);
+                if (shape.Fill is { IsDefault: false } fill)
+                {
+                    _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, -1, o.OutlineLeft, o.OutlineTop,
+                        o.OutlineRight, o.OutlineBottom, 0, ToColorRef(fill.Color), shape: s));
+                }
+
+                for (int t = 0; t < _layout.Texts.Length; t++)
+                {
+                    if (_layout.Texts[t].Shape == s)
+                    {
+                        var text = _layout.Texts[t];
+                        _primitives.Add(new Primitive(PrimitiveKind.Text, -1, text.X, text.Y, 0, 0, 0, text.Colour, text: t, shape: s));
+                    }
+                }
+
+                if (outer > 0)
+                {
+                    Loop(-1, o.OutlineLeft, o.OutlineTop, o.OutlineRight, o.OutlineBottom, outer, ToColorRef(border.Color),
+                        Pattern(border));
+                }
+
+                break;
+            }
+
+            case ShapeRecord.ShapeType.HorizontalLine:
+            case ShapeRecord.ShapeType.VerticalLine:
+            case ShapeRecord.ShapeType.FreeLine:
+                DrawLineShape(shape, left, top, right, bottom);
+                break;
+        }
+
+        _shape = -1;
+    }
+
+    /// <summary>
+    /// A drawn line: a horizontal one at its top + half the pen width, from its left to its right, a vertical one at
+    /// its left + half the pen width, from its top down, each clipped to its length with the margin to the sides; a
+    /// free line from its top left to its bottom right (diagonal flag 0) or bottom left to top right (1), unclipped.
+    /// An arrowhead is a triangle 4.25 × the pen width long and 2.5 × wide each side (the width at least 2), its tip
+    /// on the end, and the line stops ⌊2.5 × the pen width⌋ short of that end (Display.md §9).
+    /// </summary>
+    private void DrawLineShape(ChartShape shape, int left, int top, int right, int bottom)
+    {
+        var pen = shape.Line ?? _chart.DefaultLine;
+        int width = pen?.Thickness ?? 2;
+        int colour = pen != null ? ToColorRef(pen.Color) : 0;
+        var style = pen?.Style ?? LineStyle.Solid;
+        if (style == LineStyle.None)
+        {
+            return;
+        }
+
+        int x1, y1, x2, y2;
+        switch (shape.Type)
+        {
+            case ShapeRecord.ShapeType.HorizontalLine:
+                (x1, y1, x2, y2) = (left, top + width / 2, right, top + width / 2);
+                break;
+            case ShapeRecord.ShapeType.VerticalLine:
+                (x1, y1, x2, y2) = (left + width / 2, top, left + width / 2, bottom);
+                break;
+            default:
+                (x1, y1, x2, y2) = shape.Record.DiagonalDirection == 1 ? (left, bottom, right, top) : (left, top, right, bottom);
+                break;
+        }
+
+        double length = Math.Sqrt((double)(x2 - x1) * (x2 - x1) + (double)(y2 - y1) * (y2 - y1));
+        double ux = length > 0 ? (x2 - x1) / length : 0, uy = length > 0 ? (y2 - y1) / length : 0;
+        int sx1 = x1, sy1 = y1, sx2 = x2, sy2 = y2;
+        int back = (int)(2.5 * width);
+        int head = Math.Max(width, 2);
+        foreach (var end in shape.Arrows)
+        {
+            bool start = end == ArrowRecord.ArrowEnd.Start;
+            int tx = start ? x1 : x2, ty = start ? y1 : y2;
+            double dx = start ? ux : -ux, dy = start ? uy : -uy; // from the tip into the line
+            if (start)
+            {
+                (sx1, sy1) = (x1 + (int)(back * dx), y1 + (int)(back * dy));
+            }
+            else
+            {
+                (sx2, sy2) = (x2 + (int)(back * dx), y2 + (int)(back * dy));
+            }
+
+            // The head's length and half-width along and across the line, each truncated: exact for horizontal and
+            // vertical lines, which are all the samples have. 🟡 On a slope the program rounds a unit differently.
+            int bx = tx + (int)(4.25 * head * dx), by = ty + (int)(4.25 * head * dy);
+            int wx = (int)(2.5 * head * dy), wy = (int)(2.5 * head * dx);
+            var corners = new[] { tx, ty, bx + wx, by - wy, bx - wx, by + wy };
+            _primitives.Add(new Primitive(PrimitiveKind.Polygon, -1, tx, ty, 0, 0, 0, colour, shape: _shape, points: corners));
+        }
+
+        ClipRectangle? clip = shape.Type switch
+        {
+            ShapeRecord.ShapeType.HorizontalLine => new ClipRectangle(sx1, sy1 - Margin, sx2, sy2 + Margin),
+            ShapeRecord.ShapeType.VerticalLine => new ClipRectangle(sx1 - Margin, sy1, sx2 + Margin, sy2),
+            _ => null,
+        };
+        Edge(-1, sx1, sy1, sx2, sy2, width, colour, style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid, clip);
     }
 
     /// <summary>The k-th of n steps towards an offset: one unit a step when the offsets are equal.</summary>
@@ -292,7 +455,13 @@ public sealed class ChartDrawing
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
-            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style, clip: outer));
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, style, clip: outer, shape: _shape));
+            return;
+        }
+
+        if (x1 != x2 && y1 != y2)
+        {
+            Slope(box, x1, y1, x2, y2, width, colour, style);
             return;
         }
 
@@ -312,11 +481,37 @@ public sealed class ChartDrawing
             int end = Math.Min(s + on, stop);
             int from = s == 0 ? -Margin : s;
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x1 + dx * end, y1 + dy * end, width, colour,
-                LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer)));
+                LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, from, end), outer), shape: _shape));
         }
 
         _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1 + dx * stop, y1 + dy * stop, x2, y2, width, colour,
-            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer)));
+            LineStyle.Solid, clip: Intersect(Band(x1, y1, dx, dy, stop, length + Margin), outer), shape: _shape));
+    }
+
+    /// <summary>
+    /// 🟡 A patterned line on a slope (seen on two drawn lines 12 wide): the unit is the pen width, a dash 3 units and
+    /// a dot 1, each followed by 2 off; each piece is drawn on its own, unclipped, its ends placed along the line with
+    /// their offsets truncated; once a whole piece no longer fits, the rest of the line is drawn solid.
+    /// </summary>
+    private void Slope(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style)
+    {
+        double length = Math.Sqrt((double)(x2 - x1) * (x2 - x1) + (double)(y2 - y1) * (y2 - y1));
+        double ux = (x2 - x1) / length, uy = (y2 - y1) / length;
+        int unit = Math.Max(1, width);
+        int on = style == LineStyle.Dashed ? 3 * unit : unit, period = on + 2 * unit;
+        (int, int) At(int along) => (x1 + (int)(along * ux), y1 + (int)(along * uy));
+        int done = 0;
+        for (int at = 0; at + on <= length; at += period)
+        {
+            var (ax, ay) = At(at);
+            var (bx, by) = At(at + on);
+            _primitives.Add(new Primitive(PrimitiveKind.Line, box, ax, ay, bx, by, width, colour, shape: _shape));
+            done = at + on;
+        }
+
+        var (cx, cy) = At(done);
+        var (ex, ey) = At((int)length); // the end too is placed along the line, a unit short of it on this slope
+        _primitives.Add(new Primitive(PrimitiveKind.Line, box, cx, cy, ex, ey, width, colour, shape: _shape));
     }
 
     /// <summary>A dash's clip within the line's own (a connecting line clipped at a box): the program narrows one by the other.</summary>

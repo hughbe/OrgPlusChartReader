@@ -40,11 +40,15 @@ public sealed class Chart
     /// </summary>
     public ChartField[] TitleParts { get; }
 
+    /// <summary>The drawing shapes (<c>0x400E</c>): rectangles, text boxes, lines and pictures, in file order.</summary>
+    public ChartShape[] Shapes { get; }
+
     private Chart(ChartGroup[] groups, ChartBox[] boxes, int rootGroup, BoxLayoutRecord defaultLayout,
         BorderRecord defaultBorder, TextStyle defaultTextStyle, IReadOnlyDictionary<int, string> fonts,
         IReadOnlyDictionary<int, BoxTemplateRecord> templates, PageSetupRecord pageSetup, ChartField[] titleParts,
-        LineRecord? defaultLine)
+        LineRecord? defaultLine, ChartShape[] shapes)
     {
+        Shapes = shapes;
         DefaultLine = defaultLine;
         TitleParts = titleParts;
         Groups = groups;
@@ -78,7 +82,7 @@ public sealed class Chart
         var defaultStyle = TextStyle.Default;
         var fonts = new Dictionary<int, string>();
         var templates = new Dictionary<int, BoxTemplateRecord>();
-        OrganizationChartSubstream? groupsSection = null;
+        OrganizationChartSubstream? groupsSection = null, shapesSection = null;
 
         foreach (var record in canvas.Records)
         {
@@ -114,6 +118,9 @@ public sealed class Chart
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.GroupsSection } section:
                     groupsSection = section;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.ShapesSection } section:
+                    shapesSection = section;
                     break;
                 case OrganizationChartSubstream { Id: (OrganizationChartRecordId)0x400A } templateSection:
                     foreach (var template in templateSection.Records)
@@ -188,8 +195,10 @@ public sealed class Chart
         var titleSection = FindSection(file.Records, OrganizationChartRecordId.TitleSection);
         var titleParts = titleSection != null ? ReadFields(titleSection, defaultStyle) : Array.Empty<ChartField>();
 
+        var shapes = shapesSection != null ? ReadShapes(shapesSection, defaultStyle) : Array.Empty<ChartShape>();
+
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
-            fonts, templates, pageSetup, titleParts, defaultLine);
+            fonts, templates, pageSetup, titleParts, defaultLine, shapes);
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
@@ -255,6 +264,45 @@ public sealed class Chart
                     break;
             }
         }
+    }
+
+    private static ChartShape[] ReadShapes(OrganizationChartSubstream section, TextStyle defaultStyle)
+    {
+        var shapes = new List<ChartShape>();
+        ChartShape? shape = null;
+        foreach (var record in section.Records)
+        {
+            switch (record)
+            {
+                case ShapeRecord r:
+                    shape = new ChartShape(r, defaultStyle);
+                    shapes.Add(shape);
+                    break;
+                case BorderRecord border when shape != null && border.Id == OrganizationChartRecordId.Border:
+                    shape.Border = border;
+                    break;
+                case ShadowRecord shadow when shape != null && shadow.Id == OrganizationChartRecordId.Shadow:
+                    shape.Shadow = shadow.Type == ShadowRecord.ShadowType.None ? null : shadow;
+                    break;
+                case ShapeColorRecord fill when shape != null:
+                    shape.Fill = fill;
+                    break;
+                case LineRecord line when shape != null:
+                    shape.Line = line;
+                    break;
+                case ArrowRecord arrow when shape != null:
+                    shape.Arrows.Add(arrow.End);
+                    break;
+                case TextRecord text when shape != null:
+                    shape.Text = text.Value;
+                    break;
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles when shape != null:
+                    shape.TextStyle = TextStyle.Apply(shape.TextStyle, styles.Records);
+                    break;
+            }
+        }
+
+        return shapes.ToArray();
     }
 
     private static ChartField[] ReadFields(OrganizationChartSubstream section, TextStyle defaultStyle)
@@ -325,6 +373,40 @@ public sealed class Chart
 }
 
 /// <summary>A group of boxes that share a parent box and a layout style.</summary>
+/// <summary>A drawing shape and the records after its <c>0x0083</c> (Notes.md §3.3).</summary>
+public sealed class ChartShape
+{
+    internal ChartShape(ShapeRecord record, TextStyle textStyle)
+    {
+        Record = record;
+        TextStyle = textStyle;
+    }
+
+    public ShapeRecord Record { get; }
+
+    public ShapeRecord.ShapeType Type => Record.Type;
+
+    /// <summary>The shape's border, for rectangles, text boxes and pictures; null when it has none.</summary>
+    public BorderRecord? Border { get; internal set; }
+
+    /// <summary>The shape's shadow, or null when it has none.</summary>
+    public ShadowRecord? Shadow { get; internal set; }
+
+    /// <summary>The fill (<c>0x0084</c>): none drawn when it is the default.</summary>
+    public ShapeColorRecord? Fill { get; internal set; }
+
+    /// <summary>A line's own pen, or null for the canvas default.</summary>
+    public LineRecord? Line { get; internal set; }
+
+    /// <summary>The ends of a line that have arrowheads.</summary>
+    public List<ArrowRecord.ArrowEnd> Arrows { get; } = new();
+
+    /// <summary>A text box's text, its lines separated by carriage returns.</summary>
+    public string Text { get; internal set; } = "";
+
+    public TextStyle TextStyle { get; internal set; }
+}
+
 public sealed class ChartGroup
 {
     internal ChartGroup(GroupRecord record)

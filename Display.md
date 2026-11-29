@@ -29,17 +29,17 @@ The C# implementation is in [`Explorer/OrgPlusChartReader/Rendering`](Explorer/O
 
 ## 1. Method
 
-✅ The harness (`Harness/`) runs `ORGCHART.EXE` in an emulator and has it **print the chart into a metafile**: the picture an OLE host gets (`orgharness.app.OrgChart.open(..., metafile=True)`, which calls the program's own routine at `0x4CF20C` with the area 0, 0, 1224, 1584). `orgharness.scene.Scene` reads the metafile back as plain shapes in page view units: rectangles, lines, polygons and text, each with its pen, brush and font.
+✅ The harness (`Harness/`) runs `ORGCHART.EXE` in an emulator and has it **print the chart into a metafile**: the picture an OLE host gets (`orgharness.app.OrgChart.open(..., metafile=True)`, which calls the program's own routine at `0x4CF20C` with an area to draw: by default the first page, 0, 0, 1224, 1584). `orgharness.scene.Scene` reads the metafile back as plain shapes in page view units: rectangles, lines, polygons and text, each with its pen, brush and font.
 
-✅ `orgharness.goldens` does this for every sample and writes the result to [`Explorer/OrgPlusChartReader.Tests/Data/layouts.json`](Explorer/OrgPlusChartReader.Tests/Data/layouts.json): for each chart, every box rectangle, line, polygon and string the program printed. Rerun it after changing a sample:
+✅ `orgharness.goldens` does this for every sample and writes the result to [`Explorer/OrgPlusChartReader.Tests/Data/layouts.json`](Explorer/OrgPlusChartReader.Tests/Data/layouts.json): for each chart, every box rectangle, line, polygon and string the program printed. It draws each chart with an area of 20 pages across and 10 down (`orgharness.app.WHOLE_CHART`), so the goldens hold the **whole chart**, every page of it. Rerun it after changing a sample (`--jobs` shares the samples among that many copies of the program: 8 take about 20 seconds):
 
 ```bash
-cd Harness && .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json
+cd Harness && .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --jobs 8
 ```
 
 With `--trees N` it first builds N random trees (`orgharness.trees`), has the program open and save them, and keeps them in `Samples/Generated/Trees`, listed in the manifest with their shape and text, so wide and deep charts are covered too.
 
-Positions are measured on the **drawn outlines**: the outside edges of what the border pen paints. The goldens only hold the first printed page; §3 says which boxes that includes.
+Positions are measured on the **drawn outlines**: the outside edges of what the border pen paints.
 
 ## 2. Units, fonts and text
 
@@ -102,13 +102,9 @@ With the defaults (22, 0, 22, *o* = 2) a chart at the limit starts at 86.
 
 ### 3.3 What is printed
 
-✅ The metafile holds the first page.
+✅ The metafile holds what is in the area the host asks for. The program leaves out a box whose outline starts outside the area, and its text, and a group's lines when they start outside it. A larger area takes in more of the chart without moving it, so an area of many pages gives the whole chart (`orgharness.app.WHOLE_CHART`). An area whose corner isn't at 0, 0 moves the picture by that much.
 
-- A box is printed when its outline starts on the page (its left edge at most 1224), even if it runs past the edge. A box starting beyond the edge isn't printed, and neither is its text.
-- Lines can be printed past the edge. A group whose lines start on the page always has them all printed, including drops to boxes that aren't printed.
-- ❓ Groups whose lines start beyond the edge are sometimes printed and sometimes not (§12).
-
-The renderer lays out the whole chart, so this only matters when comparing with the goldens.
+So with the first page as the area, which lines beyond its right edge are printed depends on where each group's lines start. Measured on `StyledTrees/Styled06`, which is three pages wide: with the first page it prints 7 boxes, and with four pages all 27, at the same positions.
 
 ✅ The program refuses a chart larger than about 20 × 15 inches (`Notes.md` §6).
 
@@ -221,7 +217,7 @@ So with the defaults a box's children start 46 below its outline. For the top-le
 
 ## 8. Other layout styles
 
-The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2, 3, 4 and 5 are in the C# renderer. They were measured on labelled trees built record by record (each box's text is its number, so the program's picture shows where every box went) and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
+The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 to 6 are in the C# renderer. They were measured on labelled trees built record by record (each box's text is its number, so the program's picture shows where every box went) and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
 
 ### 8.1 What the column arrangements share
 
@@ -242,13 +238,15 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2, 
 
 ✅ **The only box of a column** is one nearer: offset 14 + *o*/2 − 1 (22).
 
+✅ **Under a stacked box** (style 6, §8.6) the line is at its rectangle's left + ⌊width ÷ 8⌋: the same rule applied to the rectangle shrunk by 2 on each side, whatever the border. Measured with widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
+
 ✅ **What a box's subtree reaches left of the box** (its overhang), beyond what moving the column out has cleared, the program keeps clear to the left of the line instead (🟡 and one unit more, fitted). That space counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached 50 left of the line.
 
 ### 8.3 Pairs (style 3)
 
 ✅ The line comes down from the parent's centre. The first, third, fifth… boxes go to its left, right edges lined up the near gap from it; the second, fourth… to its right, left edges lined up likewise. A group of one box puts it on the left.
 
-✅ **The right side stands off further** when a right box's subtree below it starts well right of the box's own left: the right column is at the line + the larger of the near gap and (that start − the box's left + 1). Measured with a row child centred under a wide box, and with column and text-list children, whose line starts that far in. The left side has no such rule.
+✅ **The right side stands off further** when the group's **last** box is on the right and its subtree below it starts well right of the box's own left: the right column is at the line + the larger of the near gap and (that start − the box's left + 1). Measured with a row child centred under a wide box, and with column and text-list children, whose line starts that far in. Only the last box counts: with four boxes a text list below the fourth moves the right side out and one below the second doesn't, and with three boxes (the last on the left) nothing does. The left side has no such rule.
 
 ### 8.4 Fours (style 4)
 
@@ -275,14 +273,37 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2, 
 
 ❓ Two random trees with text lists are still off by one unit somewhere (§12).
 
-### 8.6 The rest
+### 8.6 Stack (style 6)
 
-❓ **Style 6** (stacked) isn't in the renderer yet. From the experiments so far:
+✅ A stack (internal style 14) puts its boxes one under another inside a **frame**, hung from the parent by a single line. Measured on labelled trees with borders of 0, 1, 2, 4 and 8, spacing values changed one at a time, and every other style below a stacked box; checked on the style 6 groups of the styled trees.
 
-- The children are stacked inside one outline (a frame drawn as four lines) that hangs a row's distance below the parent on a single line.
-- Each child is a filled box without a top or bottom inset, its text starting 8 in.
-- The stack's boxes are offset 14 apart.
-- The frame widens to enclose the children's own subtrees.
+**The boxes.**
+
+- A stacked box is drawn as its fill alone (with a null pen), without its border or shadow. Its rectangle has no top or bottom inset, and its text starts at its top and its left inset as usual.
+- It shares widths with its level, taking and giving them (§4.1), but not heights: it neither takes the level's height nor gives its own.
+- For packing it counts as its rectangle shrunk by its border's outer width *o*: by ⌊*o*/2⌋ on the left and top and the rest on the right and bottom.
+
+**Down the page.** With *o*′ = *o* − ⌊*o*/2⌋:
+
+- the frame's top line is where a row's outlines would start, `0x0054` offset 12 + *o*′ below the joining line;
+- the first box's rectangle starts *o*′ below the frame's top line, and each further one offset 16 + *o*′ below the lowest reach of the subtree above;
+- the frame's bottom line is *o* below the lowest reach of the last subtree, and counts as the stack's lowest reach;
+- a stacked box's own groups hang from its rectangle's bottom: their joining line is offset 10 (+ the group's drop) below it. Their lines start *o*′ above it.
+
+**Across.**
+
+- Each box's subtree is centred within the widest of them, halves to the left, and the parent goes over the middle of that width, halves to the left.
+- The frame's side lines are *o* outside the subtrees (but see below).
+- Boxes beside a stack are packed against its frame's lines as against outlines: 24 from them with the defaults.
+
+**Drawing.**
+
+- The frame is drawn as a box border would be, along its four lines, with the first box's border: its width, colour and dashes. With no border there is no frame.
+- The parent's line is a single line from its outline bottom (a stacked parent's, as above) to the frame's top line, at the parent's centre, with the group's pen and clip.
+
+❓ **The frame's sides.** *o* outside the subtrees holds for rows, pairs and fours below the boxes and for childless boxes, but not always. With one box over a column or text list the frame is one nearer on each side (two at *o* = 4). The styled trees show it 3 outside in two stacks with a stack among their boxes, and 13 outside in a stack of three boxes over a row, pairs and fours. The program builds the frame from the column routine's left and right needs (`0x41D011`, the 16-byte records at `[ebp − 0xAC]`, with a case of its own for a one-box column at `0x41EC05`). They become the stack's contour, and the frame is drawn from that contour at `0x436BF7` (§12).
+
+### 8.7 The rest
 
 ✅ **The column routine's sides.** The column routine (`0x41D011`) keeps, for each box, the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line; the Org Plus-only single-column styles without the flag (such as internal 16) are their mirror images, with the boxes to the left.
 
@@ -363,6 +384,14 @@ Each clip also reaches 100 to the sides. The joining line's pieces aren't clippe
 
 ✅ **Connectors** (`0x0055`) are elbow lines of up to three movable middle segments. Each segment offset places a segment at that distance from the edge it is measured from. Before drawing, the program swaps the two ends so the higher-priority anchor side comes first: top, then bottom, left, right, any.
 
+🟡 **Connector routes**, from the 16 program-written samples in `Samples/Generated/Connector` (two boxes side by side, outlines 407..589 and 635..817, 170..320; offsets 18 unless said), drawn solid:
+
+- A top or bottom end leaves from the middle of the outline's top or bottom and runs out the first offset: up to 152 or down to 338. A left or right end leaves from the outline's side and runs out 18 (to 389, 607, 617 or 835).
+- The lines between are horizontal and vertical, unclipped; the ends' first pieces are clipped at the box as a connecting line is (§9).
+- Two bottoms (or two tops) are joined straight across at 338 (or 152). Facing sides with nothing between (right of the first to left of the second) are one straight line.
+- With offsets 18, 114, 18 between a bottom and a top, the middle segment is at the first box's centre + 114.
+- ❓ A side end leaves at the box's middle (245) on the sides that face each other, but 4 from it (249 below, 241 above, towards where the line goes next) on the outer sides. A left-to-right connector, both ends outer, goes round below at 342 rather than 338. Which rule makes these hasn't been found, and the renderer doesn't draw connectors yet.
+
 ## 10. Drawing
 
 ✅ **Order.** The program draws the chart in one walk:
@@ -432,6 +461,25 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
 - It is enlarged by the border's own widths, and drawn with the same painters as a box border and shadow.
 - It isn't drawn when its border style is 0, as in every sample, or when it would fall outside the printer's printable area.
 
+✅ **Drawing shapes** (`0x400E`, `Notes.md` §3.3), measured on every sample with shapes (lines, rectangles, text boxes and pictures, from this edition and later ones) and by adding arrowheads and pens to drawn lines. They don't move any box. With *o* the shape's border's outer width and *o*′ = *o* − ⌊*o*/2⌋:
+
+- 🟡 **The page edge.** A shape stored at 0 is drawn 6 in from the page's left or top, as if kept at least 6 from them (seen with 0 only).
+- **Rectangles** (type 1). The border is drawn inside the stored edges: ⌊*o*/2⌋ in on the left and top, *o*′ on the right and bottom. So a 1 pt rectangle stored 190..490 has its border lines at 191 and 489.
+- **Text boxes** (type 2).
+  - **Size.** One that doesn't wrap (text-style property 6 clear) is sized to its text: its right is its left + its widest line + 8. One that wraps keeps its stored width, and breaks its lines between words, or within a word too long for the width. Either grows down to its top + 8 + its lines.
+  - **Outline.** *o*′ outside its left and top and ⌊*o*/2⌋ outside its right and bottom; its fill (unless the default), shadow and border are drawn there as a box's are, the later builds' stepped shadows included.
+  - **Text.** Its text starts 4 in and 4 down, each line its font's cell + 2 high, aligned in the width less 8.
+- **Lines** (types 3, 4 and 5) use their own `0x0056`, or the canvas default line.
+  - A horizontal line runs from the stored left to the right at the top + ⌊pen/2⌋, and is clipped to its length with 100 to each side. A vertical line likewise down from the top, at the left + ⌊pen/2⌋.
+  - A free line runs corner to corner, from the top left to the bottom right with diagonal flag 0 and from the bottom left to the top right with flag 1, unclipped.
+- **Arrowheads** on drawn lines (`0x0094`, §9). The head's base is ⌊4.25 × *t*⌋ back from the tip along the line, and its corners ⌊2.5 × *t*⌋ to each side, with *t* the pen width but at least 2. The corners are listed tip, then base + (across), then base − (across). The line stops ⌊2.5 × pen⌋ short of a headed end, with the pen width as it is (2 for a hairline's 1), and its clip stops with it. Measured with pens 1 to 12 on horizontal lines. 🟡 On a slope each offset is truncated along the line too, but the head's corners come out a unit different from that.
+- 🟡 **Patterned lines on a slope** (two samples, 12 wide) aren't cut the way §9's straight ones are:
+  - the unit is the pen width, not kept between 2 and 6;
+  - a dash is 3 units and a dot 1, each followed by 2 units off;
+  - each piece is drawn on its own, unclipped, its ends placed along the line with their offsets truncated;
+  - once a whole piece no longer fits, the rest is drawn solid, to the line's length truncated.
+- **Pictures** (types 6 and 8) print only their bitmap, below.
+
 ✅ **Pictures.**
 
 - A pasted bitmap is drawn with `StretchDIBits`, 4 view units inside the shape's rectangle, one view unit per pixel, scaled down to fit 720 × 576 if larger.
@@ -448,9 +496,9 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
 | `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, a line with its pen width, colour and clip, or a string. |
-| `ChartLayout` | §3–§7, §9 and the text of §10 for the row style. `ChartLayout.Compute(chart, fonts, pageWidth)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), and every string with its baseline position and font (`Texts`). |
+| `ChartLayout` | §3–§9 and the text of §10. `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), each stack's frame (`Frames`), and every string with its baseline position and font (`Texts`). |
 
-**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 327 samples, parsing takes about 20 µs a chart, building the `Chart` 11 µs, the layout, with its lines and text, 6–9 µs, and the drawing's primitives about 2 µs. On large charts built record by record:
+**Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 365 samples, parsing takes about 22 µs a chart, building the `Chart` 13 µs, the layout, with its lines, frames, shapes and text, 15–18 µs, and the drawing's primitives about 3 µs. On large charts built record by record:
 
 | Chart | Parse | `Chart` | Layout | Drawing |
 |---|---|---|---|---|
@@ -466,24 +514,25 @@ How the layout keeps those costs down:
 
 Parsing is now the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
 
-✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. It covers every chart whose groups are all in styles 0, 2, 3, 4 and 5, with no assistants, co-managers, drawing objects, connectors or text shadows: 264 charts. On all but two of them (§12), the renderer matches the program exactly on four counts:
+✅ `LayoutTests` checks the layout against the goldens, which record every primitive the program printed with its pen, brush or font. The goldens hold the whole of each chart (§1), so every page is compared. It covers every chart whose groups are all in styles 0 and 2 to 6, with no assistants, co-managers, connectors or text shadows, drawing shapes included: 334 charts. On 325 of them the renderer matches the program exactly on four counts (§12 has the other nine):
 
 - **Box outlines:** every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines:** every line printed that isn't the edge of a rectangle, with its pen's width and colour.
 - **Text:** every string, at its position, in its font and colour.
-- **The whole picture** (`ChartDrawing`): every fill with its colour, every line (borders, double borders, dashes and dots, stepped shadows and connecting lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
+- **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
 
 Still to do, in order:
 
-1. the two off-by-one text-list trees, style 6, assistants and co-managers (§8), and text shadows (§4);
+1. the nine styled trees of §12, assistants and co-managers (§8), and text shadows (§4);
 2. shadow types 5–9 and line shadows, rounded and octagonal boxes, and dotted and dashed connecting lines, none of which the row-style samples have;
-3. drawing objects and pictures;
+3. connectors (§9 has their routes so far) and anchored shapes;
 4. turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the order of §10.
 
 ## 12. Open questions
 
 - ❓ **Text shadows** change a box's size as §4 says, but the renderer doesn't apply them, nor draw their copies of the text, so the 3D Gold style is still unexplained in full.
-- ❓ **Two styled trees with text lists are one unit off** (`StyledTrees/Styled05` and `Styled18`). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others. A principled rule that also covers these two hasn't been found.
+- ❓ **A stack's frame** isn't always *o* outside its subtrees (§8.6): one nearer with a single box over a column or text list, and 3 or 13 outside in some of the styled trees. In `StyledTrees/Styled26` and `Styled34` that is the only difference; in `Styled33` it moves the whole chart, which is centred by the frame. The program's numbers come from the column routine's left and right needs, which are still to be read.
+- ❓ **Six more styled trees are off**, by one unit or more: `Styled05` and `Styled18` (text lists), `Styled06` (a column whose overhang band, the 🟡 one-unit rule of §8.2, decides the page offset), `Styled09` (a stacked box over a column, one unit off within its stack), and `Styled25` and `Styled27` (fours and pairs, with subtrees packed further apart than the bands say). Several one-unit rules around text lists and column lines (§8.1, §8.2, §8.5) were fitted to the others.
 - 🟡 **A column's first box can sit 22 from its line** when it has a subtree below, even in a group of two (seen once); the rule for that hasn't been isolated.
 - 🟡 Whether carried widths cross from one top-level tree's deep levels to a later tree (§4.1).
-- ❓ **Which lines beyond the first page's right edge are printed** (§3.3). Groups whose lines start at 1239, 1273 and 1378 were printed. Groups starting at 1414, 1715 and 1785 weren't, and neither were their parents. A top-level box's single-child line at 1434 was printed. The goldens come from the harness's picture of page 1, so this is about the metafile's clipping rather than the layout.
+- ❓ **Connector routes**: where a side end leaves its box, and when a route goes round further out (§9).
