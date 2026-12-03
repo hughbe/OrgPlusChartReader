@@ -110,7 +110,7 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 ## 4. Box size
 
-✅ **A box with text** is as wide as its widest line plus the left and right insets of its template (`0x0023` offsets 2–9, in the order top, left, bottom, right; 8 in charts, 4 in the style file). It is as tall as its lines (§2) plus the top and bottom insets. With the defaults, one to four lines of 14-point text give heights of 49, 82, 115 and 148.
+✅ **A box with text** is as wide as its widest line plus the left and right insets (`0x0023` offsets 2–9, in the order top, left, bottom, right; 8 in charts, 4 in the style file). The insets, like the lines, come from the master template (id 0), whatever the box's own template says: with the master's margins set to 4 and the box's template's left at 8, a two-line box is drawn with insets of 4 (`s_m4` in the harness experiments). A chart without a master uses the box's own. It is as tall as its lines (§2) plus the top and bottom insets. With the defaults, one to four lines of 14-point text give heights of 49, 82, 115 and 148.
 
 ✅ **The template decides the lines.** Each `06` opcode ends a line and each `01` places a field on it (`Notes.md` §4.4 `0x0023`). A field flagged `09` (hidden) isn't shown, and a row whose fields are all hidden takes no space. Without wrapping, an empty field takes no height.
 
@@ -273,6 +273,8 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
 ✅ The line comes down from the parent's centre. The first, third, fifth… boxes go to its left, right edges lined up the near gap from it; the second, fourth… to its right, left edges lined up likewise. A group of one box puts it on the left.
 
 ✅ **The right side stands off further** when the group's **last** box is on the right and its subtree below it starts well right of the box's own left: the right column is at the line + the larger of the near gap and (that start − the box's left + 1). Measured with a row child centred under a wide box, and with column and text-list children, whose line starts that far in. Only the last box counts: with four boxes a text list below the fourth moves the right side out and one below the second doesn't, and with three boxes (the last on the left) nothing does. The left side has no such rule.
+
+✅ **The last box keeps its own push.** Each right box pushes the right side out as far as it needs to clear what is left of the line, and the side moves with it. But the group's last box, when it is on the right, moves the side only by the bounding-box clearance of §8.1 (a box with groups below clears the whole subtree beside it). Any further push from packing its subtree against the left side's stays with that box alone. The other right boxes stay at the side, and the box's branch still ends there. In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the fourth box is pushed one unit further than the side, so the childless second box stands one unit left of it, and the fourth box's branch stops one short of it. Fitted to that case and checked against all the pairs, column and styled-tree charts; the column routine (`0x41D011`) that does it hasn't been read for this.
 
 ### 8.4 Fours (style 4)
 
@@ -568,7 +570,7 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
 
 Measured on rectangles, straight and diagonal lines, lines with arrowheads and text boxes with and without shadows, against boxes with no border, a hairline, 2, 6, a double and a thick double, with offsets up to 500 each way and stored sizes from 0 to 300 (`Generated/Draw/AnchoredRectangle` and `AnchoredLine`).
 
-✅ **Kept on the page** with what a shape reaches beyond its rectangle: a rectangle's or text box's shadow its room (as a box's, §5.2: every shadow type moved a text box at the corner by just that), and a line with an arrowhead at either end ⌊2.5 × its pen⌋ + 1 on each side, the length the line stops short of a head (3, 6, 11, 21 and 31 for pens of 1 to 12, at the top and the bottom of the page). A text box, whose border is drawn outside it, is also kept in by its border's whole outer width on every side, so the whole pen stays 6 inside: with a 2-wide border its rectangle is at least 8 from the top and left, with a 6-wide one 12 (measured with borders of 1, 2, 4, 6 and 8 at all four edges); a rectangle's border is drawn inside it and adds nothing. Anchored or not. A stored edge below 0 is read as a large unsigned number, which puts a line or rectangle at the far side of the page. ❓ A text box stored above the page that way isn't drawn at all.
+✅ **Kept on the page** with what a shape reaches beyond its rectangle: a rectangle's or text box's shadow its room (as a box's, §5.2: every shadow type moved a text box at the corner by just that), and a line with an arrowhead at either end ⌊2.5 × its pen⌋ + 1 across it (above and below a horizontal line; the tips are on its ends), the length the line stops short of a head (3, 6, 11, 21 and 31 for pens of 1 to 12, at the top and the bottom of the page). A text box, whose border is drawn outside it, is also kept in by its border's whole outer width on every side, so the whole pen stays 6 inside: with a 2-wide border its rectangle is at least 8 from the top and left, with a 6-wide one 12 (measured with borders of 1, 2, 4, 6 and 8 at all four edges); a rectangle's border is drawn inside it and adds nothing. Anchored or not. ✅ **Stored edges below 0** (no menu makes them; anchored shapes keep the rules above): a shape stored wholly above or left of the page (its bottom or right below 0) goes to the far side, 6 short of it; a line or rectangle stored partly above or left of it is stretched from 6 in to 6 short of the far side, so a rectangle with its top at −1 runs the page's height; a text box stored partly off is moved like any other, and one sized wholly off (its bottom or right at 0 or less) isn't drawn at all. Measured on rectangles, straight, diagonal and arrowed lines and a text box, with tops from −1 to −300 and lefts from −10 to −301.
 
 ## 11. The C# renderer
 
@@ -624,9 +626,9 @@ What is left for future work. Each item links to where it is described; ❓ mean
 
 **Layout**
 
-- ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's: the side starts at their sum (196 from the left box), and the last box keeps the position it was packed to against the left side (197), which is further out. Placing it so moves our fourth box one short, the unit the packing gap is counted in not being pinned down (22 between reaches fits `Styled25` and `L_row`, 23 this group).
+- 🟡 How the column routine (`0x41D011`) keeps a pairs group's last box's own push apart from the side's (§8.3): fitted to `dbl_a`, not read.
 - 🟡 Why an empty box's stored width doesn't join the sharing across trees that the second sizing pass gives (§4.1).
-- 🟡 Simulating the sizing passes for shaped wrapping boxes (§4): each pass wraps at the width the box has so far, grows from that height and widens by twice the growth into the shared widths. The renderer doesn't follow the passes yet, so 10 of 40 such charts still differ.
+- 🟡 Simulating the sizing passes for shaped wrapping boxes (§4): each pass wraps at the width the box has so far, grows from that height and widens by twice the growth into the shared widths. The renderer doesn't follow the passes yet, so 10 of 40 such charts still differ. The program lays wrapped text out through its own text control (messages `0x470`–`0x472` from `0x441C30`); in `wr_mid_sib` it wraps only twice in the whole open, at widths of 400 and 77, so later passes reuse a stored layout. The next step is reading that control's layout store.
 - 🟡 Why a top-level group's line counts from x on its left, not x − 1 (§8.1): fitted to the styled trees.
 - 🟡 Template lines with several fields, and wrapping fields, outside the generated tests (§10 Text): only the harness experiments cover them.
 - ❓ **A box template's insets edited by hand.** A two-box chart whose `0x0023` margins were all set to 4 (`s_m4` in the harness experiments) comes out 8 narrower in the program than in the renderer. It isn't a program-written sample, and the committed renderer differs in the same way.
@@ -634,7 +636,6 @@ What is left for future work. Each item links to where it is described; ❓ mean
 
 **Drawing**
 
-- ❓ Why a text box stored above the page (read as far below it) isn't drawn at all, where a line or rectangle is kept at the bottom (§10).
 - ❓ Line shadows of the tapered, flared, raised, sunken and outline types on anchored shapes: only drop and block shadows were measured for how they move an anchored shape (§10).
 
 **Rendering**

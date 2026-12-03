@@ -389,6 +389,7 @@ public sealed partial class ChartLayout
     private int[] _lineX2 = Array.Empty<int>(); // per group: a style 4 group's second line (or int.MinValue)
     private int[] _frameLeft = Array.Empty<int>(); // per group: a stack's frame's left and right lines (or int.MinValue)
     private int[] _frameRight = Array.Empty<int>();
+    private int[] _ownPush = Array.Empty<int>(); // per box: how far past its side a pairs group's last box stands
 
     /// <summary>A box's own band: its reach, relative to its centre.</summary>
     private Band OwnBand(int box)
@@ -863,11 +864,16 @@ public sealed partial class ChartLayout
             }
         }
 
+        // Each right box pushes the side out as far as it needs to clear what is left of the line. But the group's
+        // last box, on the right, keeps the push its subtree's packing gives it: the side stays where the rest put it,
+        // and that box alone stands further out (Display.md §8.3).
+        int lastPush = 0;
         for (int i = 1; i < boxes.Count; i += 2)
         {
             var own = OwnBand(boxes[i]);
             int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - own.Left;
-            int cleared = Clear(left, shapes[i], boxes[i], centre);
+            int packed = Clear(left, shapes[i], boxes[i], centre);
+            int cleared = centre;
             if (_chart.Boxes[boxes[i]].ChildGroups.Count > 0)
             {
                 // A box with groups below clears the whole subtree beside it in its row, as a bounding box
@@ -876,13 +882,23 @@ public sealed partial class ChartLayout
                 cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
             }
 
-            needRight += cleared - centre;
+            if (i == boxes.Count - 1 && boxes.Count > 2)
+            {
+                needRight += cleared - centre;
+                lastPush = Math.Max(0, packed - cleared);
+            }
+            else
+            {
+                needRight += Math.Max(packed, cleared) - centre;
+            }
         }
 
         for (int i = 1; i < boxes.Count; i += 2)
         {
-            int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - OwnBand(boxes[i]).Left;
+            int centre = Near(boxes[i], boxes.Count, Arrangement.Pairs) + needRight - OwnBand(boxes[i]).Left
+                + (i == boxes.Count - 1 ? lastPush : 0);
             _centre[boxes[i]] = centre;
+            _ownPush[boxes[i]] = i == boxes.Count - 1 ? lastPush : 0;
             shape.AddAll(shapes[i], centre);
         }
 

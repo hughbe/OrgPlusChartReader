@@ -11,7 +11,7 @@ public sealed partial class ChartLayout
         for (int b = 0; b < _chart.Boxes.Length; b++)
         {
             var box = _chart.Boxes[b];
-            if (!_chart.Templates.TryGetValue(box.Record.TemplateId, out var template))
+            if (!_chart.Templates.ContainsKey(box.Record.TemplateId) || InsetTemplate(b) is not { } template)
             {
                 continue;
             }
@@ -82,18 +82,17 @@ public sealed partial class ChartLayout
         }
 
         Shapes = new BoxPlacement[_chart.Shapes.Length];
+        HiddenShapes = new bool[_chart.Shapes.Length];
         for (int s = 0; s < _chart.Shapes.Length; s++)
         {
             var shape = _chart.Shapes[s];
             var r = shape.Record;
-            // The program reads the edges as unsigned: one stored below 0 is far beyond the page, so the shape is kept
-            // on the page at the far side (Display.md §10). Its size is the difference, as stored.
-            int left = Unsigned(r.Left), top = Unsigned(r.Top);
-            int right = left + unchecked((int)(r.Right - r.Left)), bottom = top + unchecked((int)(r.Bottom - r.Top));
+            int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            int storedLeft = left, storedTop = top;
             var room = PageRoom(shape);
             if (shape.Anchor == null)
             {
-                KeepOnPage(room, ref left, ref top, ref right, ref bottom);
+                KeepOnPage(room, ref left, ref top, ref right, ref bottom, stored: true, stretches: shape.Type != ShapeRecord.ShapeType.Text);
             }
 
             var lines = new List<string>();
@@ -122,6 +121,13 @@ public sealed partial class ChartLayout
 
                 // It grows down to fit its lines.
                 bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
+
+                // A text box sized wholly above or left of the page, as stored, isn't drawn at all (Display.md §10).
+                if (storedLeft + right - left <= 0 || storedTop + bottom - top <= 0)
+                {
+                    HiddenShapes[s] = true;
+                    lines.Clear();
+                }
             }
 
             if (shape.Anchor is { } anchor)
@@ -169,12 +175,9 @@ public sealed partial class ChartLayout
         _ => 0,
     };
 
-    /// <summary>A stored edge as the program reads it, unsigned; anything past the page's reach is as good as far.</summary>
-    private static int Unsigned(uint value) => (int)Math.Min(value, 1u << 24);
-
     /// <summary>
     /// What a shape reaches beyond its stored rectangle when it is kept on the page: a rectangle's or text box's
-    /// shadow its room (as a box's, Display.md §5.2), and a line with an arrowhead ⌊2.5 × its pen⌋ + 1 on every side,
+    /// shadow its room (as a box's, Display.md §5.2), and a line with an arrowhead ⌊2.5 × its pen⌋ + 1 across it,
     /// the length it stops short of a head.
     /// </summary>
     private (int Left, int Top, int Right, int Bottom) PageRoom(ChartShape shape)
@@ -193,24 +196,59 @@ public sealed partial class ChartLayout
 
             case ShapeRecord.ShapeType.HorizontalLine:
             case ShapeRecord.ShapeType.VerticalLine:
-            case ShapeRecord.ShapeType.FreeLine when shape.Arrows.Count > 0:
+            case ShapeRecord.ShapeType.FreeLine:
+            {
                 if (shape.Arrows.Count == 0)
                 {
                     return (0, 0, 0, 0);
                 }
 
+                // Across the line only: the heads' tips are on its ends.
                 int m = (int)(2.5 * ChartDrawing.PenWidth(shape.Line ?? _chart.DefaultLine)) + 1;
-                return (m, m, m, m);
+                return shape.Type switch
+                {
+                    ShapeRecord.ShapeType.HorizontalLine => (0, m, 0, m),
+                    ShapeRecord.ShapeType.VerticalLine => (m, 0, m, 0),
+                    _ => (m, m, m, m),
+                };
+            }
             default:
                 return (0, 0, 0, 0);
         }
     }
 
-    /// <summary>A shape is moved, not resized, to stay 6 inside the page with what it reaches beyond its rectangle.</summary>
+    /// <summary>
+    /// A shape is moved, not resized, to stay 6 inside the page with what it reaches beyond its rectangle. As stored
+    /// (not anchored), one wholly above or left of the page (its bottom or right below 0) goes to the far side instead,
+    /// its far edge 6 short of it; and a line or rectangle partly above or left of it (an edge below 0) is stretched
+    /// from 6 in to 6 short of the far side, where a text box is moved (Display.md §10).
+    /// </summary>
     private void KeepOnPage((int Left, int Top, int Right, int Bottom) room, ref int left, ref int top, ref int right,
-        ref int bottom)
+        ref int bottom, bool stored = false, bool stretches = false)
     {
-        int dx = Math.Max(0, ShapeEdge + room.Left - left), dy = Math.Max(0, ShapeEdge + room.Top - top);
+        int pageRight = _pagesAcross * _pageWidth - ShapeEdge, pageBottom = _pageHeight - ShapeEdge;
+        if (stored && stretches && left < 0 && right >= 0)
+        {
+            (left, right) = (ShapeEdge + room.Left, pageRight - room.Right);
+        }
+
+        if (stored && stretches && top < 0 && bottom >= 0)
+        {
+            (top, bottom) = (ShapeEdge + room.Top, pageBottom - room.Bottom);
+        }
+
+        if (stored && right < 0)
+        {
+            (left, right) = (pageRight - room.Right - (right - left), pageRight - room.Right);
+        }
+
+        if (stored && bottom < 0)
+        {
+            (top, bottom) = (pageBottom - room.Bottom - (bottom - top), pageBottom - room.Bottom);
+        }
+
+        int dx = Math.Max(0, ShapeEdge + room.Left - left);
+        int dy = Math.Max(0, ShapeEdge + room.Top - top);
         if (right + room.Right + dx > _pagesAcross * _pageWidth - ShapeEdge)
         {
             dx = _pagesAcross * _pageWidth - ShapeEdge - room.Right - right;

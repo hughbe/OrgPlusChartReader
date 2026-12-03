@@ -456,6 +456,11 @@ public sealed class ChartDrawing
     /// </summary>
     private void DrawShape(int s)
     {
+        if (_layout.HiddenShapes.Length > s && _layout.HiddenShapes[s])
+        {
+            return; // wholly off the page (Display.md §10)
+        }
+
         _shape = s;
         var shape = _chart.Shapes[s];
         var placed = _layout.Shapes[s];

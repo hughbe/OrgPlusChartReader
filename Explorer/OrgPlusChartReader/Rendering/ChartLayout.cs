@@ -234,6 +234,9 @@ public sealed partial class ChartLayout
     /// </summary>
     public BoxPlacement[] Shapes { get; private set; } = Array.Empty<BoxPlacement>();
 
+    /// <summary>For each drawing shape, whether it isn't drawn: a text box sized wholly above or left of the page.</summary>
+    public bool[] HiddenShapes { get; private set; } = Array.Empty<bool>();
+
     /// <summary>The frames round the stacked groups, in group order.</summary>
     public GroupFrame[] Frames { get; private set; } = Array.Empty<GroupFrame>();
 
@@ -302,6 +305,7 @@ public sealed partial class ChartLayout
         _lineX2 = new int[_chart.Groups.Length];
         _frameLeft = new int[_chart.Groups.Length];
         _frameRight = new int[_chart.Groups.Length];
+        _ownPush = new int[n];
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {
@@ -500,10 +504,18 @@ public sealed partial class ChartLayout
         return false;
     }
 
+    /// <summary>
+    /// The template a box's insets come from: the master template (id 0), as its lines do, or its own when the chart
+    /// has no master (Display.md §4).
+    /// </summary>
+    private BoxTemplateRecord? InsetTemplate(int b) =>
+        _chart.Templates.TryGetValue(0, out var master) ? master
+        : _chart.Templates.TryGetValue(_chart.Boxes[b].Record.TemplateId, out var own) ? own : null;
+
     /// <summary>The width a box's text has: its width less its left and right insets.</summary>
     private int TextWidthOf(int b)
     {
-        _chart.Templates.TryGetValue(_chart.Boxes[b].Record.TemplateId, out var template);
+        var template = InsetTemplate(b);
         int left = template != null ? Inset(template, 1) : 8, right = template != null ? Inset(template, 3) : 8;
         return _width[b] - left - right - 2 * _naturalShapeInset[b]; // wrapped within the insets its natural size gives
     }
@@ -706,7 +718,7 @@ public sealed partial class ChartLayout
     {
         var box = _chart.Boxes[b];
         var stored = box.Layout ?? _chart.DefaultLayout;
-        _chart.Templates.TryGetValue(box.Record.TemplateId, out var template);
+        var template = InsetTemplate(b);
         int top = 8, left = 8, bottom = 8, right = 8;
         if (template != null)
         {
