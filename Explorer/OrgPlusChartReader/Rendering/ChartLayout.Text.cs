@@ -24,7 +24,7 @@ public sealed partial class ChartLayout
             int left = Inset(template, 1) - (textList ? 1 : 0) + _shapeInset[b];
             int right = Inset(template, 3) - (textList ? 1 : 0) + _shapeInset[b];
             int y = p.Top + top;
-            _wrapWidth = HasWrapping(b) ? TextWidthOf(b) : -1;
+            _wrapWidth = HasWrapping(b) ? _textWrap[b] : -1; // drawn as the measure last wrapped it
             TemplateLines(b);
             _wrapWidth = -1;
             for (int k = 0; k < _lineCount; k++)
@@ -110,6 +110,13 @@ public sealed partial class ChartLayout
             var shape = _chart.Shapes[s];
             var r = shape.Record;
             int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            if (shape.Type == ShapeRecord.ShapeType.FreeLine)
+            {
+                // The loader (0x44803B) gives a diagonal line at least 10 each way, from its top left.
+                right = Math.Max(right, left + MinimumShapeSize);
+                bottom = Math.Max(bottom, top + MinimumShapeSize);
+            }
+
             int storedLeft = left, storedTop = top;
             var room = PageRoom(shape);
             if (shape.Anchor == null)
@@ -363,6 +370,7 @@ public sealed partial class ChartLayout
 
     private const int ShapeEdge = 6;
     private const int ShapeInset = 4;
+    private const int MinimumShapeSize = 10;
 
     /// <summary>
     /// A text shadow's copies of the text, drawn before it (Display.md §10): a drop shadow one copy at the offsets; a

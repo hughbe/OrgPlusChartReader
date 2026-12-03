@@ -2238,6 +2238,18 @@
     "file": "Draw/LineDiagonal.opx"
   },
   {
+    "name": "Draw/LineShallow",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "the diagonal line tool dragged 2 down: the line is made 10 tall",
+    "commands": [
+      "tool 3010 drag (100, 300)->(400, 302)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/LineShallow.opx"
+  },
+  {
     "name": "Draw/LineStraight",
     "base": "Samples/Layout/OneBox.opx",
     "note": "the straight line tool",
@@ -2248,6 +2260,19 @@
     "messages": [],
     "dialogs": [],
     "file": "Draw/LineStraight.opx"
+  },
+  {
+    "name": "Draw/LineThin",
+    "base": "Samples/Generated/Draw/LineDiagonal.opx",
+    "note": "a diagonal line stored 3 tall, saved 10 tall",
+    "commands": [],
+    "edits": [
+      "set=0x0083#0:16:u32=303"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/LineThin.opx"
   },
   {
     "name": "Draw/Rectangle",
@@ -3206,6 +3231,25 @@
     "messages": [],
     "dialogs": [],
     "file": "Shape/OctagonDotted.opx"
+  },
+  {
+    "name": "Shape/OctagonNarrowText",
+    "base": null,
+    "note": "an octagonal box with only an x: its text is measured at least 18 wide",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Shape/OctagonNarrowText.opx"
   },
   {
     "name": "Shape/OctagonShadow1",
@@ -6601,6 +6645,36 @@
     "file": "Text/WrapEmpty.opx"
   },
   {
+    "name": "Text/WrapOctagonRoot",
+    "base": null,
+    "note": "an octagonal root that sets its level's width wraps at its own text width, and is widened by its growth",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Boss"
+      ],
+      "2": [
+        "Kid"
+      ],
+      "3": [
+        "Other kid"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapOctagonRoot.opx"
+  },
+  {
     "name": "Text/WrapRounded",
     "base": null,
     "note": "a rounded box wraps, grows again from its wrapped height, and wraps within its natural insets",
@@ -6626,6 +6700,36 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/WrapRounded.opx"
+  },
+  {
+    "name": "Text/WrapRoundedRoot",
+    "base": null,
+    "note": "a rounded root under wider children wraps at the width it shares with them",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "a b c d e f",
+        "Boss"
+      ],
+      "2": [
+        "Kid"
+      ],
+      "3": [
+        "Other kid"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapRoundedRoot.opx"
   },
   {
     "name": "Trees/Tree00",

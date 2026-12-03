@@ -188,6 +188,7 @@ public sealed partial class ChartLayout
 {
     private const int MinEmptyWidth = 34;
     private const int MinEmptyHeight = 25;
+    private const int MinTextWidth = 18; // the least width the measure gives a box's text (0x4428CF)
     private const int EndInset = 10; // a parent stays this far inside its first and last child's centres
 
     /// <summary>The width of a Letter page in portrait, in view units: what the program lays out on without a printer.</summary>
@@ -212,6 +213,7 @@ public sealed partial class ChartLayout
     private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
     private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
     private int[] _naturalShapeInset = Array.Empty<int>(); // the same from its natural size: what its text wraps within
+    private int[] _textWrap = Array.Empty<int>(); // per wrapping box: the width its text was last wrapped to, as drawn
     private int _pagesAcross = 1;
 
     /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
@@ -292,6 +294,7 @@ public sealed partial class ChartLayout
         _firstLine = new int[n];
         _shapeInset = new int[n];
         _naturalShapeInset = new int[n];
+        _textWrap = new int[n];
         _joining = new int[_chart.Groups.Length];
         _frameTop = new int[_chart.Groups.Length];
         _secondLine = new int[_chart.Groups.Length];
@@ -368,9 +371,23 @@ public sealed partial class ChartLayout
         int n = _chart.Boxes.Length;
         var naturalWidth = new int[n];
         var naturalHeight = new int[n];
+        var unwidened = new int[n];
         for (int b = 0; b < n; b++)
         {
             Measure(b, out naturalWidth[b], out naturalHeight[b]);
+            unwidened[b] = naturalWidth[b];
+            if (HasWrapping(b) && _naturalShapeInset[b] > 0)
+            {
+                // The measure's second pass (0x442CA2) wraps a shaped box at its own text width so far, grows its
+                // insets again from that height, and widens it by twice the growth: that is the width it shares.
+                int natural = _naturalShapeInset[b];
+                _width[b] = naturalWidth[b];
+                _wrapWidth = TextWidthOf(b);
+                Measure(b, out _, out _);
+                _wrapWidth = -1;
+                naturalWidth[b] += 2 * (_shapeInset[b] - natural);
+                _shapeInset[b] = natural;
+            }
         }
 
         var sharedWidth = new int[levels];
@@ -382,6 +399,24 @@ public sealed partial class ChartLayout
         // sizes the pass ended with (0x43F494): so then every box, empty ones with their stored size, gives its width
         // and height to its level across all the trees (Display.md §4.1).
         bool deep = levels > 1;
+
+        // The widest width another box gives to b's level: from its level or one below, in the chart when it is deep,
+        // otherwise in b's tree.
+        int OtherWidth(int b)
+        {
+            int widest = 0;
+            foreach (int c in deep ? Enumerable.Range(0, n) : subtree)
+            {
+                if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels
+                    && _chart.Boxes[c].Record.SharesWidth)
+                {
+                    widest = Math.Max(widest, naturalWidth[c]);
+                }
+            }
+
+            return widest;
+        }
+
         for (int b = 0; deep && b < n; b++)
         {
             if (IsTextList(b) || IsSilent(b) || _level[b] < 0 || _level[b] >= levels)
@@ -453,7 +488,16 @@ public sealed partial class ChartLayout
                 // A box with wrapping fields takes its height from its text wrapped to its final width (Display.md §4).
                 if (HasWrapping(b))
                 {
-                    _wrapWidth = TextWidthOf(b);
+                    // The level table (0x44050A) remembers which box set a level's width. Measured again, a shaped box
+                    // that set it itself replaces it with its width before widening, and wraps within that.
+                    int final = _width[b];
+                    if (record.SharesWidth && naturalWidth[b] > unwidened[b] && naturalWidth[b] > OtherWidth(b))
+                    {
+                        _width[b] = unwidened[b];
+                    }
+
+                    _wrapWidth = _textWrap[b] = TextWidthOf(b); // the text control keeps this layout to draw
+                    _width[b] = final;
                     Measure(b, out _, out naturalHeight[b]);
                     _wrapWidth = -1;
                 }
@@ -802,7 +846,7 @@ public sealed partial class ChartLayout
         if (_lineCount > 0)
         {
             // A text list's box is two narrower, with or without text: its insets are one less on each side.
-            width = textWidth + left + right - (IsTextList(b) ? 2 : 0);
+            width = Math.Max(textWidth, MinTextWidth) + left + right - (IsTextList(b) ? 2 : 0);
             height = textHeight + top + bottom;
         }
         else

@@ -1017,6 +1017,8 @@ The reader accepts them in any order, and starts each connector from the canvas 
 
 The fields are edges, not a position and size. For example, a horizontal line has `top = 486, bottom = 488`, and a vertical line has `left = 1011, right = 1013`. ✅ The file holds the shape's own geometry. In memory the program's rectangle is larger, and the writer shrinks it: for lines (types 3, 4) it removes the allowance for arrowheads and the line shadow, and for text boxes and pictures (types 2, 6) the border widths and shadow edges. Rectangles (type 1) are written as they are.
 
+✅ **At least 10.** The loader (`0x44803B`) checks each shape's rectangle in memory: a rectangle under 10 wide or tall, a horizontal line under 10 wide or a vertical line under 10 tall is refused, and the file doesn't open (in the harness the open then fails on a bad memory read; no message is shown). A free line under 10 one way is made 10 that way, its right or bottom moved, and is saved so; one under 10 both ways is refused. Text boxes (type 2), pictures (6, 8) and connectors (7) aren't checked. For lines without arrowheads or shadows the rectangle in memory is the stored one, so the limit applies to the stored edges; measured at 9 and 10 (`Generated/Draw/LineThin`, and `Harness/tests/test_findings.py`). Drawing a free line with the mouse makes it at least 10 each way too (`0x448F0C`, `Generated/Draw/LineShallow`).
+
 #### `0x0084` Fill
 
 | Offset | Type | Field | |

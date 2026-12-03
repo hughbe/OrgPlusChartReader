@@ -4,7 +4,9 @@ namespace OrgPlusChartReader;
 
 /// <summary>
 /// A drawing shape (0x0083) in the drawing shapes section. The position is stored as the four edges
-/// of the shape's bounding box, in page coordinates.
+/// of the shape's bounding box, in page coordinates. The program needs a shape to be at least 10 each way it is
+/// measured: it refuses a smaller rectangle or straight line, and makes a free line under 10 one way 10 that way
+/// (Notes.md §4 0x0083); these are the stored edges, as read.
 /// </summary>
 public class ShapeRecord : OrganizationChartRecord
 {
