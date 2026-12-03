@@ -678,10 +678,10 @@ public sealed partial class ChartLayout
         }
 
         _lineX[group] = line;
-        // A column's line reaches half its pen width left, less one, beside packed boxes; twice that for the line to
-        // a single box with nothing below (measured with pens 1 to 8, Display.md §8.2).
+        // A column's or text list's line reaches half its pen width left, less one, beside packed boxes; twice that for
+        // the line to a single box with nothing below (measured with pens 1 to 8, Display.md §8.1).
         bool single = boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count == 0;
-        AddLine(shape, group, top, bottom, line, _chart.Groups[group].Style == 5 ? -1 : single ? 2 : 1);
+        AddLine(shape, group, top, bottom, line, single ? 2 : 1);
         // To what is beside it, the column counts as a block as far right as its subtrees reach at the heights its
         // line runs (the column routine's needs, Display.md §8.2).
         AddBlock(shape, boxes, shapes, 1, top, bottom, 1);
@@ -1078,13 +1078,14 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A column's line, as a band down from where it starts. It reaches to x − 1, the left edge of its pen (for a
-    /// top-level group's line, from x).
+    /// A group's line, as a band down from where it starts. A pairs or fours line reaches to x − 1 whatever its pen;
+    /// a column's or text list's reaches x + 1 less <paramref name="halves"/> half pen widths (for a top-level group's
+    /// line, from x on its left).
     /// </summary>
     private void AddLine(Shape shape, int group, int top, int bottom, int x, int halves = -1)
     {
         int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
-        int edge = halves < 0 ? x - width / 2 : x + 1 - halves * (width / 2);
+        int edge = halves < 0 ? x - 1 : x + 1 - halves * (width / 2);
         // 🟡 A top-level group's line counts from x on its left (fitted to the styled trees, Display.md §8.1).
         shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x : edge, edge), 0);
     }

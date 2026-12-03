@@ -1,14 +1,15 @@
 namespace OrgPlusChartReader.Rendering;
 
 /// <summary>
-/// Reads the few TrueType tables text measurement needs: head, hhea, hmtx, OS/2 and the character map.
+/// Reads the few TrueType tables text measurement needs: head, hhea, hmtx, OS/2 and the character map; and, for
+/// drawing text, loca, glyf, maxp and post.
 /// </summary>
 internal static class TrueType
 {
     public static FontFace Read(byte[] data, string family, bool fixedPitch, bool symbol)
     {
         int tableCount = U16(data, 4);
-        int head = -1, hhea = -1, hmtx = -1, os2 = -1, cmap = -1;
+        int head = -1, hhea = -1, hmtx = -1, os2 = -1, cmap = -1, loca = -1, glyf = -1, maxp = -1, post = -1;
         for (int i = 0; i < tableCount; i++)
         {
             int entry = 12 + i * 16;
@@ -21,6 +22,10 @@ internal static class TrueType
                 case "hmtx": hmtx = offset; break;
                 case "OS/2": os2 = offset; break;
                 case "cmap": cmap = offset; break;
+                case "loca": loca = offset; break;
+                case "glyf": glyf = offset; break;
+                case "maxp": maxp = offset; break;
+                case "post": post = offset; break;
             }
         }
 
@@ -39,9 +44,11 @@ internal static class TrueType
         var characterMap = ReadCharacterMap(data, cmap);
         var cp1252 = FontCatalog.Encoding;
         var widths = new int[256];
+        var glyphs = new int[256];
         for (int b = 0; b < 256; b++)
         {
             widths[b] = -1;
+            glyphs[b] = -1;
             if (b < 32)
             {
                 continue;
@@ -67,10 +74,20 @@ internal static class TrueType
             {
                 int index = Math.Min(glyph, metricsCount - 1);
                 widths[b] = U16(data, hmtx + index * 4);
+                glyphs[b] = glyph;
             }
         }
 
-        return new FontFace(family, fixedPitch, unitsPerEm, winAscent, winDescent, averageWidth, maxWidth, widths);
+        GlyphOutlines? outlines = null;
+        if (loca >= 0 && glyf >= 0 && maxp >= 0)
+        {
+            int underlinePosition = post >= 0 ? (short)U16(data, post + 8) : -unitsPerEm / 10;
+            int underlineThickness = post >= 0 ? (short)U16(data, post + 10) : unitsPerEm / 20;
+            outlines = new GlyphOutlines(data, glyf, loca, U16(data, head + 50) != 0, U16(data, maxp + 4), glyphs,
+                underlinePosition, underlineThickness);
+        }
+
+        return new FontFace(family, fixedPitch, unitsPerEm, winAscent, winDescent, averageWidth, maxWidth, widths, outlines);
     }
 
     /// <summary>

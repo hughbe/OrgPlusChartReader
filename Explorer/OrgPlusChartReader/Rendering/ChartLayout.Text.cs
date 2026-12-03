@@ -86,10 +86,14 @@ public sealed partial class ChartLayout
         {
             var shape = _chart.Shapes[s];
             var r = shape.Record;
-            int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            // The program reads the edges as unsigned: one stored below 0 is far beyond the page, so the shape is kept
+            // on the page at the far side (Display.md §10). Its size is the difference, as stored.
+            int left = Unsigned(r.Left), top = Unsigned(r.Top);
+            int right = left + unchecked((int)(r.Right - r.Left)), bottom = top + unchecked((int)(r.Bottom - r.Top));
+            var room = PageRoom(shape);
             if (shape.Anchor == null)
             {
-                KeepOnPage(ref left, ref top, ref right, ref bottom);
+                KeepOnPage(room, ref left, ref top, ref right, ref bottom);
             }
 
             var lines = new List<string>();
@@ -124,7 +128,7 @@ public sealed partial class ChartLayout
             {
                 Anchor(shape.AnchorBox, anchor, shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
                     ? shape.Shadow : null, ref left, ref top, ref right, ref bottom);
-                KeepOnPage(ref left, ref top, ref right, ref bottom);
+                KeepOnPage(room, ref left, ref top, ref right, ref bottom);
             }
 
             var border = shape.Border ?? _chart.DefaultBorder;
@@ -153,18 +157,49 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>A shape is moved, not resized, to stay 6 inside the page.</summary>
-    private void KeepOnPage(ref int left, ref int top, ref int right, ref int bottom)
+    /// <summary>A stored edge as the program reads it, unsigned; anything past the page's reach is as good as far.</summary>
+    private static int Unsigned(uint value) => (int)Math.Min(value, 1u << 24);
+
+    /// <summary>
+    /// What a shape reaches beyond its stored rectangle when it is kept on the page: a rectangle's or text box's
+    /// shadow its room (as a box's, Display.md §5.2), and a line with an arrowhead ⌊2.5 × its pen⌋ + 1 on every side,
+    /// the length it stops short of a head.
+    /// </summary>
+    private (int Left, int Top, int Right, int Bottom) PageRoom(ChartShape shape)
     {
-        int dx = Math.Max(0, ShapeEdge - left), dy = Math.Max(0, ShapeEdge - top);
-        if (right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+        switch (shape.Type)
         {
-            dx = _pagesAcross * _pageWidth - ShapeEdge - right;
+            case ShapeRecord.ShapeType.Rectangle:
+            case ShapeRecord.ShapeType.Text:
+                return ShadowRoom(shape.Shadow);
+            case ShapeRecord.ShapeType.HorizontalLine:
+            case ShapeRecord.ShapeType.VerticalLine:
+            case ShapeRecord.ShapeType.FreeLine when shape.Arrows.Count > 0:
+                if (shape.Arrows.Count == 0)
+                {
+                    return (0, 0, 0, 0);
+                }
+
+                int m = (int)(2.5 * ChartDrawing.PenWidth(shape.Line ?? _chart.DefaultLine)) + 1;
+                return (m, m, m, m);
+            default:
+                return (0, 0, 0, 0);
+        }
+    }
+
+    /// <summary>A shape is moved, not resized, to stay 6 inside the page with what it reaches beyond its rectangle.</summary>
+    private void KeepOnPage((int Left, int Top, int Right, int Bottom) room, ref int left, ref int top, ref int right,
+        ref int bottom)
+    {
+        int dx = Math.Max(0, ShapeEdge + room.Left - left), dy = Math.Max(0, ShapeEdge + room.Top - top);
+        if (right + room.Right + dx > _pagesAcross * _pageWidth - ShapeEdge)
+        {
+            dx = _pagesAcross * _pageWidth - ShapeEdge - room.Right - right;
         }
 
-        if (bottom + dy > _pageHeight - ShapeEdge)
+        if (bottom + room.Bottom + dy > _pageHeight - ShapeEdge)
         {
-            dy = _pageHeight - ShapeEdge - bottom;
+            dy = _pageHeight - ShapeEdge - room.Bottom - bottom;
         }
 
         left += dx;

@@ -2,10 +2,11 @@ using System.ComponentModel;
 using System.Reflection;
 using System.Text;
 using OrgPlusChartReader;
+using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx>");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx> [--png <out.png> [--dpi <n>]]");
     return 1;
 }
 
@@ -13,6 +14,21 @@ try
 {
     using var stream = File.OpenRead(args[0]);
     var chart = new OrganizationChart(stream);
+
+    int png = Array.IndexOf(args, "--png");
+    if (png > 0 && png + 1 < args.Length)
+    {
+        // Lay the chart out and draw it as GDI would (Display.md §11), with the fonts macOS has.
+        int dpiAt = Array.IndexOf(args, "--dpi");
+        double dpi = dpiAt > 0 && dpiAt + 1 < args.Length ? double.Parse(args[dpiAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 96;
+        var model = Chart.From(chart);
+        var fonts = FontCatalog.Mac();
+        var layout = ChartLayout.Compute(model, fonts);
+        var raster = ChartRaster.Render(layout, ChartDrawing.Draw(model, layout), fonts, dpi);
+        File.WriteAllBytes(args[png + 1], raster.ToPng());
+        Console.WriteLine($"Wrote {raster.Width} x {raster.Height} pixels to {args[png + 1]}");
+        return 0;
+    }
 
     foreach (var record in chart.Records)
     {

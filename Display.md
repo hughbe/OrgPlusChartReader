@@ -132,7 +132,7 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 ✅ **A rounded or octagonal box** (`0x0053` offset 4) keeps its text clear of its corners: each of its four insets grows by *e* = ⌊*m* × *k* ÷ (1 − 2*k*)⌋, where *m* is the shorter side of the box's natural size (text and insets) and *k* is 0.3 × 0.25 = 0.075 for a rounded box and 0.5 × 0.2 = 0.1 for an octagon (read from `0x440CD6`). So the box is 2*e* wider and taller, and its text 2*e* narrower than the box less its insets. A box with "Name" and "Title" grows by 4 each side when rounded and 6 when octagonal. An **empty** shaped box grows 2*e* wider but loses 2*e* of height, down to 25 + 2*e* (*m* from the stored size, after the 34 × 25 minimum). Text lists and stacked boxes don't grow. Measured on 3 texts and 13 stored sizes, both shapes, and on every border style, shadow and the dotted border line (`Generated/Shape`).
 
-🟡 **A shaped box with a wrapping field** is measured again after it wraps, and grows again when its text width gives a larger *e* (`0x442CA2`). Which width that is isn't pinned down: the program measures the box several times while sharing widths, and a box wrapped to 239 ends up 4 shorter than growing from its natural size gives.
+✅ **A shaped box with a wrapping field** grows again once it is wrapped (read from `0x442CA2`, the sizing routine's second pass over the box): *e* is worked out again from the wrapped text's height (the box's height less its insets), and if that is larger, the box gets taller and its insets grow by the difference. So an octagonal box wrapped to four 33-high lines has *e* = ⌊132 × 0.125⌋ = 16 rather than the 10 its natural 82-high size gives, and is 182 tall; a rounded one 11 rather than 7. 🟡 It also gets twice the difference wider, and that width goes into the level's shared width (§4.1), which can change where the next sizing pass wraps it; the renderer doesn't follow that yet, so 11 of 40 shaped wrapping charts (`wr_` and `ww_` in the harness experiments, rounded and octagonal) still come out with other widths or line breaks.
 
 ✅ **Box shadows don't change a box's size**, whatever their type or offsets (§5).
 
@@ -162,7 +162,7 @@ So with the first page as the area, which lines beyond its right edge are printe
 
 Measured on a root with a text box and an empty box below it: clearing offset 10 on the text box let its sibling shrink to its own width, and clearing both made the text box the stored 300 × 200. Files from this edition always have both set.
 
-🟡 **When a top-level tree has levels below it**, widths aren't carried tree by tree: every box with text gives its width to its level across all the top-level trees (an empty box's stored width still only carries on). In `Connectors/Co6.opx`, whose first top box has a subordinate and assistants, any of the three top boxes made wider widens all three, and so does the subordinate; with the subordinate removed, the same three boxes come out 100, 168 and 244, carried in turn. Fitted to that; why the program differs hasn't been read.
+✅ **When the chart has levels below its top boxes**, sizes aren't carried tree by tree: every box with text gives its width and its height to its level across all the trees. Read from the sizing driver (`0x43F494`): it measures every box once, in the order above, each box taking the largest sizes found so far at its level (and, for widths, the levels below), kept in a table of the levels with a changed flag on each (`0x44050A`). Then it looks for changed levels below the top: only those count, and the top-level boxes' own level never does. If it finds one, it measures every box again, down to the deepest changed level, with the sizes the first pass ended with. A chart with any box below the top always changes a level, so it always gets the second pass; a chart of top-level boxes alone never does. In `Connectors/Co6.opx`, whose first top box has a subordinate and assistants, any of the three top boxes made wider widens all three, and giving the last one four lines makes all three that tall; with the subordinate removed, the same three boxes come out 100, 168 and 244 wide, and only the last is tall. 🟡 An empty box's stored width still only carries on: fitted, not read.
 
 ## 5. Borders and shadows: what a box occupies
 
@@ -253,8 +253,8 @@ The style codes and what each arrangement is are in `Notes.md` §5.6. Styles 2 t
   - The renderer keeps its band packing and adds these terms (`PlacePairs`, `PlaceFours`).
 - ✅ **To what is beside them**, each side of a pairs group, and the boxes of a column, count as a block. The block runs from the side's first box's top down to the lowest of its subtrees that reach the heights the line runs, as far out as they reach. A subtree hanging below where the line ends doesn't make a block. Measured with wide rows under the first or last box of pairs groups of two and four, beside a neighbour's row (`lb_`, `rb_` cases), and in `Styled25` and `Styled27`.
 - **Packing.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth.
-- ✅ **A column's line** (style 2), against what is packed beside it, reaches x + 1 − ⌊*w*/2⌋ (with the usual 24 between, so 22 from its pen's left edge), *w* its pen width; a column of one box with nothing below reaches twice as far, x + 1 − 2⌊*w*/2⌋. Measured with pens of 1, 2, 4, 6 and 8 beside a neighbour's row, under columns of one and two boxes with and without groups below (`lw_` and `fc_` cases), and in `StyledTrees/Styled05` and `Styled18`.
-- 🟡 **Other lines' edges.** A pairs, fours or text-list line counts as reaching x − 1, the left edge of its pen, on both sides, except that a top-level group's line counts from x on its left. This was fitted to the styled trees and the style samples: it makes every one of them match, and nothing simpler did. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
+- ✅ **A column's or text list's line** (styles 2 and 5), against what is packed beside it, reaches x + 1 − ⌊*w*/2⌋ (with the usual 24 between, so 22 from its pen's left edge), *w* its pen width; a column of one box with nothing below reaches twice as far, x + 1 − 2⌊*w*/2⌋. Measured with pens of 1, 2, 4, 6 and 8 beside a neighbour's row, under columns of one and two boxes with and without groups below (`lw_` and `fc_` cases), and in `StyledTrees/Styled05` and `Styled18`.
+- ✅ **A pairs or fours line** counts as reaching x − 1 on both sides, whatever its pen: a one-box pairs or fours group beside a neighbour's row lays out the same with pens of 1, 2, 4, 6 and 8, and a text list's line, measured the same way, follows the column's rule above instead (`edge_` cases in the harness experiments: text lists, pairs and fours of one to three boxes, on either side of a row, with each pen). 🟡 A top-level group's line counts from x on its left: fitted to the styled trees. In rows the two are the same, because a level's boxes share their top and height. A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
 
 ### 8.2 Column (style 2)
 
@@ -544,7 +544,7 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
   - **Size.** One that doesn't wrap (text-style property 6 clear) is sized to its text: its right is its left + its widest line + 8. One that wraps keeps its stored width, and breaks its lines between words, or within a word too long for the width. Either grows down to its top + 8 + its lines.
   - **Outline.** *o*′ outside its left and top and ⌊*o*/2⌋ outside its right and bottom; its fill (unless the default), shadow and border are drawn there as a box's are, the later builds' stepped shadows included.
   - **Text.** Its text starts 4 in and 4 down, each line its font's cell + 2 high, aligned in the width less 8.
-- **Lines** (types 3, 4 and 5) use their own `0x0056`, or the canvas default line.
+- **Lines** (types 3, 4 and 5) use their own `0x0056`, or the canvas default line. ✅ Their pen, and a connector's, is the thickness rounded down to even, at least 1 and at most 12: 0 and 1 draw 1 wide, 3 draws 2, 13 and 14 draw 12 (measured with every thickness from 0 to 14). A group's connecting lines take the thickness as it is.
   - A horizontal line runs from the stored left to the right at the top + ⌊pen/2⌋, and is clipped to its length with 100 to each side. A vertical line likewise down from the top, at the left + ⌊pen/2⌋.
   - A free line runs corner to corner, from the top left to the bottom right with diagonal flag 0 and from the bottom left to the top right with flag 1, unclipped.
 - **Arrowheads** on drawn lines (`0x0094`, §9): the head's corners are as §9 says, on any slope, and copies of it go with the line's shadow. The line stops ⌊2.5 × pen⌋ short of a headed end, with the pen width as it is (2 for a hairline's 1), and its clip stops with it. Measured with pens 1 to 12 on horizontal lines and on 34 sloped lines.
@@ -566,7 +566,7 @@ In this edition *w* is 0 and the side parts' height is forced to 0 (`Notes.md` �
 
 Measured on rectangles, straight and diagonal lines, lines with arrowheads and text boxes with and without shadows, against boxes with no border, a hairline, 2, 6, a double and a thick double, with offsets up to 500 each way and stored sizes from 0 to 300 (`Generated/Draw/AnchoredRectangle` and `AnchoredLine`).
 
-🟡 **Near the top of the page** a line with arrowheads is kept with its line at least 13 down and a text box with a block shadow further in than 6, anchored or not; the rule for those hasn't been worked out. A stored top below 0 is read as a large unsigned number, which puts the shape at the bottom of the page.
+✅ **Kept on the page** with what a shape reaches beyond its rectangle: a rectangle's or text box's shadow its room (as a box's, §5.2: every shadow type moved a text box at the corner by just that), and a line with an arrowhead at either end ⌊2.5 × its pen⌋ + 1 on each side, the length the line stops short of a head (3, 6, 11, 21 and 31 for pens of 1 to 12, at the top and the bottom of the page). Anchored or not. A stored edge below 0 is read as a large unsigned number, which puts the shape at the far side of the page. 🟡 A text box at the top or left edge sits 2 further in than that, its rectangle at 8, with or without a shadow; only the later builds' text-box samples (`TextBox/…`) were tried, and their border records carry a summary of the shadow (`Notes.md` §4.6 `0x0053`) that may be why.
 
 ## 11. The C# renderer
 
@@ -578,6 +578,7 @@ The namespace `OrgPlusChartReader.Rendering` turns a parsed `OrganizationChart` 
 | `FontCatalog`, `FontFace`, `FontSize` | GDI-compatible text measurement from TrueType files (§2). A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, so measuring a string is a lookup and an add per character. Faces are cached. |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables, choosing the character map in the order fontTools' `getBestCmap` does, as the harness does. |
 | `ChartDrawing` | §10: `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. Each is a filled rectangle, polygon or rounded rectangle, a line or arc with its pen width, colour and clip, a polygon's outline, or a string. |
+| `ChartRaster` | Pixels from the primitives, by GDI's rules (below): `ChartRaster.Render(layout, drawing, fonts, dpi)`, and `ToPng()`. `OrgPlusChartDumper chart.opx --png out.png [--dpi n]` draws a chart. |
 | `ChartLayout` | §3–§9 and the text of §10. `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` gives each box's rectangle and drawn outline (`Boxes`), each connecting-line segment with its number and pen (`Lines`), each stack's frame (`Frames`), each drawing shape's rectangle and outline (`Shapes`), each connector's path (`Connectors`), and every string with its baseline position and font (`Texts`). |
 
 **Performance** (Release build, Apple silicon; timings vary by about a quarter from run to run). Over all 365 samples, parsing takes about 22 µs a chart, building the `Chart` 13 µs, the layout, with its lines, frames, shapes, connectors and text, about 19 µs, and the drawing's primitives about 3 µs. On large charts built record by record:
@@ -603,7 +604,17 @@ Parsing is now the largest cost, because the reader copies each record's payload
 - **Text:** every string, at its position, in its font and colour.
 - **The whole picture** (`ChartDrawing`): every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string. The program's primitives are compared as a set; the order of §10 was read from the program but isn't compared.
 
-Still to do: turning the primitives into pixels as GDI does (round ends cut by clips, pen widths centred on the line, and the order of §10). The harness records GDI calls, not pixels, so this needs another reference to check against.
+🟡 **Pixels** (`ChartRaster`). The primitives are drawn in the order of §10, by GDI's documented rules, not yet compared with what Windows paints (the harness records GDI calls, not pixels):
+
+- the page is mapped as `MM_ANISOTROPIC` maps it, each coordinate scaled to the device and rounded, halves away from zero; a pen's width is scaled the same way;
+- a fill (a box's polygon, a `RoundRect`, an arrowhead, a glyph) paints the pixels whose centres are inside it, counting its top and left edges and not its bottom and right ones, so a rectangle from (*l*, *t*) to (*r*, *b*) paints *l* to *r* − 1 and *t* to *b* − 1; arrowheads are filled alternately (`SetPolyFillMode` 1), glyphs by winding;
+- a pen one pixel wide or less is cosmetic: the line is stepped pixel by pixel, without its last pixel, as `LineTo` leaves it;
+- a wider pen is geometric, with round ends and joins, centred on the line: the widened line is filled by the same rule, so along *y* = 10 a 2-wide pen paints rows 9 and 10, and a 3-wide one rows 8 to 10;
+- a clip rectangle leaves out its right and bottom edges, so a clip cuts a round end off square;
+- an `Arc` runs anticlockwise round the ellipse in its bounds, from the ray through its start point to the ray through its end;
+- text is drawn from the TrueType outlines (`glyf`), unhinted and not antialiased, each character at its GDI advance from the last, on the baseline; an underline is the `post` table's position and thickness.
+
+`RasterTests` checks those rules on known pixels and that every chart in the goldens draws. Comparing with Windows would need the program's calls played through real GDI.
 
 ## 12. Open questions
 
@@ -612,23 +623,22 @@ What is left for future work. Each item links to where it is described; ❓ mean
 **Layout**
 
 - ❓ **A pairs group's right side isn't always lined up.** In a group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments), the program puts the childless second box one unit left of the fourth. The needs (§8.1) come out as the program's: the side starts at their sum (196 from the left box), and the last box keeps the position it was packed to against the left side (197), which is further out. Placing it so moves our fourth box one short, the unit the packing gap is counted in not being pinned down (22 between reaches fits `Styled25` and `L_row`, 23 this group).
-- 🟡 Why a top-level tree with levels below makes widths shared across all the trees (§4.1): fitted to `Connectors/Co6.opx` and the co-worker tests, not read from the program.
-- 🟡 Which width a shaped box with a wrapping field grows again from (§4). The program measures the box several times while sharing widths (`0x442CA2`); a box wrapped to 239 ends up 4 shorter than growing once from its natural size gives.
-- 🟡 How a pairs, fours or text-list line's edge counts when packing (§8.1, "Other lines' edges"): fitted to the styled trees and style samples, not read.
+- 🟡 Why an empty box's stored width doesn't join the sharing across trees that the second sizing pass gives (§4.1).
+- 🟡 How the extra width a shaped wrapping box gets when it grows again feeds back through the shared widths and the next sizing pass's wrapping (§4): 11 of 40 such charts still differ.
+- 🟡 Why a top-level group's line counts from x on its left, not x − 1 (§8.1): fitted to the styled trees.
+- ❓ **A fours group of two or three boxes beside a neighbour.** Under the first of two children, with a row of three under the second, a fours group of two boxes stands 46 from the row where the renderer puts it 24, and one of three boxes (the first with a box below) is placed 11 off, at every pen width (`edge_fr2_L` and `edge_fr3sub_L` in the harness experiments). No sample has such a group.
 - 🟡 Template lines with several fields, and wrapping fields, outside the generated tests (§10 Text): only the harness experiments cover them.
 - ❓ **A box template's insets edited by hand.** A two-box chart whose `0x0023` margins were all set to 4 (`s_m4` in the harness experiments) comes out 8 narrower in the program than in the renderer. It isn't a program-written sample, and the committed renderer differs in the same way.
 - 🟡 The anchor x the program saves (§3.1): a left or right shadow moves it by 2 in the samples, which the chart's reach explains but which hasn't been traced.
 
 **Drawing**
 
-- 🟡 How far in from the top of the page a line with arrowheads, or a text box with a shadow, is kept (§10): a line with heads at both ends stays with its line 13 down or more, and a text box with a block shadow is moved further than 6, anchored or not.
-- ❓ A drawn shape whose stored top is below 0: the program reads it as a large unsigned number and puts the shape at the bottom of the page; the renderer reads it as negative.
-- ❓ A line thickness of 3 (not one the menus give): the program draws it with a pen 2 wide, and the renderer with 3. Other odd thicknesses haven't been tried.
+- 🟡 Why a text box kept at the top or left edge of the page sits 2 further in than other shapes (§10).
 - ❓ Line shadows of the tapered, flared, raised, sunken and outline types on anchored shapes: only drop and block shadows were measured for how they move an anchored shape (§10).
 
 **Rendering**
 
-- Turning the primitives into pixels as GDI does: round ends cut by clips, pen widths centred on the line, and the drawing order of §10. The harness records GDI calls, not pixels, so this needs another reference, such as the Windows Forms explorer on Windows (§11).
+- 🟡 Whether `ChartRaster`'s pixels are Windows's (§11): it follows GDI's documented rules, but nothing has been compared with real GDI output. That needs the program's calls played through GDI on Windows (the Windows Forms explorer, or a helper that replays the harness's recorded calls) to make bitmap goldens. Text will differ most: Windows hints TrueType glyphs at small sizes, and the rasteriser doesn't.
 - The arrowheads' corners rely on the FPU's extended precision giving whole numbers where doubles fall just short (§9); the renderer takes anything within 10⁻⁹ of a whole number as it. A slope where the two differ further hasn't been found.
 
 The file format's own open questions are in `Notes.md` §7.

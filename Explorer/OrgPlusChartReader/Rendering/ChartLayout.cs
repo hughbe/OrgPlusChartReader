@@ -213,6 +213,15 @@ public sealed partial class ChartLayout
     private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
     private int _pagesAcross = 1;
 
+    /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
+    public int PageWidth => _pageWidth;
+
+    /// <summary>The height of the page, in view units.</summary>
+    public int PageHeight => _pageHeight;
+
+    /// <summary>How many pages wide the chart is printed (Display.md §3.1).</summary>
+    public int PagesAcross => _pagesAcross;
+
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
 
     /// <summary>The connecting lines of every group, in group order.</summary>
@@ -356,15 +365,27 @@ public sealed partial class ChartLayout
         var sharedHeight = new int[levels];
         var widthBelow = new int[levels];
         var subtree = new List<int>(n);
-        // 🟡 When any top-level tree has levels below its top, every box with text gives its width to its level
-        // across all the trees; otherwise widths only carry on to the trees after (fitted: Display.md §4.1).
+        // The program sizes the trees in one pass, each box taking the sizes found so far; when the chart has levels
+        // below its top boxes, the levels' sizes always change in that pass, and it measures every box again with the
+        // sizes the pass ended with (0x43F494): so then every box with text gives its width and height to its level
+        // across all the trees (Display.md §4.1).
         bool deep = levels > 1;
         for (int b = 0; deep && b < n; b++)
         {
-            if (!IsTextList(b) && !IsSilent(b) && _chart.Boxes[b].Record.SharesWidth && _level[b] >= 0 && _level[b] < levels
-                && HasText(b))
+            if (IsTextList(b) || IsSilent(b) || _level[b] < 0 || _level[b] >= levels || !HasText(b))
+            {
+                continue;
+            }
+
+            var record = _chart.Boxes[b].Record;
+            if (record.SharesWidth)
             {
                 sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
+            }
+
+            if (record.SharesHeight && !IsStacked(b) && !HasWrapping(b))
+            {
+                sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
             }
         }
 
@@ -739,6 +760,13 @@ public sealed partial class ChartLayout
         // A rounded or octagonal box keeps its text clear of the corners: each inset grows (Display.md §4). An empty
         // one grows as wide, but loses as much height, down to the least height grown.
         int extra = IsTextList(b) || IsStacked(b) ? 0 : BoxShapeInset(box.Border.Shape, Math.Min(width, height));
+        if (_wrapWidth >= 0 && extra > 0)
+        {
+            // Wrapped to its final width, a shaped box grows again when its text's height gives a larger share than
+            // its natural size did (0x442CA2: the routine's second pass, from the box's height less its insets).
+            extra = Math.Max(_shapeInset[b], BoxShapeInset(box.Border.Shape, textHeight));
+        }
+
         _shapeInset[b] = extra;
         width += 2 * extra;
         height = _lineCount > 0 ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);

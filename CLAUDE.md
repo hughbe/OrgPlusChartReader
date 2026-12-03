@@ -34,7 +34,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 |---|---|
 | `Notes.md` | The format specification: physical layout (§2), logical structure (§3), every record (§4), enumerations (§5), quirks (§6), open questions (§7) and how it was worked out (§8) |
 | `Display.md` | How the program lays out and draws a chart: page, text measurement, box sizes, shadows, rows, levels, other styles, lines, drawing, and the C# renderer |
-| `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement and the layout |
+| `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
@@ -75,6 +75,7 @@ Details and evidence are in `Notes.md`.
 cd Harness && .venv/bin/python -m pytest -q          # harness tests, about 2.5 minutes
 dotnet test Explorer/OrgPlusChartReader.Tests          # C# tests
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
 cd Harness && .venv/bin/python -m orgharness.generate ../Samples/Generated --only Picture
 cd Harness && .venv/bin/python -m orgharness.run open ../Samples/Lots.opx
 ```
