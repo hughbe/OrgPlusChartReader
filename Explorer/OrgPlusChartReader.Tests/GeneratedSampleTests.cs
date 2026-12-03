@@ -143,6 +143,48 @@ public class GeneratedSampleTests
         Assert.Equal((width, height), (root.OutlineRight - root.OutlineLeft, root.OutlineBottom - root.OutlineTop));
     }
 
+    [Theory]
+    [InlineData("OrgPlus12", 12)]
+    [InlineData("OrgPlus16", 16)]
+    [InlineData("OrgPlus22", 22)]
+    [InlineData("OrgPlus16NoBorder", 16)]
+    [InlineData("OrgPlus16Rounded", 16)]
+    public void OrgPlusColumn_IsKeptAndHangsItsBoxesBesideItsLine(string name, int style)
+    {
+        // The program keeps an Org Plus style through its save, and lays it out (docs/rendering/columns.md#the-org-plus-columns):
+        // 16 and 22 hang the boxes left of the line (16Rounded: the line width / 8 in from the right, the corner being larger), 12 lines its boxes up with the parent's left, 22 with its right.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", name + ".opx"))));
+        Assert.All(chart.Groups.Where(g => g.Boxes.Count > 0), g => Assert.Equal(style, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0], group = chart.Boxes[root].ChildGroups[0];
+        var parent = layout.Boxes[root];
+        var branches = layout.Lines.Where(l => l.Group == group && l.Part == ConnectingLinePart.Branch).ToList();
+        int line = Assert.Single(branches.Select(l => l.X1).Distinct());
+        // Every box stands the same distance from the line, on its side: far enough that the subtrees clear it.
+        int distance = Assert.Single(chart.Groups[group].Boxes
+            .Select(b => style == 12 ? layout.Boxes[b].OutlineLeft - line : line - layout.Boxes[b].OutlineRight).Distinct());
+        Assert.True(distance >= 22);
+        foreach (int b in chart.Groups[group].Boxes)
+        {
+            var box = layout.Boxes[b];
+            if (style == 12)
+            {
+                Assert.Equal(parent.OutlineLeft, box.OutlineLeft);
+            }
+            else if (style == 22)
+            {
+                Assert.Equal(parent.OutlineRight - (parent.Right - parent.Left) % 2, box.OutlineRight);
+            }
+        }
+
+        if (style != 16)
+        {
+            // Hung from a horizontal at the height of a row's joining line, from under the parent's centre.
+            var across = Assert.Single(layout.Lines, l => l.Group == group && l.Part == ConnectingLinePart.Joining);
+            Assert.Equal((parent.OutlineBottom + 23, line), (across.Y1, across.X2));
+        }
+    }
+
     [Fact]
     public void Box_MeasuresItsTextAtLeast18Wide()
     {

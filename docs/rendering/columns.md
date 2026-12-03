@@ -7,6 +7,7 @@
 | 2 column | one | one line, every box to its right |
 | 3 pairs | two | one line, a box on each side |
 | 4 fours | four | two lines, a box on each side of each |
+| 12, 16, 22 ([Org Plus](#the-org-plus-columns)) | one | one line, the boxes on one side of it |
 
 ## What they share
 
@@ -131,6 +132,48 @@ So with the defaults each line is 12 + its inner column's width + 23 from the pa
 - **A group whose boxes have no groups below** counts its lines as other lines do. A group of two counts the second line it doesn't draw, under the parent: a row beside it stands 46 from its second box, not 24.
 - **A group with any groups below** is packed by the column routine's needs ([below](#how-the-program-does-it)), which stop at its boxes and their subtrees. A group of two then counts no second line. A group of three counts its second line, which has nothing right of it, only towards the chart's reach on the page, so a row beside it stands one unit past that line.
 
+## The Org Plus columns
+
+Three of the [Org Plus styles](../format/layout-styles.md#the-org-plus-styles) are columns. Microsoft's edition greys them out on its Styles menu but lays them out. Each is a [column](#column-style-2) with these changes.
+
+| Style | Boxes | Line |
+|---|---|---|
+| 16 | left of the line, right edges lined up | from the parent, as far in from its right as style 2's is from its left |
+| 12 | right of the line, left edges lined up with the **parent's** left | hung from under the parent's centre |
+| 22 | left of the line, right edges lined up with the **parent's** right | hung from under the parent's centre |
+
+Otherwise they keep the column's rules: the near gap, moving out until the subtrees clear the line, the blocks and the overhang, each on the boxes' side of the line.
+
+### Style 16
+
+Under a bordered parent:
+
+> line x = the parent's rectangle right − ⌊(*width* − 6*t*) ÷ 8⌋
+
+Under a rounded or octagonal parent, take the same grown rectangle as for [style 2](#where-the-line-is). The line is in from its right by:
+
+- its width ÷ 8, truncated, when the shape's corner is **at least** that;
+- otherwise the corner + 3.
+
+That is the other way round from style 2, which uses the corner + 3 when the corner is the larger.
+
+**Under a parent without a border, the line isn't mirrored.** It comes down where style 2's would, at the rectangle's left + ⌊*width* ÷ 8⌋, and the boxes still hang left of it.
+
+### Styles 12 and 22
+
+- A stem comes down from the parent's centre to the height a row's joining line would have (`0x0054` offset 10 + *o*/2 below the parent's outline). A horizontal joins it to the column's line, which runs from there down to the last box's middle.
+- The boxes don't move with the line. In style 12 their left edges line up with the parent's left; in style 22 their right edges line up with its right, or one unit left of it when the parent's rectangle is an odd number of units wide.
+- The line stands off from the boxes instead: the near gap, plus whatever the subtrees need to clear it.
+
+So the boxes of a chain of these groups stay under each other, and each line is further out than the line below it.
+
+### What differs from style 2
+
+- **Nearer.** A column whose boxes are right of the line (12) is nearer under the same condition as style 2, and only style 2 and 5 groups count as columns below. A column whose boxes are **left** of the line (16, 22) is nearer only when it has one box.
+- **Overhang.** The space kept beyond the line runs to 23 past the furthest reach of the subtrees on the line's side, as for style 2.
+- **How far the line reaches**, away from its boxes: x − 1 + ⌊*w*/2⌋, the mirror of a column's. A top-level group's reaches x + ⌊*w*/2⌋. 🟡 A style 22 line beside a single box with groups below reaches one further. These were measured with the default pen only.
+- ❓ In some charts the program puts the whole chart one unit to one side of where these rules centre it: under shaped or thick-bordered boxes, and with a style 22 group two levels below another. The boxes and lines are placed correctly relative to each other. In a few charts that mix these styles with pairs and fours, a box stands one unit off.
+
 ## How the program does it
 
 The C# renderer packs by bands and adds the terms below (`PlacePairs`, `PlaceFours`). This section records what the column routine itself does, for anyone matching it more closely.
@@ -155,4 +198,8 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 - **Nearer boxes.** Columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes, as in `Styled27`.
 - **Overhang.** Every border style under a column box over a row of three, of three widths: the chart's page offset moves by one or two units with the border width, as the rule says.
 - **The last box's push.** A group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments): the fourth box is pushed one unit further than the side. The routine's `OffsetRect` at `0x41DD45` places the last row with the fourth box at its own packed x (197), and the one at `0x41F52F` then moves the right column's other boxes only to the side (196). Checked against all the pairs, column and styled-tree charts.
+- **The Org Plus columns.** The styles were set by an `0x0042` offset 12 edit on charts built by `orgharness.trees`.
+  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. 479 of the 494 match the program's printed picture exactly. Ten more are the whole chart one unit to the side. In the other five, mixed with pairs and fours, a box stands one unit off.
+  - Borders and shapes: 246 charts under borders 0, 1, 22 and 51 with each shape, including tall, narrow shaped parents. 213 match exactly and the other 33 are the whole chart one unit to the side.
+  - The samples are `Generated/Style/OrgPlus12`, `OrgPlus16`, `OrgPlus16NoBorder`, `OrgPlus16Rounded` and `OrgPlus22`.
 - **Fours beside a neighbour.** Groups of two, three, five, six and seven boxes, with and without a box below each of the first three, beside a row on either side, with pens of 1 to 8 (`edge_`, `fr_` cases).

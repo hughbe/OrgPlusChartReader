@@ -174,6 +174,18 @@ public sealed partial class ChartLayout
     {
         int index = 0;
         int first = Middle(boxes[0]);
+        if (parent >= 0 && HangsFromStem(g))
+        {
+            // The Org Plus styles 12 and 22: a stem from the parent's centre to the height of a row's joining line, a
+            // horizontal from there to the line, and the line down from it (docs/rendering/columns.md#the-org-plus-columns).
+            int y = _joining[g], stem = _centre[parent];
+            Add(lines, pens, g, index++, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
+            Branches(lines, pens, g, x, boxes, 0, boxes.Count, 1, ref index);
+            LinePieces(lines, pens, g, x, y, boxes, 0, 1, ref index);
+            Add(lines, pens, g, index, ConnectingLinePart.Joining, stem, y, x, y);
+            return;
+        }
+
         if (parent >= 0)
         {
             Add(lines, pens, g, index, ConnectingLinePart.Stem, x, StemTop(parent), x, first);

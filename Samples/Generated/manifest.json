@@ -3858,6 +3858,323 @@
     "file": "Structure/ThreeSubordinates.opx"
   },
   {
+    "name": "Style/OrgPlus12",
+    "base": null,
+    "note": "a column right of a line hung from under the parent's centre",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12.opx"
+  },
+  {
+    "name": "Style/OrgPlus16",
+    "base": null,
+    "note": "a column left of a line from the parent's right side",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16.opx"
+  },
+  {
+    "name": "Style/OrgPlus16NoBorder",
+    "base": null,
+    "note": "style 16 under boxes without borders: the line stays where style 2 has it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus16Rounded",
+    "base": null,
+    "note": "style 16 under rounded boxes: the line is width / 8 in from the right, the corner being larger",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16Rounded.opx"
+  },
+  {
+    "name": "Style/OrgPlus22",
+    "base": null,
+    "note": "a column left of a line hung from under the parent's centre",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22.opx"
+  },
+  {
     "name": "Style/Style2",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2",

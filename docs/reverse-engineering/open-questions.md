@@ -18,7 +18,7 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The `.ORG` records, the `.OPW` format, and the rest of the text importer's column matching | [older formats](../format/versions.md#older-formats) | Sample files; for text, scripting a drag in the `OPWPASTELIST` control. |
-| ❓ The measurements of the Org Plus layout styles | [layout styles](../format/layout-styles.md#the-org-plus-styles) | Measuring them in the harness, as the eight were. The program can lay them out. |
+| ❓ The measurements of the Org Plus layout styles other than the columns (12, 16, 22): 1, 7, 8, 9, 15, 18, 19 and the assistant styles | [layout styles](../format/layout-styles.md#the-org-plus-styles) | Measuring them in the harness, as the columns were. The program can lay them out. |
 
 ## Values the program stores but never uses
 
@@ -43,7 +43,12 @@ The harness's taint trace agrees: all four are saved but not used.
 
 ## Layout and drawing
 
-None known for the eight layout styles of Microsoft's edition.
+None known for the eight layout styles of Microsoft's edition. For the Org Plus columns:
+
+| Question | Where | What would settle it |
+|---|---|---|
+| ❓ Why the program puts some charts one unit to the side of where the rules centre them: under shaped or thick-bordered boxes, and with a style 22 group two levels below another | [columns](../rendering/columns.md#what-differs-from-style-2) | Finding what the chart's reach counts, for example by tracing the centring's extent. |
+| 🟡 How far a style 22 line beside a single box with groups below reaches, and the mirrored lines' reach with pens other than the default | [columns](../rendering/columns.md#what-differs-from-style-2) | Packing these columns beside a row with pens of 1 to 8, as the column line's reach was measured. |
 
 ## The harness
 
