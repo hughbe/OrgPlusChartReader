@@ -1,0 +1,62 @@
+# What a box occupies
+
+A box's rectangle isn't what the layout packs. The border is drawn around the rectangle, and a shadow reserves room beside it. The layout works with the result, which these pages call the box's **reach**.
+
+## The rectangle
+
+The rectangle is centred on the box's centre x, with its left at centre − ⌊width / 2⌋.
+
+## The drawn outline
+
+A border is an outer line of width *o* and, for a double border, a gap and an inner line ([border styles](../format/records/0x0053-border.md#border-style)). It is drawn around the rectangle:
+
+| Side | The outline reaches outside the rectangle by |
+|---|---|
+| left, top | *o* − ⌊*o*/2⌋ (+ gap + inner) |
+| right, bottom | ⌊*o*/2⌋ (+ gap + inner) |
+
+A box with no border (style 0) is painted to its rectangle.
+
+## What it counts as reaching
+
+**For packing, levels and centring on the page, a box counts as reaching *o* − ⌊*o*/2⌋ on every side.**
+
+Only an odd width tells this apart from the drawn outline, and only the hairline (1) is odd. A hairline box counts as reaching 1 below and right of its rectangle, though its outline is drawn at the rectangle's right and bottom.
+
+What follows from it:
+
+| Rule | With the defaults |
+|---|---|
+| boxes in a row are `0x0054` offset 14 + 2⌊*o*/2⌋ apart, reach to reach | 23 between hairline outlines, 24 between 1 point ones |
+| boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart | |
+| a box's middle, where a line meets it from the side, is the middle of its reach | a hairline box's is half a unit lower than its outline's |
+| a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line | |
+
+A stack measures two things to outlines instead: the gap below a stacked box's subtree, and the subtrees' right side ([stacks](lists-and-stacks.md#stack-style-6)).
+
+## The room a shadow reserves
+
+A box's [shadow](../format/records/0x0092-shadow.md) reserves room beside the box. With *h* and *v* its horizontal and vertical offsets:
+
+| Shadow type | Room reserved |
+|---|---|
+| 0 none | none |
+| 1 drop, 2 block, 9 outline | \|*h*\| on the side *h* points to, \|*v*\| on the side *v* points to |
+| 3 tapered | \|*v*\| on the side *v* points to; nothing at the sides |
+| 4 flared | \|*h*\| on **both** sides, \|*v*\| on the side *v* points to |
+| 5 raised, 6 sunken, 7 raised frame, 8 sunken frame | \|*h*\| on both sides, and \|*v*\| above and below |
+
+The room comes from the `0x0092` alone. The border's [shadow summary](../format/records/0x0053-border.md#shadow-summary) makes no difference.
+
+A shadow doesn't change the box's size.
+
+## Reach
+
+**A box's reach is its outline plus its shadow's room.** The reach, not the outline, is what boxes are packed by, what levels are spaced by and what is centred on the page.
+
+So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines instead of 24, and moves each level down by 4.
+
+## Evidence
+
+- The counted reach: measured on hairline rows of one box, three boxes and a deeper tree, and on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
+- Shadow room: measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only.

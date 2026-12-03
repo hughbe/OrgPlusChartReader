@@ -18,7 +18,7 @@ try
     int png = Array.IndexOf(args, "--png");
     if (png > 0 && png + 1 < args.Length)
     {
-        // Lay the chart out and draw it as GDI would (Display.md §11), with the fonts macOS has.
+        // Lay the chart out and draw it as GDI would (docs/library.md), with the fonts macOS has.
         int dpiAt = Array.IndexOf(args, "--dpi");
         double dpi = dpiAt > 0 && dpiAt + 1 < args.Length ? double.Parse(args[dpiAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 96;
         var model = Chart.From(chart);

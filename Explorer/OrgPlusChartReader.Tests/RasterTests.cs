@@ -4,7 +4,7 @@ using OrgPlusChartReader.Rendering;
 namespace OrgPlusChartReader.Tests;
 
 /// <summary>
-/// Checks the rasteriser against GDI's documented rules (Display.md §11). There are no Windows pixels to compare
+/// Checks the rasteriser against GDI's documented rules (docs/rendering/rasterising.md). There are no Windows pixels to compare
 /// with, so these check the rules themselves on known primitives, and that every sample draws.
 /// </summary>
 public class RasterTests

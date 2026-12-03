@@ -57,7 +57,7 @@ public class BoxRecord : OrganizationChartRecord
 
     /// <summary>
     /// Whether the box has the default fill (the colour's flag byte is 1). The program doesn't paint such a box's
-    /// fill at all: only its border is drawn (Display.md §10). <see cref="FillColor"/> then holds the program's
+    /// fill at all: only its border is drawn (docs/rendering/drawing.md). <see cref="FillColor"/> then holds the program's
     /// default fill colour.
     /// </summary>
     public bool IsDefaultFill { get; set; }

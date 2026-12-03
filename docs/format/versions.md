@@ -1,0 +1,166 @@
+# Versions
+
+The format has had several writers. This page says which are known, how to tell their files apart, and everything known to differ between them. Each record page has its own **Versions** section; this page gathers them.
+
+## The writers
+
+| Writer | What it is | How we know it | Writer id |
+|---|---|---|---|
+| **The 1995 build** | `ORGCHART.EXE` of Microsoft Organization Chart 2.0. Internal name `MSOCht32.EXE`, built 17 October 1995. Extracted from `Samples/msoc2.exe`. | Disassembled, and run in the harness. Wrote everything in `Samples/Generated`. | 4 |
+| **The later build** | A later build of Microsoft Organization Chart. Which one isn't known. | Only from its files: the charts in `Samples`. | 4 |
+| **Org Plus** | Banner Blue's full product, in several editions: Org Plus for Windows, Org Plus Advanced. | From the Org Plus code the 1995 build still carries, the messages it shows when it converts a chart, and one style file. | not 4 |
+
+Two more files don't fit neatly:
+
+- **`TEMPLATE.MSO`** ships with the 1995 build and is the chart new charts start from. It has the banner and 4 at `0x0FFD` offset 0, like the 1995 build's own files.
+- **`Samples/OPS/3DGOLD.OPS`** is a style file with writer id 2. 🟡 Org Plus saved it: it has two fields, a preserved record, a shadow type Microsoft's menu doesn't offer, and no font character sets.
+
+**The 1995 build is the only ground truth.** Every statement in these pages about what "the program" does was read from its code or measured by running it. What the later build and Org Plus do is inferred.
+
+## Telling files apart
+
+| Check | 1995 build | Later build | Org Plus |
+|---|---|---|---|
+| [`0x0002`](records/0x0002-0x0003-version.md) offset 2, the writer id | 4 | 4 | not 4 (2 in the one file) |
+| [`0x0D0A`](records/0x0d0a-banner.md) banner | present | absent | present in the one file |
+| [`0x0FFD`](records/0x0ffd-global-info.md) offset 0 | 4 | 8 | 4 in the one file |
+| [`0x0089`](records/0x0089-dev-mode.md) DevMode | always | only when a printer has been set up | |
+
+The file extension matters too: the program picks its reader by it ([older formats](#older-formats)).
+
+## The 1995 build and the later build
+
+Only three differences are known, and none matters to the 1995 build when it opens a file:
+
+| | 1995 build | Later build |
+|---|---|---|
+| banner `0x0D0A` | always written | never written |
+| `0x0FFD` offset 0 | 4 | 8 |
+| `0x0089` DevMode | always written | written only when a printer has been set up |
+
+Everything else in the later build's files matches what the 1995 code writes.
+
+❓ Whether the later build reads, lays out or draws anything differently. Nothing suggests it does, but it has never been run. Its files show text boxes with stepped shadow types, so its menus may offer more than the 1995 build's.
+
+One more variation isn't a difference between builds. [`0x009C` FontInfo](records/0x0025-0x009c-fonts.md) is written only when the program runs on Windows 95 or NT 4.0 or later.
+
+## Microsoft's edition and Org Plus
+
+Microsoft's edition is Org Plus with features removed. The file format is Org Plus's, so a file can describe things Microsoft's edition has no command for.
+
+### Features only Org Plus has
+
+| Feature | In the file | In Microsoft's edition |
+|---|---|---|
+| more than four fields | [field definitions](records/0x0010-0x0012-field-definitions.md) | four are kept |
+| amount (numeric) fields | field kind 3; [`0x0071`](records/0x0071-number-format.md), [`0x0070`](records/0x0070-numeric-value.md), [`0x0099`](records/0x0099-field-flags.md) | turned into text fields; the records are never read |
+| formulas | [`0x0013`](records/0x0013-formula.md), [`0x0098`](records/0x0098-recalculation.md) | never read; the evaluator is disabled |
+| excluding a box from calculations | [`0x009A`](records/0x009a-exclude-from-calculations.md) | read and written, with no effect |
+| head-count codes | [`0x0FFC`](records/0x0ffc-print-time-code.md) | converted, but the counts never appear |
+| picture fields, pictures in boxes | field kind 4; [`0x0087`](records/0x0087-picture-box.md) | a box picture in its own chart is drawn; another edition's are dropped |
+| the other layout styles | [layout styles](layout-styles.md) | laid out in its own chart; replaced in another edition's |
+| stem positions | [`0x0042`](records/0x0042-group-layout.md) offset 16 | honoured; no command |
+| hidden boxes and branches | [`0x0051`](records/0x0051-box.md) offsets 6, 8 | kept in its own chart; another edition's are removed |
+| box sizes that aren't shared | `0x0051` offsets 10, 12 | honoured; no command |
+| box spacing | [`0x0054`](records/0x0054-box-layout.md) | honoured; no command |
+| rounded and octagonal boxes | [`0x0053`](records/0x0053-border.md) offset 4 | drawn; no command |
+| shadow types 5–9 | [`0x0092`](records/0x0092-shadow.md) | drawn; not on the menu |
+| the chart frame | `0x0095`, `0x0096` | drawn; no command |
+| arrowheads | [`0x0094`](records/0x0094-arrow.md) | drawn and kept; no command |
+| anchored shapes | [`0x0097`](records/0x0097-anchor.md) | honoured and kept; no command |
+| lines inside boxes, hidden fields, several fields on a line | [`0x0023`](records/0x0023-box-template.md) opcodes | drawn; no command |
+| field labels, wrapping, underline | [text-style](records/0x0061-text-style.md) properties `0x05`, `0x06`, `0x01` | honoured; no command |
+| name formats per field | text-style property `0x08` | one format for the whole chart |
+| all six title parts | [`0x0026`](records/0x0026-title-part-index.md) | only part 1; text in the others can hang the program |
+| passwords | [`0x0001`](records/0x0001-password.md) | the file is refused |
+| layout directions other than top to bottom | [`0x0022`](records/0x0022-page-setup.md) offset 2 | the file is refused |
+| preserved records | [`0x1000`](records/0x1000-preserved.md) | skipped, and so lost on save |
+
+"Honoured; no command" is why `Samples/Generated` holds charts with these features: a recipe adds the record by editing a chart, and the 1995 build then opens, draws and saves it.
+
+### Opening a chart from another edition
+
+When the [writer id](records/0x0002-0x0003-version.md) isn't 4, the program converts the chart to what Microsoft's edition supports and lists what it changed in a message box. Each line of that message names a feature of the format.
+
+| Message | What is changed |
+|---|---|
+| Change some of the chart styles | group styles outside Microsoft's eight ([the replacements](layout-styles.md#what-microsofts-edition-does-to-another-editions-styles)) |
+| Change the spacing between boxes | [`0x0020`](records/0x0020-page-info.md) offset 20 and the [`0x0054`](records/0x0054-box-layout.md) spacing values are reset |
+| Change the size of some boxes | box width and height (`0x0054` offsets 6 and 8); the sharing flags ([`0x0051`](records/0x0051-box.md) offsets 10 and 12) are set |
+| Exclude hidden boxes | `0x0051` offset 6 |
+| Exclude hidden branches | `0x0051` offset 8: the groups below are deleted |
+| Remove field labels | text-style property `0x05` is cleared |
+| Unwrap text in fields | text-style property `0x06` is cleared |
+| Remove all text following a <return> from positions | a wrapping field is cut at its first carriage return |
+| Exclude name-formatting of your fields | text-style property `0x08` |
+| Exclude pictures in boxes | picture and amount field definitions |
+| Change your amount fields to text fields | field kind 3 becomes 2. This one is done for every file, whatever its writer id. |
+| Exclude some of the fields in your chart | only four fields are kept |
+| Change the arrangement of fields in boxes | every box gets template 0 |
+| Remove lines inside boxes | templates with [`0x0023`](records/0x0023-box-template.md) opcodes `02` or `03` |
+| Exclude some of your titles and footers | title parts other than 1 are emptied |
+| Change the style of some of your text | font style bit 2 (underline) is cleared |
+| Print time codes were encountered in your file, and their fields have been replaced by counts. | [`0x0FFC`](records/0x0ffc-print-time-code.md) head-count codes |
+
+Without a message, it also:
+
+- sets every template's four insets to 8, keeping its fields;
+- clears [`0x0022`](records/0x0022-page-setup.md) offset 8 (centre vertically) and sets offset 10 (centre horizontally);
+- zeroes the two guide insets ([`0x0020`](records/0x0020-page-info.md) offsets 24 and 28);
+- sets the default styles ([`0x0FFD`](records/0x0ffd-global-info.md) offsets 14 and 18) to 0 and 25.
+
+**A chart with writer id 4 gets none of this.** It keeps every feature it has, including ones Microsoft's edition couldn't have written. That is why a writer of our own should use 4 ([writing](../writing.md)), and why a chart marked 4 with a feature Microsoft's edition can't handle, such as text in the wrong title part, can hang the program.
+
+### An older OPX format
+
+A file with a [`0x0FFC`](records/0x0ffc-print-time-code.md) record in its global info section is read as an older form of OPX:
+
+- an all-assistant group doesn't store its silent position, so the reader adds one;
+- a connector's segment offsets of 0 are replaced by 10.
+
+❓ Which Org Plus versions write this form.
+
+### Format version
+
+[`0x0003`](records/0x0002-0x0003-version.md) holds the format version, 1001. The program refuses anything higher. No file with another value has been seen.
+
+## Older formats
+
+OPX isn't the only format the program opens. `OEMOpenChart` picks its reader by the file's **extension**:
+
+| Extension | Reader | Covered here |
+|---|---|---|
+| `OPX`, `OPS` | the OPX reader | yes |
+| `ORG` | the old Org Plus reader, for Org Plus 3.1, 4.0, 5.0 and 6.0 files | no |
+| `OPW` | an Org Plus for Windows reader | no |
+| `TXT`, `TAB` | the text importer | no |
+
+The program refuses Org Plus Advanced drawing board files (`.DWG`).
+
+What little is known of the others:
+
+**`.ORG`.** A file starts with the fields `ORG` and a version, each ended by a NUL: `ORG\0400\0`, 8 bytes. Only versions 300, 400 and 499 are accepted; 350 and 299 get "MS Organization Chart can only open files from Org Plus versions 3.0 and above." With nothing after the header: "Unable to open file. It has no data records." With 400 zero bytes after it, the reader goes on to read records and stops at "Consolidated amounts need to be recalculated. You cannot do this in MS Organization Chart." ❓ The records that follow.
+
+**Text.** Each line is a record, and each comma separates a field. Tabs don't. The importer asks "Does each text record contain the name of its manager?" On Yes it shows a dialog for matching the file's columns to the chart's fields ("Drag data up to match:"); on No it skips that. With the default matching, a line's first two fields become the box's Name and Title, and a fifth field naming a manager attaches the boxes below the first one. ❓ The rest of the column matching, which needs a drag in a custom control.
+
+**`.OPW`.** ❓ Nothing is known beyond the reader's existence.
+
+## Analysing another version
+
+When a new build, edition or file turns up, these are the things to find out and write down. The aim is that each row of the tables above gains a column.
+
+1. **Identify it.** The writer id, the `0x0003` and `0x0002` versions and dates, whether it has a banner, `0x0FFD` offset 0. For a program: its file name, internal name, build date and exports.
+2. **Diff its files against a known writer's.** Parse a file into records and compare with a 1995-build file of the same chart: records only one has, lengths that differ, values outside the documented ranges. `python -m orgharness.diff` does this record by record.
+3. **Look for records and values this documentation calls program only, read only or Org Plus only.** A file from Org Plus should have some of them, and each one seen settles a 🟡 or ❓.
+4. **Open its files in the 1995 build** in the harness. The conversion messages say which features it found.
+5. **If the program itself is available,** find its record writer and reader, as [reverse engineering](../reverse-engineering/README.md) describes for the 1995 build, and compare the list of record ids each handles with [the index](records/README.md).
+6. **Record it.** Add the writer to the tables on this page, and add or extend the **Versions** section of each record page it touches. Say which writer every new statement is about.
+
+The questions a new version would most likely answer are listed in [open questions](../reverse-engineering/open-questions.md).
+
+## Evidence
+
+- The conversion routine is at `0x49A311`. It builds its message from string resources `0x2CEC`–`0x2CFC`; pairing each string with the condition that selects it named several fields.
+- The older readers are installed as a table of seven function pointers at `0x4BF56D`: `IOP*` routines for the old Org Plus formats and `IA*` routines for text. The `.ORG` header is split at `0x4852E0`.
+- The text importer's dialog is `PASTEDLG`, with a custom `OPWPASTELIST` control.
+- The help file, decompressed from `ORGCHART.HLP`, describes Microsoft's cut-down edition and lists what it drops from an Org Plus chart.

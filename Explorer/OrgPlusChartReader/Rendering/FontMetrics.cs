@@ -179,7 +179,7 @@ public sealed class FontCatalog
 
     /// <summary>
     /// The face the program puts in place of one that isn't installed: the last family listed that isn't a symbol
-    /// font (Display.md §2).
+    /// font (docs/rendering/text.md).
     /// </summary>
     public string Substitute => Array.FindLast(s_families, f => f.Name != "Wingdings").Name;
 

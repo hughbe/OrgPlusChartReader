@@ -6,7 +6,7 @@ namespace OrgPlusChartReader.Tests;
 /// <summary>
 /// Tests against the charts in Samples/Generated, which Microsoft Organization Chart itself wrote after one feature was
 /// applied through its menus, dialogs or mouse (Samples/Generated/manifest.json says how). Each test checks that the
-/// reader finds that feature where Notes.md says it is stored.
+/// reader finds that feature where docs/format says it is stored.
 /// </summary>
 public class GeneratedSampleTests
 {
@@ -48,7 +48,7 @@ public class GeneratedSampleTests
     [MemberData(nameof(LaidOutGeneratedCharts))]
     public void TheSavedAnchorX_IsWhereTheTopBoxEndedUp(string path)
     {
-        // Display.md §3.1: when it saves, the program writes the anchor x (0x0022 offset 36) the chart ended up with:
+        // docs/rendering/page.md: when it saves, the program writes the anchor x (0x0022 offset 36) the chart ended up with:
         // where the top-level boxes' stem ended up, on the page (the margins aren't taken off).
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
         if (!chart.PageSetup.CenterHorizontally || chart.RootGroup < 0)
@@ -379,7 +379,7 @@ public class GeneratedSampleTests
     public void Assistant_HasNoGapAboveItsJoiningLine()
     {
         // The program writes an assistant's and a silent position's own 0x0054 with offset 10 at 0, which is what
-        // puts assistants 24 below their parent (Display.md §8.7).
+        // puts assistants 24 below their parent (docs/rendering/assistants-and-co-managers.md).
         var layouts = Records("Structure/Assistant").OfType<BoxLayoutRecord>().ToList();
         Assert.Equal(new ushort[] { 22, 0, 0 }, layouts.Select(l => l.ParentToLineGap));
     }

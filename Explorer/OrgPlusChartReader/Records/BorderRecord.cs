@@ -14,7 +14,7 @@ public class BorderRecord : OrganizationChartRecord
 
     /// <summary>
     /// The box's shape. Microsoft Organization Chart has no command for it, but lays out and draws any shape it reads
-    /// (Display.md §4 and §10).
+    /// (docs/rendering/box-size.md and docs/rendering/drawing.md).
     /// </summary>
     public BoxShape Shape { get; set; }
 

@@ -1,43 +1,71 @@
 # OrgPlusChartReader
 
-Readers for organization chart files (`.opx` / `.ops`) created by the [Microsoft Office Organization Chart add-in](https://support.microsoft.com/en-us/office/install-the-microsoft-office-organization-chart-add-in-39353e37-f8df-4a3e-9925-6be1a75087e5).
+Documentation of the `.opx` / `.ops` organization chart format, and a C# library that reads and renders it.
 
-This project was created as an experiment into reverse-engineering and unknown file format reading. As such, it is incomplete and serves its purpose best as an unofficial documentation of the "opx" file format. See [Notes.md](Notes.md) for what is known about the format.
+The format belongs to Microsoft Organization Chart 2.0, the Office add-in built on Banner Blue's Org Plus. It was never published. Everything here was worked out from sample files and from the 1995 program itself.
 
-There are two implementations:
+## Documentation
 
-| Implementation | Location | Status |
-| --- | --- | --- |
-| C# (.NET Standard 2.0) | [Explorer/OrgPlusChartReader](Explorer/OrgPlusChartReader) | Current. Specialised records, validation and tests. |
-| Swift | [Sources](Sources) | Original implementation. Builds, but is not kept in step with the C# reader. |
+Start at [docs](docs/README.md).
 
-## C# usage
+| To | Read |
+|---|---|
+| read a file | [the format](docs/format/README.md), then [the records](docs/format/records/README.md) |
+| draw a chart | [rendering](docs/rendering/README.md) |
+| write a file | [writing](docs/writing.md) |
+| use the C# library | [the library](docs/library.md) |
+| know how a rule was found, or find more | [reverse engineering](docs/reverse-engineering/README.md) |
+| know what differs between programs and versions | [versions](docs/format/versions.md) |
+
+## What is here
+
+| Path | What |
+|---|---|
+| [`docs`](docs/README.md) | The documentation |
+| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET Standard 2.0): reads a file, lays the chart out and draws it to PNG. It doesn't write files yet. |
+| [`Explorer/OrgPlusChartDumper`](Explorer/OrgPlusChartDumper) | Prints a file's records and fields, or draws it |
+| [`Explorer/OrgPlusChartExplorer`](Explorer/OrgPlusChartExplorer) | A Windows Forms viewer and differ (Windows only) |
+| [`Harness`](Harness/README.md) | Python tools that run the original program in an emulator, to experiment on it |
+| [`Samples`](Samples) | Sample charts; [`Samples/Generated`](Samples/Generated/README.md) holds charts the original program wrote in the harness |
+| [`Sources`](Sources), [`Tests`](Tests) | The original Swift reader. It builds, but isn't kept in step with the C# one and doesn't render. |
+
+## Quick start
 
 ```csharp
 using OrgPlusChartReader;
+using OrgPlusChartReader.Rendering;
 
-using var stream = File.OpenRead("<path-to-file>.opx");
-var chart = new OrganizationChart(stream); // The stream is left open.
+using var stream = File.OpenRead("chart.opx");
+var chart = new OrganizationChart(stream);
 
 foreach (var record in chart.Records)
 {
     Console.WriteLine(record.Id);
 }
+
+var model   = Chart.From(chart);
+var fonts   = FontCatalog.Mac();
+var layout  = ChartLayout.Compute(model, fonts);
+var drawing = ChartDrawing.Draw(model, layout);
+File.WriteAllBytes("chart.png", ChartRaster.Render(layout, drawing, fonts, dpi: 96).ToPng());
 ```
 
-Malformed files, including truncated ones, throw `InvalidDataException`. Records are returned as specific types (for example `BorderRecord`) where the format is understood, and as the base `OrganizationChartRecord` otherwise. Sections are `OrganizationChartSubstream`s that contain their child records.
+[The library](docs/library.md) has the rest.
 
-Other projects in [Explorer](Explorer):
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
+```
 
-- `OrgPlusChartDumper` prints the structure of a file: `dotnet run --project Explorer/OrgPlusChartDumper -- <path>`
-- `OrgPlusChartExplorer` is a Windows Forms app that shows a file as a tree and diffs two files.
-- `OrgPlusChartReader.Tests` runs the reader over every file in [Samples](Samples): `dotnet test Explorer/OrgPlusChartReader.Tests`
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
+```
 
-[Harness](Harness) holds Python tools for experiments: a mutator that edits files and keeps their checksums valid, and an emulator that runs the original program's code headless.
+```bash
+dotnet test Explorer/OrgPlusChartReader.Tests
+```
 
-## Swift usage
+## Swift
 
-Add the following line to your project's SwiftPM dependencies:
 ```swift
 .package(url: "https://github.com/hughbe/OrgPlusChartReader", from: "1.0.0"),
 ```
@@ -45,7 +73,7 @@ Add the following line to your project's SwiftPM dependencies:
 ```swift
 import OrgPlusChartReader
 
-let data = try Data(contentsOf: URL(fileURLWithPath: "<path-to-file>.opx"))
+let data = try Data(contentsOf: URL(fileURLWithPath: "chart.opx"))
 let chart = try OrganizationChart(data: data)
 print(chart.records)
 ```

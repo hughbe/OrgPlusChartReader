@@ -1,0 +1,121 @@
+# Layout styles
+
+A layout style says how a group's boxes are arranged under their parent. The code appears in four places:
+
+| Record | Offset | What it styles |
+|---|---|---|
+| [`0x0042` GroupLayout](records/0x0042-group-layout.md) | 12, 14 | a group, and its assistant part |
+| [`0x0FFD` GlobalInfo](records/0x0ffd-global-info.md) | 14, 18 | the defaults for new groups and new assistant groups |
+| [`0x0052` StartGroupStyle](records/0x0052-start-group-style.md) | 0 | the starting group (ignored on read) |
+
+This page says what each code is. The measurements for laying each out are in [rendering](../rendering/README.md).
+
+## The styles of Microsoft's edition
+
+Microsoft's edition offers eight. These are the only codes a file from it contains.
+
+| File code | Name here | Arrangement |
+|---|---|---|
+| 0 | [row](../rendering/rows.md) | the boxes side by side under a horizontal joining line |
+| 2 | [column](../rendering/columns.md#column-style-2) | one box per row, to the right of a vertical line. A short horizontal line joins the middle of each box's left edge to it. |
+| 3 | [pairs](../rendering/columns.md#pairs-style-3) | two boxes per row, one on each side of a central vertical line |
+| 4 | [fours](../rendering/columns.md#fours-style-4) | four boxes per row round two vertical lines: box, line, two boxes, line, box. A group of one box is laid out as pairs. |
+| 5 | [text list](../rendering/lists-and-stacks.md#text-list-style-5) | as a column, but the boxes are drawn as text without outlines, and each shows only the template lines between its [markers](records/0x0023-box-template.md#the-two-markers) |
+| 6 | [stack](../rendering/lists-and-stacks.md#stack-style-6) | one box per row inside a shared frame, hung from the parent by a single line |
+| 25 | [assistants](../rendering/assistants-and-co-managers.md#assistants) | two per row on either side of the line down from the manager |
+| 34 | [co-managers](../rendering/assistants-and-co-managers.md#co-managers) | a row, with the groups below hung from a second line under it |
+
+Codes 0 and 2–6 are the six group styles on the Styles menu.
+
+## File codes and internal codes
+
+The program has its own numbering in memory and converts when it reads and writes. The internal codes matter only when reading the program's code, but the addresses and notes in these pages sometimes use them.
+
+| File | Internal | File | Internal | File | Internal |
+|---|---|---|---|---|---|
+| 0 | 0 | 8 | 8 | 23 | 23 |
+| 1 | 2 | 9 | 4 | 24 | 24 |
+| 2 | 6 | 12 | 12 | 25 | 25 |
+| 3 | 5 | 15 | 15 | 26 | 26 |
+| 4 | 3 | 16 | 16 | 28 | 33 |
+| 5 | 13 | 18 | 18 | 29 | 29 |
+| 6 | 14 | 19 | 19 | 32 | 32 |
+| 7 | 9 | 22 | 22 | 33 | 28 |
+| | | | | 34 | 34 |
+
+- The file codes the program writes are 0–9, 12, 15, 16, 18, 19, 22–26, 28, 29 and 32–34. Every other internal code is written as 0.
+- Every other file code is read as style 0. So 10, 11, 13, 14, 17, 20, 21, 27, 30 and 31 aren't styles.
+- Internal codes 23–33 are assistant layouts. The program keeps the default for those separately ([`0x0FFD`](records/0x0ffd-global-info.md) offset 18).
+- 34 is the co-manager layout.
+
+## The Org Plus styles
+
+The other codes belong to the full Org Plus. Microsoft's edition greys them out on its Styles menu, but **it can still lay them out**: a chart marked as its own keeps any file code.
+
+Drawn by the 1995 build for a root with four children, the first two with two children of their own:
+
+| File code | Arrangement |
+|---|---|
+| 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width |
+| 7 | **enclosed list, joined on the right**: the children are lines of text inside one shared outline, right-aligned. The parent's line comes down on the right and joins each at its text. A child's own children are a smaller enclosed list to its left, joined from under the child's text. |
+| 8 | **split row**: a row like style 0 split into two halves (2 + 1 for three children, 2 + 2 for four) with an extra gap between them (a second [`0x0054`](records/0x0054-box-layout.md) offset 14), and the parent's stem coming down through the gap |
+| 9 | as 7, mirrored: text left-aligned, joined on the left |
+| 12 | a column to the **right** of a vertical line, like style 2, but the line hangs from the middle of the parent's bottom edge by a short horizontal line |
+| 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next. Each child's own children come below it before the next pair. |
+| 16 | a column to the **left** of a vertical line that comes down from the parent's right side: style 2 mirrored |
+| 18 | a text list without outlines, right-aligned, to the left of the line: style 5 mirrored |
+| 19 | **stacked**: the children are stacked directly under the parent with no lines, sharing outlines. A child's own children stack under it inside one outline. |
+| 22 | a column to the left of a vertical line hung from the middle of the parent's bottom edge: style 12 mirrored |
+
+The assistant styles, drawn for four assistants:
+
+| File code | Arrangement |
+|---|---|
+| 25 | in pairs, one on each side of the manager's stem (the default) |
+| 23 | a column to the left of the stem |
+| 29 | a column to the right of the stem |
+| 24 | a chain to the left of the manager, at its level, each joined to the next by a short line |
+| 32 | the same chain to the right of the manager |
+| 26 | half the chain on each side of the manager |
+| 28 | stacked directly under the manager (as style 6) |
+| 33 | stacked under the manager inside its outline (as style 19) |
+
+An assistant style needs an assistant group. On an ordinary group the program refuses the file: "Unable to complete operation".
+
+The C# renderer lays out only the eight styles of Microsoft's edition.
+
+## Versions
+
+### What Microsoft's edition does to another edition's styles
+
+When the program opens a chart whose [writer id](records/0x0002-0x0003-version.md) isn't 4, it replaces every style outside its own eight and reports "Change some of the chart styles":
+
+| File code in the chart | Becomes |
+|---|---|
+| 1 | 0 |
+| 8 | 4 |
+| 15 | 3 |
+| 12, 16, 22 | 2 |
+| 18 | 5 |
+| 7, 9, 19 | 6 |
+| 23, 24, 26, 28, 29, 32, 33 | 25 |
+
+A chart with writer id 4 is left alone, whatever codes it has.
+
+### Where each is seen
+
+| Code | Seen in |
+|---|---|
+| 0, 2, 3, 4, 5, 6 | `Samples/Groups1`–`Groups6`, and `Samples/Generated/Style` |
+| 25 | every assistant group, and `0x0FFD` offset 18 in charts |
+| 29 | `0x0FFD` offset 18 in `3DGOLD.OPS` |
+| 34 | `CoManager` |
+| the rest | only in charts built for the harness |
+
+## Evidence
+
+- The two conversion tables are at `0x46FEB2` (writing) and `0x496F65` (reading).
+- The program has two layout routines, named by its exports: `CHBHorizHandler` lays a group out as a row (`0x421E72`) and `CHBColumnHandler` as columns (`0x41D011`). A table filled at start-up maps each internal style to one of them. The column routine places boxes in rows of one, two or four beside vertical lines; the boxes-per-row routine is at `0x4383F0`.
+- Internal styles 1, 2, 24, 26 and 32 use the row routine. The row routine itself sets a group below to 24 or 32 depending on which side of its parent it falls.
+- The other assistant styles are laid out as ordinary ones: internal 23 as 16, 28 as 19, 29 as 6 and 33 as 14.
+- Menu commands that aren't on the menu still apply the Org Plus styles: command 302 sets file code 1, 304 sets 9, 308 sets 8 and 309 sets 7. The greyed items Styles > 1, 7, 10, 11, 17 and 20 crash with a null pointer when sent directly.
