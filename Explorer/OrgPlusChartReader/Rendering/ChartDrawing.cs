@@ -456,6 +456,11 @@ public sealed class ChartDrawing
     /// </summary>
     private void DrawShape(int s)
     {
+        if (_layout.HiddenShapes.Length > s && _layout.HiddenShapes[s])
+        {
+            return; // wholly off the page (Display.md §10)
+        }
+
         _shape = s;
         var shape = _chart.Shapes[s];
         var placed = _layout.Shapes[s];
@@ -466,7 +471,7 @@ public sealed class ChartDrawing
             case ShapeRecord.ShapeType.Text:
             {
                 var border = shape.Border ?? _chart.DefaultBorder;
-                int outer = ChartLayout.BorderWidths(border.Style).Outer;
+                int outer = ChartLayout.ShapeOuter(shape, border);
                 var o = _layout.Shapes[s];
                 DrawShadow(-1, shape.Shadow, o, outer);
                 if (shape.Fill is { IsDefault: false } fill)
@@ -512,7 +517,7 @@ public sealed class ChartDrawing
         _connector = path.Connector;
         var connector = _chart.Connectors[path.Connector];
         var pen = connector.Line ?? _chart.DefaultLine;
-        int width = pen?.Thickness ?? 2;
+        int width = PenWidth(pen);
         int colour = pen != null ? ToColorRef(pen.Color) : 0;
         var style = pen?.Style ?? LineStyle.Solid;
         if (style == LineStyle.None)
@@ -653,7 +658,7 @@ public sealed class ChartDrawing
     private void DrawLineShape(ChartShape shape, int left, int top, int right, int bottom)
     {
         var pen = shape.Line ?? _chart.DefaultLine;
-        int width = pen?.Thickness ?? 2;
+        int width = PenWidth(pen);
         int colour = pen != null ? ToColorRef(pen.Color) : 0;
         var style = pen?.Style ?? LineStyle.Solid;
         if (style == LineStyle.None)
@@ -926,6 +931,16 @@ public sealed class ChartDrawing
     private static ClipRectangle Band(int x, int y, int dx, int dy, int from, int to) => dx != 0
         ? new ClipRectangle(x + dx * from, y - Margin, x + dx * to, y + Margin)
         : new ClipRectangle(x - Margin, y + dy * from, x + Margin, y + dy * to);
+
+    /// <summary>
+    /// The pen a drawn line or connector is drawn with: its thickness rounded down to even, at least 1 and at most 12
+    /// (Display.md §10). A group's connecting lines take their thickness as it is.
+    /// </summary>
+    internal static int PenWidth(LineRecord? line)
+    {
+        int thickness = line?.Thickness ?? 2;
+        return thickness < 2 ? 1 : Math.Min(12, thickness & ~1);
+    }
 
     internal static int ToColorRef(System.Drawing.Color colour) => colour.R | colour.G << 8 | colour.B << 16;
 }

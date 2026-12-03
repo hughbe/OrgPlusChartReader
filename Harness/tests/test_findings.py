@@ -10,7 +10,7 @@ import struct
 
 import pytest
 
-from orgharness import generate, mutate, opx
+from orgharness import generate, mutate, opx, trees
 from orgharness.app import OrgChart
 from orgharness.scene import Scene
 from orgharness.ui import UI
@@ -1714,8 +1714,8 @@ def test_a_style_run_is_drawn_after_the_text_before_it(chart):
 
 
 def test_a_deep_top_level_tree_shares_widths_with_every_tree(chart):
-    """Display.md §4.1 (fitted): in Co6, whose first top box has a subordinate, widening any top box widens all three;
-    without the subordinate they are carried in turn."""
+    """Display.md §4.1: in Co6, whose first top box has a subordinate, widening any top box widens all three (the
+    second sizing pass); without the subordinate they are carried in turn."""
     base = read(os.path.join(REPO, "Samples", "Connectors", "Co6.opx"))
 
     def top_widths(tree):
@@ -1731,6 +1731,26 @@ def test_a_deep_top_level_tree_shares_widths_with_every_tree(chart):
         if sec.is_section and sec.id == 0x4012:
             sec.children = []
     assert top_widths(tree) == [100, 168, 244]
+
+
+@pytest.mark.parametrize("deep, heights", [(True, [162, 162, 162]), (False, [54, 54, 162])])
+def test_a_chart_with_levels_measures_every_box_again_with_the_final_sizes(chart, deep, heights):
+    """Display.md §4.1, read from 0x43F494: in Co6, the last top box given four lines makes all three top boxes that
+    tall when the chart has a level below the top (the second sizing pass), and only itself when it hasn't."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Connectors", "Co6.opx")))
+    groups = next(sec for sec, _ in tree.root.walk() if sec.is_section and sec.id == 0x4006)
+    if not deep:
+        starts = [i for i, ch in enumerate(groups.children) if ch.id == 0x0041]
+        groups.children = groups.children[:starts[1]]
+        for sec, _ in tree.root.walk():
+            if sec.is_section and sec.id == 0x4012:
+                sec.children = []
+    top = next(sec for sec in groups.children if sec.is_section and sec.id == 0x4007)
+    last = [sec for sec in top.children if sec.is_section and sec.id == 0x4008][2]
+    for k, field in enumerate(ch for ch in last.children if ch.id == 0x0060):
+        field.payload = bytearray(f"Line {k}".encode() + b"\0")
+    scene = Scene.of(chart.open(opx.fix_footer(opx.serialize(tree)), metafile=True))
+    assert [b[3] - b[1] for b in sorted(b for b in scene.boxes if b[1] < 200)] == heights
 
 
 def test_a_stacks_frame_is_nearer_when_every_box_has_a_column_below(chart):
@@ -2400,3 +2420,352 @@ def test_a_patterned_line_on_a_slope_ends_with_one_line_from_the_pen(chart, box,
         pen = point(at)
     want.append((pen, point(n)))
     assert drawn == want
+
+
+@pytest.mark.parametrize("shape, inset", [(1, 11), (2, 16)])
+def test_a_shaped_wrapping_box_grows_again_from_its_wrapped_texts_height(chart, shape, inset):
+    """Display.md §4, read from 0x442CA2: wrapped to four 33-high lines (132), e is worked out again from that height,
+    floor(132 x k / (1 - 2k)): 11 rounded and 16 octagonal, larger than the 7 and 10 its natural 82-high size gives."""
+    from orgharness import trees
+
+    data = trees.build([[], []], texts={2: ["The quick brown fox jumps over", "Title"], 3: ["Sibling of 180ish"]})
+    data = mutate.edit(_wrapping(data, {(2, 0)}), [f"set=0x0053#*:4:u16={shape}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert _shape_inset(shape, 4 * 33) == inset > _shape_inset(shape, 82)
+    lines = sorted(t.y for t in scene.texts if t.y > 300 and t.text in ("The quick", "brown fox", "jumps over", "Title"))
+    if shape == 1:
+        (l, t, r, b, _, _), = [q for q in scene.round_rects if q[1] > 300][:1]
+    else:
+        q = next(q for q, br in zip(scene.polygons, scene.polygon_brushes) if br["style"] == 0 and min(p[1] for p in q) > 300
+                 and min(p[0] for p in q) < 500)
+        t, b = min(p[1] for p in q), max(p[1] for p in q) + 1
+    # one unit of border, the 8 inset and e above the first line (its top is its baseline less the 25 ascent)
+    assert lines[0] - 25 - t == 1 + 8 + inset and len(lines) == 4
+
+
+@pytest.mark.parametrize("style, boxes", [(3, [[]]), (4, [[]]), (5, [[], []])])
+def test_a_lines_reach_when_packing_follows_its_style_not_only_its_pen(chart, style, boxes):
+    """Display.md §8.1: beside a neighbour's row, a pairs or fours line reaches x - 1 whatever its pen, so the layout
+    doesn't change with the pen; a text list's line follows the column's rule, x + 1 - floor(w/2), so it does."""
+    from orgharness import trees
+
+    def layout(w):
+        tree, styles = ([boxes, [[], [], []]], {1: 0, 2: style, 3: 0}) if style != 5 else ([[[], [], []], boxes], {1: 0, 2: 0, 3: 5})
+        data = trees.build(tree, styles=styles, texts={k: [f"Box {k}"] for k in range(1, 20)})
+        return sorted(Scene.of(chart.open(mutate.edit(data, [f"set=0x0056#*:4:u16={w}"]), metafile=True)).boxes)
+
+    same = [layout(w) == layout(2) for w in (1, 4, 8)]
+    assert same == ([True] * 3 if style != 5 else [False] * 3)
+
+
+@pytest.mark.parametrize("thickness, pen", [(0, 1), (1, 1), (3, 2), (5, 4), (12, 12), (13, 12), (14, 12)])
+def test_a_drawn_lines_pen_is_its_thickness_rounded_down_to_even(chart, thickness, pen):
+    """Display.md §10: a drawn line's (and a connector's) pen is even, between 1 and 12; group lines keep theirs."""
+    tree = opx.parse(read(LINE))
+    line = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    _insert_after(line, 0x0083, 0x0056, struct.pack("<5HI", 14, 1, thickness, 0, 0, 0)[:14])
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    assert {p["width"] for l, p in zip(scene.lines, scene.line_pens) if p and l[0][1] == l[1][1] and l[0][1] > 250} == {pen}
+
+
+@pytest.mark.parametrize("pen", [1, 2, 4, 12])
+def test_a_line_with_an_arrowhead_is_kept_its_heads_room_inside_the_page(chart, pen):
+    """Display.md §10: a line with an arrowhead stored at the top of the page is kept 6 + floor(2.5 x pen) + 1 inside."""
+    tree = opx.parse(read(LINE))
+    line = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    top, left, right, bottom = struct.unpack_from("<4i", line.children[0].payload, 4)
+    line.children[0].payload[4:20] = struct.pack("<4i", 2, left, right, 2 + bottom - top)
+    _insert_after(line, 0x0083, 0x0094, struct.pack("<7H", 14, 0, 0, 0, 1, 0, 0))
+    _insert_after(line, 0x0083, 0x0056, struct.pack("<5HI", 14, 1, pen, 0, 0, 0)[:14])
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    ys = {l[0][1] for l, p in zip(scene.lines, scene.line_pens) if p and p["width"] == pen and l[0][1] == l[1][1]
+          and abs(l[0][0] - l[1][0]) > 200}
+    assert ys == {6 + int(2.5 * pen) + 1 + pen // 2}
+
+
+@pytest.mark.parametrize("kind, v, h, dx, dy", [(0, 0, 0, 0, 0), (2, 4, -4, 4, 0), (2, -4, -4, 4, 4), (5, 3, 3, 3, 3),
+                                                 (1, -6, 3, 0, 6), (3, 4, 4, 0, 0), (4, 4, 4, 4, 0)])
+def test_a_text_box_is_kept_on_the_page_with_its_shadows_room(chart, kind, v, h, dx, dy):
+    """Display.md §10: a text box stored at the top left corner is kept in by the room its shadow reserves (§5.2)."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "TextBox", "Shadow", "ShadowBottomLeftBevel.opx")))
+    shape = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    top, left, right, bottom = struct.unpack_from("<4i", shape.children[0].payload, 4)
+    shape.children[0].payload[4:20] = struct.pack("<4i", 2, 2, 2 + right - left, 2 + bottom - top)
+    for ch in shape.children:
+        if ch.id == 0x0092:
+            ch.payload[2:8] = struct.pack("<Hhh", kind, v, h)
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    (x, y), = [(t.x, t.y) for t in scene.texts if t.text == "Text"]
+    assert (x, y) == (12 + dx, 37 + dy)  # 12, 37 with no shadow: the rectangle at 8 (Display.md §10, 🟡)
+
+
+def test_a_shape_stored_above_the_page_is_read_as_far_below_it(chart):
+    """Display.md §10: the stored edges are unsigned, so a top of -50 puts the line at the bottom of the page."""
+    tree = opx.parse(read(LINE))
+    line = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    top, left, right, bottom = struct.unpack_from("<4i", line.children[0].payload, 4)
+    line.children[0].payload[4:20] = struct.pack("<4i", -50, left, right, -50 + bottom - top)
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    ys = [l[0][1] for l in scene.lines if l[0][1] == l[1][1] and abs(l[0][0] - l[1][0]) > 200]
+    assert ys and min(ys) > 1000
+
+
+@pytest.mark.parametrize("border, outer", [(10, 1), (12, 4), (13, 6), (14, 8)])
+def test_a_text_box_is_kept_on_the_page_with_its_whole_border(chart, border, outer):
+    """Display.md §10: a text box at the top left corner keeps its whole border pen 6 inside: its outline's top-left at
+    6 + floor(o/2), its rectangle at 6 + o."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Layout", "Text.opx")))
+    shape = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    top, left, right, bottom = struct.unpack_from("<4i", shape.children[0].payload, 4)
+    shape.children[0].payload[4:20] = struct.pack("<4i", 2, 2, 2 + right - left, 2 + bottom - top)
+    for ch in shape.children:
+        if ch.id == 0x0053:
+            ch.payload[2:4] = struct.pack("<H", border)
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    corners = [p for line, pen in zip(scene.lines, scene.line_pens) if pen and pen["width"] == outer for p in line]
+    assert (min(p[0] for p in corners), min(p[1] for p in corners)) == (6 + outer // 2,) * 2
+
+
+@pytest.mark.parametrize("kind, edges, drawn", [(0, 0, False), (1, None, True), (2, None, True), (2, 0, True), (0, None, True)])
+def test_a_text_box_without_a_border_gets_one_with_a_shadow(chart, kind, edges, drawn):
+    """Display.md §10: border style 0 draws no border, unless the text box has a shadow record or the border record's
+    summary of one (offset 6), when it gets a 2-wide border."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "TextBox", "Shadow", "ShadowBottomLeftBevel.opx")))
+    shape = next(s for s, path in _sections(tree) if path[-1] == 0x400E)
+    for ch in shape.children:
+        if ch.id == 0x0053:
+            ch.payload[2:4] = struct.pack("<H", 0)
+            if edges is not None:
+                ch.payload[6:8] = struct.pack("<H", edges)
+        if ch.id == 0x0092:
+            ch.payload[2:8] = struct.pack("<Hhh", kind, 4, 4)
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    box = [line for line in scene.lines if line[0][0] > 800 and line[1][0] > 800]  # the text box is right of the chart
+    assert bool(box) == drawn
+
+
+@pytest.mark.parametrize("group, gap", [
+    ([[], []], 46),             # no groups below: the undrawn second line counts
+    ([[[]], []], 24),           # groups below: packed by the needs, which stop at the boxes
+    ([[], [], []], 46),         # three boxes: the second line counts
+    ([[], [], [[]]], 24),       # three with groups below: the second line only counts towards the reach
+])
+def test_a_small_fours_group_beside_a_row(chart, group, gap):
+    """Display.md §8.4: the gap from a fours group's last box to the first box of a row beside it."""
+    from orgharness import trees
+
+    data = trees.build([group, [[], [], []]], styles={1: 0, 2: 4, 3: 0}, texts={k: [f"Box {k}"] for k in range(1, 20)})
+    boxes = sorted(b for b in Scene.of(chart.open(data, metafile=True)).boxes if b[1] == 280)
+    last = boxes[len(group) - 1]
+    assert boxes[len(group)][0] - last[2] == gap
+
+
+def test_a_shaped_box_wraps_within_its_natural_insets_and_starts_a_wide_line_at_its_inset(chart):
+    """Display.md §4: a rounded box grown again to e = 8 (from 6) wraps its text within the insets its natural size
+    gave, so "a b c d e" fits on a line, and that line, wider than the space the grown insets leave, starts at the
+    inset rather than being centred."""
+    from orgharness import trees
+
+    data = trees.build([[], []], texts={1: ["a b c d e f", "Boss"], 2: ["Kid"], 3: ["Other kid"]})
+    data = mutate.edit(_wrapping(data, {(1, 0)}), ["set=0x0053#*:4:u16=1"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    (l, t, r, b, _, _), = [q for q in scene.round_rects if q[1] < 100]
+    first = next(x for x in scene.texts if x.text == "a b c d e")
+    assert first.x == l + 1 + 8 + 8
+    assert any(x.text == "f" for x in scene.texts)
+
+
+@pytest.mark.parametrize("path, top, drawn", [
+    ("Generated/Draw/Rectangle.opx", -1, (7, 1577)),     # partly above: stretched the page's height (the border inside)
+    ("Generated/Draw/Rectangle.opx", -151, (1429, 1577)),  # wholly above: at the bottom
+    ("Layout/Text.opx", -40, (35, 35)),                  # a text box partly above: moved down
+    ("Layout/Text.opx", -43, None),                      # sized wholly above: not drawn
+])
+def test_a_shape_stored_above_the_page(chart, path, top, drawn):
+    """Display.md §10: stored edges below 0."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", path)))
+    shape = next(s for s, p in _sections(tree) if p[-1] == 0x400E)
+    t, left, right, bottom = struct.unpack_from("<4i", shape.children[0].payload, 4)
+    shape.children[0].payload[4:20] = struct.pack("<4i", top, 300, 300 + right - left, top + bottom - t)
+    scene = Scene.of(chart.open(opx.serialize(tree), metafile=True))
+    if path.endswith("Text.opx"):
+        ys = [x.y for x in scene.texts if x.text == "Text"]
+        assert (ys[0], ys[0]) == drawn if drawn else ys == []
+    else:
+        ys = [p[1] for line in scene.lines if line[0][0] == line[1][0] == 301 for p in line]  # the rectangle's left edge
+        assert (min(ys), max(ys)) == drawn
+
+
+def test_a_pairs_groups_last_box_keeps_its_own_push(chart):
+    """Display.md §8.3 (dbl_a): pairs of four with pairs of four below the first, pairs of two below the third and a row
+    of two below the fourth: the fourth box stands one unit right of the second, and its branch stops at the side."""
+    from orgharness import trees
+
+    p4, p2, r2 = [[], [], [], []], [[], []], [[], []]
+    data = trees.build([[p4, [], p2, r2]], styles={1: 0, 2: 3, 3: 3, 5: 3, 6: 0}, texts={k: [f"B{k}"] for k in range(1, 20)})
+    scene = Scene.of(chart.open(data, metafile=True))
+    right = sorted((b for b in scene.boxes if b[0] > 650 and b[1] in (280, 511)), key=lambda b: b[1])
+    second, fourth = right
+    assert fourth[0] - second[0] == 1
+    y = (fourth[1] + fourth[3]) // 2
+    assert any(max(l[0][0], l[1][0]) == second[0] and l[0][1] == l[1][1] == y for l in scene.lines)
+
+
+def test_a_boxs_insets_come_from_the_master_template(chart):
+    """Display.md §4: with every template's margins set to 4 before the program opens the chart, it keeps the box's
+    own template (3) at 8 when it saves, but lays the box out with the master's (id 0) insets of 4."""
+    from orgharness import trees
+
+    data = trees.build([[]], texts={1: ["Name", "Title"], 2: ["Name", "Title"]})
+    data = mutate.edit(data, [f"set=0x0023#*:{o}:u16=4" for o in (2, 4, 6, 8)])
+    scene = Scene.of(chart.open(data, metafile=True))
+    top = min(scene.boxes, key=lambda b: b[1])
+    name = next(t for t in scene.texts if t.text == "Name" and t.y < top[3])
+    assert name.y - 25 - top[1] == 1 + 4  # one unit of border, then the top inset of 4, then the ascent
+
+
+@pytest.mark.parametrize("margin, anchor, stems", [(0, 500, [500]), (200, 500, [500]), (0, 900, None)])
+def test_an_uncentred_charts_stem_is_at_the_anchor_x(chart, margin, anchor, stems):
+    """Display.md §3.1: with centre horizontally clear, the top boxes' stem is at the anchor x (margins not added);
+    a chart that would reach past the right margin is kept one inside it."""
+    from orgharness import trees
+
+    data = trees.build([[], []], texts={1: ["Boss"], 2: ["A"], 3: ["B"]})
+    data = mutate.edit(data, ["set=0x0022#0:10:u16=0", f"set=0x0022#0:12:u32={margin}", f"set=0x0022#0:36:u32={anchor}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    top = min(scene.boxes, key=lambda b: b[1])
+    if stems:
+        assert [(top[0] + top[2]) // 2] == stems
+    else:
+        assert max(b[2] for b in scene.boxes) <= 1224 - 1
+
+
+def test_an_empty_box_joins_the_sharing_across_trees(chart):
+    """Display.md §4.1: in Co6 (which has a level below its top boxes) with its widest top box emptied, all three top
+    boxes take the empty box's stored width (180, outline 182)."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Connectors", "Co6.opx")))
+    groups = next(sec for sec, _ in tree.root.walk() if sec.is_section and sec.id == 0x4006)
+    top = next(sec for sec in groups.children if sec.is_section and sec.id == 0x4007)
+    last = [sec for sec in top.children if sec.is_section and sec.id == 0x4008][2]
+    for field in (ch for ch in last.children if ch.id == 0x0060):
+        field.payload = bytearray(b"\0")
+    scene = Scene.of(chart.open(opx.fix_footer(opx.serialize(tree)), metafile=True))
+    assert [b[2] - b[0] for b in sorted(b for b in scene.boxes if b[1] < 200)] == [182, 182, 182]
+
+
+def test_a_top_level_lines_reach_follows_its_pen(chart):
+    """Display.md §8.1: a top-level column's line reaches x + 1 - floor(w/2) on its left, so the centred chart moves
+    one unit left with a hairline and one right with an 8-wide pen."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Style", "Style23.opx"))
+
+    def left(w):
+        scene = Scene.of(chart.open(mutate.edit(data, [f"set=0x0056#*:4:u16={w}"]), metafile=True))
+        return min(b[0] for b in scene.boxes)
+
+    base = left(2)
+    assert (left(1) - base, left(4) - base, left(8) - base) == (-1, 0, 1)
+
+
+@pytest.mark.parametrize("name, texts", [
+    ("TwoFieldsOnALine", {"Name": 536, "Title": 623}),     # shares of 75 (Name), 1 apart: Title centred in the second
+    ("FieldsSpread", {"A": 515, "Bee": 673}),              # the box is wider: the shares fill its text width
+])
+def test_several_fields_on_a_line_take_equal_shares(chart, name, texts):
+    """Display.md §10: a template line of several fields splits the text width into equal shares, 1 apart."""
+    scene = _scene(chart, "Generated", "Text", f"{name}.opx")
+    assert {t.text: t.x for t in scene.texts if t.text in texts} == texts
+
+
+def _stored_shape(data):
+    shape = next(item for item, _ in opx.parse(data).root.walk() if item.id == 0x0083)
+    return struct.unpack("<4i", bytes(shape.payload[4:20]))
+
+
+@pytest.mark.parametrize("edges, saved", [
+    ((300, 190, 490, 303), (300, 190, 490, 310)),   # 3 tall: made 10 tall, from its top
+    ((300, 190, 194, 450), (300, 190, 200, 450)),   # 4 wide: made 10 wide, from its left
+    ((300, 190, 200, 310), (300, 190, 200, 310)),   # 10 each way is kept
+])
+def test_a_thin_diagonal_line_is_made_10_each_way(chart, edges, saved):
+    """Notes.md §4 (0x0083): the loader (0x44803B) widens a diagonal line under 10 either way to 10, from its top left."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Draw", "LineDiagonal.opx"))
+    verdict = chart.open(mutate.edit(data, [f"set=0x0083#0:{4 + 4 * i}:i32={v}" for i, v in enumerate(edges)]), save=True)
+    assert _stored_shape(verdict.saved) == saved
+
+
+@pytest.mark.parametrize("name, edges", [
+    ("LineDiagonal", (300, 190, 199, 309)),   # under 10 both ways
+    ("LineStraight", (299, 190, 199, 301)),   # a horizontal line under 10 wide
+    ("Rectangle", (300, 190, 490, 309)),      # a rectangle under 10 tall
+    ("Rectangle", (300, 190, 199, 450)),      # or wide
+])
+def test_a_shape_under_10_is_refused(chart, name, edges):
+    """Notes.md §4 (0x0083): the loader (0x44803B) can't keep these, and the file doesn't open."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Draw", f"{name}.opx"))
+    assert not chart.open(mutate.edit(data, [f"set=0x0083#0:{4 + 4 * i}:i32={v}" for i, v in enumerate(edges)])).accepted
+
+
+def test_a_horizontal_line_10_wide_is_kept(chart):
+    data = read(os.path.join(REPO, "Samples", "Generated", "Draw", "LineStraight.opx"))
+    edges = (299, 190, 200, 301)
+    assert _stored_shape(chart.open(mutate.edit(data, [f"set=0x0083#0:{4 + 4 * i}:i32={v}" for i, v in enumerate(edges)]),
+                                    save=True).saved) == edges
+
+
+@pytest.mark.parametrize("name, widths, lines", [
+    ("WrapOctagonRoot", [85], ["The", "quick", "brown", "fox", "jumps", "over", "Boss"]),
+    ("WrapRoundedRoot", [63, 111], ["a b c d e", "f", "Boss"]),
+])
+def test_a_shaped_wrapping_box_wraps_at_the_width_its_level_had(name, widths, lines):
+    """Display.md §4: the measure (0x440DAD) wraps a shaped box in its second pass at the width the level table
+    (0x44050A) gives its level less its insets; measured again, a box that set its level's width itself gets its own
+    width before widening back. The text is drawn as last wrapped. The octagonal root sets its level's width, so it
+    wraps at its own text width both times (85: sent once); the rounded root wraps at its own (63), then at the width
+    its children set (139 less 28)."""
+    chart = OrgChart()
+    sent = []
+    # The wrap width is the low word of the lParam of message 0x472, pushed just before it.
+    chart.emu.watch(0x441C27, lambda e: sent.append(struct.unpack("<I", e.read(e.reg("esp") + 4, 4))[0] & 0xFFFF))
+    scene = Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", f"{name}.opx")), metafile=True))
+    assert sent == widths
+    root = min(scene.texts, key=lambda t: t.y).y  # the title
+    assert [t.text for t in sorted(scene.texts, key=lambda t: t.y) if t.y > root and t.text not in ("Kid", "Other kid")] == lines
+
+
+def test_a_box_measures_its_text_at_least_18_wide(chart):
+    """Display.md §4: the measure gives a box's text at least 18 (0x4428CF) before its shape's corners are worked out:
+    an octagonal box holding only an x is 34 wide before growing, so grows by 4 a side (not the 3 its own 14 gives)."""
+    scene = _scene(chart, "Generated", "Shape", "OctagonNarrowText.opx")
+    xs = [x for poly in scene.polygons for x, _ in poly]
+    assert max(xs) - min(xs) == 44
+
+
+@pytest.mark.parametrize("text", ["x", "i"])
+@pytest.mark.parametrize("shares, width", [((1, 1), 36), ((1, 0), 36), ((0, 1), 36), ((0, 0), 182)])
+def test_a_sharing_box_measures_its_text_at_least_18_wide(chart, text, shares, width):
+    """Notes.md §4.5 (0x0054): with either sizing flag (0x0051 offsets 10 and 12) set, a box's text counts as at least
+    18 wide (0x4428CF), so a box holding a short word has an outline of 18 + 16 + 2; with both clear the stored width
+    (180) holds."""
+    data = mutate.edit(trees.build([], texts={1: [text]}), [f"set=0x0051#0:10:u16={shares[0]}", f"set=0x0051#0:12:u16={shares[1]}"])
+    box = Scene.of(chart.open(data, metafile=True)).boxes[0]
+    assert box[2] - box[0] == width
+
+
+@pytest.mark.parametrize("fmt, shown", [(2, "Ludwig van Beethoven"), (4, "L. van Beethoven"), (7, "van Beethoven"),
+                                        (15, "van Beethoven, Ludwig")])
+def test_a_name_fields_companion_holds_the_formatted_name(fmt, shown):
+    """Notes.md §4.3: the measure lays the name formatter's output out into the Name field's companion slot (4 here,
+    the first spare one), and the field's own slot (0) keeps the name as typed. The slot's laid-out text is a structure
+    whose offset 24 is the text's length."""
+    chart = OrgChart()
+    lengths = {}
+
+    def store(e):
+        esp = e.reg("esp")
+        ret, _, slot, text = struct.unpack("<IIII", e.read(esp, 16))
+        if ret in (0x441A60, 0x441B23):  # the measure's stores of a field's own text, and of the formatter's output
+            lengths[slot] = struct.unpack("<I", e.read(text + 24, 4))[0]
+
+    chart.emu.watch(0x4D9D6A, store)
+    assert chart.open(_named("Ludwig van Beethoven", fmt)).accepted
+    assert (lengths[0], lengths[4]) == (len("Ludwig van Beethoven"), len(shown))

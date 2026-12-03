@@ -40,6 +40,26 @@ public class GeneratedSampleTests
         Color.FromArgb(0x00, 0x00, 0xFF), Color.FromArgb(0xFF, 0x00, 0xFF), Color.FromArgb(0x80, 0x80, 0x80), Color.FromArgb(0x00, 0x00, 0x00),
     };
 
+    /// <summary>The program-written charts the layout covers (those in the layout goldens).</summary>
+    public static IEnumerable<object[]> LaidOutGeneratedCharts() =>
+        LayoutTests.RowStyleCharts().Where(c => ((string)c[0]).StartsWith("Generated/", StringComparison.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(LaidOutGeneratedCharts))]
+    public void TheSavedAnchorX_IsWhereTheTopBoxEndedUp(string path)
+    {
+        // Display.md §3.1: when it saves, the program writes the anchor x (0x0022 offset 36) the chart ended up with:
+        // where the top-level boxes' stem ended up, on the page (the margins aren't taken off).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
+        if (!chart.PageSetup.CenterHorizontally || chart.RootGroup < 0)
+        {
+            return;
+        }
+
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal((int)chart.PageSetup.AnchorX, layout.RootStem);
+    }
+
     public static IEnumerable<object[]> Swatches() => Enumerable.Range(0, 16).Select(i => new object[] { i });
 
     private static int Argb(Color color) => color.ToArgb();
@@ -96,6 +116,55 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("WrapAlone", 0)]
+    [InlineData("WrapBesideWide", 1)]
+    [InlineData("WrapRounded", 1)]
+    [InlineData("WrapOctagonRoot", 0)]
+    [InlineData("WrapRoundedRoot", 0)]
+    public void WrappingField_IsKeptThroughTheProgramsSave(string name, int box)
+    {
+        // Set by edit (text-style property 6 on the field's own style; no menu sets it in this edition).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
+        Assert.True(chart.Boxes[box].Fields[0].Style.Wrap);
+        Assert.False(chart.Boxes[box].Fields[1].Style.Wrap);
+    }
+
+    [Theory]
+    // The octagonal root sets its level's width itself, so it wraps at its own text width, one word to a line, and is
+    // widened by twice its growth; the rounded one is narrower than its children and wraps at the width it shares.
+    [InlineData("WrapOctagonRoot", new[] { "The", "quick", "brown", "fox", "jumps", "over", "Boss" }, 159, 305)]
+    [InlineData("WrapRoundedRoot", new[] { "a b c d e", "f", "Boss" }, 141, 133)]
+    public void ShapedWrappingRoot_WrapsAtTheWidthItsLevelHad(string name, string[] lines, int width, int height)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal(lines, layout.Texts.Where(t => t.Box == 0).OrderBy(t => t.Y).Select(t => t.Text));
+        var root = layout.Boxes[0];
+        Assert.Equal((width, height), (root.OutlineRight - root.OutlineLeft, root.OutlineBottom - root.OutlineTop));
+    }
+
+    [Fact]
+    public void Box_MeasuresItsTextAtLeast18Wide()
+    {
+        // A plain box holding only "x" (which shares its width and height, as boxes do by default): 18 + 16 wide.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", "NarrowText.opx"))));
+        var box = ChartLayout.Compute(chart, FontCatalog.Mac()).Boxes[0];
+        Assert.Equal(36, box.OutlineRight - box.OutlineLeft);
+    }
+
+    [Fact]
+    public void ShapedBox_MeasuresItsTextAtLeast18Wide()
+    {
+        // An octagonal box with only "x": its text counts as 18 wide, so the box is 34 + 2e wide with e = 4 (from 34, not
+        // the 3 its text's own width gives), and the x is 4 down from its top inset: where the program prints it.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Shape", "OctagonNarrowText.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var box = layout.Boxes[0];
+        Assert.Equal((44, 59), (box.OutlineRight - box.OutlineLeft, box.OutlineBottom - box.OutlineTop));
+        Assert.Equal(124, Assert.Single(layout.Texts, t => t.Box == 0).Y);
+    }
+
+    [Theory]
     [InlineData("AnchoredRectangle", 100, 50)]
     [InlineData("AnchoredLine", -260, 31)] // added as -251 with the box 140 wide; the box is 158, and the line clear of it
     public void Anchor_IsSavedAsItIsDrawn(string name, int offsetX, int offsetY)
@@ -110,6 +179,44 @@ public class GeneratedSampleTests
         var (box, shape) = (layout.Boxes[chart.Shapes[0].AnchorBox], layout.Shapes![0]);
         Assert.Equal(((box.Left + box.Right) / 2 + offsetX, (box.Top + box.Bottom) / 2 + offsetY),
             ((shape.Left + shape.Right) / 2, (shape.Top + shape.Bottom) / 2));
+    }
+
+    [Theory]
+    [InlineData("LineThin")]    // stored 3 tall by edit
+    [InlineData("LineShallow")] // the diagonal line tool dragged 2 down
+    public void ThinDiagonalLine_IsSaved10Tall(string name)
+    {
+        var shape = Assert.Single(Records($"Draw/{name}").OfType<ShapeRecord>());
+        Assert.Equal((ShapeRecord.ShapeType.FreeLine, 300u, 190u, 490u, 310u), (shape.Type, shape.Top, shape.Left, shape.Right, shape.Bottom));
+    }
+
+    [Fact]
+    public void ThinDiagonalLine_IsLaidOutAsTheProgramSavesIt()
+    {
+        // LineDiagonal with its bottom moved to 303, as the LineThin recipe does before the program opens it: the layout
+        // makes it 10 tall, as the program's loader does (0x44803B), so it is placed where the saved LineThin is.
+        byte[] data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Draw", "LineDiagonal.opx"));
+        int at = IndexOf(data, new byte[] { 0x83, 0x00, 0x16, 0x00, 0x16, 0x00, 0x05, 0x00 });
+        BitConverter.GetBytes(303).CopyTo(data, at + 4 + 16);
+        var thin = Chart.From(new OrganizationChart(data));
+        var saved = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Draw", "LineThin.opx"))));
+        Assert.Equal(303u, thin.Shapes[0].Record.Bottom);
+        var (a, b) = (ChartLayout.Compute(thin, FontCatalog.Mac()).Shapes![0], ChartLayout.Compute(saved, FontCatalog.Mac()).Shapes![0]);
+        Assert.Equal((b.Left, b.Top, b.Right, b.Bottom), (a.Left, a.Top, a.Right, a.Bottom));
+        Assert.Equal(10, a.Bottom - a.Top);
+    }
+
+    private static int IndexOf(byte[] data, byte[] pattern)
+    {
+        for (int i = 0; i + pattern.Length <= data.Length; i++)
+        {
+            if (data.AsSpan(i, pattern.Length).SequenceEqual(pattern))
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException("pattern not found");
     }
 
     [Theory]

@@ -33,8 +33,9 @@ public sealed class FontFace
     public int DefaultWidth { get; }
 
     internal FontFace(string family, bool fixedPitch, int unitsPerEm, int winAscent, int winDescent, int averageWidth,
-        int maxWidth, int[] widths)
+        int maxWidth, int[] widths, GlyphOutlines? outlines = null)
     {
+        Outlines = outlines;
         Family = family;
         IsFixedPitch = fixedPitch;
         UnitsPerEm = unitsPerEm;
@@ -45,6 +46,9 @@ public sealed class FontFace
         _widths = widths;
         DefaultWidth = widths[' '] >= 0 ? widths[' '] : averageWidth;
     }
+
+    /// <summary>The glyph outlines, for drawing text, or null when the font file has none.</summary>
+    internal GlyphOutlines? Outlines { get; }
 
     /// <summary>The advance width of a Windows-1252 byte, in font units.</summary>
     public int AdvanceWidth(byte value) => _widths[value] >= 0 ? _widths[value] : DefaultWidth;

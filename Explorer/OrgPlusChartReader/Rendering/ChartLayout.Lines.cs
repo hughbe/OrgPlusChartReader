@@ -228,7 +228,9 @@ public sealed partial class ChartLayout
             var p = Boxes[boxes[i]];
             int y = Middle(boxes[i]);
             bool right = p.OutlineLeft >= x;
-            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y, right ? p.OutlineLeft : p.OutlineRight, y);
+            // A pairs group's last box pushed past its side still has its branch end at the side (Display.md §8.3).
+            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y,
+                right ? p.OutlineLeft - _ownPush[boxes[i]] : p.OutlineRight, y);
         }
     }
 
