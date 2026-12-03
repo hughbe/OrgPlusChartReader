@@ -1,0 +1,87 @@
+# Pictures
+
+A picture can be a drawing shape of its own, or sit in a box's text. Four records carry one. No sample from the later build has a picture; everything here comes from the program and from `Samples/Generated/Picture`.
+
+## The records
+
+A picture is stored in one of two ways, then closed by a size record:
+
+```
+either   0x0081 BitmapHeader, 0x0082 BitmapData*     a bitmap with a palette
+or       0x0085 PictureData*                         plain data chunks
+then     0x0080 PictureSize
+```
+
+| Record | Holds |
+|---|---|
+| [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) | a bitmap imported from a `.BMP` file: a header with a palette, then pixel rows in chunks of about 20 000 bytes |
+| [`0x0085`](records/0x0085-picture-data.md) | anything else, in chunks of up to 65 000 bytes |
+| [`0x0080`](records/0x0080-picture-size.md) | the size it is shown at and how it is scaled |
+
+The order is fixed. A `0x0081` must be followed by its `0x0082`s, and each `0x0085` must follow the one before, or the file is refused: "File has a bad bitmap data format."
+
+## Where pictures come from
+
+| Source | Checked by | Stored as |
+|---|---|---|
+| a Windows bitmap file (`.BMP`) | the `BM` signature | `0x0081` / `0x0082` |
+| an Aldus placeable metafile (`.WMF`) | the signature `0x9AC6CDD7` | `0x0085` chunks |
+| a bitmap on the clipboard (`CF_DIB`) | – | `0x0085` chunks of kind 0 |
+
+The bitmap loader reads the `BITMAPINFOHEADER`, refuses an image wider or taller than 32 767 pixels, and accepts 1-, 4-, 8- and 24-bit images.
+
+## A picture shape
+
+A drawing shape of [type 6 or 8](records/0x0083-shape.md#shape-type):
+
+```
+0x0083  Shape              type 6 or 8
+0x0053  Border
+0x0092  Shadow
+picture records
+[0x0097 Anchor]
+[0x0088 Selected]
+```
+
+### What pasting a bitmap makes
+
+Edit > Paste, with a bitmap on the clipboard and nothing selected, makes a picture shape:
+
+- `0x0083` of type 8, then a `0x0053` with border style 0 and a `0x0092`;
+- `0x0085` chunks of kind 0 holding the clipboard's packed bitmap exactly: the `BITMAPINFOHEADER`, the colour table and the pixel rows. In each, offset 0 is 1 and the rectangle at offset 8 is zero; the first chunk's offset 4 is the number of chunks;
+- `0x0080` with scale to fit area 1, allow distortion 0 and alignment 0.
+
+**Size.** One pixel becomes one view unit, whatever resolution the bitmap declares. A picture larger than 720 × 576 view units (5 × 4 inches) is scaled down to fit, keeping its proportions. The shape's rectangle is the picture plus 8 each way, and the sizes in `0x0080` are the picture plus 20.
+
+**The program can't always reopen it.** A packed bitmap of 32 768 bytes or more is written as one chunk the reader then refuses ([why](records/0x0085-picture-data.md#the-length-is-read-as-signed)).
+
+## A picture in a box
+
+Microsoft's edition can't put a picture in a box: Paste is greyed out while a box is selected. But it reads one and draws it. The file needs:
+
+1. a [field definition](records/0x0010-0x0012-field-definitions.md) of kind 4 (Picture);
+2. in the box's text section, that field's `0x0011`, then the `0x0085` chunks and a `0x0080`, with **no `0x0060`**.
+
+Every box's copy of a Picture field must lack text, or the file is refused.
+
+The picture is drawn at the size in its `0x0080`, and the box grows to fit it.
+
+A separate record, [`0x0087` PictureBox](records/0x0087-picture-box.md), marks a box that shows a picture in place of its whole template.
+
+## Drawing
+
+See [pictures](../rendering/shapes.md#pictures).
+
+## Versions
+
+| | Microsoft's edition | Org Plus |
+|---|---|---|
+| picture shapes | by pasting a bitmap | supported |
+| pictures in boxes | read and drawn; no way to make one | `_PGShowPic` |
+| picture fields in another edition's chart | dropped on open: "Exclude pictures in boxes" | supported |
+
+## Evidence
+
+- The bitmap importer is at `0x461A24`.
+- `Samples/Generated/Picture` has pasted bitmaps of 1, 4, 8 and 24 bits, one large enough for two chunks and one the program scales down.
+- A picture is a program object of class `0x6A` or `0x6C` (a bitmap with a palette) or of class `0x6D` or `0x6E` (plain data).

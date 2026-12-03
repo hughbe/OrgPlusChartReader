@@ -28,7 +28,7 @@ public readonly struct BoxPlacement
     public int CentreX => (Left + Right) / 2;
 }
 
-/// <summary>Which part of a group's connecting lines a segment is (Display.md §9).</summary>
+/// <summary>Which part of a group's connecting lines a segment is (docs/rendering/connecting-lines.md).</summary>
 public enum ConnectingLinePart
 {
     /// <summary>
@@ -99,7 +99,7 @@ public readonly struct ConnectingLine
 
     /// <summary>
     /// The drawing order within a segment: 0 the copies of a line shadow in its shadow colour, 1 those in its second
-    /// colour, 2 the line itself (Display.md §9).
+    /// colour, 2 the line itself (docs/rendering/connecting-lines.md).
     /// </summary>
     public int Layer { get; }
 
@@ -111,7 +111,7 @@ public readonly struct ConnectingLine
 
 /// <summary>
 /// The frame round a stacked group (style 6), in page view units: the rectangle its four lines are drawn along, with
-/// the pen of its first box's border (Display.md §8.6).
+/// the pen of its first box's border (docs/rendering/lists-and-stacks.md).
 /// </summary>
 public readonly struct GroupFrame
 {
@@ -180,7 +180,7 @@ public readonly struct TextPlacement
 }
 
 /// <summary>
-/// Lays a chart out the way Microsoft Organization Chart does (Display.md): box sizes from their text, shared
+/// Lays a chart out the way Microsoft Organization Chart does (docs/rendering): box sizes from their text, shared
 /// by level; each group's subtrees packed row by row; each parent centred over its children's subtrees; the levels
 /// spaced by the canvas gaps; the chart centred between the page margins.
 /// </summary>
@@ -222,12 +222,12 @@ public sealed partial class ChartLayout
     /// <summary>The height of the page, in view units.</summary>
     public int PageHeight => _pageHeight;
 
-    /// <summary>How many pages wide the chart is printed (Display.md §3.1).</summary>
+    /// <summary>How many pages wide the chart is printed (docs/rendering/page.md).</summary>
     public int PagesAcross => _pagesAcross;
 
     /// <summary>
     /// Where a parent of the top-level boxes would stand, in page view units: the x their joining line meets. The
-    /// program saves it, less the left margin, as the anchor x (<c>0x0022</c> offset 36, Display.md §3.1).
+    /// program saves it, less the left margin, as the anchor x (<c>0x0022</c> offset 36, docs/rendering/page.md).
     /// </summary>
     public int RootStem => _rootStem;
 
@@ -397,7 +397,7 @@ public sealed partial class ChartLayout
         // The program sizes the trees in one pass, each box taking the sizes found so far; when the chart has levels
         // below its top boxes, the levels' sizes always change in that pass, and it measures every box again with the
         // sizes the pass ended with (0x43F494): so then every box, empty ones with their stored size, gives its width
-        // and height to its level across all the trees (Display.md §4.1).
+        // and height to its level across all the trees (docs/rendering/box-size.md).
         bool deep = levels > 1;
 
         // The widest width another box gives to b's level: from its level or one below, in the chart when it is deep,
@@ -485,7 +485,7 @@ public sealed partial class ChartLayout
                     _width[b] = Math.Max(_width[b], (int)stored.BoxWidth);
                 }
 
-                // A box with wrapping fields takes its height from its text wrapped to its final width (Display.md §4).
+                // A box with wrapping fields takes its height from its text wrapped to its final width (docs/rendering/text.md).
                 if (HasWrapping(b))
                 {
                     // The level table (0x44050A) remembers which box set a level's width. Measured again, a shaped box
@@ -556,7 +556,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// The template a box's insets come from: the master template (id 0), as its lines do, or its own when the chart
-    /// has no master (Display.md §4).
+    /// has no master (docs/rendering/box-size.md).
     /// </summary>
     private BoxTemplateRecord? InsetTemplate(int b) =>
         _chart.Templates.TryGetValue(0, out var master) ? master
@@ -592,7 +592,7 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (Display.md §8).</summary>
+    /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
     /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
     private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
 
@@ -600,7 +600,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Whether a box is stacked (style 6): a fill without a border or top and bottom insets, in a frame drawn round the
-    /// whole stack (Display.md §8.6).
+    /// whole stack (docs/rendering/lists-and-stacks.md).
     /// </summary>
     private bool IsStacked(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 6;
 
@@ -646,7 +646,7 @@ public sealed partial class ChartLayout
         _lineCount = 0;
         var box = _chart.Boxes[b];
         // The lines come from the master template (id 0): a box's own template only lists its non-empty fields, which
-        // the master's lines give anyway, but an empty wrapping field still takes a line (Display.md §4).
+        // the master's lines give anyway, but an empty wrapping field still takes a line (docs/rendering/text.md).
         if (!_chart.Templates.TryGetValue(0, out var template) && !_chart.Templates.TryGetValue(box.Record.TemplateId, out template))
         {
             return;
@@ -678,7 +678,7 @@ public sealed partial class ChartLayout
                 {
                     if (!field.Style.Wrap && field.Runs.Length > 0)
                     {
-                        // A field with style runs is drawn piece by piece, each in its run's style (Display.md §4).
+                        // A field with style runs is drawn piece by piece, each in its run's style (docs/rendering/text.md).
                         int from = 0;
                         var pieceStyle = field.Style;
                         foreach (var (start, runStyle) in field.Runs)
@@ -705,7 +705,7 @@ public sealed partial class ChartLayout
                     else if (_wrapWidth < 0)
                     {
                         // Measuring the natural width: a wrapping field counts as its widest word with the space after
-                        // it, or one more for the last word (Display.md §4).
+                        // it, or one more for the last word (docs/rendering/text.md).
                         var (word, extra) = WidestWord(field);
                         line.Add(new ChartField(field.Index, word, field.Style));
                         _lineExtras[_lineCount] = Math.Max(_lineExtras[_lineCount], extra);
@@ -761,7 +761,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// How many fields a line holds (a field's style-run pieces count once), and the width of the widest: a line of
-    /// several fields gives each an equal share that wide, 1 apart (Display.md §10).
+    /// several fields gives each an equal share that wide, 1 apart (docs/rendering/text.md).
     /// </summary>
     private int FieldShares(List<ChartField> line, out int share, out int fields)
     {
@@ -791,7 +791,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// A box's own size: its text's, or the stored size when it has none. A line is as tall as its tallest font's
     /// cell + 2. A text list's box has no top or bottom inset and is one narrower; a stacked box has no top or bottom
-    /// inset (Display.md §8).
+    /// inset (docs/rendering/lists-and-stacks.md).
     /// </summary>
     private void Measure(int b, out int width, out int height)
     {
@@ -829,7 +829,7 @@ public sealed partial class ChartLayout
 
             if (FieldShares(_lines[k], out int share, out int fields) > 1)
             {
-                lineWidth = fields * share + fields - 1; // each field in an equal share, 1 apart (Display.md §10)
+                lineWidth = fields * share + fields - 1; // each field in an equal share, 1 apart (docs/rendering/text.md)
             }
 
             lineWidth += wider + _lineExtras[k];
@@ -855,7 +855,7 @@ public sealed partial class ChartLayout
             height = Math.Max((int)stored.BoxHeight, MinEmptyHeight);
         }
 
-        // A rounded or octagonal box keeps its text clear of the corners: each inset grows (Display.md §4). An empty
+        // A rounded or octagonal box keeps its text clear of the corners: each inset grows (docs/rendering/box-size.md). An empty
         // one grows as wide, but loses as much height, down to the least height grown.
         int extra = IsTextList(b) || IsStacked(b) ? 0 : BoxShapeInset(box.Border.Shape, Math.Min(width, height));
         if (_wrapWidth >= 0 && extra > 0)
@@ -892,7 +892,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// The room a text shadow takes (Display.md §4): drop and block shadows (1, 2) add the horizontal offset to a
+    /// The room a text shadow takes (docs/rendering/text.md): drop and block shadows (1, 2) add the horizontal offset to a
     /// line's width when it is positive and the vertical offset's size to its height, the 3D kinds (7, 8) the
     /// horizontal offset's size and twice the vertical's. Also how far down the text itself goes: by the vertical
     /// offset's size when the shadow goes up, and always for the 3D kinds.
@@ -950,13 +950,13 @@ public sealed partial class ChartLayout
             }
         }
 
-        // A face that isn't installed is replaced (Display.md §2).
+        // A face that isn't installed is replaced (docs/rendering/text.md).
         return _fonts.HasFamily(face) ? face : _fonts.Substitute;
     }
 
     // ----- borders ---------------------------------------------------------------------------------------------
 
-    /// <summary>The outer line, gap and inner line widths of a border style (Notes.md §5.1).</summary>
+    /// <summary>The outer line, gap and inner line widths of a border style (docs/format/records/0x0053-border.md).</summary>
     public static (int Outer, int Gap, int Inner) BorderWidths(BorderRecord.BorderStyle style) => (int)style switch
     {
         0x00 => (0, 0, 0),
@@ -994,13 +994,13 @@ public sealed partial class ChartLayout
         if (IsStacked(box))
         {
             // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
-            // on its left and top and the rest on its right and bottom (Display.md §8.6).
+            // on its left and top and the rest on its right and bottom (docs/rendering/lists-and-stacks.md).
             int o = Outer(box);
             return (-(o / 2), -(o / 2), -(o - o / 2), -(o - o / 2));
         }
 
         // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
-        // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (Display.md §5.1).
+        // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
         var (l, t, r, b) = BoxExtent(box);
         r = l;
         b = t;
@@ -1015,7 +1015,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// The room a shadow reserves beyond what it shades, on each side (Display.md §5.2): a drop, block or outline
+    /// The room a shadow reserves beyond what it shades, on each side (docs/rendering/reach.md): a drop, block or outline
     /// shadow its offsets on the sides they point to; a tapered one only its vertical offset; a flared one its
     /// horizontal offset on both sides and its vertical offset on one; the raised, sunken and frame types both offsets
     /// on every side.

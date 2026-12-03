@@ -1,0 +1,93 @@
+# Connectors
+
+A [connector](../format/records/0x0055-connector.md) is an elbow line the user drew between two boxes. The file stores the two boxes, a side of each, and three segment offsets. The route is worked out from those.
+
+## Before routing
+
+**The ends are ordered.** The program swaps the two ends so the higher-priority side comes first: top, then bottom, left, right, any. "Start" and "end" below mean the ends after that swap.
+
+**Two ends on the same kind of side aren't swapped.** But the outer of them takes the first offset and the other the third. The outer is the higher top, the lower bottom, or the further left or right side.
+
+## Where an end leaves its box
+
+A top or bottom end leaves from the middle of the outline's top or bottom. A left or right end leaves from the middle of its side.
+
+Each end runs out to a **stub**: the first offset for the start, the third for the end.
+
+## Offsets
+
+The three offsets go to the path's movable segments in order: a path with three gets all three, a path with two the first and second, a path with one the first.
+
+## Routes
+
+### Two tops, or two bottoms
+
+Joined across, the first offset beyond the outer of the two.
+
+### A top and a bottom
+
+They cross at the start's x + the middle offset. So offsets of 18, 114, 18 between a bottom at 498 and a top at 726 put the crossing at 612.
+
+**A bottom above a top**, facing each other, is joined across the first offset below the bottom.
+
+### A top or bottom, with a side
+
+- When the side end is beyond the start's stub, and the start is beyond the side's stub: **one corner** joins them. From a bottom, straight down to the side's height, then across.
+- Otherwise the path runs **stub to stub**: out from the start, across to the side's stub, then to the side. The side's stub is the **second** offset out here, because the path has two movable segments.
+
+### Two sides
+
+| Case | Route |
+|---|---|
+| at the same height, facing each other | one straight line |
+| facing each other at different heights | they turn the first offset out from the end |
+| the outer end's stub is beyond the other end's edge (outwards from it), and the other end's height is clear of the outer box | the path turns at that stub and runs in |
+| the boxes are one above another | they cross between the boxes, the middle offset from the start towards the other end |
+| otherwise | round below both boxes, the middle offset below the lower outline |
+
+### Boxes one above another
+
+When the boxes overlap across, a top or bottom and another that don't face each other go **round the right of both**: out to their stubs, and down or up the middle offset beyond the further right outline.
+
+For example, offsets of 10, 30, 25 from a bottom at 404 to a bottom at 458 below it, with both boxes' right edges at 725, run 404 → 429, across at 755, then 468 → 458. The lower bottom is the outer and takes the 10.
+
+## Sides taken by a box's own lines
+
+A connector is moved off a side that the box's own connecting lines use.
+
+### Which sides are taken
+
+| The box's group's style | Sides taken |
+|---|---|
+| 0 rows | top |
+| 3 pairs, 4 fours, 25 assistants | the left of the first, third… box; the right of the second, fourth… |
+| 2 column, 5 text list | left |
+| 34 co-managers | top and bottom |
+| 6 stack | none |
+
+A box with groups below also has its bottom taken.
+
+### How the connector moves
+
+- **A top or bottom end on a taken side** moves 4 along it, towards the other end. When the two boxes are one above the other, it moves to the right, the way the route goes round.
+- **The start** moves so too when its box's **top** is taken, whichever side it leaves from.
+- **A side end on a taken side** moves 4 towards the route's next turn, down or up.
+- **A route round below** from a taken start to the other kind of side (left to right) is 4 lower.
+- **A straight line to a taken side** is 4 lower at both ends.
+
+So between two boxes in a row, two tops both move inwards, and a bottom start moves 4 towards the other box. A connector drawn **from** a column box's taken bottom stays at the middle, but one drawn **to** it moves.
+
+## Drawing
+
+- **Clips.** A piece that meets a box is clipped at the box's edge, with 100 to the sides and past its other end, as connecting lines are. The pieces between aren't clipped.
+- **Pen.** The thickness is rounded down to even, at least 1 and at most 12 ([drawn lines](shapes.md#lines)).
+- **Arrowheads** are as on [any line](connecting-lines.md#arrowheads), and the line stops one pen width short of a headed end.
+- **Shadows** are as [line shadows](connecting-lines.md#connectors-and-drawn-lines).
+
+## Evidence
+
+- Measured on the program-written samples in `Samples/Generated/Connector`, and by setting the record's fields on every pair of sides: between boxes in rows, pairs, fours and columns, and between boxes at different levels, with offsets of 18 and with unequal ones (10, 30, 25 and 25, 7, 12).
+- The program-written samples are two boxes side by side in a pairs group, and two boxes one above another in a column (`Column…`). The program refuses a drag to the lower box's top.
+- Boxes one above another: all 16 pairs of sides match, with equal and unequal offsets, from the upper box and from the lower.
+- The routine that marks a box's taken sides, by the group's internal style, is at `0x44EFF8`. In `Connectors/Co7` a bottom start moves from 629 to 625.
+- The C# renderer matches the program on all of these.

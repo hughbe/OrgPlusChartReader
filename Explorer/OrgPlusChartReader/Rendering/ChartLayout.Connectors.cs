@@ -1,6 +1,6 @@
 namespace OrgPlusChartReader.Rendering;
 
-/// <summary>A connector's path (Display.md §9): its corners in order, from the end drawn first to the other.</summary>
+/// <summary>A connector's path (docs/rendering/connectors.md): its corners in order, from the end drawn first to the other.</summary>
 public readonly struct ConnectorPath
 {
     public ConnectorPath(int connector, int[] points, bool reversed)
@@ -28,7 +28,7 @@ public sealed partial class ChartLayout
     private const int TakenOffset = 4;
 
     /// <summary>
-    /// The connectors' paths (Display.md §9), measured between boxes in rows, pairs, fours and columns and at
+    /// The connectors' paths (docs/rendering/connectors.md), measured between boxes in rows, pairs, fours and columns and at
     /// different levels. The end with the higher-priority side (top, bottom, left, right) is drawn from. The offsets
     /// go to the path's movable segments in order. Each end leaves the middle of its box's outline edge and runs out
     /// to a stub, the first offset for the start and the third for the end; of two ends on the same kind of side, the
@@ -73,7 +73,7 @@ public sealed partial class ChartLayout
             var (x2, y2) = Anchor(b, sb);
 
             // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
-            // and the end drawn from also when its box's top is (Display.md §9); to the right, the way the route goes
+            // and the end drawn from also when its box's top is (docs/rendering/connectors.md); to the right, the way the route goes
             // round, when the ends are one above the other.
             if (sa is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom && Taken(a, ConnectorRecord.Anchor.Top))
             {

@@ -2,7 +2,7 @@ namespace OrgPlusChartReader.Rendering;
 
 /// <summary>
 /// Turns a chart's primitives (<see cref="ChartDrawing"/>) into pixels the way Windows GDI draws them, from GDI's
-/// documented rules (Display.md §11). No Windows pixels have been compared yet: the harness records GDI calls, not
+/// documented rules (docs/rendering/rasterising.md). No Windows pixels have been compared yet: the harness records GDI calls, not
 /// what they paint.
 /// <list type="bullet">
 /// <item>The page is mapped to the device as <c>MM_ANISOTROPIC</c> maps it: each coordinate scaled and rounded to the

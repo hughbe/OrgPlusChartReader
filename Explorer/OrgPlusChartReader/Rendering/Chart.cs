@@ -35,7 +35,7 @@ public sealed class Chart
     /// <summary>
     /// Whether another Org Plus edition wrote the file (<see cref="VersionBRecord.Kind"/> isn't
     /// <see cref="VersionBRecord.DocumentKind.Chart"/>). The program converts such a chart when it opens it: among
-    /// other things, every template's insets become 8 (<c>Notes.md</c> §6.1).
+    /// other things, every template's insets become 8 (docs/format/versions.md).
     /// </summary>
     public bool FromOtherEdition { get; }
 
@@ -200,7 +200,7 @@ public sealed class Chart
             if (groups[parentGroup].IsCoManager)
             {
                 // Groups below co-managers hang from the group's silent position, which isn't stored: they name the
-                // first co-manager (Notes.md §3.2).
+                // first co-manager (docs/format/structure.md).
                 group.ParentBox = -1;
                 groups[parentGroup].CoManagerChildren.Add(g);
             }
@@ -498,7 +498,7 @@ public sealed class ChartConnector
     public List<ArrowRecord.ArrowEnd> Arrows { get; } = new();
 }
 
-/// <summary>A drawing shape and the records after its <c>0x0083</c> (Notes.md §3.3).</summary>
+/// <summary>A drawing shape and the records after its <c>0x0083</c> (docs/format/structure.md).</summary>
 public sealed class ChartShape
 {
     internal ChartShape(ShapeRecord record, TextStyle textStyle)
@@ -517,7 +517,7 @@ public sealed class ChartShape
     /// <summary>The shape's shadow, or null when it has none.</summary>
     public ShadowRecord? Shadow { get; internal set; }
 
-    /// <summary>A drawn line's shadow (<c>0x0093</c>), or null for none: copies of the line, moved (Display.md §9).</summary>
+    /// <summary>A drawn line's shadow (<c>0x0093</c>), or null for none: copies of the line, moved (docs/rendering/connecting-lines.md).</summary>
     public ShadowRecord? LineShadow { get; internal set; }
 
     /// <summary>The fill (<c>0x0084</c>): none drawn when it is the default.</summary>
@@ -569,7 +569,7 @@ public sealed class ChartGroup
     /// <summary>The group's layout record (0x0042), or null.</summary>
     public GroupLayoutRecord? Layout { get; internal set; }
 
-    /// <summary>The file style code (Notes.md §5.6).</summary>
+    /// <summary>The file style code (docs/format/layout-styles.md).</summary>
     public int Style => Layout?.Style ?? 0;
 
     /// <summary>The indexes of the group's boxes in <see cref="Chart.Boxes"/>, in order.</summary>
@@ -580,7 +580,7 @@ public sealed class ChartGroup
 
     /// <summary>
     /// The group's lines section (0x400C): a line for each connecting-line segment that differs from the canvas
-    /// default, numbered by <see cref="LineRecord.ItemIndex"/> (Display.md §9).
+    /// default, numbered by <see cref="LineRecord.ItemIndex"/> (docs/rendering/connecting-lines.md).
     /// </summary>
     public List<LineRecord> LineEntries { get; } = new();
 
@@ -637,7 +637,7 @@ public readonly struct ChartField
 
     /// <summary>
     /// The style runs after the first character: from each start (a character index) the text takes that style, the
-    /// one before with the run's properties applied (<c>0x0061</c> offset 6, <c>Notes.md</c> §4.6).
+    /// one before with the run's properties applied (<c>0x0061</c> offset 6, docs/format/records/0x0061-text-style.md).
     /// </summary>
     public (int Start, TextStyle Style)[] Runs { get; }
 
@@ -648,7 +648,7 @@ public readonly struct ChartField
     public TextStyle Style { get; }
 }
 
-/// <summary>The text-style properties that measuring and drawing text need (0x0061 records, §5.5).</summary>
+/// <summary>The text-style properties that measuring and drawing text need (0x0061 records, docs/format/records/0x0061-text-style.md).</summary>
 public readonly struct TextStyle
 {
     public static readonly TextStyle Default = new(0, 12, false, false, false, 1, false, 0);

@@ -1,0 +1,161 @@
+# The C# library
+
+`OrgPlusChartReader` (.NET Standard 2.0, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
+
+The API is pre-release: names change as findings name fields.
+
+## Reading a file
+
+```csharp
+using OrgPlusChartReader;
+
+using var stream = File.OpenRead("chart.opx");
+var chart = new OrganizationChart(stream);   // the stream is left open
+
+foreach (var record in chart.Records)
+{
+    Console.WriteLine(record.Id);
+}
+```
+
+| Member | |
+|---|---|
+| `OrganizationChart(Stream)`, `OrganizationChart(byte[])` | Parses the file. Throws `InvalidDataException` for a malformed file, a truncated one included. |
+| `Records` | The top-level records and sections, in order. The last is the footer. |
+| `Footer` | The [footer record](format/records/0x0fff-footer.md). |
+| `SlackBytes` | Any bytes between the root section and the footer ([slack bytes](format/container.md#slack-bytes)). |
+| `IsChecksumValid` | Whether both checksums match. A mismatch doesn't stop the file being read. |
+
+### Records
+
+Every item is an `OrganizationChartRecord` with an `Id` and its payload `Bytes`.
+
+- A record whose format is understood comes back as its own class, such as `BorderRecord`, with a property for each field. `OrganizationChartRecord.Create` maps each id to a class in `Records/`.
+- A **section** is an `OrganizationChartSubstream`, whose `Records` are its children.
+- Anything else is a plain `OrganizationChartRecord`.
+
+The classes mostly share the names these pages use; [the exceptions](format/records/README.md#names-in-the-c-reader) are listed with the record index.
+
+The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
+
+## Rendering
+
+The namespace `OrgPlusChartReader.Rendering` goes from a parsed file to pixels in four steps:
+
+```csharp
+using OrgPlusChartReader.Rendering;
+
+var model   = Chart.From(chart);                    // the chart as the program holds it
+var fonts   = FontCatalog.Mac();                    // where to find TrueType files
+var layout  = ChartLayout.Compute(model, fonts);    // where everything goes
+var drawing = ChartDrawing.Draw(model, layout);     // what to draw, in order
+var raster  = ChartRaster.Render(layout, drawing, fonts, dpi: 96);
+File.WriteAllBytes("chart.png", raster.ToPng());
+```
+
+| Type | What it does | Documented in |
+|---|---|---|
+| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. | [the structure](format/structure.md) |
+| `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
+| `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
+| `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` places everything. | [rendering](rendering/README.md), steps 1–8 |
+| `ChartDrawing` | `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. | [drawing](rendering/drawing.md) |
+| `ChartRaster` | `ChartRaster.Render(layout, drawing, fonts, dpi)` paints the primitives by GDI's rules; `ToPng()` encodes the result. | [rasterising](rendering/rasterising.md) |
+
+### What the layout gives
+
+| `ChartLayout` property | Holds |
+|---|---|
+| `Boxes` | each box's rectangle and drawn outline |
+| `Lines` | each connecting-line segment, with its number and pen |
+| `Frames` | each stack's frame |
+| `Shapes` | each drawing shape's rectangle and outline |
+| `Connectors` | each connector's path |
+| `Texts` | every string, with its baseline position and font |
+
+The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another size to lay the chart out on a different page ([the page](rendering/page.md)).
+
+### What the drawing gives
+
+Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a polygon's outline; or a string.
+
+### Fonts
+
+`FontCatalog.Mac()` finds the Microsoft core fonts where macOS keeps them. On another system, pass the directories that hold the TrueType files: `new FontCatalog(directories)`.
+
+The layout is only exact with the same fonts the program measured with.
+
+### What is covered
+
+Layout styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), which are [all that Microsoft's edition offers](format/layout-styles.md), with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes and anchored shapes.
+
+The [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) aren't laid out.
+
+## Tools
+
+**`OrgPlusChartDumper`** prints a file's records and fields, or draws it:
+
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
+```
+
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png --dpi 144
+```
+
+It describes records by reflection, so it follows the reader.
+
+**`OrgPlusChartExplorer`** is a Windows Forms app that shows a file as a tree and diffs two files. Windows only.
+
+## Tests
+
+```bash
+dotnet test Explorer/OrgPlusChartReader.Tests
+```
+
+| File | Checks |
+|---|---|
+| `OrganizationChartTests.cs` | the reader over every sample |
+| `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature |
+| `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
+| `RasterTests.cs` | the rasteriser's rules on known pixels |
+
+The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.
+
+### How closely the renderer matches
+
+`LayoutTests` compares the renderer with the goldens, which hold every primitive the program printed, with its pen, brush or font, for the whole of each chart. The renderer matches the program exactly on every chart in them, on four counts:
+
+- **Box outlines.** Every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
+- **Connecting lines.** Every line printed that isn't the edge of a rectangle, with its pen's width and colour.
+- **Text.** Every string, at its position, in its font and colour.
+- **The whole picture.** Every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string.
+
+The first two leave out shaped boxes, whose outlines aren't rectangles. The program's primitives are compared as a set: the drawing order was read from the program but isn't compared.
+
+Pixels aren't compared with Windows ([rasterising](rendering/rasterising.md)).
+
+## Performance
+
+Release build, Apple silicon. Timings vary by about a quarter from run to run.
+
+Over all the samples, a chart takes about 22 µs to parse, 13 µs to build the `Chart`, 19 µs to lay out (with its lines, frames, shapes, connectors and text) and 3 µs to list the drawing's primitives.
+
+On large charts built record by record:
+
+| Chart | Parse | `Chart` | Layout | Drawing |
+|---|---|---|---|---|
+| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.3 ms | 1.8 ms | 1.5 ms | 1.1 ms |
+| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 1.9 ms | 1.6 ms |
+| a chain 402 deep (118 KB) | 0.6 ms | 0.4 ms | 1.5 ms | 0.1 ms |
+
+How the layout keeps its cost down:
+
+- **Packing is linear.** Each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree. Only the contours grow with depth.
+- **Text measurement allocates nothing.** A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, pre-scaled per size and cached. The layout keeps the sizes it has resolved by font index, size, bold and italic.
+
+Parsing is the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
+
+## The Swift reader
+
+[`Sources`](../Sources) holds the original Swift reader. It builds, but isn't kept in step with the C# one and doesn't render.

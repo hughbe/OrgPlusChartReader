@@ -10,7 +10,7 @@ Charts written by Microsoft Organization Chart's own save code: the 1995 build o
 - `note`: what the steps did;
 - `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
 
-The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again: it writes picture chunks of up to 65 000 bytes but reads their length as a signed 16-bit number (see `0x0085` in `Notes.md`).
+The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again: it writes picture chunks of up to 65 000 bytes but reads their length as a signed 16-bit number (see [`0x0085`](../../docs/format/records/0x0085-picture-data.md)).
 
 | Folder | What changes |
 |---|---|
@@ -30,7 +30,7 @@ The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again
 | `Palette` | a chart palette whose first entry is then picked in the Color dialog for the box fill |
 | `Shape` | rounded and octagonal boxes (`0x0053` offset 4, which Microsoft's edition has no command for), alone, in a chart, with every border style, shadow and the dotted border line, and an octagonal box holding only an x |
 
-Unlike the other samples, these come from the same build as the open and save code described in `Notes.md`. They begin with the banner record `0x0D0A` and write `0x0089` (DevMode).
+Unlike the other samples, these come from the same build as the open and save code the [format documentation](../../docs/format/README.md) describes. They begin with the banner record `0x0D0A` and write `0x0089` (DevMode).
 
 To make them again:
 

@@ -6,7 +6,7 @@ Reverse-engineering the `.opx` / `.ops` chart format of Microsoft Organization C
 
 Everything here serves three aims:
 
-1. document the file format completely, in `Notes.md`, and how the program lays out and draws a chart, in `Display.md`;
+1. document the file format completely, and how the program lays out and draws a chart, in `docs/`;
 2. read and write files ourselves, fast, in C# (`Explorer/OrgPlusChartReader`);
 3. eventually display charts.
 
@@ -16,13 +16,21 @@ The harness (`Harness/`, an emulation of the 1995 `ORGCHART.EXE`) exists to make
 
 When an experiment settles something, carry it through in the same round:
 
-- `Notes.md`: the file format spec, with ✅ (confirmed), 🟡 (probable) and ❓ (unknown) markers. Layout and drawing findings go in `Display.md` instead, with the same markers; `Notes.md` only links to it;
+- the docs: a format finding goes on its record's page (`docs/format/records/`), a layout or drawing finding on its rendering page (`docs/rendering/`). State the rule in the body and put the address, trace or measurement in the page's **Evidence** section. A difference between programs goes in the page's **Versions** section and `docs/format/versions.md`. Remove what the finding settles from `docs/reverse-engineering/open-questions.md`;
 - a harness test that reruns the experiment (`Harness/tests/test_findings.py`);
 - the C# reader: decode the field and give it its real name, replacing any `Unknown*`;
 - C# tests: byte-level tests, and tests against `Samples/Generated` where a program-written sample shows the feature (`GeneratedSampleTests.cs`);
 - the dumper (`Explorer/OrgPlusChartDumper`), which describes records by reflection and so mostly follows the reader.
 
 Prefer the program's own behaviour as ground truth: make samples with its menus, dialogs, mouse and clipboard through `orgharness.generate`, and keep them in `Samples/Generated` with the manifest. When no menu makes a record, a recipe may add it with `edits` before the program opens and saves the chart.
+
+## Writing the docs
+
+- A statement is confirmed unless it is marked 🟡 (probable) or ❓ (unknown). There is no mark for confirmed.
+- Say which program a statement is about when it isn't the 1995 build: "the 1995 build" (the emulated `ORGCHART.EXE`, the only one ever run), "the later build" (which saved most of `Samples`) or "Org Plus" (Banner Blue's full product).
+- A record page keeps the fixed order: summary table, Layout, what the fields mean, Reading, Versions, Evidence.
+- Keep the body to the rule. Addresses, traces and measurements go under Evidence; routines are also indexed in `docs/reverse-engineering/program.md`.
+- Code comments cite a page by path, such as `docs/rendering/columns.md`.
 
 ## The C# API is pre-release
 
@@ -32,8 +40,12 @@ Rename or remove public API freely when a finding names a field or shows it unus
 
 | Path | What |
 |---|---|
-| `Notes.md` | The format specification: physical layout (§2), logical structure (§3), every record (§4), enumerations (§5), quirks (§6), open questions (§7) and how it was worked out (§8) |
-| `Display.md` | How the program lays out and draws a chart: page, text measurement, box sizes, shadows, rows, levels, other styles, lines, drawing, and the C# renderer |
+| `docs/README.md` | Where the documentation starts, and its conventions |
+| `docs/format` | The file format: container, structure, layout styles, name formats, pictures, clipboard, reading hazards, and `versions.md` (what differs between programs) |
+| `docs/format/records` | One page per record or record family, named `0xNNNN-name.md`; `README.md` indexes them |
+| `docs/rendering` | How the program lays out and draws a chart, one page per step |
+| `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |
+| `docs/reverse-engineering` | Methods, the program's routines by address (`program.md`), and `open-questions.md` |
 | `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
@@ -46,21 +58,21 @@ Rename or remove public API freely when a finding names a field or shows it unus
 
 ## The format in brief
 
-Details and evidence are in `Notes.md`.
+Details and evidence are in `docs/format`.
 
 - A file is the signature `UOCF`, then items, then a 14-byte footer record `0x0FFF` holding checksums of everything before it.
 - A record is a `u16` id and a `u16` length, then the payload. A length of `0xFFFF` is followed by a `u32` length.
 - Ids `0x4000`–`0x5FFF` open sections and `0x6000`–`0x7FFF` close them (start id + `0x2000`); these markers have no length. Sections nest.
 - Little-endian throughout. Measurements are in 1/144 inch (VIEWUNITS, record `0x0021`).
 - Most colours are stored red, **blue**, green, flag (RBG4); text colours are red, green, blue (RGB4).
-- Many records are only written by the program (the samples never show them). `Notes.md` §4.1 lists every record and where it may appear.
+- Many records are only written by the program (the samples never show them). `docs/format/records/README.md` lists every record and where it may appear.
 
 ## The harness
 
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
 - `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `orgharness.disasm` disassembles the program with its imports and exports named.
-- `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`Display.md`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample, every page of it, as the renderer's test data. `emu.watch_writes` finds the code that sets a field, including through stubs such as `SetRect`.
+- `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`docs/rendering`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample, every page of it, as the renderer's test data. `emu.watch_writes` finds the code that sets a field, including through stubs such as `SetRect`.
 - Each emulated call has an instruction budget (200 million by default, shared by nested calls), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging.
 
 ## Working in this repo

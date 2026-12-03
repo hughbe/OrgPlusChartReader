@@ -5,7 +5,7 @@ public sealed partial class ChartLayout
     // ----- connecting lines --------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Each group's connecting lines (Display.md §9). A group of one box hangs from a single line between the parent's
+    /// Each group's connecting lines (docs/rendering/connecting-lines.md). A group of one box hangs from a single line between the parent's
     /// outline and the child's. A larger group has a stem from the parent down to the joining line, a drop to each
     /// child, and the joining line in pieces: one for each gap between neighbouring children, with the gap the stem
     /// meets split in two at the stem. The top-level boxes, when there are several, hang from a joining line too,
@@ -129,7 +129,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// Co-managers' second joining line (Display.md §8.7): offset 12 + o/2 below their lowest outline, a rise to it
+    /// Co-managers' second joining line (docs/rendering/assistants-and-co-managers.md): offset 12 + o/2 below their lowest outline, a rise to it
     /// from each one's outline bottom, and the line in pieces between their centres, split at the parent's stem.
     /// The segments are numbered after the row's: the rises, then the pieces.
     /// </summary>
@@ -166,7 +166,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A column or pairs arrangement's lines (Display.md §9): the line from the parent down to the first box's middle
+    /// A column or pairs arrangement's lines (docs/rendering/connecting-lines.md): the line from the parent down to the first box's middle
     /// (none for the root group, whose line starts at its first box), a branch from the line to each box's side, and
     /// the line's pieces from one box middle to the next. The segment numbers follow the program's drawing order.
     /// </summary>
@@ -228,7 +228,7 @@ public sealed partial class ChartLayout
             var p = Boxes[boxes[i]];
             int y = Middle(boxes[i]);
             bool right = p.OutlineLeft >= x;
-            // A pairs group's last box pushed past its side still has its branch end at the side (Display.md §8.3).
+            // A pairs group's last box pushed past its side still has its branch end at the side (docs/rendering/columns.md).
             Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y,
                 right ? p.OutlineLeft - _ownPush[boxes[i]] : p.OutlineRight, y);
         }
@@ -296,7 +296,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A line shadow's copies of a segment, drawn before it (Display.md §9): one at the offsets for a drop, tapered,
+    /// A line shadow's copies of a segment, drawn before it (docs/rendering/connecting-lines.md): one at the offsets for a drop, tapered,
     /// flared, raised, sunken or outline shadow; for a block, one a step at a time up to the offsets (k/n of them,
     /// truncated, n the larger); for a raised frame, those steps in the shadow colour, then the steps the other way in
     /// the second colour, the colours swapped for a sunken frame. A frame's copies keep the ends that meet boxes.

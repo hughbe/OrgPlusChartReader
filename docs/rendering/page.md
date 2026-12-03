@@ -1,0 +1,102 @@
+# The page
+
+Where the laid-out chart sits on the page.
+
+## The page comes from the printer
+
+**The page size isn't taken from the file.** The orientation and paper size in [`0x0022`](../format/records/0x0022-page-setup.md) (offsets 4 and 32), and the paper fields of the [`0x0089`](../format/records/0x0089-dev-mode.md) DEVMODE, make no difference to the layout: every value of each gives the same picture.
+
+The program lays the chart out on the page its printer gives it. The harness's printer gives a Letter page in portrait, **1224 × 1584** view units, and the samples were laid out on that page.
+
+A renderer takes the page size as an input.
+
+**Margins** are `0x0022` offsets 12–27: left, right, top, bottom. The printer edge allowance (offset 28) doesn't move the chart.
+
+## Across the page
+
+### Centred
+
+With **centre horizontally** set (`0x0022` offset 10, as in every sample), the chart is centred between the left and right margins. What is centred is the chart's whole reach: the outermost outlines plus the room shadows reserve. The anchor x is ignored.
+
+**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the chart's reach and *n* = ⌈*E* / (*W* − *L* − *R*)⌉ pages:
+
+> chart's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
+
+So it is centred between the left margin and *n* pages less the right margin.
+
+| Chart | Left edge |
+|---|---|
+| a single box 113 wide | 555 (the rounding is downwards: not 556) |
+| 1381 wide on a 1224 page (two pages) | 533 |
+| 2788 wide (three pages) | −782 + 1224 |
+| a row 1943 wide with margins of 200 and 100 | 302 |
+| 1100 wide with margins of 72 | two pages, though it would fit one without its margins |
+
+### Not centred
+
+With centre horizontally clear, the top-level boxes' **stem** is at the anchor x (`0x0022` offset 36). The stem is a single top box's centre, or where a parent of several top boxes would stand. The anchor is a position on the page: the margins aren't added.
+
+But the chart is then kept on the page:
+
+1. its reach is kept one inside the first page's right margin;
+2. then one inside the left margin, which wins.
+
+The chart is printed on as many pages as its reach then needs, and the title is centred across them.
+
+### The saved anchor
+
+The program saves the anchor x it ended up with: the stem's x on the page, centred or not.
+
+That is why a left or right shadow moves the stored anchor by 2 in the samples. The shadow's room changes the chart's reach, and so where the centred chart's stem falls.
+
+## Down the page
+
+### Not centred
+
+The **anchor y** (`0x0022` offset 40) is a position on the page, measured from the top of the page. The top margin isn't added.
+
+But the chart never starts above the title's block:
+
+> top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2) + 4)
+
+The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns, and an empty title still takes one line.
+
+So a chart with a one-line 14 point title can't start above 41 below the top margin, and a second title line moves that down by 33. The samples' anchor of 41 is exactly that limit.
+
+The top-level boxes then start as if they hung from a joining line at that top:
+
+> drawn top of a top-level box = top + `0x0054` offset 10 + the root group's `0x0042` offset 6 + `0x0054` offset 12 + *o*/2 + its shadow's room above it
+
+With the defaults (22, 0, 22, *o* = 2) a chart at the limit starts at 86.
+
+### Centred
+
+With **centre vertically** set (`0x0022` offset 8), the chart is placed midway between the bottom of the title's block and the page height less the bottom margin. The anchor y is ignored.
+
+It is placed as if it started *a* above its top boxes' outlines, with
+
+> *a* = `0x0054` offset 10 + the root group's drop + offset 12 − 5
+
+which is 39 with the defaults. With *T* the title block's bottom, *B* the bottom margin, *H* the page height and *h* the chart's height from its top outlines to its lowest reach, the top boxes' outlines are at
+
+> ⌈(*T* + *H* − *B* + *a* − *h*) / 2⌉
+
+## What is printed
+
+The metafile holds what is in the area the host asks for.
+
+- The program leaves out a box whose outline starts outside the area, and its text, and a group's lines when they start outside it.
+- A larger area takes in more of the chart without moving it. An area of many pages gives the whole chart.
+- An area whose corner isn't at 0, 0 moves the picture by that much.
+
+So with the first page as the area, which lines beyond its right edge are printed depends on where each group's lines start.
+
+The program refuses a chart larger than about 20 × 15 inches ([maximum chart size](../format/reading.md#maximum-chart-size)).
+
+## Evidence
+
+- Centring across pages: `Samples/Generated/Layout/MarginsTwoPages` is the 1943-wide row.
+- Not centred: measured with a single top box and with `Connectors/Co6` (three top boxes over a subordinate with assistants), with margins of 0 to 400 and anchors of 200 to 900.
+- The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`).
+- Centre vertically: `Samples/Generated/Layout/CentreVertically` and `CentreVerticallyMargins`. Measured with charts one to four levels deep, titles of one to three lines, top and bottom margins of 100, different gaps and a group drop.
+- What is printed: `StyledTrees/Styled06` is three pages wide. With the first page as the area the program prints 7 boxes, and with four pages all 27, at the same positions.

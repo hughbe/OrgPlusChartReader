@@ -1,0 +1,244 @@
+# The program
+
+Internals of the 1995 build of `ORGCHART.EXE`, gathered in one place: where its routines are, and the flags, classes, properties and commands the other pages refer to.
+
+The executable is mapped at its preferred base, `0x400000`, in the harness, so these addresses can be used as they are:
+
+```bash
+cd Harness && .venv/bin/python -m orgharness.disasm 0x48B920 -n 100 --no-stop
+```
+
+```bash
+cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
+```
+
+| | |
+|---|---|
+| File | `ORGCHART.EXE` |
+| Internal name | `MSOCht32.EXE` |
+| Built | 17 October 1995 |
+| Exports | 127 named functions |
+
+## Routines
+
+### Saving
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x46EA6A` | `WriteRecord(file, id, length, data)`: every record goes through it. 104 call sites. | [container](../format/container.md) |
+| `0x46EE16` | save set-up: takes the canvas defaults from the starting group's first box | [structure](../format/structure.md#defaults) |
+| `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
+| `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
+| `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
+| `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
+| `0x51C8B1` | the embedding save | [`0x0091`](../format/records/0x0091-embedded-size.md) |
+| `0x51EFD5` | `IOleObject::SetExtent` | `0x0091` |
+
+### Opening
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x48B920` | the OPX loader | |
+| `0x48C2BD` | the header check | [versions](../format/records/0x0002-0x0003-version.md) |
+| `0x4974E2` | the checksum check | [container](../format/container.md#footer) |
+| `0x494089` | the record-header reader, shared by 21 reader functions | |
+| `0x496232` | the border reader, with the border-style and shadow-summary tables | [`0x0053`](../format/records/0x0053-border.md) |
+| `0x496F65` | the layout-style table for reading (file to internal) | [layout styles](../format/layout-styles.md) |
+| `0x4911BF` | the `0x0085` reader | [`0x0085`](../format/records/0x0085-picture-data.md) |
+| `0x44803B` | the shape loader's minimum-size check | [`0x0083`](../format/records/0x0083-shape.md#minimum-size) |
+| `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
+| `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
+| `0x49C6F9` | the message helper | `0x0FFC` |
+| `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |
+| `0x4852E0` | splits the `.ORG` header | older formats |
+| `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
+
+### Sizing and layout
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x43F494` | the sizing driver | [box size](../rendering/box-size.md) |
+| `0x440DAD` | the box measure | box size |
+| `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
+| `0x442CA2` | in the measure: the second pass for a shaped box | box size |
+| `0x440CD6` | the corner allowance of a shaped box | box size |
+| `0x44050A` | the table of levels | box size |
+| `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
+| `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
+| `0x42AA07` | builds the template that is actually laid out, without hidden rows | [`0x0023`](../format/records/0x0023-box-template.md) |
+| `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
+| `0x421E72` | the row layout routine (`CHBHorizHandler`) | [rows](../rendering/rows.md) |
+| `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
+| `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
+| `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
+| `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
+| `0x423619` | the column line's position under a shaped box | columns |
+| `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
+| `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
+| `0x4AAED6` | builds the chart frame's rectangle | drawing |
+| `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |
+| `0x455322` | the connector handle routine | [`0x0055`](../format/records/0x0055-connector.md) |
+| `0x448F0C` | the mouse's minimum size for a free line | [`0x0083`](../format/records/0x0083-shape.md) |
+
+### Drawing
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
+| `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
+| `0x43170A` | the fill painter | drawing |
+| `0x42ECD2` | the outline painter | drawing |
+| `0x42D580` | the corner of a shaped box | drawing |
+| `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
+| `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
+| `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
+| `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
+| `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
+| `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
+
+### Calculation
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x50763A` | recalculation: one tree walker per formula scope. **Disabled**: it clears its output, sets its result to 0 and jumps to its exit. | [`0x0013`](../format/records/0x0013-formula.md) |
+| `0x502CA8` | the formula accumulator | `0x0013` |
+| `0x4FD98A` | the property getter | [below](#the-property-interface) |
+| `0x4FE0B8` | the property setter | below |
+| `0x4E43FC`, `0x4E443E` | the two flag helpers, which turn a value into a bit with a branch | |
+
+## Exported functions
+
+The names give the original terminology. Those the other pages rely on:
+
+| Export | Does |
+|---|---|
+| `OEMOpenChart`, `OEMSaveChart` | open and save a chart. `OEMOpenChart` picks its reader by the file's extension. |
+| `CHBHorizHandler`, `CHBColumnHandler` | the two layout routines |
+| `DrawPosition` | the box painter |
+| `DP_AnglHandler` | the angled-line (connector) tool |
+| `OPACountFn` | converts Org Plus Advanced head-count codes |
+| `CHF_SetSelPos` | one of the selection routines |
+| `_PGSetBranchID` | sets a group's style, resetting its stored positions and its boxes' extra space |
+| `_PGSetSpace` | sets a group's spacing. No callers inside the program. |
+| `_PGSetShape` | sets a box's shape |
+| `_PGSetBorderPat` | sets a border's line style, the "border pattern" |
+| `_PGSetArrow` | sets an arrowhead |
+| `_PGShowPos`, `_PGShowBr` | Hide and Show Box; Hide and Show Branch |
+| `_PGShowPic` | makes a box show a picture |
+| `_PGTextAtt` | sets text attributes: wrapping, name format |
+
+Every `_PG` command that acts on the selection tests property `0x79`.
+
+## Flags
+
+### Document flags
+
+| Flag | Meaning | Stored at |
+|---|---|---|
+| `0x00020000` | centre the chart horizontally | [`0x0022`](../format/records/0x0022-page-setup.md) offset 10 |
+| `0x00040000` | centre the chart vertically | `0x0022` offset 8 |
+| `0x00100000` | ❓ | [`0x0FFD`](../format/records/0x0ffd-global-info.md) offset 6 |
+| `0x02000000` | hide branch markers | `0x0FFD` offset 2, inverted |
+| `0x04000000` | hide page breaks | `0x0FFD` offset 4, inverted |
+| `0x08000000` | recalculate automatically | [`0x0098`](../format/records/0x0098-recalculation.md), inverted |
+
+### Box flags
+
+| Flag | Meaning | Stored at |
+|---|---|---|
+| `0x01` | shares width | [`0x0051`](../format/records/0x0051-box.md) offset 10 |
+| `0x02` | shares height | `0x0051` offset 12 |
+| `0x04` | hidden | `0x0051` offset 6 |
+| `0x10` | hidden branch | `0x0051` offset 8 |
+| `0x80` | silent position | box type 4 |
+| `0x200` | excluded from calculations | `0x0051` offset 18, [`0x009A`](../format/records/0x009a-exclude-from-calculations.md) |
+| `0x800` | amounts not counted | `0x0051` offset 14 |
+
+### Other flags
+
+| Where | Flag | Meaning |
+|---|---|---|
+| group | `0x20` | silent positions allowed anywhere ([`0x0041`](../format/records/0x0041-group.md) offset 14) |
+| group | `0x40` | [`0x0041`](../format/records/0x0041-group.md) offset 15; ignored on read |
+| field | `0x01` | the text isn't a valid number |
+| field | `0x02` | the amount counts in calculations |
+| field | `0x20` | the field has a formula |
+| text | `0x02` | wrap |
+| text | `0x400`, `0x800` | a head-count code without, and with, the manager |
+| text | `0x1000` | show the field's label |
+| text | `0x4000` | a name format is set |
+| line | `0x08`, `0x10` | an arrowhead at end 0, at end 1 |
+| shape | `0x04` | which diagonal a free line is; allow distortion for a picture |
+| template field entry | `0x01` | hidden |
+| number format | `0x01`, `0x10` | currency; an explicit digit count |
+
+## Object classes
+
+The program keeps its objects in a store (a paged file in `C:\TEMP`), each identified by a class and an id.
+
+| Class | Object |
+|---|---|
+| `0x65` | a group |
+| `0x67` | a label setup (box template) |
+| `0x68` | a picture used as a box's template |
+| `0x6A`, `0x6C` | a picture stored as a bitmap with a palette |
+| `0x6D`, `0x6E` | a picture stored as plain data: kinds 1 and 0 |
+| `0x6F` | a preserved object, written back as `0x1000 + n` |
+
+Internal object types of the drawing list are the [shape types](../format/records/0x0083-shape.md#shape-type); a connector is type 7. Field objects of internal type 1 are pictures and type 2 amounts.
+
+## The property interface
+
+The formula, sort and navigation code reads boxes, fields and the document through numbered properties, not directly. A getter answers these ids, and a setter changes only `0x6C` and `0x6D`. Each of the getter's 50 or so callers passes a constant id.
+
+| Id | Of | Value | Callers |
+|---|---|---|---|
+| `0x66` | box | whether the box is the document's current box | sort, formula walkers |
+| `0x6C` | field | field flag `0x02`: the amount counts in calculations | the formula accumulator; set by the exclude-amounts dialog |
+| `0x6D` | box | 1 unless box flag `0x200` (excluded from calculations) is set | the formula accumulator; set by the exclude-amounts dialog |
+| `0x71` | box | its number of subordinates (answered elsewhere) | the formula walkers |
+| `0x72` | box, *n* | its *n*th subordinate (answered elsewhere) | the formula walkers |
+| `0x73` | box | whether the box shows a picture (template class `0x68`) | none |
+| `0x74` | document | document flag `0x00100000` | none |
+| `0x76` | box, field *n* | whether the box's template places field *n* | formula code |
+| `0x77` | box, field *n* | whether the box's template places field *n* and doesn't hide it | none |
+| `0x79` | box | whether the box is selected | sort, navigation |
+| `0x7A` | box | box flag `0x04`: a hidden position, which the formula walkers skip | formula walkers |
+| `0x7C` | field | whether the field has a formula: an internal field flag and a formula slot from 1 to 28 | formula code |
+| `0x80` | field | field flag `0x01`: the text isn't a valid number | formula code |
+
+No caller in this build asks for `0x73` or `0x74`. So the only code that reads [`0x0FFD`](../format/records/0x0ffd-global-info.md) offset 6 never runs.
+
+## Commands
+
+Menu command ids, as `UI.command` in the harness takes them. `ui.commands()` lists every item with its state.
+
+| Id | Command |
+|---|---|
+| 205 | Edit > Paste |
+| 302, 304, 308, 309 | Org Plus styles not on the menu: file codes 1, 9, 8 and 7 |
+| 340, 350 | style 0 with stem position 1, 2 |
+| 342, 352 | style 1 with stem position 1, 2 |
+| 804 | Help > Chart Info |
+| 1101 | Edit > Select > All |
+| 1500–1599 | border pen codes ([border style](../format/records/0x0053-border.md#how-the-value-is-worked-out)) |
+| `0x641`–`0x648` (1601–1608) | Boxes > Shadow, items 1–8 |
+| `0x6A4` + *n* | Lines > Thickness of *n*, for *n* up to 99 |
+| 3001–3012 | the palette's tool buttons |
+
+None of the 4,803 menu command ids sets the [stored-but-unused values](open-questions.md#values-the-program-stores-but-never-uses).
+
+## Resources
+
+| Resource | Holds |
+|---|---|
+| strings `0x5DD`–`0x5EF` | the reader's error messages |
+| strings `0x5DD`–`0x60E` | the loader's verdicts: the id is the loader's return value |
+| strings `0x60F`–`0x615` | the banner text |
+| strings `0x2CEC`–`0x2CFC` | the conversion messages |
+| dialog `PICTSIZE` | Picture Sizing |
+| dialog `PASTEDLG`, control `OPWPASTELIST` | the text importer's column matching |
+| dialog `CHARTINFO` | Help > Chart Info |
+| dialog `IDD_EXCLAMOUNTS` | exclude amounts. Its template doesn't survive in this build. |
+
+The build carries Org Plus's calculation code but no interface text for it: the string resources its formula code would load don't exist. It reads `OrgPlus.ini`, section `[AMOUNTEDIT]`.

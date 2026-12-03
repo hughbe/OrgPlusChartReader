@@ -2,7 +2,7 @@ namespace OrgPlusChartReader.Rendering;
 
 public sealed partial class ChartLayout
 {
-    // How a group is arranged, by its file style code (Notes.md §5.6, Display.md §6–§8).
+    // How a group is arranged, by its file style code (docs/format/layout-styles.md, docs/rendering/rows.md and docs/rendering/columns.md).
     private enum Arrangement
     {
         Row,        // 0: side by side under a joining line
@@ -42,7 +42,7 @@ public sealed partial class ChartLayout
     private int[] _frameBottom = Array.Empty<int>();
 
     /// <summary>
-    /// Places every box vertically, top down (Display.md §3.2, §7, §8). A row hangs its boxes from the group's
+    /// Places every box vertically, top down (docs/rendering/page.md, docs/rendering/rows.md and docs/rendering/columns.md). A row hangs its boxes from the group's
     /// joining line; the column arrangements put their first row where a row would go, and each further row the
     /// vertical gap (<c>0x0054</c> offset 16) + the box's outline width below the lowest reach of the row above's
     /// subtrees.
@@ -67,7 +67,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// Centres the chart down the page (<c>0x0022</c> offset 8): midway between the bottom of the title's block and
     /// the bottom margin, as if it started <paramref name="above"/> above its top boxes' outlines (offset 10 + the
-    /// root group's drop + offset 12 − 5), rounding down the page (Display.md §3.2).
+    /// root group's drop + offset 12 − 5), rounding down the page (docs/rendering/page.md).
     /// </summary>
     private void CentreVertically(int bottom, int above)
     {
@@ -125,7 +125,7 @@ public sealed partial class ChartLayout
             bottom = Math.Max(bottom, lowest);
         }
 
-        // Below co-managers, a second joining line; the groups below them hang from it (Display.md §8.7).
+        // Below co-managers, a second joining line; the groups below them hang from it (docs/rendering/assistants-and-co-managers.md).
         if (_chart.Groups[group].IsCoManager && boxes.Count > 0)
         {
             int low = int.MinValue;
@@ -145,7 +145,7 @@ public sealed partial class ChartLayout
         }
 
         // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
-        // subtrees; the parent's other groups hang from it (Display.md §8.7).
+        // subtrees; the parent's other groups hang from it (docs/rendering/assistants-and-co-managers.md).
         foreach (int b in _chart.Groups[group].Boxes)
         {
             if (IsSilent(b))
@@ -163,7 +163,7 @@ public sealed partial class ChartLayout
     /// A stack (style 6): its frame's top line is where a row's outlines would start, but with the larger half of the
     /// border's outer width; each box's rectangle starts that much below the frame or, after the first, the vertical
     /// gap + that much below the lowest reach of the subtree above; the frame's bottom line is the outer width below
-    /// the last subtree's. Returns the frame's bottom (Display.md §8.6).
+    /// the last subtree's. Returns the frame's bottom (docs/rendering/lists-and-stacks.md).
     /// </summary>
     private int PlaceStackVertically(int group, int line)
     {
@@ -259,7 +259,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// The space a subtree occupies, as bands at the heights its boxes and lines are. Subtrees are packed against
     /// each other band by band, so a column's boxes count at the heights they are, and a row's subtrees, whose levels
-    /// line up, are packed level by level (Display.md §6).
+    /// line up, are packed level by level (docs/rendering/rows.md).
     /// </summary>
     private sealed class Shape
     {
@@ -439,7 +439,7 @@ public sealed partial class ChartLayout
         _lineX[group] = _lineX2[group] = _frameLeft[group] = _frameRight[group] = int.MinValue;
         if (_chart.Groups[group].IsCoManager)
         {
-            // The groups below co-managers hang under the parent's stem, below the co-managers (Display.md §8.7).
+            // The groups below co-managers hang under the parent's stem, below the co-managers (docs/rendering/assistants-and-co-managers.md).
             var row = PlaceRow(group, parent, shapes);
             foreach (int below in _chart.Groups[group].CoManagerChildren)
             {
@@ -520,7 +520,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
-    /// or, for a top-level box, across all of their subtrees; kept 10 inside the end boxes' centres (Display.md §6).
+    /// or, for a top-level box, across all of their subtrees; kept 10 inside the end boxes' centres (docs/rendering/rows.md).
     /// </summary>
     private int RowParentCentre(int group, int[] centres, Shape combined, bool wholeSpan)
     {
@@ -679,7 +679,7 @@ public sealed partial class ChartLayout
         }
 
         // The boxes are half the line's pen width nearer the line when every box but the last has a column or text
-        // list below it (so always for a column of one box; Display.md §8.2).
+        // list below it (so always for a column of one box; docs/rendering/columns.md).
         int pen = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
         bool nearer = true;
         for (int i = 0; i < boxes.Count - 1; i++)
@@ -700,15 +700,15 @@ public sealed partial class ChartLayout
 
         _lineX[group] = line;
         // A column's or text list's line reaches half its pen width left, less one, beside packed boxes; twice that for
-        // the line to a single box with nothing below (measured with pens 1 to 8, Display.md §8.1).
+        // the line to a single box with nothing below (measured with pens 1 to 8, docs/rendering/columns.md).
         bool single = boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count == 0;
         AddLine(shape, group, top, bottom, line, single ? 2 : 1);
         // To what is beside it, the column counts as a block as far right as its subtrees reach at the heights its
-        // line runs (the column routine's needs, Display.md §8.2).
+        // line runs (the column routine's needs, docs/rendering/columns.md).
         AddBlock(shape, boxes, shapes, 1, top, bottom, 1);
 
         // What a box's subtree reaches left of the box, beyond what moving the column out has cleared, the program
-        // keeps clear to the left of the line instead, and one more (Display.md §8.2).
+        // keeps clear to the left of the line instead, and one more (docs/rendering/columns.md).
         if (overhang > need)
         {
             shape.Add(new Band(top, Math.Max(top, bottom), reach - _chart.DefaultLayout.HorizontalGap - 1, line), 0);
@@ -822,7 +822,7 @@ public sealed partial class ChartLayout
         }
 
         // The right side stands as far from the line as the group's last box's subtree below starts right of the
-        // box's own left, + 1, when that box is on the right and that is more than the near gap (Display.md §8.3).
+        // box's own left, + 1, when that box is on the right and that is more than the near gap (docs/rendering/columns.md).
         for (int i = boxes.Count - 1; i == boxes.Count - 1 && i % 2 == 1; i++)
         {
             var own = OwnBand(boxes[i]);
@@ -844,7 +844,7 @@ public sealed partial class ChartLayout
         // The program's column routine (0x41D011) also keeps the right side as far beyond the near gap as any right
         // subtree but the last row's reaches left of its box, and, when the last box is on the right, as the gap its
         // subtree leaves when packed against the left side (the horizontal gap apart) less twice that gap: measured
-        // from the left box, but added beyond the left side's push (Display.md §8.3).
+        // from the left box, but added beyond the left side's push (docs/rendering/columns.md).
         int gap = _chart.DefaultLayout.HorizontalGap;
         for (int i = 1; i < boxes.Count - 2 + boxes.Count % 2; i += 2)
         {
@@ -866,7 +866,7 @@ public sealed partial class ChartLayout
 
         // Each right box pushes the side out as far as it needs to clear what is left of the line. But the group's
         // last box, on the right, keeps the push its subtree's packing gives it: the side stays where the rest put it,
-        // and that box alone stands further out (Display.md §8.3).
+        // and that box alone stands further out (docs/rendering/columns.md).
         int lastPush = 0;
         for (int i = 1; i < boxes.Count; i += 2)
         {
@@ -877,7 +877,7 @@ public sealed partial class ChartLayout
             if (_chart.Boxes[boxes[i]].ChildGroups.Count > 0)
             {
                 // A box with groups below clears the whole subtree beside it in its row, as a bounding box
-                // (Display.md §8.3); a childless one only what is at its own height.
+                // (docs/rendering/columns.md); a childless one only what is at its own height.
                 var (beside, at) = left[i / 2];
                 cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
             }
@@ -903,7 +903,7 @@ public sealed partial class ChartLayout
         }
 
         // To what is beside the group, each side counts as a block as far out as its subtrees reach at the heights
-        // the line runs, from its first box's top down (the column routine's needs, Display.md §8.3).
+        // the line runs, from its first box's top down (the column routine's needs, docs/rendering/columns.md).
         AddBlock(shape, boxes, shapes, 0, top, bottom);
         AddBlock(shape, boxes, shapes, 1, top, bottom);
 
@@ -993,14 +993,14 @@ public sealed partial class ChartLayout
                 if (slot == 2)
                 {
                     // The program packs the middle columns against the first with the boxes the horizontal gap apart,
-                    // then sets them the near gaps apart: the first column counts 22 further right (Display.md §8.4).
+                    // then sets them the near gaps apart: the first column counts 22 further right (docs/rendering/columns.md).
                     cleared = Math.Max(cleared, Clear(firstColumn, shapes[i], boxes[i], centre));
                 }
 
                 if (slot % 2 == 1 && _chart.Boxes[boxes[i]].ChildGroups.Count > 0)
                 {
                     // A box with groups below right of its line clears the whole subtree left of the line in its row,
-                    // as a bounding box; a childless one only what is at its own height (Display.md §8.3).
+                    // as a bounding box; a childless one only what is at its own height (docs/rendering/columns.md).
                     int beside = i - 1;
                     cleared = Math.Max(cleared, centres[beside] + shapes[beside].Right + Spacing(boxes[i]) - own.Left);
                 }
@@ -1044,7 +1044,7 @@ public sealed partial class ChartLayout
         // A group with groups below is packed against what is beside it by the column routine's needs, which stop at
         // the boxes and their subtrees: a second line with nothing right of it then only counts towards the chart's
         // reach. Without groups below, its lines count, even the second line a group of two doesn't draw, where the
-        // parent is (Display.md §8.4).
+        // parent is (docs/rendering/columns.md).
         bool byNeeds = boxes.Exists(b => _chart.Boxes[b].ChildGroups.Count > 0);
         if (boxes.Count > 3 || boxes.Count == 3 && !byNeeds)
         {
@@ -1067,7 +1067,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// A stack (style 6): each box's subtree is centred within the widest of them (halves to the left), the parent is
     /// over the middle of that width (halves to the left), and the frame is drawn the boxes' border's outer width
-    /// outside it. Boxes beside the stack are packed against its frame's lines (Display.md §8.6).
+    /// outside it. Boxes beside the stack are packed against its frame's lines (docs/rendering/lists-and-stacks.md).
     /// </summary>
     private Shape PlaceStack(int group, Shape[] shapes)
     {
@@ -1076,7 +1076,7 @@ public sealed partial class ChartLayout
         // The program sizes the frame with the boxes' rectangles lined up on the left: the furthest any subtree
         // reaches left of its box's rectangle plus the furthest any reaches right of it. Each subtree is centred in
         // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
-        // furthest right (Display.md §8.6).
+        // furthest right (docs/rendering/lists-and-stacks.md).
         int reachLeft = int.MinValue, reachRight = int.MinValue;
         bool rightFromSubtree = false;
         for (int i = 0; i < boxes.Count; i++)
@@ -1092,7 +1092,7 @@ public sealed partial class ChartLayout
 
         int o = Outer(boxes[0]);
         // The program measures the subtrees' right side at their outlines, which for a hairline is one short of the
-        // reach the packing uses (Display.md §5.1).
+        // reach the packing uses (docs/rendering/reach.md).
         int span = reachLeft + reachRight - (rightFromSubtree ? o % 2 : 0);
         int left = -((reachLeft + reachRight) / 2); // the parent goes over the middle of the reaches
         var shape = new Shape();
@@ -1136,7 +1136,7 @@ public sealed partial class ChartLayout
     {
         int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
         int edge = halves < 0 ? x - 1 : x + 1 - halves * (width / 2);
-        // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (Display.md §8.1).
+        // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (docs/rendering/columns.md).
         shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x + 1 - width / 2 : edge, edge), 0);
     }
 
@@ -1151,7 +1151,7 @@ public sealed partial class ChartLayout
             return _top[box] + 1 + (_firstLine[box] + 1) / 2; // its text starts one below its top
         }
 
-        // The middle of what the box reaches: the larger half of its border above and below (Display.md §5.1).
+        // The middle of what the box reaches: the larger half of its border above and below (docs/rendering/reach.md).
         var (_, et, _, _) = BoxExtent(box);
         return FloorHalf(_top[box] - et + _top[box] + _height[box] + et);
     }
@@ -1203,7 +1203,7 @@ public sealed partial class ChartLayout
 
     // ----- the page ------------------------------------------------------------------------------------------------
 
-    /// <summary>Moves the chart across the page (Display.md §3.1), and returns how far.</summary>
+    /// <summary>Moves the chart across the page (docs/rendering/page.md), and returns how far.</summary>
     private int CentreOnPage(Shape chart)
     {
         var page = _chart.PageSetup;
@@ -1225,7 +1225,7 @@ public sealed partial class ChartLayout
             // Not centred: the top-level boxes' stem goes at the anchor x, which is a position on the page (the
             // margins aren't added), but the chart's reach is kept one inside the right margin of the first page and
             // then one inside the left margin, which wins; it is printed on as many pages as its reach then needs
-            // (Display.md §3.1).
+            // (docs/rendering/page.md).
             offset = (int)page.AnchorX - _rootStem;
             int maxRight = _pageWidth - (int)page.RightMargin - 1;
             if (chart.Right + offset > maxRight)

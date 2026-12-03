@@ -115,7 +115,7 @@ public readonly struct Primitive
 }
 
 /// <summary>
-/// A laid-out chart as the list of primitives the program draws, in the order it draws them (Display.md §10): the
+/// A laid-out chart as the list of primitives the program draws, in the order it draws them (docs/rendering/drawing.md): the
 /// title, then the chart from the top-level boxes down. A box is drawn after everything below it: first each of its
 /// groups' connecting lines and that group's boxes, then its own shadow, fill, text and border.
 /// </summary>
@@ -360,7 +360,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// The shadow under a box (Display.md §10): a drop shadow is a filled copy of the outline one unit further out
+    /// The shadow under a box (docs/rendering/drawing.md): a drop shadow is a filled copy of the outline one unit further out
     /// than its offsets; a block, tapered or flared shadow is n stepped outlines in the shadow colour, nearest first.
     /// </summary>
     private void DrawShadow(int b, BoxPlacement p, int outer) => DrawShadow(b, _chart.Boxes[b].Shadow, p, outer);
@@ -449,7 +449,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// A drawing shape (Display.md §10), where the layout placed it. A rectangle's or text box's fill, shadow and
+    /// A drawing shape (docs/rendering/shapes.md), where the layout placed it. A rectangle's or text box's fill, shadow and
     /// border follow its outline as a box's do. A line is drawn with its own pen or the canvas default, horizontal and vertical lines
     /// through the middle of their stored edges and clipped to their length, free lines corner to corner. Pictures
     /// are a bitmap only.
@@ -458,7 +458,7 @@ public sealed class ChartDrawing
     {
         if (_layout.HiddenShapes.Length > s && _layout.HiddenShapes[s])
         {
-            return; // wholly off the page (Display.md §10)
+            return; // wholly off the page (docs/rendering/shapes.md)
         }
 
         _shape = s;
@@ -509,7 +509,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// A connector (Display.md §9): its pieces with its own pen or the canvas default, each piece that meets a box
+    /// A connector (docs/rendering/connectors.md): its pieces with its own pen or the canvas default, each piece that meets a box
     /// clipped at the box's edge with the margin beyond, as a connecting line is; the pieces between aren't clipped.
     /// </summary>
     private void DrawConnector(ConnectorPath path)
@@ -551,7 +551,7 @@ public sealed class ChartDrawing
             p[k + 1] += dy * width;
         }
 
-        // Its shadow's copies first, each the whole path moved (a frame's keep the ends on the boxes; Display.md §9).
+        // Its shadow's copies first, each the whole path moved (a frame's keep the ends on the boxes; docs/rendering/connectors.md).
         if (connector.LineShadow is { } shadow)
         {
             foreach (var (dx, dy, shade, frame) in ShadowSteps(shadow))
@@ -609,7 +609,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// A line shadow's copies (Display.md §9), as offsets and a colour, in drawing order: one at the offsets for a
+    /// A line shadow's copies (docs/rendering/connecting-lines.md), as offsets and a colour, in drawing order: one at the offsets for a
     /// drop, tapered, flared, raised, sunken or outline shadow; for a block, a step at a time up to the offsets (k/n of
     /// them, truncated, n the larger); for a raised frame those steps in the shadow colour, then the steps the other
     /// way in the second colour, swapped for a sunken frame. <c>Frame</c> says the copies keep the ends on boxes.
@@ -653,7 +653,7 @@ public sealed class ChartDrawing
     /// its left + half the pen width, from its top down, each clipped to its length with the margin to the sides; a
     /// free line from its top left to its bottom right (diagonal flag 0) or bottom left to top right (1), unclipped.
     /// An arrowhead is a triangle whose corners are 5 pen widths from its tip, 30° either side (see <see cref="Head"/>), its tip
-    /// on the end, and the line stops ⌊2.5 × the pen width⌋ short of that end (Display.md §9).
+    /// on the end, and the line stops ⌊2.5 × the pen width⌋ short of that end (docs/rendering/connecting-lines.md).
     /// </summary>
     private void DrawLineShape(ChartShape shape, int left, int top, int right, int bottom)
     {
@@ -718,7 +718,7 @@ public sealed class ChartDrawing
         var pattern = style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid;
         if (shape.LineShadow is { } shadow)
         {
-            // Copies of the line, clip and all, each moved by its step, drawn first (Display.md §9).
+            // Copies of the line, clip and all, each moved by its step, drawn first (docs/rendering/connecting-lines.md).
             foreach (var (dx, dy, shade, _) in ShadowSteps(shadow))
             {
                 var moved = clip is { } c ? new ClipRectangle(c.Left + dx, c.Top + dy, c.Right + dx, c.Bottom + dy) : (ClipRectangle?)null;
@@ -731,7 +731,7 @@ public sealed class ChartDrawing
 
     /// <summary>
     /// An arrowhead on the line from (x1, y1) to (x2, y2), at its start or its end, as the program's <c>0x458126</c>
-    /// draws it (Display.md §9): with w the pen width but at least 2, a triangle whose two corners are 5w from the tip,
+    /// draws it (docs/rendering/connecting-lines.md): with w the pen width but at least 2, a triangle whose two corners are 5w from the tip,
     /// at the angle asin(⌊5w/2⌋ / 5w) (30° for even w) either side of the line, each offset truncated. Listed tip, then
     /// the corner on the line's angle + that, then the one on the angle − that, the line's angle being
     /// atan2(y2 − y1, x1 − x2).
@@ -780,7 +780,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// A rounded outline (Display.md §10): four quarter arcs of a circle <paramref name="d"/> across, then the four
+    /// A rounded outline (docs/rendering/drawing.md): four quarter arcs of a circle <paramref name="d"/> across, then the four
     /// straight edges between them. Solid edges run from one arc's end to a unit or two short of the next; a dotted or
     /// dashed outline draws each arc solid in a clip on its corner, and each edge patterned a unit clear of the arcs.
     /// </summary>
@@ -812,7 +812,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// An octagonal outline (Display.md §10): one polygon with a null brush; a dotted or dashed one is drawn side by
+    /// An octagonal outline (docs/rendering/drawing.md): one polygon with a null brush; a dotted or dashed one is drawn side by
     /// side, each cut corner solid in a clip on its corner and each straight edge patterned a unit clear of them.
     /// </summary>
     private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style)
@@ -840,7 +840,7 @@ public sealed class ChartDrawing
     }
 
     /// <summary>
-    /// A straight line, solid or patterned (Display.md §9). The line painter draws a dotted or dashed line as one
+    /// A straight line, solid or patterned (docs/rendering/connecting-lines.md). The line painter draws a dotted or dashed line as one
     /// line per dash, each from the line's start to the dash's end and clipped to the dash, with the unit the pen
     /// width (kept between 2 and 6): a dash is 3 units and a dot 1, each followed by 1 unit off. The pattern stops one
     /// unit short of the end, and a last solid unit closes the line. The pattern runs from the line's left or top
@@ -891,7 +891,7 @@ public sealed class ChartDrawing
     /// placed along the line with their offsets truncated. A piece is started only while n less the piece (less 3 when
     /// w is under 3) is beyond where it would start, and the line is ended once a gap runs past that. Then one more
     /// line runs from where the pen is, the next piece's start or the last piece's end, to n along the line, even if
-    /// that is no length at all (Display.md §10).
+    /// that is no length at all (docs/rendering/connecting-lines.md).
     /// </summary>
     private void Slope(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style)
     {
@@ -934,7 +934,7 @@ public sealed class ChartDrawing
 
     /// <summary>
     /// The pen a drawn line or connector is drawn with: its thickness rounded down to even, at least 1 and at most 12
-    /// (Display.md §10). A group's connecting lines take their thickness as it is.
+    /// (docs/rendering/shapes.md). A group's connecting lines take their thickness as it is.
     /// </summary>
     internal static int PenWidth(LineRecord? line)
     {

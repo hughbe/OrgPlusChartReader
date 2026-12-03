@@ -45,7 +45,7 @@ public sealed partial class ChartLayout
                 }
 
                 int space = p.Right - p.Left - left - right;
-                // A line of several fields splits the whole text width into equal shares, 1 apart (Display.md §10).
+                // A line of several fields splits the whole text width into equal shares, 1 apart (docs/rendering/text.md).
                 bool shared = FieldShares(line, out int share, out int fields) > 1;
                 if (shared)
                 {
@@ -90,7 +90,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// Places the drawing shapes (Display.md §10) and the text boxes' lines. A shape is moved to stay 6 inside the
+    /// Places the drawing shapes (docs/rendering/shapes.md) and the text boxes' lines. A shape is moved to stay 6 inside the
     /// page. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
     /// wraps keeps its stored width; either grows down to fit its lines + 4 above and below, and its lines are broken between words to fit inside the insets, or within a word
     /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
@@ -151,7 +151,7 @@ public sealed partial class ChartLayout
                 // It grows down to fit its lines.
                 bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
 
-                // A text box sized wholly above or left of the page, as stored, isn't drawn at all (Display.md §10).
+                // A text box sized wholly above or left of the page, as stored, isn't drawn at all (docs/rendering/shapes.md).
                 if (storedLeft + right - left <= 0 || storedTop + bottom - top <= 0)
                 {
                     HiddenShapes[s] = true;
@@ -194,7 +194,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// A drawing shape's border's outer width: a rectangle's or text box's own. With no border style (0), a rectangle
     /// still gets a hairline, and a text box none, unless it has a shadow (a shadow record, or the border record's
-    /// summary of one), when it gets the default 2 (Display.md §10).
+    /// summary of one), when it gets the default 2 (docs/rendering/shapes.md).
     /// </summary>
     internal static int ShapeOuter(ChartShape shape, BorderRecord border) => shape.Type switch
     {
@@ -206,7 +206,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// What a shape reaches beyond its stored rectangle when it is kept on the page: a rectangle's or text box's
-    /// shadow its room (as a box's, Display.md §5.2), and a line with an arrowhead ⌊2.5 × its pen⌋ + 1 across it,
+    /// shadow its room (as a box's, docs/rendering/reach.md), and a line with an arrowhead ⌊2.5 × its pen⌋ + 1 across it,
     /// the length it stops short of a head.
     /// </summary>
     private (int Left, int Top, int Right, int Bottom) PageRoom(ChartShape shape)
@@ -250,7 +250,7 @@ public sealed partial class ChartLayout
     /// A shape is moved, not resized, to stay 6 inside the page with what it reaches beyond its rectangle. As stored
     /// (not anchored), one wholly above or left of the page (its bottom or right below 0) goes to the far side instead,
     /// its far edge 6 short of it; and a line or rectangle partly above or left of it (an edge below 0) is stretched
-    /// from 6 in to 6 short of the far side, where a text box is moved (Display.md §10).
+    /// from 6 in to 6 short of the far side, where a text box is moved (docs/rendering/shapes.md).
     /// </summary>
     private void KeepOnPage((int Left, int Top, int Right, int Bottom) room, ref int left, ref int top, ref int right,
         ref int bottom, bool stored = false, bool stretches = false)
@@ -295,7 +295,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// An anchored shape (Display.md §10): centred, with the room its shadow reserves (as a box's, §5.2), on its box's
+    /// An anchored shape (docs/rendering/shapes.md): centred, with the room its shadow reserves (as a box's, docs/rendering/reach.md), on its box's
     /// rectangle's centre plus the anchor's offsets. Along
     /// each axis on which the shape, so placed, lies clear of the box as big as it was when anchored (the anchor's
     /// stored size, centred the same way), the offset grows by half what the box has grown since, truncated, so the
@@ -373,7 +373,7 @@ public sealed partial class ChartLayout
     private const int MinimumShapeSize = 10;
 
     /// <summary>
-    /// A text shadow's copies of the text, drawn before it (Display.md §10): a drop shadow one copy at the offsets; a
+    /// A text shadow's copies of the text, drawn before it (docs/rendering/text.md): a drop shadow one copy at the offsets; a
     /// block n copies stepped towards them, n the larger offset, each step's offsets truncated; the 3D kinds n
     /// copies stepped towards the offsets in the shadow colour and n stepped away in the second colour (kind 8 the
     /// other way round).
@@ -452,7 +452,7 @@ public sealed partial class ChartLayout
     /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
     /// <summary>
     /// Where a line starts in its space: centred (halves to the left) or right-aligned, but never before the space's
-    /// start, so a line wider than its space starts at the inset (as a shaped box's text can be, Display.md §4).
+    /// start, so a line wider than its space starts at the inset (as a shaped box's text can be, docs/rendering/text.md).
     /// </summary>
     private static int Align(int alignment, int space, int width) => Math.Max(0, alignment switch
     {
