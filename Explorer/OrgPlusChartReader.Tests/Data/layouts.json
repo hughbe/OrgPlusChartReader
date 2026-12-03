@@ -20650,6 +20650,26 @@
 [673,120,"Bee",["Arial",-28,400,0,0,0,24]]
   ]
 },
+"Generated/Text/NarrowText.opx": {
+  "arcs": [],
+  "boxes": [
+[594,86,630,137,[5,0,0],[0,16777215]]
+  ],
+  "lines": [
+[[594,137],[594,86],[0,2,0]],
+[[594,86],[630,86],[0,2,0]],
+[[630,137],[594,137],[0,2,0]],
+[[630,86],[630,137],[0,2,0]]
+  ],
+  "polygon_brushes": [],
+  "polygon_pens": [],
+  "polygons": [],
+  "round_rects": [],
+  "texts": [
+[462,29,"Organization Chart Title",["Arial",-28,400,0,0,0,24]],
+[605,120,"x",["Arial",-28,400,0,0,0,24]]
+  ]
+},
 "Generated/Text/ThreeFieldsOnALine.opx": {
   "arcs": [],
   "boxes": [

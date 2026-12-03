@@ -144,6 +144,15 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void Box_MeasuresItsTextAtLeast18Wide()
+    {
+        // A plain box holding only "x" (which shares its width and height, as boxes do by default): 18 + 16 wide.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", "NarrowText.opx"))));
+        var box = ChartLayout.Compute(chart, FontCatalog.Mac()).Boxes[0];
+        Assert.Equal(36, box.OutlineRight - box.OutlineLeft);
+    }
+
+    [Fact]
     public void ShapedBox_MeasuresItsTextAtLeast18Wide()
     {
         // An octagonal box with only "x": its text counts as 18 wide, so the box is 34 + 2e wide with e = 4 (from 34, not

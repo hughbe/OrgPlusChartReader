@@ -6548,6 +6548,22 @@
     "file": "Text/FieldsSpread.opx"
   },
   {
+    "name": "Text/NarrowText",
+    "base": null,
+    "note": "a box holding only an x: its text is measured 18 wide",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "x"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NarrowText.opx"
+  },
+  {
     "name": "Text/ThreeFieldsOnALine",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Name, Title and Comment1 on one line",

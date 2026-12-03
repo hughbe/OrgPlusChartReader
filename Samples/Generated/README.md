@@ -18,7 +18,7 @@ The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again
 | `Shadow` | the eight box shadows |
 | `Border` | the twelve border styles and three border line styles |
 | `Lines` | line thickness and line style of the connecting lines |
-| `Text` | text alignment; by edit, wrapping fields (in plain, rounded and octagonal boxes) and template lines of several fields |
+| `Text` | text alignment, a box holding only an x; by edit, wrapping fields (in plain, rounded and octagonal boxes) and template lines of several fields |
 | `View` | the zoom |
 | `Colour` | every colour swatch, for text, box fill, border, line and background |
 | `Font` | font faces, sizes and styles |
