@@ -211,6 +211,7 @@ public sealed partial class ChartLayout
     private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
     private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
     private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
+    private int[] _naturalShapeInset = Array.Empty<int>(); // the same from its natural size: what its text wraps within
     private int _pagesAcross = 1;
 
     /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
@@ -281,6 +282,7 @@ public sealed partial class ChartLayout
         _top = new int[n];
         _firstLine = new int[n];
         _shapeInset = new int[n];
+        _naturalShapeInset = new int[n];
         _joining = new int[_chart.Groups.Length];
         _frameTop = new int[_chart.Groups.Length];
         _secondLine = new int[_chart.Groups.Length];
@@ -503,7 +505,7 @@ public sealed partial class ChartLayout
     {
         _chart.Templates.TryGetValue(_chart.Boxes[b].Record.TemplateId, out var template);
         int left = template != null ? Inset(template, 1) : 8, right = template != null ? Inset(template, 3) : 8;
-        return _width[b] - left - right - 2 * _shapeInset[b];
+        return _width[b] - left - right - 2 * _naturalShapeInset[b]; // wrapped within the insets its natural size gives
     }
 
     private void CollectSubtree(int box, List<int> into)
@@ -765,6 +767,11 @@ public sealed partial class ChartLayout
             // Wrapped to its final width, a shaped box grows again when its text's height gives a larger share than
             // its natural size did (0x442CA2: the routine's second pass, from the box's height less its insets).
             extra = Math.Max(_shapeInset[b], BoxShapeInset(box.Border.Shape, textHeight));
+        }
+
+        if (_wrapWidth < 0)
+        {
+            _naturalShapeInset[b] = extra;
         }
 
         _shapeInset[b] = extra;

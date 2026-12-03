@@ -466,7 +466,7 @@ public sealed class ChartDrawing
             case ShapeRecord.ShapeType.Text:
             {
                 var border = shape.Border ?? _chart.DefaultBorder;
-                int outer = ChartLayout.BorderWidths(border.Style).Outer;
+                int outer = ChartLayout.ShapeOuter(shape, border);
                 var o = _layout.Shapes[s];
                 DrawShadow(-1, shape.Shadow, o, outer);
                 if (shape.Fill is { IsDefault: false } fill)

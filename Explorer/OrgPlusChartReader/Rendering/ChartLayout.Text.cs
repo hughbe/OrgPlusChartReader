@@ -132,8 +132,7 @@ public sealed partial class ChartLayout
             }
 
             var border = shape.Border ?? _chart.DefaultBorder;
-            int outer = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
-                ? BorderWidths(border.Style).Outer : 0;
+            int outer = ShapeOuter(shape, border);
             int larger = outer - outer / 2;
             // A rectangle's border is drawn inside its edges; a text box's outside, as a box's is.
             Shapes[s] = shape.Type == ShapeRecord.ShapeType.Rectangle
@@ -157,6 +156,19 @@ public sealed partial class ChartLayout
         }
     }
 
+    /// <summary>
+    /// A drawing shape's border's outer width: a rectangle's or text box's own. With no border style (0), a rectangle
+    /// still gets a hairline, and a text box none, unless it has a shadow (a shadow record, or the border record's
+    /// summary of one), when it gets the default 2 (Display.md §10).
+    /// </summary>
+    internal static int ShapeOuter(ChartShape shape, BorderRecord border) => shape.Type switch
+    {
+        ShapeRecord.ShapeType.Rectangle => Math.Max(1, BorderWidths(border.Style).Outer),
+        ShapeRecord.ShapeType.Text => BorderWidths(border.Style).Outer is 0 && (shape.Shadow != null || border.ShadowEdges != 0)
+            ? 2 : BorderWidths(border.Style).Outer,
+        _ => 0,
+    };
+
     /// <summary>A stored edge as the program reads it, unsigned; anything past the page's reach is as good as far.</summary>
     private static int Unsigned(uint value) => (int)Math.Min(value, 1u << 24);
 
@@ -170,8 +182,15 @@ public sealed partial class ChartLayout
         switch (shape.Type)
         {
             case ShapeRecord.ShapeType.Rectangle:
-            case ShapeRecord.ShapeType.Text:
                 return ShadowRoom(shape.Shadow);
+            case ShapeRecord.ShapeType.Text:
+            {
+                // A text box's border is drawn outside it, and is kept on the page whole: its outer width each side.
+                var (l, t, r, b) = ShadowRoom(shape.Shadow);
+                int o = ShapeOuter(shape, shape.Border ?? _chart.DefaultBorder);
+                return (l + o, t + o, r + o, b + o);
+            }
+
             case ShapeRecord.ShapeType.HorizontalLine:
             case ShapeRecord.ShapeType.VerticalLine:
             case ShapeRecord.ShapeType.FreeLine when shape.Arrows.Count > 0:
@@ -363,12 +382,16 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
-    private static int Align(int alignment, int space, int width) => alignment switch
+    /// <summary>
+    /// Where a line starts in its space: centred (halves to the left) or right-aligned, but never before the space's
+    /// start, so a line wider than its space starts at the inset (as a shaped box's text can be, Display.md §4).
+    /// </summary>
+    private static int Align(int alignment, int space, int width) => Math.Max(0, alignment switch
     {
         1 => FloorHalf(space - width),
         2 => space - width,
         _ => 0,
-    };
+    });
 
     private TextPlacement Text(int box, int x, int y, string text, TextStyle style) =>
         new(box, x, y, text, FaceName(style), -2 * style.PointSize, style.Bold, style.Italic, style.Underline,

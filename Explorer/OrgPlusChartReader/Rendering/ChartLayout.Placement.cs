@@ -265,6 +265,18 @@ public sealed partial class ChartLayout
     {
         public readonly List<Band> Bands = new();
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
+        private int _reachLeft = int.MaxValue, _reachRight = int.MinValue; // drawn, but not packed against
+
+        /// <summary>Something drawn from <paramref name="left"/> to <paramref name="right"/> that counts towards the
+        /// shape's reach (its <see cref="Left"/> and <see cref="Right"/>) but not when packing against it.</summary>
+        public void AddReach(int left, int right, int dx)
+        {
+            if (left <= right)
+            {
+                _reachLeft = Math.Min(_reachLeft, left + dx);
+                _reachRight = Math.Max(_reachRight, right + dx);
+            }
+        }
 
         public void Add(Band band, int dx)
         {
@@ -326,6 +338,12 @@ public sealed partial class ChartLayout
                 var b = Bands[i];
                 Bands[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
             }
+
+            if (_reachLeft <= _reachRight)
+            {
+                _reachLeft += dx;
+                _reachRight += dx;
+            }
         }
 
         public void AddAll(Shape other, int dx)
@@ -334,13 +352,15 @@ public sealed partial class ChartLayout
             {
                 Add(band, dx);
             }
+
+            AddReach(other._reachLeft, other._reachRight, dx);
         }
 
         public int Left
         {
             get
             {
-                int left = int.MaxValue;
+                int left = _reachLeft;
                 foreach (var b in Bands)
                 {
                     left = Math.Min(left, b.Left);
@@ -354,7 +374,7 @@ public sealed partial class ChartLayout
         {
             get
             {
-                int right = int.MinValue;
+                int right = _reachRight;
                 foreach (var b in Bands)
                 {
                     right = Math.Max(right, b.Right);
@@ -1005,10 +1025,24 @@ public sealed partial class ChartLayout
 
         _lineX[group] = line1 - middle;
         AddLine(shape, group, top, lineBottom[0], line1 - middle);
-        if (boxes.Count > 2)
+        // A group with groups below is packed against what is beside it by the column routine's needs, which stop at
+        // the boxes and their subtrees: a second line with nothing right of it then only counts towards the chart's
+        // reach. Without groups below, its lines count, even the second line a group of two doesn't draw, where the
+        // parent is (Display.md §8.4).
+        bool byNeeds = boxes.Exists(b => _chart.Boxes[b].ChildGroups.Count > 0);
+        if (boxes.Count > 3 || boxes.Count == 3 && !byNeeds)
         {
             _lineX2[group] = line2 - middle;
             AddLine(shape, group, top, lineBottom[1], line2 - middle);
+        }
+        else if (boxes.Count == 3)
+        {
+            _lineX2[group] = line2 - middle;
+            shape.AddReach(line2 - middle - 1, line2 - middle - 1, 0);
+        }
+        else if (boxes.Count == 2 && !byNeeds)
+        {
+            AddLine(shape, group, top, lineBottom[0], 0);
         }
 
         return shape;
