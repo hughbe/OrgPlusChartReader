@@ -45,9 +45,31 @@ public sealed partial class ChartLayout
                 }
 
                 int space = p.Right - p.Left - left - right;
-                int x = p.Left + left + Align(line[0].Style.Alignment, space, width);
-                foreach (var field in line)
+                // A line of several fields splits the whole text width into equal shares, 1 apart (Display.md §10).
+                bool shared = FieldShares(line, out int share, out int fields) > 1;
+                if (shared)
                 {
+                    share = (space - (fields - 1)) / fields;
+                }
+
+                int start = p.Left + left + (shared ? 0 : Align(line[0].Style.Alignment, space, width));
+                int x = start, field_ = -1;
+                for (int i = 0; i < line.Count; i++)
+                {
+                    var field = line[i];
+                    if (shared && (i == 0 || field.Index != line[i - 1].Index))
+                    {
+                        // A line of several fields: each is aligned, as it says, within its own share of the line.
+                        field_++;
+                        int fieldWidth = 0;
+                        for (int j = i; j < line.Count && line[j].Index == field.Index; j++)
+                        {
+                            fieldWidth += FontFor(line[j].Style).TextWidth(line[j].Text);
+                        }
+
+                        x = start + field_ * (share + 1) + Align(field.Style.Alignment, share, fieldWidth);
+                    }
+
                     if (field.Text.Length == 0)
                     {
                         continue; // an empty wrapping field takes its line but draws nothing

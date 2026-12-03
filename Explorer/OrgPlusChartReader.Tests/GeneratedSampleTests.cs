@@ -40,6 +40,26 @@ public class GeneratedSampleTests
         Color.FromArgb(0x00, 0x00, 0xFF), Color.FromArgb(0xFF, 0x00, 0xFF), Color.FromArgb(0x80, 0x80, 0x80), Color.FromArgb(0x00, 0x00, 0x00),
     };
 
+    /// <summary>The program-written charts the layout covers (those in the layout goldens).</summary>
+    public static IEnumerable<object[]> LaidOutGeneratedCharts() =>
+        LayoutTests.RowStyleCharts().Where(c => ((string)c[0]).StartsWith("Generated/", StringComparison.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(LaidOutGeneratedCharts))]
+    public void TheSavedAnchorX_IsWhereTheTopBoxEndedUp(string path)
+    {
+        // Display.md §3.1: when it saves, the program writes the anchor x (0x0022 offset 36) the chart ended up with:
+        // where the top-level boxes' stem ended up, on the page (the margins aren't taken off).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
+        if (!chart.PageSetup.CenterHorizontally || chart.RootGroup < 0)
+        {
+            return;
+        }
+
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal((int)chart.PageSetup.AnchorX, layout.RootStem);
+    }
+
     public static IEnumerable<object[]> Swatches() => Enumerable.Range(0, 16).Select(i => new object[] { i });
 
     private static int Argb(Color color) => color.ToArgb();
@@ -93,6 +113,18 @@ public class GeneratedSampleTests
     {
         var borders = Records($"Border/Border{menuItem}").OfType<BorderRecord>().Where(x => x.Id == OrganizationChartRecordId.Border);
         Assert.All(borders, x => Assert.Equal(expected, x.Style));
+    }
+
+    [Theory]
+    [InlineData("WrapAlone", 0)]
+    [InlineData("WrapBesideWide", 1)]
+    [InlineData("WrapRounded", 1)]
+    public void WrappingField_IsKeptThroughTheProgramsSave(string name, int box)
+    {
+        // Set by edit (text-style property 6 on the field's own style; no menu sets it in this edition).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
+        Assert.True(chart.Boxes[box].Fields[0].Style.Wrap);
+        Assert.False(chart.Boxes[box].Fields[1].Style.Wrap);
     }
 
     [Theory]

@@ -6482,6 +6482,152 @@
     "file": "Text/AlignRight.opx"
   },
   {
+    "name": "Text/FieldsSpread",
+    "base": null,
+    "note": "two short fields on a line of a box made wide by another line: their shares fill it",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "A",
+        "Bee",
+        "A much wider comment line",
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0023#0:10:hex=0401000101060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldsSpread.opx"
+  },
+  {
+    "name": "Text/ThreeFieldsOnALine",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Name, Title and Comment1 on one line",
+    "commands": [],
+    "edits": [
+      "set=0x0023#0:10:hex=0401000101010206010306000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/ThreeFieldsOnALine.opx"
+  },
+  {
+    "name": "Text/TwoFieldsOnALine",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "Name and Title on one line",
+    "commands": [],
+    "edits": [
+      "set=0x0023#0:10:hex=0401000101060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/TwoFieldsOnALine.opx"
+  },
+  {
+    "name": "Text/WrapAlone",
+    "base": null,
+    "note": "a box alone wraps a word to a line",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapAlone.opx"
+  },
+  {
+    "name": "Text/WrapBesideWide",
+    "base": null,
+    "note": "a box wraps to the width it shares with a wider sibling",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "2": [
+        "The quick brown fox jumps over",
+        "Title"
+      ],
+      "3": [
+        "Sibling of 180ish"
+      ]
+    },
+    "edits": [
+      "set=0x0061#27:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapBesideWide.opx"
+  },
+  {
+    "name": "Text/WrapEmpty",
+    "base": null,
+    "note": "an empty wrapping field still takes a line",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "",
+        "Title"
+      ],
+      "2": [
+        "Name"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapEmpty.opx"
+  },
+  {
+    "name": "Text/WrapRounded",
+    "base": null,
+    "note": "a rounded box wraps, grows again from its wrapped height, and wraps within its natural insets",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "2": [
+        "The quick brown fox jumps over",
+        "Title"
+      ],
+      "3": [
+        "Sibling of 180ish"
+      ]
+    },
+    "edits": [
+      "set=0x0061#27:2:u32=1",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapRounded.opx"
+  },
+  {
     "name": "Trees/Tree00",
     "base": null,
     "note": "random tree 0 of orgharness.goldens --trees 40 (seed 1), built record by record by orgharness.trees and saved by the program",

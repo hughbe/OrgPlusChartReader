@@ -1129,15 +1129,15 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// A group's line, as a band down from where it starts. A pairs or fours line reaches to x − 1 whatever its pen;
-    /// a column's or text list's reaches x + 1 less <paramref name="halves"/> half pen widths (for a top-level group's
-    /// line, from x on its left).
+    /// a column's or text list's reaches x + 1 less <paramref name="halves"/> half pen widths; a top-level group's line
+    /// reaches x + 1 less half its pen on its left.
     /// </summary>
     private void AddLine(Shape shape, int group, int top, int bottom, int x, int halves = -1)
     {
         int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
         int edge = halves < 0 ? x - 1 : x + 1 - halves * (width / 2);
-        // 🟡 A top-level group's line counts from x on its left (fitted to the styled trees, Display.md §8.1).
-        shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x : edge, edge), 0);
+        // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (Display.md §8.1).
+        shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x + 1 - width / 2 : edge, edge), 0);
     }
 
     /// <summary>
@@ -1222,8 +1222,19 @@ public sealed partial class ChartLayout
         }
         else
         {
-            int rootBox = _chart.Groups[_chart.RootGroup].Boxes[0];
-            offset = (int)page.LeftMargin + (int)page.AnchorX - _centre[rootBox];
+            // Not centred: the top-level boxes' stem goes at the anchor x, which is a position on the page (the
+            // margins aren't added), but the chart's reach is kept one inside the right margin of the first page and
+            // then one inside the left margin, which wins; it is printed on as many pages as its reach then needs
+            // (Display.md §3.1).
+            offset = (int)page.AnchorX - _rootStem;
+            int maxRight = _pageWidth - (int)page.RightMargin - 1;
+            if (chart.Right + offset > maxRight)
+            {
+                offset = maxRight - chart.Right;
+            }
+
+            offset = Math.Max(offset, (int)page.LeftMargin + 1 - chart.Left);
+            _pagesAcross = Math.Max(1, (chart.Right + offset + (int)page.RightMargin + 1 + _pageWidth - 1) / _pageWidth);
         }
 
         for (int b = 0; b < _centre.Length; b++)

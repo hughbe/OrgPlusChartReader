@@ -223,6 +223,12 @@ public sealed partial class ChartLayout
     /// <summary>How many pages wide the chart is printed (Display.md §3.1).</summary>
     public int PagesAcross => _pagesAcross;
 
+    /// <summary>
+    /// Where a parent of the top-level boxes would stand, in page view units: the x their joining line meets. The
+    /// program saves it, less the left margin, as the anchor x (<c>0x0022</c> offset 36, Display.md §3.1).
+    /// </summary>
+    public int RootStem => _rootStem;
+
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
 
     /// <summary>The connecting lines of every group, in group order.</summary>
@@ -373,12 +379,12 @@ public sealed partial class ChartLayout
         var subtree = new List<int>(n);
         // The program sizes the trees in one pass, each box taking the sizes found so far; when the chart has levels
         // below its top boxes, the levels' sizes always change in that pass, and it measures every box again with the
-        // sizes the pass ended with (0x43F494): so then every box with text gives its width and height to its level
-        // across all the trees (Display.md §4.1).
+        // sizes the pass ended with (0x43F494): so then every box, empty ones with their stored size, gives its width
+        // and height to its level across all the trees (Display.md §4.1).
         bool deep = levels > 1;
         for (int b = 0; deep && b < n; b++)
         {
-            if (IsTextList(b) || IsSilent(b) || _level[b] < 0 || _level[b] >= levels || !HasText(b))
+            if (IsTextList(b) || IsSilent(b) || _level[b] < 0 || _level[b] >= levels)
             {
                 continue;
             }
@@ -710,6 +716,35 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// How many fields a line holds (a field's style-run pieces count once), and the width of the widest: a line of
+    /// several fields gives each an equal share that wide, 1 apart (Display.md §10).
+    /// </summary>
+    private int FieldShares(List<ChartField> line, out int share, out int fields)
+    {
+        share = 0;
+        fields = 0;
+        int width = 0;
+        for (int i = 0; i < line.Count; i++)
+        {
+            if (i > 0 && line[i].Index != line[i - 1].Index)
+            {
+                share = Math.Max(share, width);
+                width = 0;
+            }
+
+            if (i == 0 || line[i].Index != line[i - 1].Index)
+            {
+                fields++;
+            }
+
+            width += FontFor(line[i].Style).TextWidth(line[i].Text);
+        }
+
+        share = Math.Max(share, width);
+        return fields;
+    }
+
+    /// <summary>
     /// A box's own size: its text's, or the stored size when it has none. A line is as tall as its tallest font's
     /// cell + 2. A text list's box has no top or bottom inset and is one narrower; a stacked box has no top or bottom
     /// inset (Display.md §8).
@@ -746,6 +781,11 @@ public sealed partial class ChartLayout
                 lineWidth += size.TextWidth(field.Text);
                 lineHeight = Math.Max(lineHeight, size.Height + 2 + extraHeight);
                 wider = Math.Max(wider, extraWidth);
+            }
+
+            if (FieldShares(_lines[k], out int share, out int fields) > 1)
+            {
+                lineWidth = fields * share + fields - 1; // each field in an equal share, 1 apart (Display.md §10)
             }
 
             lineWidth += wider + _lineExtras[k];
