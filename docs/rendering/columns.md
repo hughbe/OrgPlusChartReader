@@ -45,6 +45,9 @@ Lines count for packing too. With *w* the line's pen width:
 | a column of **one box with nothing below** | twice as far: x + 1 − 2⌊*w*/2⌋ |
 | a pairs or fours line | x − 1 on both sides, whatever its pen |
 | a **top-level** group's line, on its left | as a column's: x + 1 − ⌊*w*/2⌋ |
+| a line with its boxes on its **left** (styles 16 and 22) | the mirror image, on its right: x − 1 + ⌊*w*/2⌋, and twice that beside one box with nothing below. A style 22 line reaches twice that also when its boxes are [nearer](#when-the-boxes-are-nearer). |
+| a **top-level** line with its boxes on its left | x − 1 + 2⌊*w*/2⌋ on its right |
+| the horizontal of a hung line (styles 12 and 22) | from under the parent's centre to one unit short of the line |
 
 The last shows on the page: a top-level column or text list moves one unit left with a hairline and one right with an 8-wide pen, because the chart is centred on that reach.
 
@@ -76,9 +79,9 @@ A column of one box always is nearer. With the default pen that makes the gap 22
 
 ### Overhang
 
-What a box's subtree reaches **left of the box**, beyond what moving the column out has cleared, the program keeps clear to the left of the line instead.
+What a box's subtree reaches **left of the box**, beyond what moving the column out has cleared, the program keeps clear to the left of the line instead. It does so also when what is below a box reaches at least as far left as the box itself, and at least as far as moving the column out has cleared.
 
-The kept space runs to offset 14 + 1 (23) left of the leftmost reach of the column's subtrees, whatever the borders. It counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line.
+The kept space runs to offset 14 + ⌊*w*/2⌋ left of the leftmost [outline](page.md#centred) of the column's subtrees, with *w* the line's pen width: 23 with the default pen, whatever the borders. It counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line.
 
 ## Pairs (style 3)
 
@@ -163,16 +166,34 @@ That is the other way round from style 2, which uses the corner + 3 when the cor
 
 - A stem comes down from the parent's centre to the height a row's joining line would have (`0x0054` offset 10 + *o*/2 below the parent's outline). A horizontal joins it to the column's line, which runs from there down to the last box's middle.
 - The boxes don't move with the line. In style 12 their left edges line up with the parent's left; in style 22 their right edges line up with its right, or one unit left of it when the parent's rectangle is an odd number of units wide.
-- The line stands off from the boxes instead: the near gap, plus whatever the subtrees need to clear it.
+- The line stands off from the boxes instead: the near gap, or, when the subtrees reach the heights the line runs, offset 14 + 1 beyond the furthest they reach towards it, whichever is further. That clearance doesn't depend on the boxes' borders, unlike style 2's, which adds to the near gap.
 
 So the boxes of a chain of these groups stay under each other, and each line is further out than the line below it.
 
 ### What differs from style 2
 
 - **Nearer.** A column whose boxes are right of the line (12) is nearer under the same condition as style 2, and only style 2 and 5 groups count as columns below. A column whose boxes are **left** of the line (16, 22) is nearer only when it has one box.
-- **Overhang.** The space kept beyond the line runs to 23 past the furthest reach of the subtrees on the line's side, as for style 2.
-- **How far the line reaches**, away from its boxes: x − 1 + ⌊*w*/2⌋, the mirror of a column's. A top-level group's reaches x + ⌊*w*/2⌋. 🟡 A style 22 line beside a single box with groups below reaches one further. These were measured with the default pen only.
-- ❓ In some charts the program puts the whole chart one unit to one side of where these rules centre it: under shaped or thick-bordered boxes, and with a style 22 group two levels below another. The boxes and lines are placed correctly relative to each other. In a few charts that mix these styles with pairs and fours, a box stands one unit off.
+- **Overhang.** The space kept beyond the line runs to offset 14 + ⌊*w*/2⌋ past the furthest outline of the subtrees on the line's side, as for [style 2](#overhang).
+- **How far the line reaches**, away from its boxes, is the mirror image of a column's, as the [table](#how-far-a-line-reaches) gives.
+- **The stem of top-level boxes** in style 12 or 22 is the first box's centre, and that is the anchor x the program [saves](page.md#the-saved-anchor).
+- ❓ In a few charts that mix these styles with pairs and fours, a box stands one unit off. Under a top-level text list or stack, these styles, and style 2 too, don't yet match the program.
+
+## Trunks (styles 8 and 15)
+
+Two more [Org Plus styles](../format/layout-styles.md#the-org-plus-styles) are laid out by the column routine. A **trunk** comes down from the parent's centre, and the boxes hang in rows from a joining line across it, a drop to each box's top, as in a row.
+
+| Style | A row | Placed as |
+|---|---|---|
+| 15 | two boxes, one either side of the trunk | [pairs](#pairs-style-3): the trunk is the pairs line, and every pairs rule applies |
+| 8 | four boxes, two either side | the columns nearest the trunk as pairs' sides; the outer two packed against them as a row's boxes are, 24 apart with the defaults |
+
+- **Which side.** The boxes fill the rows from the left: in style 15 the first of each pair goes left of the trunk; in style 8 the first two do. So a group of one box, or of two in style 8, has every box left of the trunk, the nearest the near gap from it, and nothing on the right.
+- **The columns** line up from row to row, each side's edges towards the trunk lined up.
+- **Down the page.** The first row hangs from the group's joining line as a row does. Each later row hangs from a joining line of its own, offset 16 + ⌊*o*/2⌋ below the bottom of the row above's subtrees, with *o* the outer width of the row above's boxes, and its boxes hang offset 12 + ⌊*o*/2⌋ below that line.
+- **Lines.** The trunk runs from the parent's outline down to each row's joining line in turn, and stops at the last. Each row's joining line runs from its leftmost drop to its rightmost, or to the trunk, in pieces between the drops and the trunk.
+- **Packing.** For packing, the trunk runs on down to the last box's middle, as a pairs line does, though it isn't drawn there. Below a parent it counts as x − ⌊*o*/2⌋, so a box packed against it stands its near gap from it. A top-level group's trunk counts as x − 1, as a pairs line does.
+- **The right side** of style 8 clears the left side's subtrees, and stands further out under the rules for [pairs](#the-right-side-can-stand-off-further): the group's last box on the right stands off as far as what is below it starts right of it, and a box with groups below clears the whole subtree left of the trunk in its row.
+- ❓ A few charts that mix these styles with pairs and fours below them don't match.
 
 ## How the program does it
 
@@ -199,7 +220,14 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 - **Overhang.** Every border style under a column box over a row of three, of three widths: the chart's page offset moves by one or two units with the border width, as the rule says.
 - **The last box's push.** A group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments): the fourth box is pushed one unit further than the side. The routine's `OffsetRect` at `0x41DD45` places the last row with the fourth box at its own packed x (197), and the one at `0x41F52F` then moves the right column's other boxes only to the side (196). Checked against all the pairs, column and styled-tree charts.
 - **The Org Plus columns.** The styles were set by an `0x0042` offset 12 edit on charts built by `orgharness.trees`.
-  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. 479 of the 494 match the program's printed picture exactly. Ten more are the whole chart one unit to the side. In the other five, mixed with pairs and fours, a box stands one unit off.
-  - Borders and shapes: 246 charts under borders 0, 1, 22 and 51 with each shape, including tall, narrow shaped parents. 213 match exactly and the other 33 are the whole chart one unit to the side.
-  - The samples are `Generated/Style/OrgPlus12`, `OrgPlus16`, `OrgPlus16NoBorder`, `OrgPlus16Rounded` and `OrgPlus22`.
+  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. All but five match the program's printed picture exactly. In those five, mixed with pairs and fours, a box stands one unit off.
+  - Pens: chains of two and three groups of styles 2, 12, 16 and 22 with pens of 1 to 8, 720 charts, and 439 more trees and chains with pens of 1, 4, 6 and 8. All match.
+  - Borders and shapes: 288 charts of each style under borders 0, 1, 22 and 51 with each shape, including tall, narrow shaped parents, all match. So do nested style 12, 16 and 22 groups under borders 0, 1, 10, 12, 14 and 22 and pens 1, 4 and 8, 30 charts. Over a hung group, the outer line stands 22 + ⌊*w*/2⌋ beyond the inner one whatever the border: with the default pen, 45, 46, 47 and 49 from the boxes under no border, the default, a 4-wide and an 8-wide border, as the inner line's near gap grows. Adding that to the near gap, as for style 2, put it one unit too near without a border and one to three too far under the wider ones. Under a top-level text list or stack, 42 of 48 don't match.
+  - The samples are `Generated/Style/OrgPlus12`, `OrgPlus16`, `OrgPlus16NoBorder`, `OrgPlus16Rounded` and `OrgPlus22`, with `OrgPlus12NoBorder` and `OrgPlus22DoubleBorder` for the hung lines' clearance and `OrgPlus12Pen8` and `OrgPlus16Pen8` for the pens.
+- **Trunks.** The routine that gives a style's boxes per row (`0x4383F0`) returns 4 for internal styles 3 (file 4) and 8, 2 for 5 (file 3), 15 and 25, and 1 otherwise: styles 8 and 15 are column-routine styles, like fours and pairs.
+  - Every group style 8 or 15 on the six trees of the Org Plus sweep; the same under borders 0, `0x0A`, `0x0C` and `0x16` and pens 1, 4 and 8, and mixed with styles 0, 2 and 3 above or below, on seven trees: 168 charts, all matching the program's printed picture.
+  - 44 random trees of three levels whose groups are each styles 0, 2, 3, 4, 8 or 15, some with other borders or pens: 37 match. The other seven have pairs or fours under trunks.
+  - Later rows: style 15 with three boxes under borders 0, 2 and 4: the second row's line is at 307, 315 and 323, 14 + 0, 1 and 2 below the first row's bottom (293, 300 and 307).
+  - The trunk as x − ⌊*o*/2⌋: style 8 under borders 0, 1 and 4, a group of two below the first box beside one below the second: the second's subtree stands 22, 23 and 24 from the first's trunk, its near gap, not x − 1 + 24.
+  - The samples are `Generated/Style/OrgPlus8`, `OrgPlus15` and `OrgPlus15NoBorder`.
 - **Fours beside a neighbour.** Groups of two, three, five, six and seven boxes, with and without a box below each of the first three, beside a row on either side, with pens of 1 to 8 (`edge_`, `fr_` cases).

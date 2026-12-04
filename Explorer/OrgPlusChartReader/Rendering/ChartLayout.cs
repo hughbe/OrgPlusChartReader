@@ -210,6 +210,7 @@ public sealed partial class ChartLayout
     private int[] _top = Array.Empty<int>();
     private int[] _firstLine = Array.Empty<int>(); // per box: the height of its first line of text, or 0
     private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
+    private int[][] _rowLines = Array.Empty<int[]>(); // per group hung from a trunk (styles 8, 15): each row's joining line
     private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
     private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
     private int[] _naturalShapeInset = Array.Empty<int>(); // the same from its natural size: what its text wraps within
@@ -296,6 +297,7 @@ public sealed partial class ChartLayout
         _naturalShapeInset = new int[n];
         _textWrap = new int[n];
         _joining = new int[_chart.Groups.Length];
+        _rowLines = new int[_chart.Groups.Length][];
         _frameTop = new int[_chart.Groups.Length];
         _secondLine = new int[_chart.Groups.Length];
         _frameBottom = new int[_chart.Groups.Length];
@@ -596,7 +598,10 @@ public sealed partial class ChartLayout
     /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
     private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
 
-    private bool IsTextList(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 5;
+    private bool IsTextList(int box) => IsTextListStyle(_chart.Groups[_chart.Boxes[box].Group].Style);
+
+    /// <summary>Whether a style draws its boxes as text alone: a text list (5), or the Org Plus mirrored one (18).</summary>
+    internal static bool IsTextListStyle(int style) => style is 5 or 18;
 
     /// <summary>
     /// Whether a box is stacked (style 6): a fill without a border or top and bottom insets, in a frame drawn round the
@@ -1053,7 +1058,11 @@ public sealed partial class ChartLayout
     private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) =>
         IsTextList(box) || IsStacked(box) || IsSilent(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
 
-    private int Outer(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+    /// <summary>
+    /// A box's border's outer width. A text list's box draws no border and is placed as if it had the default one, 2
+    /// (docs/rendering/lists-and-stacks.md).
+    /// </summary>
+    private int Outer(int box) => IsTextList(box) ? 2 : BorderWidths(_chart.Boxes[box].Border.Style).Outer;
 
     /// <summary>The outer width rounded down to even: what boxes are spaced by beyond the horizontal gap.</summary>
     private int EvenOuter(int box) => Outer(box) / 2 * 2;

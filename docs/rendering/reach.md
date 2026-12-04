@@ -19,7 +19,7 @@ A box with no border (style 0) is painted to its rectangle.
 
 ## What it counts as reaching
 
-**For packing, levels and centring on the page, a box counts as reaching *o* − ⌊*o*/2⌋ on every side.**
+**For packing and levels, a box counts as reaching *o* − ⌊*o*/2⌋ on every side.** The [page](page.md#centred) is centred on the program's outline instead, which counts the whole border.
 
 Only an odd width tells this apart from the drawn outline, and only the hairline (1) is odd. A hairline box counts as reaching 1 below and right of its rectangle, though its outline is drawn at the rectangle's right and bottom.
 
@@ -52,7 +52,7 @@ A shadow doesn't change the box's size.
 
 ## Reach
 
-**A box's reach is its outline plus its shadow's room.** The reach, not the outline, is what boxes are packed by, what levels are spaced by and what is centred on the page.
+**A box's reach is its outline plus its shadow's room.** The reach, not the outline, is what boxes are packed by and what levels are spaced by. The shadow's room also counts when the chart is [centred on the page](page.md#centred).
 
 So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines instead of 24, and moves each level down by 4.
 

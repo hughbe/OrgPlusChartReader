@@ -58,12 +58,12 @@ Drawn by the 1995 build for a root with four children, the first two with two ch
 |---|---|
 | 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width |
 | 7 | **enclosed list, joined on the right**: the children are lines of text inside one shared outline, right-aligned. The parent's line comes down on the right and joins each at its text. A child's own children are a smaller enclosed list to its left, joined from under the child's text. |
-| 8 | **split row**: a row like style 0 split into two halves (2 + 1 for three children, 2 + 2 for four) with an extra gap between them (a second [`0x0054`](records/0x0054-box-layout.md) offset 14), and the parent's stem coming down through the gap |
+| 8 | **split rows**: rows of four, two boxes either side of a trunk down from the parent's centre (2 + 1 for three children, 2 + 2 for four, and a fifth starts a second row), so the gap the trunk runs through is wider by a second [`0x0054`](records/0x0054-box-layout.md) offset 14. See [trunks](../rendering/columns.md#trunks-styles-8-and-15). |
 | 9 | as 7, mirrored: text left-aligned, joined on the left |
 | 12 | a [column](../rendering/columns.md#the-org-plus-columns) to the **right** of a vertical line, like style 2, but the line hangs from the middle of the parent's bottom edge by a short horizontal line |
-| 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next. Each child's own children come below it before the next pair. |
+| 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next. Each child's own children come below it before the next pair. See [trunks](../rendering/columns.md#trunks-styles-8-and-15). |
 | 16 | a [column](../rendering/columns.md#style-16) to the **left** of a vertical line that comes down from the parent's right side: style 2 mirrored |
-| 18 | a text list without outlines, right-aligned, to the left of the line: style 5 mirrored |
+| 18 | a text list without outlines, to the left of the line: style 5 mirrored ([style 18](../rendering/lists-and-stacks.md#style-18)) |
 | 19 | **stacked**: the children are stacked directly under the parent with no lines, sharing outlines. A child's own children stack under it inside one outline. |
 | 22 | a [column](../rendering/columns.md#styles-12-and-22) to the left of a vertical line hung from the middle of the parent's bottom edge: style 12 mirrored |
 
@@ -82,7 +82,7 @@ The assistant styles, drawn for four assistants:
 
 An assistant style needs an assistant group. On an ordinary group the program refuses the file: "Unable to complete operation".
 
-The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus columns, 12, 16 and 22. It lays out the other Org Plus styles as rows.
+The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 8, 12, 15, 16, 18 and 22 ([columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18)). It lays out 1, 7, 9 and 19, and the assistant styles other than 25, as rows.
 
 ## Versions
 

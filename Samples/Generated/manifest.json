@@ -3921,6 +3921,261 @@
     "file": "Style/OrgPlus12.opx"
   },
   {
+    "name": "Style/OrgPlus12NoBorder",
+    "base": null,
+    "note": "style 12 under boxes without borders: the hung lines clear those below by the gap, not the near gap",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus12Pen8",
+    "base": null,
+    "note": "style 12 with 8-wide lines: what the lines reach, and the space kept beyond them, grow with the pen",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12Pen8.opx"
+  },
+  {
+    "name": "Style/OrgPlus15",
+    "base": null,
+    "note": "pairs hung from a trunk, each pair from a joining line of its own",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=15"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus15.opx"
+  },
+  {
+    "name": "Style/OrgPlus15NoBorder",
+    "base": null,
+    "note": "style 15 without borders: each later row's line is the vertical gap + o/2 below the row above",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=15",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus15NoBorder.opx"
+  },
+  {
     "name": "Style/OrgPlus16",
     "base": null,
     "note": "a column left of a line from the parent's right side",
@@ -4048,6 +4303,70 @@
     "file": "Style/OrgPlus16NoBorder.opx"
   },
   {
+    "name": "Style/OrgPlus16Pen8",
+    "base": null,
+    "note": "style 16 with 8-wide lines: the mirrored lines reach half the pen further",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16Pen8.opx"
+  },
+  {
     "name": "Style/OrgPlus16Rounded",
     "base": null,
     "note": "style 16 under rounded boxes: the line is width / 8 in from the right, the corner being larger",
@@ -4112,6 +4431,69 @@
     "file": "Style/OrgPlus16Rounded.opx"
   },
   {
+    "name": "Style/OrgPlus18",
+    "base": null,
+    "note": "a text list hung left of its line: style 5 mirrored",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=18"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus18.opx"
+  },
+  {
     "name": "Style/OrgPlus22",
     "base": null,
     "note": "a column left of a line hung from under the parent's centre",
@@ -4173,6 +4555,133 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus22.opx"
+  },
+  {
+    "name": "Style/OrgPlus22DoubleBorder",
+    "base": null,
+    "note": "style 22 under a 4 + 2 + 2 double border: the hung lines clear those below by the gap, not the near gap",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22DoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus8",
+    "base": null,
+    "note": "rows of four hung from a trunk down from the parent's centre, two boxes either side",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus8.opx"
   },
   {
     "name": "Style/Style2",
@@ -4279,6 +4788,70 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style5.opx"
+  },
+  {
+    "name": "Style/TextListNoBorder",
+    "base": null,
+    "note": "a text list whose boxes have no border: placed as if they had the default one",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListNoBorder.opx"
   },
   {
     "name": "StyledTrees/Styled00",

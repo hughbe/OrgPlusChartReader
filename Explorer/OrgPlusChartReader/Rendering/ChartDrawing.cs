@@ -260,7 +260,7 @@ public sealed class ChartDrawing
 
         var p = _layout.Boxes[b];
         int style = _chart.Groups[box.Group].Style;
-        bool textList = style == 5; // drawn as text alone
+        bool textList = ChartLayout.IsTextListStyle(style); // drawn as text alone
         bool stacked = style == 6; // a fill and text, in its stack's frame
         var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
         _boxShape = textList || stacked ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;

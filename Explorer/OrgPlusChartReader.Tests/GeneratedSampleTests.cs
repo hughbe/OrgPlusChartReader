@@ -149,7 +149,11 @@ public class GeneratedSampleTests
     [InlineData("OrgPlus22", 22)]
     [InlineData("OrgPlus16NoBorder", 16)]
     [InlineData("OrgPlus16Rounded", 16)]
-    public void OrgPlusColumn_IsKeptAndHangsItsBoxesBesideItsLine(string name, int style)
+    [InlineData("OrgPlus12NoBorder", 12, 22)]
+    [InlineData("OrgPlus22DoubleBorder", 22, 24)]
+    [InlineData("OrgPlus12Pen8", 12)]
+    [InlineData("OrgPlus16Pen8", 16)]
+    public void OrgPlusColumn_IsKeptAndHangsItsBoxesBesideItsLine(string name, int style, int joining = 23)
     {
         // The program keeps an Org Plus style through its save, and lays it out (docs/rendering/columns.md#the-org-plus-columns):
         // 16 and 22 hang the boxes left of the line (16Rounded: the line width / 8 in from the right, the corner being larger), 12 lines its boxes up with the parent's left, 22 with its right.
@@ -179,9 +183,10 @@ public class GeneratedSampleTests
 
         if (style != 16)
         {
-            // Hung from a horizontal at the height of a row's joining line, from under the parent's centre.
+            // Hung from a horizontal at the height of a row's joining line, from under the parent's centre: offset 10 + o/2
+            // below the parent's outline, 23 with the default border.
             var across = Assert.Single(layout.Lines, l => l.Group == group && l.Part == ConnectingLinePart.Joining);
-            Assert.Equal((parent.OutlineBottom + 23, line), (across.Y1, across.X2));
+            Assert.Equal((parent.OutlineBottom + joining, line), (across.Y1, across.X2));
         }
     }
 
