@@ -361,6 +361,23 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("OrgPlus6WideOverHungColumn12Hairline", false)]
+    [InlineData("OrgPlus6WideOverHungColumn22Hairline", true)]
+    public void HairlineStackedBoxWiderThanItsHungColumn_EndsItsFrameAtItsReach(string name, bool column)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under a hairline, a stacked box wider than its style 12 column
+        // reaches furthest right itself and is measured at its reach, so the frame's right line is on the box's; in
+        // style 22 the frame's right line is on the column's line.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        int columnGroup = chart.Boxes[box].ChildGroups[0];
+        var frame = Assert.Single(layout.Frames);
+        int right = column ? layout.Lines.Where(l => l.Group == columnGroup && l.X1 == l.X2).Max(l => l.X1) : layout.Boxes[box].Right;
+        Assert.Equal(right, frame.Right);
+    }
+
+    [Theory]
     [InlineData("Style22")]
     [InlineData("TopTextListThinLine")]
     public void TopLevelTextList_IsCentredFromItsLineWhateverItsPen(string name)

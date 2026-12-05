@@ -132,6 +132,29 @@ public class LayoutTests
     private static (int, int, int, int) Segment(int x1, int y1, int x2, int y2) =>
         (Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2));
 
+    /// <summary>The printed boxes' rectangles and outlines.</summary>
+    private static List<(int L, int T, int R, int B)> RectangleEdges(string path)
+    {
+        var rectangles = new List<(int L, int T, int R, int B)>();
+        foreach (var b in s_goldens.Value[path].GetProperty("boxes").EnumerateArray().Select(b => b.EnumerateArray().ToArray()))
+        {
+            rectangles.Add((b[0].GetInt32(), b[1].GetInt32(), b[2].GetInt32(), b[3].GetInt32()));
+        }
+
+        foreach (var outline in PrintedOutlines(path))
+        {
+            var v = outline.Split(',').Select(int.Parse).ToArray();
+            rectangles.Add((v[0], v[1], v[2], v[3]));
+        }
+
+        return rectangles;
+    }
+
+    /// <summary>Whether a segment lies along one of the rectangles' edges.</summary>
+    private static bool OnRectangle((int, int, int, int) s, List<(int L, int T, int R, int B)> rectangles) => rectangles.Any(r =>
+        s.Item2 == s.Item4 && (s.Item2 == r.T || s.Item2 == r.B) && s.Item1 >= r.L && s.Item3 <= r.R
+        || s.Item1 == s.Item3 && (s.Item1 == r.L || s.Item1 == r.R) && s.Item2 >= r.T && s.Item4 <= r.B);
+
     /// <summary>
     /// The lines the program printed that aren't edges of a rectangle: the connecting lines, as "l,t,r,b" and their
     /// pens' widths and colours. (Box borders, double borders' inner lines and stepped shadows are all rectangles.)
@@ -150,22 +173,9 @@ public class LayoutTests
                 .Add(pen.ValueKind == JsonValueKind.Null ? "no pen" : $"{pen[1].GetInt32()}/{pen[2].GetInt32():X6}");
         }
 
-        var rectangles = new List<(int L, int T, int R, int B)>();
-        foreach (var b in golden.GetProperty("boxes").EnumerateArray().Select(b => b.EnumerateArray().ToArray()))
-        {
-            rectangles.Add((b[0].GetInt32(), b[1].GetInt32(), b[2].GetInt32(), b[3].GetInt32()));
-        }
-
-        foreach (var outline in PrintedOutlines(path))
-        {
-            var v = outline.Split(',').Select(int.Parse).ToArray();
-            rectangles.Add((v[0], v[1], v[2], v[3]));
-        }
-
         // Remove the rectangles' edges, and the pieces of dashed and dotted ones.
-        segments.RemoveWhere(s => rectangles.Any(r =>
-            s.Item2 == s.Item4 && (s.Item2 == r.T || s.Item2 == r.B) && s.Item1 >= r.L && s.Item3 <= r.R
-            || s.Item1 == s.Item3 && (s.Item1 == r.L || s.Item1 == r.R) && s.Item2 >= r.T && s.Item4 <= r.B));
+        var rectangles = RectangleEdges(path);
+        segments.RemoveWhere(s => OnRectangle(s, rectangles));
 
         return segments.SelectMany(s => pens[s].Select(pen => $"{s.Item1},{s.Item2},{s.Item3},{s.Item4} {pen}"))
             .OrderBy(s => s, StringComparer.Ordinal).ToList();
@@ -183,6 +193,7 @@ public class LayoutTests
 
         var layout = ChartLayout.Compute(chart, s_fonts);
         var actual = new List<string>();
+        var rectangles = RectangleEdges(path);
         foreach (var line in layout.Lines)
         {
             if (line.Style == LineStyle.None)
@@ -195,6 +206,11 @@ public class LayoutTests
                 return; // printed in pieces: compared by Picture_MatchesTheProgram
             }
             var (l, t, r, b) = Segment(line.X1, line.Y1, line.X2, line.Y2);
+            if (OnRectangle((l, t, r, b), rectangles))
+            {
+                continue; // removed from the printed lines too, where a line runs along a frame
+            }
+
             actual.Add($"{l},{t},{r},{b} {line.Thickness}/{line.Colour:X6}");
         }
 

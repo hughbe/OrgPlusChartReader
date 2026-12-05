@@ -2164,10 +2164,10 @@ public sealed partial class ChartLayout
                 if (leftOfLine && _chart.Groups[group].Style == 6 && subtreeLeft < _belowLeft[boxes[i]])
                 {
                     // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
-                    // width narrower each side, though it is placed as before.
+                    // width narrower each side, though it is placed as before; a hairline's a unit narrower on its right.
                     int half = WholeWidth(boxes[i]) / 2;
                     subtreeLeft += half;
-                    subtreeRight -= half;
+                    subtreeRight -= half + o % 2;
                 }
             }
 
@@ -2180,7 +2180,10 @@ public sealed partial class ChartLayout
                 rightFromTextList = rightPastBox && OverTextLists(boxes[i]);
                 // A frame below is measured at its line already. In styles 7 and 9 a box reaching furthest itself is
                 // measured at its reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
-                rightFromSubtree = EndsInBox(boxes[i]) && (rightPastBox || !IsListStack(group));
+                rightFromSubtree = EndsInBox(boxes[i]) && (rightPastBox || !IsListStack(group))
+                    // A box reaching past its hung column (styles 12 and 22) is measured at its reach, not its outline
+                    // (docs/rendering/lists-and-stacks.md#exceptions).
+                    && (rightPastBox || !(_chart.Boxes[boxes[i]].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[boxes[i]].ChildGroups[0])));
             }
         }
 

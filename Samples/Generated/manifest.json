@@ -6621,6 +6621,76 @@
     "file": "Style/OrgPlus6WideOverHungColumn.opx"
   },
   {
+    "name": "Style/OrgPlus6WideOverHungColumn12Hairline",
+    "base": null,
+    "note": "a stacked box over a style 12 column under a hairline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn12Hairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverHungColumn22Hairline",
+    "base": null,
+    "note": "a stacked box over a style 22 column under a hairline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=22",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn22Hairline.opx"
+  },
+  {
     "name": "Style/OrgPlus6WideOverTextList",
     "base": null,
     "note": "a stacked box wider than its text list of one, border 2 + 2 + 8: centred as wide as its own band, the list no narrower",
