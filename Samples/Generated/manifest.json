@@ -4577,6 +4577,66 @@
     "file": "Style/FoursLastRowStandsOff.opx"
   },
   {
+    "name": "Style/FoursOfThreeBesidePairsLine",
+    "base": null,
+    "note": "pairs of five, the third over fours of three whose last box has a box below: the pairs line stands 22 from the fours' second line",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      [
+        [],
+        [],
+        [
+          []
+        ]
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfThreeBesidePairsLine.opx"
+  },
+  {
     "name": "Style/FoursOfThreeParentAfterPackedColumn",
     "base": null,
     "note": "fours of three whose second box is packed out by the first's row: the parent counts the first line moved with it",
@@ -8014,6 +8074,55 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TopTextListThinLine.opx"
+  },
+  {
+    "name": "Style/TrunkOfOneBesideRow",
+    "base": null,
+    "note": "two boxes left of a trunk; the first has a trunk of one box over a box, the second a row of two that stands 12 from that trunk",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=8",
+      "set=0x0042#2:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TrunkOfOneBesideRow.opx"
   },
   {
     "name": "Style/TrunkOuterColumnClearsTrunk",

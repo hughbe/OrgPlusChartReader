@@ -361,6 +361,32 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TrunkOfOneBoxOverAGroup_CountsOnlyDownToItsJoiningLine()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: the first box's trunk of one box over a box counts in
+        // packing only as far as it is drawn, so the second box's row may come within 12 of it lower down, and the two
+        // boxes stand a row's 24 apart.
+        var (chart, layout) = Laid("Style", "TrunkOfOneBesideRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.Equal(24, layout.Boxes[boxes[1]].OutlineLeft - layout.Boxes[boxes[0]].OutlineRight);
+    }
+
+    [Fact]
+    public void FoursOfThreeOverGroups_KeepsTheLineAboveClearOfItsSecondLine()
+    {
+        // docs/rendering/columns.md#fours-beside-a-neighbour: the pairs line stands 22 from the second line of the fours
+        // group under its third box, as from a subtree's line, though boxes beside the fours don't count that line.
+        var (chart, layout) = Laid("Style", "FoursOfThreeBesidePairsLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int pairs = chart.Boxes[root].ChildGroups[0];
+        int fours = chart.Boxes[chart.Groups[pairs].Boxes[2]].ChildGroups[0];
+        int pairsLine = layout.Lines.Where(l => l.Group == pairs && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        int foursLine = layout.Lines.Where(l => l.Group == fours && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        Assert.Equal(22, pairsLine - foursLine);
+    }
+
+    [Fact]
     public void FoursSecondLine_LeavesOutThePushFromTheMiddleSubtreesReachLeft()
     {
         // docs/rendering/columns.md#fours-style-4: the row of two under the second box reaches left of it, which

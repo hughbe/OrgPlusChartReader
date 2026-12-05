@@ -44,7 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Why two random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing `t815_42` and `t815_117` to the smallest tree that differs. |
+| ❓ Why a random tree with pairs and fours under trunks (styles 8 and 15), `t815_117`, doesn't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing it from the reducer's smallest tree: `[[[[[]]], [[[]]]]]` with group styles 15, 2, 8, 8, 15, 0 and 3, under border 12. |
 | ❓ Why, in two charts that mix the Org Plus columns with pairs and fours, boxes stand a few units off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
 
 ## The harness

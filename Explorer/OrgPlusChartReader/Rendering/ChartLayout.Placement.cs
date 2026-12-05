@@ -621,6 +621,10 @@ public sealed partial class ChartLayout
     private sealed class Shape
     {
         public readonly List<Band> Bands = new();
+
+        /// <summary>Lines that a line above keeps clear of but packing beside doesn't count: a fours group of three's
+        /// second line, when its boxes have groups below (docs/rendering/columns.md#fours-beside-a-neighbour).</summary>
+        public readonly List<Band> LineMarks = new();
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
         private int _reachLeft = int.MaxValue, _reachRight = int.MinValue; // drawn, but not packed against
 
@@ -746,6 +750,12 @@ public sealed partial class ChartLayout
                 Bands[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
             }
 
+            for (int i = 0; i < LineMarks.Count; i++)
+            {
+                var b = LineMarks[i];
+                LineMarks[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
+            }
+
             if (_reachLeft <= _reachRight)
             {
                 _reachLeft += dx;
@@ -769,6 +779,11 @@ public sealed partial class ChartLayout
             foreach (var band in other.Bands)
             {
                 Merge(band, dx);
+            }
+
+            foreach (var b in other.LineMarks)
+            {
+                LineMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
             }
 
             if (other._reachLeft <= other._reachRight)
@@ -1154,7 +1169,7 @@ public sealed partial class ChartLayout
     {
         var line = new Band(lineTop, lineBottom, 0, 0);
         int extra = 0;
-        foreach (var b in shape.Bands)
+        foreach (var b in shape.Bands.Concat(shape.LineMarks))
         {
             if (b.Overlaps(line))
             {
@@ -1794,7 +1809,8 @@ public sealed partial class ChartLayout
         }
 
         _lineX[group] = 0;
-        AddLine(shape, group, top, bottom, 0);
+        // With nothing right of it, the trunk counts only as drawn, down to the joining line (docs/rendering/columns.md#trunks-styles-8-and-15).
+        AddLine(shape, group, top, boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0 ? _rowLines[group][0] : bottom, 0);
         return shape;
     }
 
@@ -2048,6 +2064,8 @@ public sealed partial class ChartLayout
         {
             _lineX2[group] = drawn2 - middle;
             shape.AddReach(line2 - middle - 1, line2 - middle - 1, 0);
+            // A line above keeps clear of it all the same, as of a line (docs/rendering/columns.md#fours-beside-a-neighbour).
+            shape.LineMarks.Add(new Band(top, lineBottom[1], line2 - middle - 1, line2 - middle - 1));
         }
         else if (boxes.Count == 2 && !byNeeds)
         {
