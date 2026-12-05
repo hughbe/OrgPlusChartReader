@@ -326,6 +326,40 @@ public class GeneratedSampleTests
         Assert.Equal(layout.Boxes[box].Right + 2, frame.Right);
     }
 
+    [Theory]
+    [InlineData("OrgPlus6OverColumnDoubleBorder", 2)]
+    [InlineData("OrgPlus6OverColumnThickInnerBorder", 5)]
+    public void StackedBoxOverAColumn_SizesItsFrameByTheWholeBorderAndPlacesItsBoxByTheOuter(string name, int outside)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a stacked box over a column, under a border whose whole width W
+        // is more than its outer width o (8 and 4; 12 and 2). The frame counts the box and the column ⌈W/2⌉ narrower, so
+        // its outer line is (W − o)/2 outside the box's rectangle, and the parent stands over the frame's middle; the
+        // box itself is placed as if they were o/2 narrower.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(layout.Boxes[box].Left - outside, frame.Left);
+        Assert.Equal((layout.Boxes[root].Left + layout.Boxes[root].Right) / 2, (frame.Left + frame.Right) / 2);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus6OverHungColumn", 29, 54)]
+    [InlineData("OrgPlus6WideOverHungColumn", 2, 150)]
+    public void StackedBoxOverAHungColumn_CountsTheLineNearer(string name, int outside, int parentFromBox)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions, under a double border (outer width 4, whole 8). Over a style 12
+        // column the line, 22 left of the box, counts 4/2 − 1 nearer, so the frame's outer line is 29 left of the box
+        // and the parent 54 right of its left side. In style 22 a box wider than its column sizes its frame 4 narrower
+        // each side: 2 outside the box, the parent over the middle.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(layout.Boxes[box].Left - outside, frame.Left);
+        Assert.Equal(layout.Boxes[box].Left + parentFromBox, (layout.Boxes[root].Left + layout.Boxes[root].Right) / 2);
+    }
+
     [Fact]
     public void ShadowedStack_CountsItsShadowInItsFrame()
     {

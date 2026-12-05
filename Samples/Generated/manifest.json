@@ -5643,6 +5643,146 @@
     "file": "Style/OrgPlus6DoubleBorder.opx"
   },
   {
+    "name": "Style/OrgPlus6OverColumnDoubleBorder",
+    "base": null,
+    "note": "a stacked box over a column, border 22: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnHairline",
+    "base": null,
+    "note": "a stacked box over a column, border 10: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnThickInnerBorder",
+    "base": null,
+    "note": "a stacked box over a column, border 51: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnThickInnerBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverHungColumn",
+    "base": null,
+    "note": "a stacked box over a style 12 column under a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverHungColumn.opx"
+  },
+  {
     "name": "Style/OrgPlus6OverNarrowStack",
     "base": null,
     "note": "a stack of one box over a narrower stack, under a double border: its frame is half the whole width nearer",
@@ -5738,6 +5878,41 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus6ShadowedOverStack.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverHungColumn",
+    "base": null,
+    "note": "a stacked box over a style 22 column under a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=22",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn.opx"
   },
   {
     "name": "Style/OrgPlus7",

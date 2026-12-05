@@ -1223,9 +1223,10 @@ public sealed partial class ChartLayout
             : Near(box, boxes.Count, Arrangement.Column) + need - (nearer ? pen / 2 : 0);
         if (hung)
         {
-            // The boxes' near edges line up with the parent's, and the line stands off from them.
+            // The boxes' near edges line up with the parent's, and the line stands off from them. Under a stacked
+            // hairline box, whose band is a unit short on its right, the right edges still line up (docs/rendering/lists-and-stacks.md#exceptions).
             var own = OwnBand(parent);
-            line = leftOfLine ? own.Right - _width[parent] % 2 + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
+            line = leftOfLine ? own.Right - _width[parent] % 2 + (IsStacked(parent) ? Outer(parent) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
         }
 
         var shape = new Shape();
@@ -1835,7 +1836,7 @@ public sealed partial class ChartLayout
         // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
         // furthest right (docs/rendering/lists-and-stacks.md).
         int reachLeft = int.MinValue, reachRight = int.MinValue;
-        bool rightFromSubtree = false;
+        bool rightFromSubtree = false, rightPastBox = false;
         bool allColumns = boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Exists(IsPlainColumn));
         int o = Outer(boxes[0]);
         var extents = new (int Left, int Right)[boxes.Count];
@@ -1861,12 +1862,39 @@ public sealed partial class ChartLayout
                 placing[i] = (Math.Min(outer.Left + narrower, _belowLeft[boxes[i]] + o / 2), Math.Max(outer.Right - narrower, _belowRight[boxes[i]] - o / 2));
             }
 
+            else if (_chart.Boxes[boxes[i]].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[boxes[i]].ChildGroups[0]))
+            {
+                // A hung column's line (styles 12 and 22), where it reaches furthest, counts half the boxes' outer
+                // width, less one, nearer the box (docs/rendering/lists-and-stacks.md#exceptions).
+                int toward = o / 2 - 1;
+                bool leftOfLine = BoxesLeftOfLine(_chart.Boxes[boxes[i]].ChildGroups[0]);
+                if (leftOfLine)
+                {
+                    subtreeRight -= subtreeRight == _belowRight[boxes[i]] ? toward : 0;
+                }
+                else
+                {
+                    subtreeLeft += subtreeLeft == _belowLeft[boxes[i]] ? toward : 0;
+                }
+
+                placing[i] = (subtreeLeft, subtreeRight);
+                if (leftOfLine && _chart.Groups[group].Style == 6 && subtreeLeft < _belowLeft[boxes[i]])
+                {
+                    // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
+                    // width narrower each side, though it is placed as before.
+                    int half = WholeWidth(boxes[i]) / 2;
+                    subtreeLeft += half;
+                    subtreeRight -= half;
+                }
+            }
+
             extents[i] = (subtreeLeft, subtreeRight);
             reachLeft = Math.Max(reachLeft, rectLeft - subtreeLeft);
             if (subtreeRight - rectLeft > reachRight)
             {
                 reachRight = subtreeRight - rectLeft;
                 rightFromSubtree = EndsInBox(boxes[i]); // a frame below is measured at its line already
+                rightPastBox = subtreeRight > _width[boxes[i]] - _width[boxes[i]] / 2;
             }
         }
 
@@ -1877,7 +1905,10 @@ public sealed partial class ChartLayout
         // each side.
         // The frame's own shadow counts in that middle (docs/rendering/lists-and-stacks.md#across).
         var (shadowLeft, _, shadowRight, _) = IsListStack(group) || IsEnclosed(group) ? (0, 0, 0, 0) : ShadowRoom(_chart.Boxes[boxes[0]].Shadow);
-        int left = -((reachLeft + reachRight + (allColumns && !IsListStack(group) ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
+        // When every box has a column below, the boxes were narrowed already, and a hairline adds nothing.
+        bool overColumns = (allColumns || boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[b].ChildGroups[0])))
+            && !IsListStack(group);
+        int left = -((reachLeft + reachRight + (overColumns ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
         // The frame is the border's whole width outside that; half the outer width less when every box has a column
         // or text list below.
         int whole = WholeWidth(boxes[0]);
@@ -2008,8 +2039,10 @@ public sealed partial class ChartLayout
         else
         {
             // Stacked assistants' frame counts in packing where a stack's would be, a whole width inside its lines.
+            // A hairline frame's outline reaches a unit further right when a subtree, not a box, reaches furthest
+            // there (docs/rendering/lists-and-stacks.md#exceptions).
             int inset = _chart.Groups[group].Style == 28 ? whole : 0;
-            shape.Add(new Band(frameBand.Top, frameBand.Bottom, frameBand.Left + inset, frameBand.Right - inset), 0);
+            shape.Add(new Band(frameBand.Top, frameBand.Bottom, frameBand.Left + inset, frameBand.Right - inset + (rightPastBox ? o % 2 : 0)), 0);
         }
 
         return shape;
