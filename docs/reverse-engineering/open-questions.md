@@ -44,7 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Why, in two charts that mix the Org Plus columns with pairs and fours, boxes stand a few units off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
+| ❓ Why, in two charts that mix the Org Plus columns with pairs and fours (`cs_mix_35`, `cs_mix_50`), boxes stand a few units off. `cs_mix_35` narrows to pairs of two whose left box is over a style 16 column of one box over a box, and whose right box is over a group of two. There, the right group's boxes stand 24 from the style 16 line, so the line reaches only once. They stand 25 (twice) when the style 16 box has nothing below, or when the right box's group is one box with a box below it, whatever that group's style (0, 3, 4, 8 or 15) | [columns](../rendering/columns.md#how-far-a-line-reaches) | Find which needs-record term counts the line twice. Counting it once in packing, and twice only for a box that clears the whole subtree as a bounding box, fixes the narrowed tree but moves `cs_mix_24` a unit. |
 
 ## The harness
 
