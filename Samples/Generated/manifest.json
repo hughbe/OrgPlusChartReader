@@ -6613,6 +6613,19 @@
     "file": "Style/TopTextListOverColumn.opx"
   },
   {
+    "name": "Style/TopTextListThinLine",
+    "base": "Samples/Generated/Style/Style22.opx",
+    "note": "a top-level text list whose line is 1 wide: its outline starts a unit right of the line, and the chart is centred on it as it is",
+    "commands": [],
+    "edits": [
+      "set=0x0056#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListThinLine.opx"
+  },
+  {
     "name": "StyledTrees/Styled00",
     "base": null,
     "note": "random tree 0 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",

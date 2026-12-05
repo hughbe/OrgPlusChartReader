@@ -2233,10 +2233,11 @@ public sealed partial class ChartLayout
         if (page.CenterHorizontally)
         {
             int min = chart.OutlineLeft, max = chart.OutlineRight;
-            // When nothing reaches left of a top-level text list's line, where the outline starts, the chart counts a
-            // unit wider on the right (docs/rendering/page.md#centred).
+            // When nothing, not even the line's own left half, reaches left of a top-level text list's line, the outline
+            // starts at the line, whatever its pen, and counts a unit wider on the right (docs/rendering/page.md#centred).
             if (_chart.Groups[_chart.RootGroup].Style == 5 && min >= 0)
             {
+                min = 0;
                 max++;
             }
 

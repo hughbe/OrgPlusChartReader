@@ -360,6 +360,17 @@ public class GeneratedSampleTests
         Assert.Equal(layout.Boxes[box].Left + parentFromBox, (layout.Boxes[root].Left + layout.Boxes[root].Right) / 2);
     }
 
+    [Theory]
+    [InlineData("Style22")]
+    [InlineData("TopTextListThinLine")]
+    public void TopLevelTextList_IsCentredFromItsLineWhateverItsPen(string name)
+    {
+        // docs/rendering/page.md#centred: the same top-level text list with its line 2 and 1 wide. The outline starts at
+        // the line either way, so the line is at 489 in both, as the program prints it.
+        var (chart, layout) = Laid("Style", name);
+        Assert.Equal(489, layout.Lines.First(l => l.Group == chart.RootGroup && l.X1 == l.X2).X1);
+    }
+
     [Fact]
     public void HairlineFrameRoundAnEvenStack_StartsPastItsLine()
     {
