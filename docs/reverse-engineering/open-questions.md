@@ -38,7 +38,6 @@ The harness's taint trace agrees: all four are saved but not used.
 |---|---|---|
 | 🟡 Whether the rasteriser's pixels are Windows's | [rasterising](../rendering/rasterising.md) | Playing the program's recorded GDI calls through real GDI to make bitmap goldens. |
 | ❓ What `ReleaseCapture` returns during the print-time-code conversion on a real Windows 95, which decides whether such a chart opens | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Opening such a chart on Windows 95. |
-| ❓ Why fours of two whose first box has a style 16 column of three (the first over a style 2 box, the second over fours of three, both reaching toward the line) put the second box's row, under a style 16 box, 23 from that column's line, not 24. Narrowed from a random chart; not in any sample chart | [columns](../rendering/columns.md#how-far-a-line-reaches) | Vary what is under the first and second boxes of the style 16 column and the pen, and measure the row's gap from the line. |
 | 🟡 Which face replaces a font that isn't installed | [text](../rendering/text.md#faces) | It depends on the machine's font list. |
 
 ## Layout and drawing

@@ -898,6 +898,21 @@ public class GeneratedSampleTests
         Assert.Equal(47, rowOnRight ? row[0].OutlineLeft - last.OutlineRight : last.OutlineLeft - row[^1].OutlineRight);
     }
 
+    [Theory]
+    [InlineData("OrgPlus16LineAboveOverhang", true)]
+    [InlineData("ColumnLineAboveOverhang", false)]
+    public void ColumnLine_ReachesOnlyXLessOne_AboveABoxWhoseSubtreeReachesBehindIt(string name, bool boxesLeftOfLine)
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: the column's second box has a row below it reaching behind
+        // it towards the line, so above that box the line counts to x - 1 and the box beside the first stands 23 from it.
+        var (_, layout) = Laid("Style", name);
+        var level = Levels(layout).Values.ElementAt(2);
+        var (left, right) = (level[0], level[^1]);
+        Assert.Equal(23, boxesLeftOfLine
+            ? right.OutlineLeft - BranchFrom(layout, left, true)
+            : BranchFrom(layout, right, false) - left.OutlineRight);
+    }
+
     [Fact]
     public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
     {

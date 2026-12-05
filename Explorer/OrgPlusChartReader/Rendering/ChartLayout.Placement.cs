@@ -1490,7 +1490,28 @@ public sealed partial class ChartLayout
         // pens 1 to 8, docs/rendering/columns.md#how-far-a-line-reaches).
         bool single = boxes.Count == 1
             && (_chart.Boxes[boxes[0]].ChildGroups.Count == 0 || group == _chart.RootGroup && leftOfLine && !hung);
-        AddLine(shape, group, top, bottom, line, single || (hung && nearer && (leftOfLine || boxes.Count > 1)) ? 2 : 1, leftOfLine);
+        // Above the box whose subtree reaches furthest behind it, of all but the last, the line counts only to x ∓ 1
+        // whatever its pen, as a pairs line does; from that box's top down it reaches as usual
+        // (docs/rendering/columns.md#how-far-a-line-reaches).
+        int split = int.MinValue, furthest = 0;
+        for (int i = 0; i < boxes.Count - 1; i++)
+        {
+            var own = OwnBand(boxes[i]);
+            int behind = leftOfLine ? shapes[i].Right - own.Right : own.Left - shapes[i].Left;
+            if (behind > furthest)
+            {
+                furthest = behind;
+                split = own.Top;
+            }
+        }
+
+        int halves = single || (hung && nearer && (leftOfLine || boxes.Count > 1)) ? 2 : 1;
+        if (split > top)
+        {
+            AddLine(shape, group, top, split, line, 0, leftOfLine);
+        }
+
+        AddLine(shape, group, Math.Max(top, split), bottom, line, halves, leftOfLine);
         int lastBottom = OwnBand(boxes[boxes.Count - 1]).Bottom;
         if (boxes.Count > 1 && lastBottom > bottom)
         {
