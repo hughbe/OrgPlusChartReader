@@ -73,7 +73,7 @@ public sealed partial class ChartLayout
                         int near = ListNear(g);
                         int edge = BoxesLeftOfLine(g) ? x - near : x + near;
                         Add(lines, pens, g, 0, ConnectingLinePart.Stem, x, StemTop(parent), x, y);
-                        Add(lines, pens, g, 1, ConnectingLinePart.Branch, x, y, edge, y);
+                        Add(lines, pens, g, 1, ConnectingLinePart.Branch, x, y, edge, y, BoxesLeftOfLine(g));
                     }
                     else if (parent >= 0 && !IsEnclosed(g))
                     {
@@ -354,13 +354,14 @@ public sealed partial class ChartLayout
         {
             var p = Boxes[boxes[i]];
             int y = LineY(boxes[i]);
-            bool right = p.OutlineLeft >= x;
+            // A fours group's second line can run through a box left of it (docs/rendering/columns.md#fours-style-4).
+            bool right = ArrangementOf(g) == Arrangement.Fours ? i % 2 == 1 : p.OutlineLeft >= x;
             // A pairs group's last box pushed past its side still has its branch end at the side (docs/rendering/columns.md).
             // A text list's box is placed as if it had the default border, but its lines still end by its own border's
             // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
             int o = IsTextList(boxes[i]) ? BorderWidths(_chart.Boxes[boxes[i]].Border.Style).Outer : 2;
             Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y,
-                right ? p.OutlineLeft - _ownPush[boxes[i]] + o / 2 - 1 : p.OutlineRight - (o - o / 2) + 1, y);
+                right ? p.OutlineLeft - _ownPush[boxes[i]] + o / 2 - 1 : p.OutlineRight - (o - o / 2) + 1, y, !right);
         }
     }
 
@@ -409,7 +410,7 @@ public sealed partial class ChartLayout
     }
 
     private static void Add(List<ConnectingLine> lines, in GroupPens pens, int group, int index, ConnectingLinePart part,
-        int x1, int y1, int x2, int y2)
+        int x1, int y1, int x2, int y2, bool boxLeft = false)
     {
         if (x1 == x2 && y1 == y2)
         {
@@ -419,10 +420,10 @@ public sealed partial class ChartLayout
         var style = pens.Style(index);
         if (pens.Shadow is { } shadow && style != LineStyle.None)
         {
-            AddShadow(lines, pens, shadow, group, index, part, x1, y1, x2, y2, style);
+            AddShadow(lines, pens, shadow, group, index, part, x1, y1, x2, y2, style, boxLeft);
         }
 
-        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, style, pens.Thickness, pens.Colour));
+        lines.Add(new ConnectingLine(group, index, part, x1, y1, x2, y2, style, pens.Thickness, pens.Colour, boxLeft: boxLeft));
     }
 
     /// <summary>
@@ -432,7 +433,7 @@ public sealed partial class ChartLayout
     /// the second colour, the colours swapped for a sunken frame. A frame's copies keep the ends that meet boxes.
     /// </summary>
     private static void AddShadow(List<ConnectingLine> lines, in GroupPens pens, ShadowRecord shadow, int group,
-        int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style)
+        int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style, bool boxLeft)
     {
         int thickness = pens.Thickness;
         var steps = new List<(int Dx, int Dy, int Colour, bool Frame)>(ChartDrawing.ShadowSteps(shadow));
@@ -450,7 +451,7 @@ public sealed partial class ChartLayout
             bool vertical = x1 == x2;
             int sx = x1 + (startOnBox && !vertical ? 0 : dx), sy = y1 + (startOnBox && vertical ? 0 : dy);
             int ex = x2 + (endOnBox && !vertical ? 0 : dx), ey = y2 + (endOnBox && vertical ? 0 : dy);
-            lines.Add(new ConnectingLine(group, index, part, sx, sy, ex, ey, style, thickness, colour, layer));
+            lines.Add(new ConnectingLine(group, index, part, sx, sy, ex, ey, style, thickness, colour, layer, boxLeft));
         }
     }
 

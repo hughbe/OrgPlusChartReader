@@ -1411,6 +1411,25 @@ public sealed partial class ChartLayout
     /// </summary>
     private int Spacing(int box) => _chart.DefaultLayout.HorizontalGap + EvenOuter(box);
 
+    /// <summary>A subtree's shape with what is below its box cut off at the box's left.</summary>
+    private static Shape ClippedLeft(Shape shape, Band own)
+    {
+        var clipped = new Shape();
+        foreach (var band in shape.Bands)
+        {
+            if (band.Top < own.Bottom)
+            {
+                clipped.Add(band, 0);
+            }
+            else if (band.Right > own.Left)
+            {
+                clipped.Add(new Band(band.Top, band.Bottom, Math.Max(band.Left, own.Left), band.Right), 0);
+            }
+        }
+
+        return clipped;
+    }
+
     private int Clear(List<(Shape Shape, int Centre)> placed, Shape shape, int box, int centre, int spacing = -1)
     {
         spacing = spacing < 0 ? Spacing(box) : spacing;
@@ -1926,6 +1945,8 @@ public sealed partial class ChartLayout
         // Working from the first line at 0, each column in turn: its boxes lined up against their line, moved out
         // as far as their subtrees need to clear the columns placed before.
         int line1 = 0, line2 = 0;
+        int unseen = 0; // how much of the first line's right column's push the drawn second line leaves out
+        int lastRow = 4 * ((boxes.Count - 1) / 4);
         for (int slot = 0; slot < 4; slot++)
         {
             int line = slot < 2 ? line1 : line2;
@@ -1936,12 +1957,25 @@ public sealed partial class ChartLayout
                 line = line2;
             }
 
-            int extra = 0;
+            int extra = 0, clippedExtra = 0;
             for (int i = slot; i < boxes.Count; i += 4)
             {
                 var own = OwnBand(boxes[i]);
                 int centre = slot % 2 == 0 ? line - near - need[slot] - own.Right : line + near + need[slot] - own.Left;
                 int cleared = Clear(placed, shapes[i], boxes[i], centre);
+                if (slot == 1)
+                {
+                    // The drawn second line moves out with this column only as far as the subtrees would push it if
+                    // those in the last row reached no further left than their boxes (docs/rendering/columns.md#fours-style-4).
+                    int clipped = Clear(placed, i >= lastRow ? ClippedLeft(shapes[i], own) : shapes[i], boxes[i], centre);
+                    if (_chart.Boxes[boxes[i]].ChildGroups.Count > 0)
+                    {
+                        clipped = Math.Max(clipped, centres[i - 1] + RightBeside(shapes[i - 1], shapes[i], own) + Spacing(boxes[i]) - own.Left);
+                    }
+
+                    clippedExtra = Math.Max(clippedExtra, clipped - centre);
+                }
+
                 if (slot == 2)
                 {
                     // The program packs the middle columns against the first with the boxes the horizontal gap apart,
@@ -1971,6 +2005,7 @@ public sealed partial class ChartLayout
             if (slot == 1)
             {
                 pushed[1] += extra; // the parent stands as if the first line had moved out with its right column
+                unseen = extra - clippedExtra;
             }
 
             for (int i = slot; i < boxes.Count; i += 4)
@@ -1998,6 +2033,7 @@ public sealed partial class ChartLayout
 
         _lineX[group] = line1 - middle;
         AddLine(shape, group, top, lineBottom[0], line1 - middle);
+        int drawn2 = line2 - unseen;
         // A group with groups below is packed against what is beside it by the column routine's needs, which stop at
         // the boxes and their subtrees: a second line with nothing right of it then only counts towards the chart's
         // reach. Without groups below, its lines count, even the second line a group of two doesn't draw, where the
@@ -2005,12 +2041,12 @@ public sealed partial class ChartLayout
         bool byNeeds = boxes.Exists(b => _chart.Boxes[b].ChildGroups.Count > 0);
         if (boxes.Count > 3 || boxes.Count == 3 && !byNeeds)
         {
-            _lineX2[group] = line2 - middle;
-            AddLine(shape, group, top, lineBottom[1], line2 - middle);
+            _lineX2[group] = drawn2 - middle;
+            AddLine(shape, group, top, lineBottom[1], line2 - middle); // packed where the boxes are placed from
         }
         else if (boxes.Count == 3)
         {
-            _lineX2[group] = line2 - middle;
+            _lineX2[group] = drawn2 - middle;
             shape.AddReach(line2 - middle - 1, line2 - middle - 1, 0);
         }
         else if (boxes.Count == 2 && !byNeeds)

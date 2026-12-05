@@ -44,7 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Where a fours group of three draws its second line when that line's box has a group below and the first line's right column is packed far out: the program draws it through the box's middle (two charts), and why two other random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing `t815_70` and `t815_42` to the smallest tree that differs. |
+| ❓ Why two random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing `t815_42` and `t815_117` to the smallest tree that differs. |
 | ❓ Why, in two charts that mix the Org Plus columns with pairs and fours, boxes stand a few units off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
 
 ## The harness

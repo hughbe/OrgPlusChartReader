@@ -360,6 +360,21 @@ public class GeneratedSampleTests
         Assert.Equal(layout.Boxes[box].Left + parentFromBox, (layout.Boxes[root].Left + layout.Boxes[root].Right) / 2);
     }
 
+    [Fact]
+    public void FoursSecondLine_LeavesOutThePushFromTheMiddleSubtreesReachLeft()
+    {
+        // docs/rendering/columns.md#fours-style-4: the row of two under the second box reaches left of it, which
+        // pushes the box out but not the second line, so the line runs through the third box, left of it.
+        var (chart, layout) = Laid("Style", "FoursSecondLineThroughBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int fours = chart.Boxes[root].ChildGroups[0];
+        int third = chart.Groups[fours].Boxes[2];
+        int line2 = layout.Lines.Where(l => l.Group == fours && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        Assert.InRange(line2, layout.Boxes[third].Left + 1, layout.Boxes[third].Right - 1);
+        var branch = layout.Lines.Single(l => l.Group == fours && l.Part == ConnectingLinePart.Branch && l.X1 == line2 && l.Layer == 2);
+        Assert.True(branch.BoxLeft);
+    }
+
     [Theory]
     [InlineData("OrgPlus6WideOverHungColumn12Hairline", false)]
     [InlineData("OrgPlus6WideOverHungColumn22Hairline", true)]

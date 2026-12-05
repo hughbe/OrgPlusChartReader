@@ -4636,6 +4636,34 @@
     "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
   },
   {
+    "name": "Style/FoursSecondLineThroughBox",
+    "base": null,
+    "note": "fours of three, a box under the first and a row of two under the second: the second line runs through the third box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursSecondLineThroughBox.opx"
+  },
+  {
     "name": "Style/OrgPlus1",
     "base": null,
     "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",

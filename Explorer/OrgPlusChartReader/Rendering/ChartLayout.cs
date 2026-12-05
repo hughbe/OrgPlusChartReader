@@ -81,9 +81,10 @@ public enum ConnectingLinePart
 public readonly struct ConnectingLine
 {
     public ConnectingLine(int group, int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style,
-        int thickness, int colour, int layer = 2)
+        int thickness, int colour, int layer = 2, bool boxLeft = false)
     {
         Layer = layer;
+        BoxLeft = boxLeft;
         Group = group;
         Index = index;
         Part = part;
@@ -121,6 +122,12 @@ public readonly struct ConnectingLine
     /// colour, 2 the line itself (docs/rendering/connecting-lines.md).
     /// </summary>
     public int Layer { get; }
+
+    /// <summary>
+    /// For a branch, whether its box is on the left of its line, which a fours group's second line can run through
+    /// (docs/rendering/columns.md#fours-style-4).
+    /// </summary>
+    public bool BoxLeft { get; }
 
     public int X1 { get; }
     public int Y1 { get; }

@@ -223,9 +223,10 @@ public sealed class ChartDrawing
                         new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
                     ConnectingLinePart.Drop => new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2),
                     ConnectingLinePart.Link => new ClipRectangle(Math.Min(line.X1, line.X2), line.Y1 - Margin, Math.Max(line.X1, line.X2), line.Y1 + Margin),
+                    // From the box's side to the margin beyond the line, away from the box.
                     ConnectingLinePart.Branch => new ClipRectangle(
-                        line.X2 > line.X1 ? line.X1 - Margin : line.X2, line.Y1 - Margin,
-                        line.X2 > line.X1 ? line.X2 : line.X1 + Margin, line.Y1 + Margin),
+                        line.BoxLeft ? Math.Min(line.X2, line.X1 + Margin) : line.X1 - Margin, line.Y1 - Margin,
+                        line.BoxLeft ? Math.Max(line.X2, line.X1 + Margin) : line.X2, line.Y1 + Margin),
                     _ => null,
                 };
 
