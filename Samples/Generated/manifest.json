@@ -6148,6 +6148,38 @@
     "file": "Style/OrgPlus6WideOverTextList.opx"
   },
   {
+    "name": "Style/OrgPlus6WideOverWideTextList",
+    "base": null,
+    "note": "a wide stacked box over a wider text list, border 22: the frame a column's would have, 2 outside the box and the list",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "A much longer name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverWideTextList.opx"
+  },
+  {
     "name": "Style/OrgPlus7",
     "base": null,
     "note": "stacks left of a column's line, joined halfway down the frame; the boxes' rectangles lined up",
@@ -6300,6 +6332,55 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus7OverPairsHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus7OverTextListsThickBorder",
+    "base": null,
+    "note": "style 7 boxes over text lists, border 6: the frame W - floor(o/2) + 1 outside the lists, as wide as in style 6",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverTextListsThickBorder.opx"
   },
   {
     "name": "Style/OrgPlus8",
@@ -6621,6 +6702,127 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus9OverPairsThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListAndBox",
+    "base": null,
+    "note": "a style 9 box over a text list above a childless one, border 22: the boxes stand off the line as if the list had its own frame",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListAndBox.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListHairline",
+    "base": null,
+    "note": "a hairline style 9 box over a text list of one: the frame's left line the near gap from the line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListsDoubleBorder",
+    "base": null,
+    "note": "style 9 boxes over text lists, border 22: the boxes moved off the line to keep the frame the near gap from it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListsDoubleBorder.opx"
   },
   {
     "name": "Style/Style2",

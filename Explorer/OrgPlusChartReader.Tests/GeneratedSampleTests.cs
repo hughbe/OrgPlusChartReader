@@ -439,6 +439,18 @@ public class GeneratedSampleTests
     [InlineData("OrgPlus6OverTextListHairline", 571, 651, new[] { 586, 572 }, new[] { 181, 228 })]
     // A box wider than its list of one, border 2 + 2 + 8: centred in the frame, its odd half not moved right.
     [InlineData("OrgPlus6WideOverTextList", 468, 756, new[] { 473 }, new[] { 214 })]
+    // A wide box over a wider list: the frame a column's would have, (W − o)/2 = 2 outside the box and the list.
+    [InlineData("OrgPlus6WideOverWideTextList", 443, 780, new[] { 445 }, new[] { 202 })]
+    // Style 7, border 6: the frame as wide as in style 6, W − ⌊o/2⌋ + 1 outside the lists on the right.
+    [InlineData("OrgPlus7OverTextListsThickBorder", 557, 637, new[] { 555, 555 }, new[] { 196, 367 })]
+    // Style 9, border 22: the boxes stand 25 from the line at 560, not 21, so the frame round the first box's list
+    // keeps the near gap, 24, from it.
+    [InlineData("OrgPlus9OverTextListsDoubleBorder", 584, 670, new[] { 585, 585 }, new[] { 202, 373 })]
+    // A hairline style 9 box over a list of one: the frame's left line stays the near gap, 22, from the line at 565.
+    [InlineData("OrgPlus9OverTextListHairline", 587, 664, new[] { 586 }, new[] { 181 })]
+    // A style 9 box over a list above a childless box: the boxes stand off the line as above, the frame W − ⌊o/2⌋
+    // outside them.
+    [InlineData("OrgPlus9OverTextListAndBox", 579, 670, new[] { 585, 585 }, new[] { 202, 373 })]
     public void StackedBoxesOverTextLists_ArePlacedAsTheProgramPrintsThem(string name, int frameLeft, int frameRight, int[] lefts, int[] tops)
     {
         var (chart, layout) = Laid("Style", name);
