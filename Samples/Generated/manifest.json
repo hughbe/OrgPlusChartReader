@@ -4432,6 +4432,134 @@
     "file": "Style/Assistants33.opx"
   },
   {
+    "name": "Style/ColumnBlockToSubtreeBottom",
+    "base": null,
+    "note": "a column box over one style 16 box, beside a style 16 box two levels down: it stays 24 past the column box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=2",
+      "set=0x0042#3:12:u16=16",
+      "set=0x0042#5:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnBlockToSubtreeBottom.opx"
+  },
+  {
+    "name": "Style/ColumnLineToLastBoxBottom",
+    "base": null,
+    "note": "a column of two beside a row that starts below its last box's middle: the row stays 24 from the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            [],
+            []
+          ]
+        ],
+        [
+          [],
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#5:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnLineToLastBoxBottom.opx"
+  },
+  {
     "name": "Style/ColumnNearerOverNarrowRow",
     "base": null,
     "note": "a column whose first box has a row narrower than it below: the boxes stand 22 from the line, nearer",
@@ -4486,6 +4614,71 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/ColumnNearerOverNarrowRow.opx"
+  },
+  {
+    "name": "Style/ColumnOverhangBesideFours",
+    "base": null,
+    "note": "a column under the second of fours of three, its box's row reaching past the line: the column beside packs against the line, not the overhang",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [
+            [],
+            []
+          ]
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=4",
+      "set=0x0042#4:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnOverhangBesideFours.opx"
   },
   {
     "name": "Style/ColumnUnderDropShadowLeft",
@@ -4575,6 +4768,154 @@
     "file": "Style/ColumnUnderFlaredShadow.opx"
   },
   {
+    "name": "Style/FoursLastBoxClearsUnpushed",
+    "base": null,
+    "note": "fours of six: the last box clears the style 22 line beside as if the first column weren't pushed by the first box's pairs",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            [],
+            []
+          ],
+          [],
+          [],
+          [],
+          [
+            []
+          ],
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ],
+      "12": [
+        "x"
+      ],
+      "13": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#3:12:u16=4",
+      "set=0x0042#4:12:u16=3",
+      "set=0x0042#5:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastBoxClearsUnpushed.opx"
+  },
+  {
+    "name": "Style/FoursLastBoxOwnPush",
+    "base": null,
+    "note": "fours of six: the last box's row packs against the style 22 line beside, and that push stays with the last box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [],
+          [],
+          [
+            []
+          ],
+          [
+            [],
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ],
+      "12": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=16",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0042#3:12:u16=4",
+      "set=0x0042#4:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastBoxOwnPush.opx"
+  },
+  {
     "name": "Style/FoursLastRowStandsOff",
     "base": null,
     "note": "fours of six with text lists under the fourth and sixth boxes: the sixth's column stands 27 from its line",
@@ -4631,6 +4972,72 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/FoursLastRowStandsOff.opx"
+  },
+  {
+    "name": "Style/FoursMiddleSubtreeBelowFirstRow",
+    "base": null,
+    "note": "fours of five whose third box has a style 22 box below: the fourth box clears its line, where the first line runs",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          [],
+          [
+            []
+          ],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=4",
+      "set=0x0042#1:12:u16=22",
+      "set=0x0042#2:12:u16=4",
+      "set=0x0042#3:12:u16=4",
+      "set=0x0042#4:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursMiddleSubtreeBelowFirstRow.opx"
   },
   {
     "name": "Style/FoursOfThreeBesidePairsLine",
@@ -4750,6 +5157,136 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
+  },
+  {
+    "name": "Style/FoursParentOverMiddleColumns",
+    "base": null,
+    "note": "fours of five whose second box's subtree pushes its column out: the parent stays over the middle columns",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          [
+            []
+          ],
+          [],
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=12",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0042#2:12:u16=3",
+      "set=0x0042#3:12:u16=4",
+      "set=0x0042#4:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursParentOverMiddleColumns.opx"
+  },
+  {
+    "name": "Style/FoursSecondLineShortOfDeepRow",
+    "base": null,
+    "note": "fours of three: the row two levels under the second box reaches 30 left, so the second line leaves out the 8 push",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [
+            [],
+            []
+          ]
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursSecondLineShortOfDeepRow.opx"
   },
   {
     "name": "Style/FoursSecondLineThroughBox",
@@ -5024,6 +5561,71 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus12NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus12OverhangBesideFours",
+    "base": null,
+    "note": "the same with a style 12 column: it too packs against the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [
+            [],
+            []
+          ]
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=4",
+      "set=0x0042#4:12:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12OverhangBesideFours.opx"
   },
   {
     "name": "Style/OrgPlus12Pen8",
@@ -5342,6 +5944,71 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus16.opx"
+  },
+  {
+    "name": "Style/OrgPlus16LineToLastBoxBottom",
+    "base": null,
+    "note": "a style 16 column of two beside a row that starts below its last box's middle: the row stays 24 from the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [
+            [],
+            []
+          ]
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#3:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16LineToLastBoxBottom.opx"
   },
   {
     "name": "Style/OrgPlus16NoBorder",
@@ -5735,6 +6402,74 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus16OverhangUnderColumn.opx"
+  },
+  {
+    "name": "Style/OrgPlus16OverhangUnderStyle22",
+    "base": null,
+    "note": "the same style 16 column under a style 22 column: the style 22 overhang, kept below its box, runs past the style 16 one's",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            [],
+            []
+          ]
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=22",
+      "set=0x0042#3:12:u16=16",
+      "set=0x0042#5:12:u16=3",
+      "set=0x0042#6:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OverhangUnderStyle22.opx"
   },
   {
     "name": "Style/OrgPlus16Pen8",

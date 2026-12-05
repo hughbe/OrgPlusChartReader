@@ -760,13 +760,15 @@ public class GeneratedSampleTests
     }
 
     [Theory]
-    [InlineData("OrgPlus16OverhangBelowBox", false)]
-    [InlineData("OrgPlus16OverhangUnderColumn", true)]
-    public void OrgPlus16Overhang_IsKeptBelowTheBoxAndAtTheLineBeyondTheParentsGroup(string name, bool underColumn)
+    [InlineData("OrgPlus16OverhangBelowBox", false, 47)]
+    [InlineData("OrgPlus16OverhangUnderColumn", true, 47)]
+    [InlineData("OrgPlus16OverhangUnderStyle22", true, 70)]
+    public void OrgPlus16Overhang_IsKeptBelowTheBoxAndAtTheLineBeyondTheParentsGroup(string name, bool underColumn, int past)
     {
         // docs/rendering/columns.md#overhang: the row under the style 16 box reaches past it, and the pairs box beside
         // keeps the overhang, 22 + ⌊w/2⌋ past the row, then 24 more: below the box always, and at the line's heights
-        // when the column's parent box is in a column of its own.
+        // when the column's parent box is in a column of its own. A style 22 column above keeps its own overhang below
+        // its box, 23 past the style 16 one's.
         var (chart, layout) = Laid("Style", name);
         int root = chart.Groups[chart.RootGroup].Boxes[0];
         var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
@@ -775,7 +777,7 @@ public class GeneratedSampleTests
         int row = chart.Groups[chart.Boxes[box].ChildGroups[0]].Boxes.Max(b => layout.Boxes[b].Right);
         int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
         beside = chart.Groups[chart.Boxes[beside].ChildGroups[0]].Boxes[0];
-        Assert.Equal(47, layout.Boxes[beside].Left - 1 - (row + 1)); // their outlines
+        Assert.Equal(past, layout.Boxes[beside].Left - 1 - (row + 1)); // their outlines
     }
 
     [Fact]
@@ -845,6 +847,117 @@ public class GeneratedSampleTests
         var boxes = BoxesOf(chart, layout, group);
         Assert.Equal(51, boxes[0].Right - boxes[0].Left);
         Assert.All(boxes, b => Assert.Equal(25, b.Left - line));
+    }
+
+    /// <summary>The boxes' outlines level by level, each level's left to right, keyed by their top.</summary>
+    private static SortedDictionary<int, List<BoxPlacement>> Levels(ChartLayout layout)
+    {
+        var levels = new SortedDictionary<int, List<BoxPlacement>>();
+        foreach (var b in layout.Boxes.OrderBy(b => b.OutlineLeft))
+        {
+            if (!levels.TryGetValue(b.OutlineTop, out var level))
+            {
+                levels[b.OutlineTop] = level = new List<BoxPlacement>();
+            }
+
+            level.Add(b);
+        }
+
+        return levels;
+    }
+
+    /// <summary>The x of the line a branch joins a box from: on its left or right.</summary>
+    private static int BranchFrom(ChartLayout layout, BoxPlacement box, bool right) =>
+        right
+            ? layout.Lines.Where(l => l.Part == ConnectingLinePart.Branch && Math.Min(l.X1, l.X2) == box.OutlineRight).Max(l => Math.Max(l.X1, l.X2))
+            : layout.Lines.Where(l => l.Part == ConnectingLinePart.Branch && Math.Max(l.X1, l.X2) == box.OutlineLeft).Min(l => Math.Min(l.X1, l.X2));
+
+    [Theory]
+    [InlineData("ColumnOverhangBesideFours")]
+    [InlineData("OrgPlus12OverhangBesideFours")]
+    public void ColumnOverhang_IsNotKeptByItsParentsNeighboursInFours(string name)
+    {
+        // docs/rendering/columns.md#overhang: the row under the column's box reaches past the column's line, but the
+        // fours column beside the parent box packs against the line, 24 from the first box's row, not the kept space.
+        var (_, layout) = Laid("Style", name);
+        var level = Levels(layout).Values.ElementAt(3);
+        Assert.Equal(46, level[2].OutlineLeft - level[1].OutlineRight);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus16LineToLastBoxBottom", true)]
+    [InlineData("ColumnLineToLastBoxBottom", false)]
+    public void ColumnLine_CountsDownToItsLastBoxsBottom(string name, bool rowOnRight)
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: the row starts below the column's last box's middle, where
+        // the line ends, but above its bottom, and still stands 24 from the line: 47 from the column's boxes.
+        var (_, layout) = Laid("Style", name);
+        var levels = Levels(layout).Values.ToList();
+        var last = levels[4][0];
+        var row = levels[5];
+        Assert.Equal(47, rowOnRight ? row[0].OutlineLeft - last.OutlineRight : last.OutlineLeft - row[^1].OutlineRight);
+    }
+
+    [Fact]
+    public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
+    {
+        // docs/rendering/columns.md#packing-against-other-columns: beside a style 2 column box whose only box below is
+        // a style 16 box, the style 16 box beside it two levels down stays 24 past the column box.
+        var (_, layout) = Laid("Style", "ColumnBlockToSubtreeBottom");
+        var levels = Levels(layout).Values.ToList();
+        Assert.Equal(24, levels[3][1].OutlineLeft - levels[2][0].OutlineRight);
+    }
+
+    [Fact]
+    public void FoursSecondLine_KeepsAMiddleSubtreeClearWhereTheFirstLineRuns()
+    {
+        // docs/rendering/columns.md#fours-style-4: the first line runs down to the fifth box, past the style 22 box under
+        // the third, so the fourth box stands 46 past that box's line reach, 23 right of the box: 69.
+        var (_, layout) = Laid("Style", "FoursMiddleSubtreeBelowFirstRow");
+        var levels = Levels(layout).Values.ToList();
+        Assert.Equal(69, levels[3][3].OutlineLeft - levels[4][0].OutlineRight);
+    }
+
+    [Fact]
+    public void FoursParent_StandsOverItsMiddleColumns()
+    {
+        // docs/rendering/columns.md#fours-style-4: the second box's pairs below pushes its column out; the parent stays
+        // over the middle of the two middle columns, not midway between the lines.
+        var (_, layout) = Laid("Style", "FoursParentOverMiddleColumns");
+        var levels = Levels(layout).Values.ToList();
+        var parent = levels[2][0];
+        Assert.Equal((levels[3][1].OutlineLeft + levels[3][2].OutlineRight) / 2, (parent.OutlineLeft + parent.OutlineRight) / 2);
+    }
+
+    [Fact]
+    public void FoursSecondLine_LeavesOutWhatTheLastRowsSubtreeReachesLeft()
+    {
+        // docs/rendering/columns.md#fours-style-4: the second box is pushed 8 by the row under the first, but the row two
+        // levels under it reaches 30 left of it, so the second line leaves the push out: 15 from the third box, not 23.
+        var (_, layout) = Laid("Style", "FoursSecondLineShortOfDeepRow");
+        var third = Levels(layout).Values.ElementAt(2)[2];
+        Assert.Equal(15, BranchFrom(layout, third, true) - third.OutlineRight);
+    }
+
+    [Fact]
+    public void FoursLastBox_ClearsTheBoxBesideAsIfUnpushed()
+    {
+        // docs/rendering/columns.md#the-last-box-keeps-its-own-push: the fifth box's style 22 line reaches 23 right of
+        // it; the sixth, the last, moves its column out by 23 − 22, however far the first box's pairs pushed the first
+        // column: the second box stands 24 from the first line.
+        var (_, layout) = Laid("Style", "FoursLastBoxClearsUnpushed");
+        var second = Levels(layout).Values.ElementAt(3)[1];
+        Assert.Equal(24, second.OutlineLeft - BranchFrom(layout, second, false));
+    }
+
+    [Fact]
+    public void FoursLastBox_BelowItsColumn_KeepsItsOwnPush()
+    {
+        // docs/rendering/columns.md#the-last-box-keeps-its-own-push: the row under the sixth box packs against the style
+        // 22 line beside; the sixth box alone moves out 30, the second stays at the column.
+        var (_, layout) = Laid("Style", "FoursLastBoxOwnPush");
+        var levels = Levels(layout).Values.ToList();
+        Assert.Equal(30, levels[4][1].OutlineLeft - levels[3][1].OutlineLeft);
     }
 
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
