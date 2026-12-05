@@ -312,7 +312,9 @@ public sealed partial class ChartLayout
             // Below a subtree, the smaller half; below a childless stacked box, the larger (they differ for a hairline).
             // A box that is drawn with its border, enclosing a group, stands that border's reach lower.
             _top[b] = (i == 0 ? frame + whole - o / 2 : bottom + _chart.DefaultLayout.VerticalGap + after) + o / 2 + Reach(b).Top;
-            bottom = PlaceBoxSubtree(b);
+            // A text list below counts its boxes' own border at its bottom (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            bottom = PlaceBoxSubtree(b) - (OverTextLists(b) ? TextListInset(LastTextListBox(b)) : 0);
+
             after = EndsInBox(b) ? o / 2 : larger;
         }
 
@@ -322,6 +324,42 @@ public sealed partial class ChartLayout
         // The frame's shadow below it counts in the stack's lowest reach.
         int shadowBelow = ShadowRoom(_chart.Boxes[boxes[0]].Shadow).Bottom;
         return Math.Max(_frameBottom[group] + shadowBelow, PlaceSilent(group, _frameBottom[group] + o - o / 2)); // the frame's outline, as a box's lines start
+    }
+
+    /// <summary>Whether every group below a box is a text list (style 5).</summary>
+    private bool OverTextLists(int box) =>
+        _chart.Boxes[box].ChildGroups.Count > 0 && _chart.Boxes[box].ChildGroups.TrueForAll(g => _chart.Groups[g].Style == 5);
+
+    /// <summary>A box's last group's last box: the lowest of a text list.</summary>
+    private int LastTextListBox(int box)
+    {
+        var below = _chart.Boxes[box].ChildGroups;
+        var items = _chart.Groups[below[below.Count - 1]].Boxes;
+        return items[items.Count - 1];
+    }
+
+    /// <summary>
+    /// How much nearer than the default border a text list's box counts at its right and bottom in a stack: the
+    /// smaller half of its own border's outer width, less one (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// </summary>
+    private int TextListInset(int item) => BorderWidths(_chart.Boxes[item].Border.Style).Outer / 2 - 1;
+
+    /// <summary>
+    /// How much further from its line a text list's boxes stand than a single box would: half the line's pen, unless
+    /// every box but the last has a column or text list below (docs/rendering/columns.md).
+    /// </summary>
+    private int TextListFurther(int group)
+    {
+        var items = _chart.Groups[group].Boxes;
+        for (int k = 0; k < items.Count - 1; k++)
+        {
+            if (!_chart.Boxes[items[k]].ChildGroups.Exists(IsPlainColumn))
+            {
+                return Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness) / 2;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>
@@ -1076,9 +1114,9 @@ public sealed partial class ChartLayout
     private int Near(int box, int count, Arrangement arrangement)
     {
         // A text list under an ordinary box stands off its line by its boxes' own border, though they are otherwise
-        // placed as if it were the default (docs/rendering/lists-and-stacks.md#place).
+        // placed as if it were the default; under a stacked box, by the default (docs/rendering/lists-and-stacks.md#place).
         int parent = _chart.Groups[_chart.Boxes[box].Group].ParentBox;
-        int outer = IsTextList(box) && count > 1 && parent >= 0 && !IsTextList(parent) ? BorderWidths(_chart.Boxes[box].Border.Style).Outer : Outer(box);
+        int outer = IsTextList(box) && count > 1 && parent >= 0 && !IsTextList(parent) && !IsStacked(parent) ? BorderWidths(_chart.Boxes[box].Border.Style).Outer : Outer(box);
         return _chart.DefaultLayout.HorizontalGap + outer / 2;
     }
 
@@ -1881,8 +1919,9 @@ public sealed partial class ChartLayout
         // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
         // furthest right (docs/rendering/lists-and-stacks.md).
         int reachLeft = int.MinValue, reachRight = int.MinValue;
-        bool rightFromSubtree = false, rightPastBox = false;
+        bool rightFromSubtree = false, rightPastBox = false, rightFromTextList = false;
         bool allColumns = boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Exists(IsPlainColumn));
+        bool allTextLists = boxes.TrueForAll(OverTextLists);
         int o = Outer(boxes[0]);
         var extents = new (int Left, int Right)[boxes.Count];
         var placing = new (int Left, int Right)[boxes.Count]; // what each box is centred by
@@ -1892,6 +1931,13 @@ public sealed partial class ChartLayout
             // A staggered row's outline point, which reaches past anything packed, counts in the frame
             // (docs/rendering/rows.md#the-outline).
             int subtreeLeft = shapes[i].PointLeft < shapes[i].Left - 1 ? shapes[i].PointLeft : shapes[i].Left, subtreeRight = shapes[i].Right;
+            if (_chart.Groups[group].Style == 6 && OverTextLists(boxes[i]) && subtreeRight == _belowRight[boxes[i]])
+            {
+                // A text list reaching furthest right counts its boxes' own border there
+                // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                subtreeRight -= TextListInset(_chart.Groups[_chart.Boxes[boxes[i]].ChildGroups[0]].Boxes[0]);
+            }
+
             placing[i] = (subtreeLeft, subtreeRight);
             if (allColumns && !IsListStack(group))
             {
@@ -1907,6 +1953,18 @@ public sealed partial class ChartLayout
                 subtreeRight = Math.Max(own.Right - narrower, _belowRight[boxes[i]] - framed);
                 var outer = StackedBand(boxes[i], true, o / 2);
                 placing[i] = (Math.Min(outer.Left + narrower, _belowLeft[boxes[i]] + o / 2), Math.Max(outer.Right - narrower, _belowRight[boxes[i]] - o / 2));
+                if (six && allTextLists && _belowRight[boxes[i]] > _width[boxes[i]] - _width[boxes[i]] / 2)
+                {
+                    // When every box has a text list below, one reaching past its box puts the frame's lines m outside
+                    // the box on the left and m + 1 outside the text list on the right, with m = W − ⌈o/2⌉ − 2 (at
+                    // least 0), less on the right by how far the list's boxes stand further from their line than a
+                    // single box would. Each box is centred by the same width (docs/rendering/lists-and-stacks.md#exceptions).
+                    int m = o == 1 ? 0 : Math.Max(0, WholeWidth(boxes[i]) - (o + 1) / 2 - 2);
+                    int further = TextListFurther(_chart.Boxes[boxes[i]].ChildGroups[0]);
+                    subtreeLeft = Math.Min(-(_width[boxes[i]] / 2), _belowLeft[boxes[i]]) - (o == 1 ? 1 : m) + WholeWidth(boxes[i]);
+                    subtreeRight = _belowRight[boxes[i]] + 1 + Math.Max(m - further, 0) - WholeWidth(boxes[i]);
+                    placing[i] = (subtreeLeft, subtreeRight);
+                }
             }
 
             else if (_chart.Boxes[boxes[i]].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[boxes[i]].ChildGroups[0]))
@@ -1941,6 +1999,7 @@ public sealed partial class ChartLayout
             {
                 reachRight = subtreeRight - rectLeft;
                 rightPastBox = subtreeRight > _width[boxes[i]] - _width[boxes[i]] / 2;
+                rightFromTextList = rightPastBox && OverTextLists(boxes[i]);
                 // A frame below is measured at its line already. In styles 7 and 9 a box reaching furthest itself is
                 // measured at its reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
                 rightFromSubtree = EndsInBox(boxes[i]) && (rightPastBox || !IsListStack(group));
@@ -1957,7 +2016,8 @@ public sealed partial class ChartLayout
         // When every box has a column below, the boxes were narrowed already, and a hairline adds nothing.
         bool overColumns = (allColumns || boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[b].ChildGroups[0])))
             && !IsListStack(group);
-        int left = -((reachLeft + reachRight + (overColumns ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
+        // So does a style 6 hairline frame whose right is set by a text list.
+        int left = -((reachLeft + reachRight + (overColumns || (rightFromTextList && _chart.Groups[group].Style == 6) ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
         // The frame is the border's whole width outside that; half the outer width less when every box has a column
         // or text list below.
         int whole = WholeWidth(boxes[0]);
@@ -2042,11 +2102,11 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             // A hairline's subtree ending in boxes is measured at its outline, and, when every box has a column
-            // below, a column of one box a unit narrower than its reach: either's odd half goes right, where others'
-            // go left (docs/rendering/lists-and-stacks.md).
+            // below, a column of one box (not a text list) a unit narrower than its reach: either's odd half goes
+            // right, where others' go left (docs/rendering/lists-and-stacks.md).
             var (fromLeft, fromRight) = placing[i];
             int width = fromRight - fromLeft - (EndsInBox(boxes[i]) ? o % 2 : 0)
-                - (allColumns && HasSingleColumn(boxes[i]) ? 1 : 0);
+                - (allColumns && HasSingleColumn(boxes[i]) && !OverTextLists(boxes[i]) ? 1 : 0);
             // In styles 7 and 9 the boxes' rectangles stay lined up, as the frame was sized.
             int centre = (IsListStack(group) ? left + reachLeft + _width[boxes[i]] / 2 + boxShift : left + (span - width) / 2 - fromLeft) + shift;
             _centre[boxes[i]] = centre;
@@ -2303,3 +2363,4 @@ public sealed partial class ChartLayout
         return offset;
     }
 }
+

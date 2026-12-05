@@ -5886,6 +5886,135 @@
     "file": "Style/OrgPlus6OverStaggeredRow.opx"
   },
   {
+    "name": "Style/OrgPlus6OverTextListDoubleBorder",
+    "base": null,
+    "note": "a childless stacked box and one over a text list, border 22: the list counts its border's half less one nearer at its right",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverTextListHairline",
+    "base": null,
+    "note": "the same under a hairline: the parent stands over the frame's middle with no extra unit",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverTextListsThickBorder",
+    "base": null,
+    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 \u2212 1 outside the lists on the right",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListsThickBorder.opx"
+  },
+  {
     "name": "Style/OrgPlus6ShadowedNested",
     "base": null,
     "note": "stacks in stacks with a drop shadow 8 right: each parent stands over its stack's frame and shadow",
@@ -5985,6 +6114,38 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus6WideOverHungColumn.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverTextList",
+    "base": null,
+    "note": "a stacked box wider than its text list of one, border 2 + 2 + 8: centred as wide as its own band, the list no narrower",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverTextList.opx"
   },
   {
     "name": "Style/OrgPlus7",

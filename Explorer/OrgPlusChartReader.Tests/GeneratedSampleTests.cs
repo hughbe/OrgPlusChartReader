@@ -428,6 +428,28 @@ public class GeneratedSampleTests
         Assert.Equal((566, 656), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineRight));
     }
 
+    [Theory]
+    // docs/rendering/lists-and-stacks.md#a-text-list-below, as the program prints them.
+    // Border 6, every box over a list of two: m = 1, so the frame is 1 outside the boxes on the left and 1 + 1 − 1
+    // outside the lists on the right; the second box stands 2 higher than under the default border's spacing.
+    [InlineData("OrgPlus6OverTextListsThickBorder", 572, 652, new[] { 573, 573 }, new[] { 196, 367 })]
+    // Border 22, a childless box and one over a list: the list counts 1 nearer at its right, and each box is centred.
+    [InlineData("OrgPlus6OverTextListDoubleBorder", 566, 657, new[] { 586, 572 }, new[] { 202, 249 })]
+    // A hairline: the parent stands over the frame's middle, 611, with no extra unit.
+    [InlineData("OrgPlus6OverTextListHairline", 571, 651, new[] { 586, 572 }, new[] { 181, 228 })]
+    // A box wider than its list of one, border 2 + 2 + 8: centred in the frame, its odd half not moved right.
+    [InlineData("OrgPlus6WideOverTextList", 468, 756, new[] { 473 }, new[] { 214 })]
+    public void StackedBoxesOverTextLists_ArePlacedAsTheProgramPrintsThem(string name, int frameLeft, int frameRight, int[] lefts, int[] tops)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal((frameLeft, frameRight), (frame.Left, frame.Right));
+        Assert.Equal(lefts, chart.Groups[group].Boxes.Select(b => layout.Boxes[b].OutlineLeft).ToArray());
+        Assert.Equal(tops, chart.Groups[group].Boxes.Select(b => layout.Boxes[b].OutlineTop).ToArray());
+    }
+
     [Fact]
     public void StackedBoxOverAStaggeredRow_FrameTakesInTheOutlinePoint()
     {
