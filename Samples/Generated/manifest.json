@@ -7351,6 +7351,38 @@
     "file": "Style/OrgPlus9OverTextListHairline.opx"
   },
   {
+    "name": "Style/OrgPlus9OverTextListWithinBox",
+    "base": null,
+    "note": "a style 9 box 117 wide over a text list within it, border 0x33: the frame's left line a unit inside the box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "Box two"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListWithinBox.opx"
+  },
+  {
     "name": "Style/OrgPlus9OverTextListsDoubleBorder",
     "base": null,
     "note": "style 9 boxes over text lists, border 22: the boxes moved off the line to keep the frame the near gap from it",

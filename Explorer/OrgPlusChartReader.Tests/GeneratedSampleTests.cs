@@ -659,6 +659,21 @@ public class GeneratedSampleTests
         Assert.Equal((line1 + 8 + line2) / 2, layout.Boxes[root].CentreX);
     }
 
+    [Fact]
+    public void OrgPlus9OverTextListWithinBox_FrameGoesAsFarInAsTheListLetsIt()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: a style 9 box 117 wide over a text list within it,
+        // border 0x33: the frame's left line is ⌊117/8⌋ − 13 = 1 inside the box's rectangle, as it would be over a list
+        // reaching past the box, not the 2 a box with nothing below would give.
+        var (chart, layout) = Laid("Style", "OrgPlus9OverTextListWithinBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        var box = layout.Boxes[chart.Groups[group].Boxes[0]];
+        Assert.Equal(117, box.Right - box.Left);
+        Assert.Equal(1, frame.Left - box.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

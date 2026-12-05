@@ -2285,6 +2285,26 @@ public sealed partial class ChartLayout
                 else
                 {
                     boxShift = moved - shift;
+                    if (boxes.TrueForAll(OverTextLists))
+                    {
+                        // Over text lists within their boxes, the frame's left line still goes as far in as the lists'
+                        // own frames would let it, when that is further left; the boxes stay
+                        // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                        int inside = int.MaxValue;
+                        foreach (int b in boxes)
+                        {
+                            int extra = ListFrame(b, o).Extra;
+                            inside = Math.Min(inside, o / 2 + pen / 2 - Math.Max(0, extra + 1));
+                        }
+
+                        int boxLeft = line + _chart.DefaultLayout.HorizontalGap - pen / 2;
+                        int listShift = Math.Min(boxLeft + inside, line + near) - (left - margin);
+                        if (listShift < shift)
+                        {
+                            boxShift += shift - listShift;
+                            shift = listShift;
+                        }
+                    }
                 }
             }
 
