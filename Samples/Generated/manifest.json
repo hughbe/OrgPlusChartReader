@@ -10553,6 +10553,32 @@
     "file": "Text/ThreeFieldsOnALine.opx"
   },
   {
+    "name": "Text/TrailingSpaces",
+    "base": null,
+    "note": "fields with trailing spaces: sized and drawn without them",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box "
+      ],
+      "2": [
+        "Bo x  "
+      ],
+      "3": [
+        "Box two  ",
+        "VP "
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/TrailingSpaces.opx"
+  },
+  {
     "name": "Text/TwoFieldsOnALine",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Name and Title on one line",

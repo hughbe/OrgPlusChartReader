@@ -775,12 +775,13 @@ public sealed partial class ChartLayout
 
                         if (from < field.Text.Length)
                         {
-                            line.Add(new ChartField(field.Index, field.Text.Substring(from), pieceStyle));
+                            line.Add(new ChartField(field.Index, field.Text.Substring(from).TrimEnd(' '), pieceStyle));
                         }
                     }
                     else if (!field.Style.Wrap)
                     {
-                        line.Add(field);
+                        // A field is measured and drawn without its trailing spaces (docs/rendering/text.md).
+                        line.Add(field.Text.EndsWith(" ") ? new ChartField(field.Index, field.Text.TrimEnd(' '), field.Style) : field);
                     }
                     else if (_wrapWidth < 0)
                     {

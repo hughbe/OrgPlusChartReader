@@ -674,6 +674,17 @@ public class GeneratedSampleTests
         Assert.Equal(1, frame.Left - box.Left);
     }
 
+    [Fact]
+    public void TrailingSpaces_AreNeitherMeasuredNorDrawn()
+    {
+        // docs/rendering/text.md#which-lines-a-box-has: the file keeps "Box ", but the box is sized and drawn as "Box".
+        var (chart, layout) = Laid("Text", "TrailingSpaces");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Contains(chart.Boxes[root].Fields, f => f.Text == "Box ");
+        Assert.Contains(layout.Texts, t => t.Box == root && t.Text == "Box");
+        Assert.DoesNotContain(layout.Texts, t => t.Text.EndsWith(" "));
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
