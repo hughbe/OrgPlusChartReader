@@ -8675,6 +8675,61 @@
     "file": "Style/OrgPlus9Columns.opx"
   },
   {
+    "name": "Style/OrgPlus9HairlineTop",
+    "base": null,
+    "note": "a top-level style 9 stack under a hairline: the chart is centred on an outline reaching the frame's right line",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9HairlineTop.opx"
+  },
+  {
     "name": "Style/OrgPlus9NarrowOverColumnBesideLine",
     "base": null,
     "note": "a style 9 box 51 wide over a column, above a childless box, border 22: the boxes stand 25 from the line, not 21",

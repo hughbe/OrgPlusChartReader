@@ -978,6 +978,17 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void HairlineListedFrame_IsCentredByAnOutlineReachingItsRightLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: the chart is centred on an outline reaching the
+        // hairline frame's right line, which puts the root at 558 to 686, not a unit right of that.
+        var (_, layout) = Laid("Style", "OrgPlus9HairlineTop");
+        var root = layout.Boxes.OrderBy(b => b.OutlineTop).First();
+        Assert.Equal((558, 686), (root.OutlineLeft, root.OutlineRight));
+        Assert.Equal(686, Assert.Single(layout.Frames).Right);
+    }
+
+    [Fact]
     public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
     {
         // docs/rendering/columns.md#packing-against-other-columns: beside a style 2 column box whose only box below is

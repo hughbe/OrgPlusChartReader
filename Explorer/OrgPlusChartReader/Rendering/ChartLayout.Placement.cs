@@ -2648,10 +2648,11 @@ public sealed partial class ChartLayout
             // Beside a line, the frame's outline is measured as a box's is: ⌊o/2⌋ − 1 beyond it. At the top, the stem
             // the line would come down counts too.
             shape.AddBox(frameBand, o / 2 - 1);
-            if (rightPastBox && o % 2 == 1)
+            if (o % 2 == 1)
             {
-                // A hairline frame's outline reaches a unit further right when a subtree reaches past its box.
-                shape.AddOutlineOnly(int.MaxValue, frameBand.Right + o / 2);
+                // A hairline frame's outline reaches its right line, a unit further than a box's outline would
+                // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                shape.AddOutlineOnly(int.MaxValue, frameBand.Right);
             }
 
             if (parent < 0)
