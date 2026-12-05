@@ -2262,6 +2262,21 @@ public sealed partial class ChartLayout
                 }
 
                 int moved = line + _chart.DefaultLayout.HorizontalGap - pen / 2 + clear - (left + reachLeft);
+                // A box over a column running beside the line (any but the last) keeps that column's line the near gap
+                // and its border's whole width from the line: a narrow box moves the boxes out
+                // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                int columnPush = 0;
+                for (int i = 0; i < boxes.Count - 1; i++)
+                {
+                    int b = boxes[i];
+                    if (_chart.Boxes[b].ChildGroups.Exists(g => _chart.Groups[g].Style == 2))
+                    {
+                        int rect = left + reachLeft + moved; // the boxes' rectangles' left, lined up
+                        columnPush = Math.Max(columnPush, line + _chart.DefaultLayout.HorizontalGap + 1 + WholeWidth(b) - (rect + _width[b] / 8));
+                    }
+                }
+
+                moved += columnPush;
                 if (listsPast)
                 {
                     // Over text lists, a box whose list runs beside the line keeps the frame round it the near gap

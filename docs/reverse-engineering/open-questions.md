@@ -45,7 +45,6 @@ The harness's taint trace agrees: all four are saved but not used.
 | Question | Where | What would settle it |
 |---|---|---|
 | ❓ Why a hairline frame (border 0x0A) round a stacked box wider than its hung column (styles 12 and 22) is a unit off on its right: two charts | [lists and stacks](../rendering/lists-and-stacks.md#exceptions) | Tracing the frame's sizing for `sb_12_10` and `sb_22_10` with a long name. |
-| ❓ Why a style 9 stack of two boxes, the first 51 wide over a column, under a double border of 8, stands its boxes 25 from the stack's line instead of 21: two charts | [lists and stacks](../rendering/lists-and-stacks.md#exceptions) | Varying the box's width and the border for `yn9_m` and `yn9_d2`. |
 | ❓ Where a fours group of three draws its second line when that line's box has a group below and the first line's right column is packed far out: the program draws it through the box's middle (two charts), and why two other random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing `t815_70` and `t815_42` to the smallest tree that differs. |
 | ❓ Why, in two charts that mix the Org Plus columns with pairs and fours, boxes stand a few units off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
 

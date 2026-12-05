@@ -7113,6 +7113,45 @@
     "file": "Style/OrgPlus9Columns.opx"
   },
   {
+    "name": "Style/OrgPlus9NarrowOverColumnBesideLine",
+    "base": null,
+    "note": "a style 9 box 51 wide over a column, above a childless box, border 22: the boxes stand 25 from the line, not 21",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=9",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9NarrowOverColumnBesideLine.opx"
+  },
+  {
     "name": "Style/OrgPlus9NarrowOverColumnDoubleBorder",
     "base": null,
     "note": "a 51-wide style 9 box over a column, border 22: the frame stays clear of the column's line",

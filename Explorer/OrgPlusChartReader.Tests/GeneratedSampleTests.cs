@@ -685,6 +685,21 @@ public class GeneratedSampleTests
         Assert.DoesNotContain(layout.Texts, t => t.Text.EndsWith(" "));
     }
 
+    [Fact]
+    public void OrgPlus9NarrowBoxOverAColumn_KeepsTheColumnsLineClearOfTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: the first box, 51 wide, has its column's
+        // line ⌊51/8⌋ = 6 into it, which stays 23 + W = 31 from the stack's line under border 22, so the boxes'
+        // rectangles stand 25 from it, not 21.
+        var (chart, layout) = Laid("Style", "OrgPlus9NarrowOverColumnBesideLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, group);
+        var boxes = BoxesOf(chart, layout, group);
+        Assert.Equal(51, boxes[0].Right - boxes[0].Left);
+        Assert.All(boxes, b => Assert.Equal(25, b.Left - line));
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
