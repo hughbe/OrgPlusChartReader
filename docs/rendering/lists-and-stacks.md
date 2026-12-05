@@ -49,7 +49,7 @@ The line joins a box at its **first line shown**: the first line's top + half it
 - A group below hangs from the box's bottom like any box's, from its left + ⌊width / 2⌋. So a row of one box under a text-list box reaches two left of it.
 - A column below it has its line at the box's left + ⌈its text's width ÷ 8⌉, not the [usual formula](columns.md#where-the-line-is). So has a column whose boxes are left of its line (styles 16, 18 and 22): the line isn't mirrored.
 - A column hung from the parent (styles 12 and 22) under a text-list box lines its boxes up with where the box's own border would put its edge: ⌊*o*/2⌋ − 1 further in.
-- ❓ A chart whose top-level group is a text list with a column or mirrored text list under it is centred on the page one unit off.
+- A chart whose top-level group is a text list, with nothing left of its line, is centred as if a unit wider on the right ([the page](page.md#centred)).
 
 ## Style 18
 

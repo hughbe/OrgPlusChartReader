@@ -44,7 +44,6 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Why a chart whose top-level group is a text list, with a column or a mirrored text list below, is centred one unit off: three charts | [lists and stacks](../rendering/lists-and-stacks.md#below-a-text-list-box) | Comparing the page's outline for `s5_5_2_2`, `s18_5_2_18` and `s18_5_5_18` with charts that match. |
 | ❓ Why a hairline frame (border 0x0A) round a stacked box wider than its hung column (styles 12 and 22) is a unit off on its right: two charts | [lists and stacks](../rendering/lists-and-stacks.md#exceptions) | Tracing the frame's sizing for `sb_12_10` and `sb_22_10` with a long name. |
 | ❓ Why a staggered row (style 1) among stacks (style 6) is a unit off the stack's frame: six charts where the first box's groups and every group but the row are stacks | [rows](../rendering/rows.md#staggered-rows) | Comparing the stack's frame with the row's outline, which reaches past the first box. |
 | ❓ Why seven random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing them to the smallest tree that differs. |

@@ -2209,6 +2209,12 @@ public sealed partial class ChartLayout
         if (page.CenterHorizontally)
         {
             int min = chart.OutlineLeft, max = chart.OutlineRight;
+            // When nothing reaches left of a top-level text list's line, where the outline starts, the chart counts a
+            // unit wider on the right (docs/rendering/page.md#centred).
+            if (_chart.Groups[_chart.RootGroup].Style == 5 && min >= 0)
+            {
+                max++;
+            }
 
             // A chart wider than the space between the margins is centred across as many pages as it needs: between
             // the left margin and that many pages less the right margin. The outline is one wider each side than min
