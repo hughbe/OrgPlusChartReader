@@ -6050,6 +6050,97 @@
     "file": "Style/OrgPlus7.opx"
   },
   {
+    "name": "Style/OrgPlus7OverColumnsDoubleBorder",
+    "base": null,
+    "note": "style 7 boxes over columns, border 22: W inside the frame's right line, the frame's left line at the boxes' reach, 2 inside them",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverColumnsDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus7OverPairsHairline",
+    "base": null,
+    "note": "a hairline style 7 box over pairs, the box reaching furthest right: the stack's width counts it at its reach",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverPairsHairline.opx"
+  },
+  {
     "name": "Style/OrgPlus8",
     "base": null,
     "note": "rows of four hung from a trunk down from the parent's centre, two boxes either side",
@@ -6238,6 +6329,137 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus9Columns.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverColumns",
+    "base": null,
+    "note": "style 9 boxes over columns: the boxes stand as near the line as a column's would, but the frame's left line stays the near gap from it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverColumns.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverPairsHairline",
+    "base": null,
+    "note": "a hairline style 9 box over pairs reaching past it on the right: the frame's outline reaches a unit further right",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverPairsHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverPairsThickBorder",
+    "base": null,
+    "note": "a style 9 box over pairs reaching across its line, border 12: the outline keeps the near gap, 24, clear of the frame",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverPairsThickBorder.opx"
   },
   {
     "name": "Style/Style2",

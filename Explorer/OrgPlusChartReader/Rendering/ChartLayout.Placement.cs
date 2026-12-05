@@ -1940,8 +1940,10 @@ public sealed partial class ChartLayout
             if (subtreeRight - rectLeft > reachRight)
             {
                 reachRight = subtreeRight - rectLeft;
-                rightFromSubtree = EndsInBox(boxes[i]); // a frame below is measured at its line already
                 rightPastBox = subtreeRight > _width[boxes[i]] - _width[boxes[i]] / 2;
+                // A frame below is measured at its line already. In styles 7 and 9 a box reaching furthest itself is
+                // measured at its reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                rightFromSubtree = EndsInBox(boxes[i]) && (rightPastBox || !IsListStack(group));
             }
         }
 
@@ -1959,12 +1961,13 @@ public sealed partial class ChartLayout
         // The frame is the border's whole width outside that; half the outer width less when every box has a column
         // or text list below.
         int whole = WholeWidth(boxes[0]);
-        // Styles 7 and 9 line their boxes up instead: their frame is half the outer width nearer.
-        int margin = allColumns && IsListStack(group) ? whole - o / 2 : whole;
+        // Styles 7 and 9 line their boxes up instead: on its near side a style 9 frame is half the outer width nearer,
+        // and a style 7 frame's left line is at the boxes' reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+        int margin = allColumns && IsListStack(group) ? (BoxesLeftOfLine(group) ? 0 : whole - o / 2) : whole;
         // Stacked assistants (style 28) stand a further whole width inside their frame (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
         margin += _chart.Groups[group].Style == 28 ? whole : 0;
-        // Right of its line (style 9), only the frame's left side is narrower.
-        int marginRight = IsListStack(group) && !BoxesLeftOfLine(group) ? whole : margin;
+        // Only the frame's left side is narrower.
+        int marginRight = IsListStack(group) ? whole : margin;
         int shift = 0;
         int boxShift = 0; // how much further a single style 9 box moves than its frame
         bool beyondLeft = false; // whether a style 9 subtree reaches further left than its box
@@ -2006,11 +2009,11 @@ public sealed partial class ChartLayout
             {
                 // Style 9's boxes are nearer, as a column's are, when every box but the last has a column, text list or
                 // style 9 group below, so always when there is one: placed as a column's box, its rectangle the gap from
-                // the line less half the pen, as a stacked box has no border. The frame goes with them, but for a single
-                // box with groups below, its near side stays where it was.
+                // the line less half the pen, as a stacked box has no border. The frame goes with them, but when the
+                // last box has groups below, its near side stays where it was.
                 int pen = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
                 int moved = line + _chart.DefaultLayout.HorizontalGap - pen / 2 - (left + reachLeft);
-                if (boxes.Count > 1 || _chart.Boxes[boxes[0]].ChildGroups.Count == 0)
+                if (_chart.Boxes[boxes[boxes.Count - 1]].ChildGroups.Count == 0)
                 {
                     shift = moved;
                 }
@@ -2072,6 +2075,12 @@ public sealed partial class ChartLayout
             // Beside a line, the frame's outline is measured as a box's is: ⌊o/2⌋ − 1 beyond it. At the top, the stem
             // the line would come down counts too.
             shape.AddBox(frameBand, o / 2 - 1);
+            if (rightPastBox && o % 2 == 1)
+            {
+                // A hairline frame's outline reaches a unit further right when a subtree reaches past its box.
+                shape.AddOutlineOnly(int.MaxValue, frameBand.Right + o / 2);
+            }
+
             if (parent < 0)
             {
                 shape.AddOutlineOnly(0, 0);
@@ -2079,8 +2088,8 @@ public sealed partial class ChartLayout
 
             if (!BoxesLeftOfLine(group))
             {
-                // A style 9 frame keeps the gap clear on its line's side, which counts once it reaches across the line.
-                shape.AddOutlineOnly(_frameLeft[group] - _chart.DefaultLayout.HorizontalGap, int.MinValue);
+                // A style 9 frame keeps the near gap clear on its line's side, which counts once it reaches across the line.
+                shape.AddOutlineOnly(_frameLeft[group] - ListNear(group), int.MinValue);
             }
         }
         else

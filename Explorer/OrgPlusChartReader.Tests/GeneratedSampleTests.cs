@@ -372,6 +372,51 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void Style7OverColumns_FrameLeftLineAtTheBoxesReach()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: every box over a column, under a double border
+        // (outer 4, whole 8). The columns' boxes stand the whole width, 8, inside the frame's right line, and the frame's
+        // left line is at the boxes' reach, 2 inside their rectangles: 408 and 758 round boxes from 406 and to 750.
+        var (chart, layout) = Laid("Style", "OrgPlus7OverColumnsDoubleBorder");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        int boxesLeft = chart.Groups[group].Boxes.Min(b => layout.Boxes[b].OutlineLeft);
+        int columnsRight = chart.Groups[group].Boxes.SelectMany(b => chart.Groups[chart.Boxes[b].ChildGroups[0]].Boxes).Max(b => layout.Boxes[b].OutlineRight);
+        Assert.Equal((406, 750), (boxesLeft, columnsRight));
+        Assert.Equal((boxesLeft + 2, columnsRight + 8), (frame.Left, frame.Right));
+    }
+
+    [Fact]
+    public void Style9OverColumns_FrameStaysTheNearGapFromTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: both boxes over columns, so the last box has
+        // groups below. The boxes stand as near the line as a column's would, 21 right of it, but the frame's left line
+        // stays the near gap, 23, from it.
+        var (chart, layout) = Laid("Style", "OrgPlus9OverColumns");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal(450, line);
+        Assert.Equal(line + 23, frame.Left);
+        Assert.All(chart.Groups[group].Boxes, b => Assert.Equal(line + 21, layout.Boxes[b].OutlineLeft));
+    }
+
+    [Theory]
+    [InlineData("OrgPlus7OverPairsHairline", 474)]
+    [InlineData("OrgPlus9OverPairsThickBorder", 496)]
+    [InlineData("OrgPlus9OverPairsHairline", 431)]
+    public void ListedStackOverPairs_IsPlacedAsTheProgramPrintsIt(string name, int rootLeft)
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a hairline box reaching furthest right is
+        // counted at its reach; a style 9 frame reaching across its line keeps the near gap clear of it in the outline;
+        // a hairline style 9 frame's outline reaches a unit further right past pairs that reach past their box.
+        var (chart, layout) = Laid("Style", name);
+        Assert.Equal(rootLeft, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].OutlineLeft);
+    }
+
+    [Fact]
     public void HairlineFrameRoundAnEvenStack_StartsPastItsLine()
     {
         // docs/rendering/lists-and-stacks.md#exceptions: the stack's width is even, so the hairline frame's outline starts
