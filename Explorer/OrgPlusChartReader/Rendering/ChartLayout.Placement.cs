@@ -1379,7 +1379,7 @@ public sealed partial class ChartLayout
         // A column's or text list's line reaches half its pen width left, less one, beside packed boxes; twice that for
         // the line to a single box with nothing below, and for a style 22 line whose boxes are nearer (measured with
         // pens 1 to 8, docs/rendering/columns.md#how-far-a-line-reaches).
-        bool single = boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count == 0;
+        bool single = boxes.Count == 1 && (_chart.Boxes[boxes[0]].ChildGroups.Count == 0 || leftOfLine && !hung);
         AddLine(shape, group, top, bottom, line, single || (hung && leftOfLine && nearer) ? 2 : 1, leftOfLine);
         if (hung)
         {
@@ -1575,7 +1575,7 @@ public sealed partial class ChartLayout
                 // A box with groups below clears the whole subtree beside it in its row, as a bounding box
                 // (docs/rendering/columns.md); a childless one only what is at its own height.
                 var (beside, at) = left[i / 2];
-                cleared = Math.Max(cleared, at + beside.Right + Spacing(boxes[i]) - own.Left);
+                cleared = Math.Max(cleared, at + RightBeside(beside, shapes[i], own) + Spacing(boxes[i]) - own.Left);
             }
 
             if (i == boxes.Count - 1 && boxes.Count > 2)
@@ -1691,7 +1691,7 @@ public sealed partial class ChartLayout
                         if (right && _chart.Boxes[boxes[i]].ChildGroups.Count > 0 && beside >= 0)
                         {
                             // A box with groups below clears the whole subtree beside it in its row, as in pairs.
-                            at = Math.Max(at, _centre[boxes[beside]] + shapes[beside].Right + Spacing(boxes[i]));
+                            at = Math.Max(at, _centre[boxes[beside]] + RightBeside(shapes[beside], shapes[i], own) + Spacing(boxes[i]));
                         }
                     }
                     else
@@ -1724,6 +1724,54 @@ public sealed partial class ChartLayout
                     shape.AddAll(shapes[i], centre);
                 }
             }
+
+            // The outer column's subtrees may not cross the trunk where it runs either: when one reaches nearer it
+            // than its box's near gap, the whole half moves out (docs/rendering/columns.md#trunks-styles-8-and-15).
+            var line = new Band(top, bottom, 0, 0);
+            int shift = 0;
+            foreach (int column in halves[side])
+            {
+                for (int i = column; i < boxes.Count; i += 4)
+                {
+                    int near = Near(boxes[i], boxes.Count, Arrangement.Pairs), centre = _centre[boxes[i]];
+                    foreach (var band in shapes[i].Bands)
+                    {
+                        if (band.Overlaps(line))
+                        {
+                            shift = Math.Max(shift, right ? near - (centre + band.Left) : centre + band.Right + near);
+                        }
+                    }
+                }
+            }
+
+            if (shift > 0)
+            {
+                int by = right ? shift : -shift;
+                shape = new Shape();
+                for (int p = 0; p < placed.Count; p++)
+                {
+                    var (s, c) = placed[p];
+                    bool moved = false;
+                    foreach (int column in halves[side])
+                    {
+                        for (int i = column; i < boxes.Count; i += 4)
+                        {
+                            moved |= ReferenceEquals(shapes[i], s);
+                        }
+                    }
+
+                    placed[p] = (s, moved ? c + by : c);
+                    shape.AddAll(s, placed[p].Item2);
+                }
+
+                foreach (int column in halves[side])
+                {
+                    for (int i = column; i < boxes.Count; i += 4)
+                    {
+                        _centre[boxes[i]] += by;
+                    }
+                }
+            }
         }
 
         _lineX[group] = 0;
@@ -1753,6 +1801,37 @@ public sealed partial class ChartLayout
         }
 
         return centre;
+    }
+
+    /// <summary>
+    /// How far right the subtree beside a box right of a line reaches, for the box to clear it as a bounding box: over
+    /// the heights from the box's top down to the bottom of its own subtree. What hangs lower, beneath where the box's
+    /// subtree ends, doesn't count (docs/rendering/columns.md#packing-against-other-columns).
+    /// </summary>
+    private static int RightBeside(Shape beside, Shape shape, Band own)
+    {
+        int bottom = int.MinValue;
+        foreach (var band in shape.Bands)
+        {
+            bottom = Math.Max(bottom, band.Bottom);
+        }
+
+        var span = new Band(own.Top, bottom, 0, 0);
+        int right = int.MinValue;
+        bool all = true;
+        foreach (var band in beside.Bands)
+        {
+            if (band.Overlaps(span))
+            {
+                right = Math.Max(right, band.Right);
+            }
+            else
+            {
+                all = false;
+            }
+        }
+
+        return all || right == int.MinValue ? beside.Right : right;
     }
 
     /// <summary>A pairs side's block: the boxes from <paramref name="first"/> on, every other one.</summary>
@@ -1875,7 +1954,7 @@ public sealed partial class ChartLayout
                     // A box with groups below right of its line clears the whole subtree left of the line in its row,
                     // as a bounding box; a childless one only what is at its own height (docs/rendering/columns.md).
                     int beside = i - 1;
-                    cleared = Math.Max(cleared, centres[beside] + shapes[beside].Right + Spacing(boxes[i]) - own.Left);
+                    cleared = Math.Max(cleared, centres[beside] + RightBeside(shapes[beside], shapes[i], own) + Spacing(boxes[i]) - own.Left);
                 }
 
                 extra = Math.Max(extra, cleared - centre);
@@ -1889,6 +1968,11 @@ public sealed partial class ChartLayout
             }
 
             need[slot] += slot % 2 == 1 ? extra : 0;
+            if (slot == 1)
+            {
+                pushed[1] += extra; // the parent stands as if the first line had moved out with its right column
+            }
+
             for (int i = slot; i < boxes.Count; i += 4)
             {
                 var own = OwnBand(boxes[i]);

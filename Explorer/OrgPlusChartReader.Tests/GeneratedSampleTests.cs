@@ -596,6 +596,69 @@ public class GeneratedSampleTests
         Assert.Equal(48, boxes[3].Left - boxes[2].Right);
     }
 
+    private static int StemX(Chart chart, ChartLayout layout, int group) =>
+        layout.Lines.First(l => l.Group == group && l.Part == ConnectingLinePart.Stem).X1;
+
+    private static List<BoxPlacement> BoxesOf(Chart chart, ChartLayout layout, int group) =>
+        chart.Groups[group].Boxes.Select(b => layout.Boxes[b]).ToList();
+
+    [Fact]
+    public void TrunkOuterColumn_KeepsItsSubtreeClearOfTheTrunk()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: the row of four under the first box, in the outer column
+        // left of the trunk, stands the near gap (23 from its outline) clear of the trunk, which runs down to the
+        // second row; so the first row's inner box stands 53 from it, not 23.
+        var (chart, layout) = Laid("Style", "TrunkOuterColumnClearsTrunk");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int trunk = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, trunk);
+        var row = BoxesOf(chart, layout, chart.Boxes[chart.Groups[trunk].Boxes[0]].ChildGroups[0]);
+        Assert.Equal(23, line - (row.Max(b => b.Right) + 1));
+        Assert.Equal(53, line - (layout.Boxes[chart.Groups[trunk].Boxes[1]].Right + 1));
+    }
+
+    [Fact]
+    public void OrgPlus16LineToOneBox_ReachesTwiceAsFarWithARowBelow()
+        // docs/rendering/columns.md#how-far-a-line-reaches: the style 16 line to Dominique Smith, who has a row below,
+        // reaches x − 1 + 2, so the pairs side beside it stands 24 past that: its box's outline 25 from the line.
+    {
+        var (chart, layout) = Laid("Style", "OrgPlus16OneBoxOverRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int column = chart.Boxes[pairs[0]].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
+        int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(25, layout.Boxes[beside].Left - 1 - line);
+    }
+
+    [Fact]
+    public void PairsRightBox_ClearsTheSubtreeBesideItOnlyDownToItsOwn()
+    {
+        // docs/rendering/columns.md#packing-against-other-columns: the row two levels under the left box hangs below
+        // the right box's whole subtree, so the right box stays the near gap from the line though the row reaches past.
+        var (chart, layout) = Laid("Style", "PairsRightBoxOverShallowerSubtree");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int pairs = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, pairs);
+        var right = layout.Boxes[chart.Groups[pairs].Boxes[1]];
+        Assert.Equal(23, right.Left - 1 - line);
+        int child = chart.Groups[chart.Boxes[chart.Groups[pairs].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.True(BoxesOf(chart, layout, chart.Boxes[child].ChildGroups[0]).Max(b => b.Right) > right.Left);
+    }
+
+    [Fact]
+    public void FoursOfThree_ParentCountsTheFirstLineMovedWithItsPackedColumn()
+    {
+        // docs/rendering/columns.md#fours-style-4: the second box is packed 8 out by the first box's row, and the parent
+        // stands midway between the second line and the first line moved out by as much: 4 right of the lines' middle.
+        var (chart, layout) = Laid("Style", "FoursOfThreeParentAfterPackedColumn");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = BoxesOf(chart, layout, chart.Boxes[root].ChildGroups[0]);
+        int line1 = boxes[0].Right + 1 + 23, line2 = boxes[2].Right + 1 + 23;
+        Assert.Equal(23 + 8, boxes[1].Left - 1 - line1);
+        Assert.Equal((line1 + 8 + line2) / 2, layout.Boxes[root].CentreX);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

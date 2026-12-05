@@ -4577,6 +4577,65 @@
     "file": "Style/FoursLastRowStandsOff.opx"
   },
   {
+    "name": "Style/FoursOfThreeParentAfterPackedColumn",
+    "base": null,
+    "note": "fours of three whose second box is packed out by the first's row: the parent counts the first line moved with it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
+  },
+  {
     "name": "Style/OrgPlus1",
     "base": null,
     "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
@@ -5147,6 +5206,73 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus16NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus16OneBoxOverRow",
+    "base": null,
+    "note": "pairs whose left box has a style 16 column of one box over a row: the right side stands 25 from its line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "Carla",
+        "VP"
+      ],
+      "3": [
+        "G",
+        "T"
+      ],
+      "4": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=16",
+      "set=0x0042#4:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OneBoxOverRow.opx"
   },
   {
     "name": "Style/OrgPlus16Pen8",
@@ -7274,6 +7400,67 @@
     "file": "Style/OrgPlus9OverTextListsDoubleBorder.opx"
   },
   {
+    "name": "Style/PairsRightBoxOverShallowerSubtree",
+    "base": null,
+    "note": "pairs of two whose left box's subtree hangs below the right one's: the right box stays the near gap from the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          [],
+          []
+        ]
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/PairsRightBoxOverShallowerSubtree.opx"
+  },
+  {
     "name": "Style/Style2",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2",
@@ -7658,6 +7845,67 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TopTextListThinLine.opx"
+  },
+  {
+    "name": "Style/TrunkOuterColumnClearsTrunk",
+    "base": null,
+    "note": "a trunk of five with a row of four under the first box: the trunk stands 23 clear of the row",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [],
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TrunkOuterColumnClearsTrunk.opx"
   },
   {
     "name": "StyledTrees/Styled00",
