@@ -745,6 +745,21 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void OrgPlus16LineToOneBox_ReachesTwiceBelowTheBox()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: below the box, down to the bottom of its subtree, the style
+        // 16 line counts x − 1 + 2, so the row of two beside the box's child stands 24 past that: 25 from the line.
+        var (chart, layout) = Laid("Style", "OrgPlus16OneBoxBesideLowerRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int column = chart.Boxes[pairs[0]].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
+        int below = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        int row = chart.Groups[chart.Boxes[below].ChildGroups[0]].Boxes[0];
+        Assert.Equal(25, layout.Boxes[row].Left - 1 - line);
+    }
+
+    [Fact]
     public void PairsRightBox_ClearsTheSubtreeBesideItOnlyDownToItsOwn()
     {
         // docs/rendering/columns.md#packing-against-other-columns: the row two levels under the left box hangs below

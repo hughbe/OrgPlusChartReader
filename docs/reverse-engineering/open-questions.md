@@ -44,7 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Why, in two charts that mix the Org Plus columns with pairs and fours (`cs_mix_35`, `cs_mix_50`), boxes stand a few units off. What first narrowed `cs_mix_35`, how far a style 16 line to one box reaches, is settled, but both charts still differ elsewhere | [columns](../rendering/columns.md#how-far-a-line-reaches) | Narrow each again and find the next rule. |
+| ❓ Why, in `cs_mix_35`, which mixes the Org Plus columns with pairs and fours, boxes stand a few units off. What has narrowed it so far, how far a style 16 line to one box reaches beside and below it, is settled. A related tree differs too: pairs whose left box has a style 16 column of one box over a style 2 column of one box, and whose right box has a row of one over a row of two, stand the right side 23 further out than we do (54 from the line, not 31) | [columns](../rendering/columns.md#how-far-a-line-reaches) | Narrow `cs_mix_35` again and find the next rule. |
 
 ## The harness
 

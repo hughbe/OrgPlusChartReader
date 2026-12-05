@@ -1467,6 +1467,18 @@ public sealed partial class ChartLayout
             int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
             int twice = line - 1 + 2 * (width / 2);
             shape.FarMarks.Add(new Band(top, Math.Max(top, bottom), twice, twice));
+
+            // Below the box, down to the bottom of its subtree, the line counts twice as far for anything beside it.
+            int boxBottom = OwnBand(boxes[0]).Bottom, subtreeBottom = int.MinValue;
+            foreach (var b in shapes[0].Bands)
+            {
+                subtreeBottom = Math.Max(subtreeBottom, b.Bottom);
+            }
+
+            if (subtreeBottom > boxBottom)
+            {
+                shape.AddBlock(new Band(boxBottom + 1, subtreeBottom, twice, twice));
+            }
         }
 
         if (nearer && !leftOfLine && !hung)

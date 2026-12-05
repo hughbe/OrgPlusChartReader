@@ -5474,6 +5474,69 @@
     "file": "Style/OrgPlus16OneBoxBesideFours.opx"
   },
   {
+    "name": "Style/OrgPlus16OneBoxBesideLowerRow",
+    "base": null,
+    "note": "pairs whose left box has a style 16 column of one box over a box, beside a row of two below the box: the row stands 25 from the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OneBoxBesideLowerRow.opx"
+  },
+  {
     "name": "Style/OrgPlus16OneBoxOverRow",
     "base": null,
     "note": "pairs whose left box has a style 16 column of one box over a row: the right side stands 25 from its line",
