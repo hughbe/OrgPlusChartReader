@@ -44,6 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
+| ❓ Why a top-level style 9 stack under a hairline border is sometimes centred a unit off: 20 of 152 probe charts, over columns of style 2, 12 and 16, the shift depending on the root's width. No rule for the chart's outline (a unit more on either side) fits them all | [columns](../rendering/columns.md#what-differs-from-style-2) | Trace where the program takes the chart's outline for such a stack. |
 
 ## The harness
 

@@ -940,7 +940,7 @@ public sealed partial class ChartLayout
     private Band StackedBand(int box, bool overColumns = false, int narrowing = -1)
     {
         var band = OwnBand(box);
-        if (!IsStacked(box) || _chart.Groups[_chart.Boxes[box].Group].Style != 6 || !_chart.Boxes[box].ChildGroups.Exists(g => !IsEnclosed(g)))
+        if (!IsStacked(box) || !IsPlainStack(_chart.Boxes[box].Group) || !_chart.Boxes[box].ChildGroups.Exists(g => !IsEnclosed(g)))
         {
             return band;
         }
@@ -1428,10 +1428,11 @@ public sealed partial class ChartLayout
         }
 
         // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1, whatever their borders, rather
-        // than by their near gap (docs/rendering/columns.md#the-org-plus-columns).
+        // than by their near gap; under a stacked box, by the gap + 1 beyond their outlines, ⌊o/2⌋ − 1 further
+        // (docs/rendering/columns.md#the-org-plus-columns).
         int horizontalGap = _chart.DefaultLayout.HorizontalGap;
         int Distance(int box) => hung
-            ? Math.Max(Near(box, boxes.Count, Arrangement.Column) - (nearer ? pen / 2 : 0), need > 0 ? horizontalGap + 1 + need : 0)
+            ? Math.Max(Near(box, boxes.Count, Arrangement.Column) - (nearer ? pen / 2 : 0), need > 0 ? horizontalGap + 1 + need + (parent >= 0 && IsStacked(parent) ? Outer(box) / 2 - 1 : 0) : 0)
             : Near(box, boxes.Count, Arrangement.Column) + need - (nearer ? pen / 2 : 0);
         if (hung)
         {
@@ -2332,7 +2333,7 @@ public sealed partial class ChartLayout
             // A staggered row's outline point, which reaches past anything packed, counts in the frame
             // (docs/rendering/rows.md#the-outline).
             int subtreeLeft = shapes[i].PointLeft < shapes[i].Left - 1 ? shapes[i].PointLeft : shapes[i].Left, subtreeRight = shapes[i].Right;
-            if ((_chart.Groups[group].Style == 6 || IsListStack(group)) && OverTextLists(boxes[i]) && subtreeRight == _belowRight[boxes[i]])
+            if ((IsPlainStack(group) || IsListStack(group)) && OverTextLists(boxes[i]) && subtreeRight == _belowRight[boxes[i]])
             {
                 // A text list reaching furthest right counts its boxes' own border there
                 // (docs/rendering/lists-and-stacks.md#a-text-list-below).
@@ -2347,7 +2348,7 @@ public sealed partial class ChartLayout
                 // centred in it as if they were narrowed by half its outer width (docs/rendering/lists-and-stacks.md#exceptions).
                 // Outside style 6 the boxes count half the outer width narrower and the groups below half the outer
                 // width throughout.
-                bool six = _chart.Groups[group].Style == 6;
+                bool six = IsPlainStack(group);
                 int narrower = six ? 0 : o / 2, framed = six ? (WholeWidth(boxes[i]) + 1) / 2 : o / 2;
                 var own = StackedBand(boxes[i], true, WholeWidth(boxes[i]) / 2);
                 subtreeLeft = Math.Min(own.Left + narrower, _belowLeft[boxes[i]] + framed);
@@ -2408,11 +2409,11 @@ public sealed partial class ChartLayout
                 }
 
                 placing[i] = (subtreeLeft, subtreeRight);
-                if (leftOfLine && (_chart.Groups[group].Style is 6 or 7 || _chart.Groups[group].Style == 19 && !IsEnclosed(group)) && subtreeLeft < _belowLeft[boxes[i]])
+                if (leftOfLine && (IsPlainStack(group) || _chart.Groups[group].Style == 7) && subtreeLeft < _belowLeft[boxes[i]])
                 {
                     // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
                     // width narrower each side, though it is placed as before; a hairline's a unit narrower on its right.
-                    // So does a top-level style 19 group, which is a stack, and style 7.
+                    // So does style 7.
                     int half = WholeWidth(boxes[i]) / 2;
                     subtreeLeft += half;
                     subtreeRight -= half + o % 2;
@@ -2430,9 +2431,10 @@ public sealed partial class ChartLayout
                 // A frame below is measured at its line already. In styles 7 and 9 a box reaching furthest itself is
                 // measured at its reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
                 rightFromSubtree = EndsInBox(boxes[i]) && (rightPastBox || !IsListStack(group))
-                    // A box reaching past its hung column (styles 12 and 22) is measured at its reach, not its outline
-                    // (docs/rendering/lists-and-stacks.md#exceptions).
-                    && (rightPastBox || !(_chart.Boxes[boxes[i]].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[boxes[i]].ChildGroups[0])));
+                    // A box reaching past its hung column (styles 12 and 22), or past a column whose boxes are left of
+                    // its line (16), is measured at its reach, not its outline (docs/rendering/lists-and-stacks.md#exceptions).
+                    && (rightPastBox || !(_chart.Boxes[boxes[i]].ChildGroups.Count == 1
+                        && (HangsFromStem(_chart.Boxes[boxes[i]].ChildGroups[0]) || BoxesLeftOfLine(_chart.Boxes[boxes[i]].ChildGroups[0]))));
             }
         }
 
@@ -2447,7 +2449,7 @@ public sealed partial class ChartLayout
         bool overColumns = (allColumns || boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Count == 1 && HangsFromStem(_chart.Boxes[b].ChildGroups[0])))
             && !IsListStack(group);
         // So does a style 6 hairline frame whose right is set by a text list.
-        int left = -((reachLeft + reachRight + (overColumns || (rightFromTextList && _chart.Groups[group].Style == 6) ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
+        int left = -((reachLeft + reachRight + (overColumns || (rightFromTextList && IsPlainStack(group)) ? 0 : o % 2) + shadowRight - shadowLeft) / 2);
         // The frame is the border's whole width outside that; half the outer width less when every box has a column
         // or text list below.
         int whole = WholeWidth(boxes[0]);
@@ -2660,7 +2662,10 @@ public sealed partial class ChartLayout
             if (!BoxesLeftOfLine(group))
             {
                 // A style 9 frame keeps the near gap clear on its line's side, which counts once it reaches across the line.
-                shape.AddOutlineOnly(_frameLeft[group] - ListNear(group), int.MinValue);
+                // That gap is counted from where the frame would be with the default pen: a wider pen brings the boxes
+                // nearer the line, but not the chart's outline.
+                int penBack = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness) / 2 - 1;
+                shape.AddOutlineOnly(_frameLeft[group] - ListNear(group) - penBack, int.MinValue);
             }
         }
         else

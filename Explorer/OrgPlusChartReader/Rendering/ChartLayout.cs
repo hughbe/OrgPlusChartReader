@@ -689,6 +689,12 @@ public sealed partial class ChartLayout
     /// Whether a group is enclosed in its parent's box: the Org Plus style 19 under a box
     /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
+    /// <summary>
+    /// Whether a group is a plain stack: style 6, or a top-level style 19 group, which the program lays out and draws
+    /// exactly as style 6 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    private bool IsPlainStack(int group) => _chart.Groups[group].Style == 6 || _chart.Groups[group].Style == 19 && !IsEnclosed(group);
+
     private bool IsEnclosed(int group) => _chart.Groups[group].Style is 19 or 33 && _chart.Groups[group].ParentBox >= 0;
 
     /// <summary>Whether a box is a silent position: where an assistants' group's parent's other groups hang from.</summary>

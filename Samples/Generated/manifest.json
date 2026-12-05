@@ -5383,6 +5383,61 @@
     "file": "Style/FoursSecondLineThroughBox.opx"
   },
   {
+    "name": "Style/HairlineStackOverStyle16",
+    "base": null,
+    "note": "a hairline stacked box over a style 16 column: the frame's right line is on the box's",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=6",
+      "set=0x0042#1:12:u16=16",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineStackOverStyle16.opx"
+  },
+  {
     "name": "Style/OrgPlus1",
     "base": null,
     "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
@@ -8978,6 +9033,61 @@
     "file": "Style/OrgPlus9OverTextListsDoubleBorder.opx"
   },
   {
+    "name": "Style/OrgPlus9TopPen4",
+    "base": null,
+    "note": "a top-level style 9 stack over a column with a pen of 4: the frame's left line comes in, the chart stays put",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0056#*:4:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9TopPen4.opx"
+  },
+  {
     "name": "Style/PairsRightBoxOverShallowerSubtree",
     "base": null,
     "note": "pairs of two whose left box's subtree hangs below the right one's: the right box stays the near gap from the line",
@@ -9097,6 +9207,64 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/PairsRightOverNearerColumn.opx"
+  },
+  {
+    "name": "Style/StackOverHungColumnRow",
+    "base": null,
+    "note": "a stacked box over a style 12 column whose first box has a row below, under an 8-wide border: the line clears the row's outline by 23",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=6",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverHungColumnRow.opx"
   },
   {
     "name": "Style/Style2",

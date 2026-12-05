@@ -945,6 +945,39 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void HungLineUnderAStackedBox_ClearsWhatIsBelowByItsOutline()
+    {
+        // docs/rendering/columns.md#styles-12-and-22: under a stacked box, the style 12 line clears the row below its
+        // first box by the gap + 1 beyond the row's outline: 22 + floor(8/2) = 26 from its rectangle under border 14.
+        var (_, layout) = Laid("Style", "StackOverHungColumnRow");
+        var levels = Levels(layout).Values.ToList();
+        int line = BranchFrom(layout, levels[1][0], false);
+        Assert.Equal(26, levels[2][0].OutlineLeft - line);
+    }
+
+    [Fact]
+    public void Style9TopStack_WithAWiderPen_BringsItsFrameIn()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: with a pen of 4 the frame's left line is 3
+        // right of the root's outline, a unit further than with the default pen, and the chart stays where it was.
+        var (_, layout) = Laid("Style", "OrgPlus9TopPen4");
+        var root = Levels(layout).Values.First()[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(3, frame.Left - root.OutlineLeft);
+        Assert.Equal(558, root.OutlineLeft);
+    }
+
+    [Fact]
+    public void HairlineStackFrame_IsOnABoxReachingPastItsStyle16Column()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a hairline stacked box reaching furthest right itself, over a
+        // style 16 column, measures its frame at its reach: the frame's right line is on the box's.
+        var (_, layout) = Laid("Style", "HairlineStackOverStyle16");
+        var root = layout.Boxes.OrderBy(b => b.OutlineTop).First();
+        Assert.Equal(root.OutlineRight, Assert.Single(layout.Frames).Right);
+    }
+
+    [Fact]
     public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
     {
         // docs/rendering/columns.md#packing-against-other-columns: beside a style 2 column box whose only box below is
