@@ -125,6 +125,12 @@ The boxes go: left of the first line, right of it, left of the second, right of 
 
 So with the defaults each line is 12 + its inner column's width + 23 from the parent.
 
+### The right columns can stand off further
+
+As in [pairs](#the-right-side-can-stand-off-further), a box right of a line can move its column out from that line, by the same rule: to the line + the larger of the near gap and (where its subtree below starts − the box's left + 1).
+
+Only the **last row** counts: its box right of the first line moves that column, and its box right of the second line moves the second. A box in an earlier row moves nothing, even when its subtree starts further in. The parent then stands midway between the lines as if the moved column's line had moved by as much.
+
 ### Small groups
 
 | Boxes | Layout |
@@ -224,7 +230,7 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 - **Overhang.** Every border style under a column box over a row of three, of three widths: the chart's page offset moves by one or two units with the border width, as the rule says.
 - **The last box's push.** A group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments): the fourth box is pushed one unit further than the side. The routine's `OffsetRect` at `0x41DD45` places the last row with the fourth box at its own packed x (197), and the one at `0x41F52F` then moves the right column's other boxes only to the side (196). Checked against all the pairs, column and styled-tree charts.
 - **The Org Plus columns.** The styles were set by an `0x0042` offset 12 edit on charts built by `orgharness.trees`.
-  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. All but five match the program's printed picture exactly. In those five, mixed with pairs and fours, a box stands one unit off.
+  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. All but three match the program's printed picture exactly. In those three, mixed with pairs and fours, a box stands one unit off.
   - Pens: chains of two and three groups of styles 2, 12, 16 and 22 with pens of 1 to 8, 720 charts, and 439 more trees and chains with pens of 1, 4, 6 and 8. All match.
   - Borders and shapes: 288 charts of each style under borders 0, 1, 22 and 51 with each shape, including tall, narrow shaped parents, all match. So do nested style 12, 16 and 22 groups under borders 0, 1, 10, 12, 14 and 22 and pens 1, 4 and 8, 30 charts. Over a hung group, the outer line stands 22 + ⌊*w*/2⌋ beyond the inner one whatever the border: with the default pen, 45, 46, 47 and 49 from the boxes under no border, the default, a 4-wide and an 8-wide border, as the inner line's near gap grows. Adding that to the near gap, as for style 2, put it one unit too near without a border and one to three too far under the wider ones. Under a top-level text list or stack, 42 of 48 don't match.
   - The samples are `Generated/Style/OrgPlus12`, `OrgPlus16`, `OrgPlus16NoBorder`, `OrgPlus16Rounded` and `OrgPlus22`, with `OrgPlus12NoBorder` and `OrgPlus22DoubleBorder` for the hung lines' clearance and `OrgPlus12Pen8` and `OrgPlus16Pen8` for the pens.
@@ -234,4 +240,5 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
   - Later rows: style 15 with three boxes under borders 0, 2 and 4: the second row's line is at 307, 315 and 323, 14 + 0, 1 and 2 below the first row's bottom (293, 300 and 307).
   - The trunk as x − ⌊*o*/2⌋: style 8 under borders 0, 1 and 4, a group of two below the first box beside one below the second: the second's subtree stands 22, 23 and 24 from the first's trunk, its near gap, not x − 1 + 24.
   - The samples are `Generated/Style/OrgPlus8`, `OrgPlus15` and `OrgPlus15NoBorder`.
+- **Fours' right columns.** Groups of two, four, five, six and eight boxes with a text list or a row under a wide box right of a line, in the last row or an earlier one: the columns stand 46 apart, or 50 when that box is in the last row (`test_only_the_last_row_of_fours_moves_a_right_column_out`). Sample: `Generated/Style/FoursLastRowStandsOff`, whose second and sixth boxes stand 50 from the first and fifth, and whose fourth stands 46 from the third. Two of the five charts mixing the Org Plus columns with pairs and fours (below) differed by this before.
 - **Fours beside a neighbour.** Groups of two, three, five, six and seven boxes, with and without a box below each of the first three, beside a row on either side, with pens of 1 to 8 (`edge_`, `fr_` cases).

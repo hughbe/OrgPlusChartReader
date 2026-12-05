@@ -1810,6 +1810,36 @@ public sealed partial class ChartLayout
 
         int near = Near(boxes[0], boxes.Count, Arrangement.Fours);
         int half = (_chart.DefaultLayout.HorizontalGap + Outer(boxes[0])) / 2;
+
+        // As in pairs, a column right of its line stands as far from it as the subtree below its box in the last row
+        // starts right of the box's own left, + 1 (docs/rendering/columns.md#the-right-columns-can-stand-off-further).
+        var pushed = new int[4];
+        for (int slot = 1; slot < 4; slot += 2)
+        {
+            int index = 4 * ((boxes.Count - 1) / 4) + slot; // its box in the last row
+            if (index >= boxes.Count)
+            {
+                continue;
+            }
+
+            var own = OwnBand(boxes[index]);
+            int below = int.MaxValue;
+            foreach (var band in shapes[index].Bands)
+            {
+                if (band.Top >= own.Bottom)
+                {
+                    below = Math.Min(below, band.Left);
+                }
+            }
+
+            if (below != int.MaxValue && below - own.Left + 1 - near > need[slot])
+            {
+                // The parent stands as if the line had moved that far instead.
+                pushed[slot] = below - own.Left + 1 - near - need[slot];
+                need[slot] += pushed[slot];
+            }
+        }
+
         var centres = new int[boxes.Count];
         var placed = new List<(Shape, int)>();
         var firstColumn = new List<(Shape, int)>();
@@ -1874,7 +1904,7 @@ public sealed partial class ChartLayout
         // The parent goes midway between the lines; with two boxes, a near gap right of the second.
         int middle = boxes.Count == 2
             ? line1 + near + need[1] + width[1] + near
-            : FloorHalf(line1 + line2);
+            : FloorHalf(line1 + pushed[1] + line2);
         var shape = new Shape();
         for (int i = 0; i < boxes.Count; i++)
         {

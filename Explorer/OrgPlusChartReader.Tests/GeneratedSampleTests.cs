@@ -581,6 +581,21 @@ public class GeneratedSampleTests
         Assert.Equal(boxLeft + 6, layout.Lines.First(l => l.Group == chart.Boxes[box].ChildGroups[0] && l.X1 == l.X2).X1);
     }
 
+    [Fact]
+    public void FoursLastRow_RightBoxWithAnInsetSubtree_MovesItsColumnOut()
+    {
+        // docs/rendering/columns.md#the-right-columns-can-stand-off-further: the sixth box, right of the first line in
+        // the last row, has a text list below whose line starts 27 inside it, so that column stands 27 from the line,
+        // not 23: its rectangles 52 from the left column's, not 48. The fourth box's text list, in the first row, moves
+        // nothing.
+        var (chart, layout) = Laid("Style", "FoursLastRowStandsOff");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes.Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal(52, boxes[1].Left - boxes[0].Right);
+        Assert.Equal(52, boxes[5].Left - boxes[4].Right);
+        Assert.Equal(48, boxes[3].Left - boxes[2].Right);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

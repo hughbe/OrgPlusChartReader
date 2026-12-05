@@ -4519,6 +4519,64 @@
     "file": "Style/ColumnUnderFlaredShadow.opx"
   },
   {
+    "name": "Style/FoursLastRowStandsOff",
+    "base": null,
+    "note": "fours of six with text lists under the fourth and sixth boxes: the sixth's column stands 27 from its line",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Box 1"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5",
+        "WWWWWWWW"
+      ],
+      "6": [
+        "Box 6"
+      ],
+      "7": [
+        "Box 7",
+        "WWWWWWWW"
+      ],
+      "8": [
+        "Box 8"
+      ],
+      "9": [
+        "Box 9"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0042#3:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastRowStandsOff.opx"
+  },
+  {
     "name": "Style/OrgPlus1",
     "base": null,
     "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
