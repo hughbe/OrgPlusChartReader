@@ -59,11 +59,13 @@ A connector is moved off a side that the box's own connecting lines use.
 
 | The box's group's style | Sides taken |
 |---|---|
-| 0 rows | top |
+| 0 rows, 1 staggered rows, 8 split rows, 15 pairs on a trunk | top |
 | 3 pairs, 4 fours, 25 assistants | the left of the first, third… box; the right of the second, fourth… |
-| 2 column, 5 text list | left |
+| 2 column, 5 text list, 12, 29 | left |
+| 16, 18, 22, 23 | right |
+| 24, 26, 32 chains of assistants | left and right |
 | 34 co-managers | top and bottom |
-| 6 stack | none |
+| 6 stack, 7, 9, 19, 28, 33 | none |
 
 A box with groups below also has its bottom taken.
 
@@ -89,5 +91,5 @@ So between two boxes in a row, two tops both move inwards, and a bottom start mo
 - Measured on the program-written samples in `Samples/Generated/Connector`, and by setting the record's fields on every pair of sides: between boxes in rows, pairs, fours and columns, and between boxes at different levels, with offsets of 18 and with unequal ones (10, 30, 25 and 25, 7, 12).
 - The program-written samples are two boxes side by side in a pairs group, and two boxes one above another in a column (`Column…`). The program refuses a drag to the lower box's top.
 - Boxes one above another: all 16 pairs of sides match, with equal and unequal offsets, from the upper box and from the lower.
-- The routine that marks a box's taken sides, by the group's internal style, is at `0x44EFF8`. In `Connectors/Co7` a bottom start moves from 629 to 625.
+- The routine that marks a box's taken sides, by the group's internal style, is at `0x44EFF8`. It jumps through a table of the internal styles 0–34: an index byte per style at `0x44F119` into the cases at `0x44F0D1`. In `Connectors/Co7` a bottom start moves from 629 to 625.
 - The C# renderer matches the program on all of these.

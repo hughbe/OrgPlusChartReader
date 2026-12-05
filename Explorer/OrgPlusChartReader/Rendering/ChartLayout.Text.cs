@@ -420,7 +420,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
-    /// 4 + its ascent below the top margin.
+    /// 4 + its ascent below the top margin; each line takes the cell height + 2 (docs/rendering/drawing.md).
     /// </summary>
     private void PlaceTitle(List<TextPlacement> texts)
     {
@@ -432,15 +432,14 @@ public sealed partial class ChartLayout
 
         var part = _chart.TitleParts[at];
         var page = _chart.PageSetup;
+        var size = FontFor(part.Style);
+        var (_, extraHeight, down) = ShadowRoom(part.Style);
         int y = (int)page.TopMargin + 4;
-        foreach (string line in part.Text.Split('\r'))
+        foreach (string line in TitleLines())
         {
-            var size = FontFor(part.Style);
-            int space = _pagesAcross * _pageWidth - (int)page.LeftMargin - (int)page.RightMargin;
-            var (_, extraHeight, down) = ShadowRoom(part.Style);
             if (line.Length > 0)
             {
-                int x = (int)page.LeftMargin + Align(part.Style.Alignment, space, size.TextWidth(line));
+                int x = (int)page.LeftMargin + Align(part.Style.Alignment, TitleSpace(), size.TextWidth(line));
                 TextShadow(texts, -1, x, y + size.Ascent + down, new ChartField(part.Index, line, part.Style));
                 texts.Add(Text(-1, x, y + size.Ascent + down, line, part.Style));
             }
@@ -448,6 +447,35 @@ public sealed partial class ChartLayout
             y += size.Height + 2 + extraHeight;
         }
     }
+
+    /// <summary>The width title part 1 is centred in: the pages the chart is printed on, less the margins.</summary>
+    private int TitleSpace() =>
+        _pagesAcross * _pageWidth - (int)_chart.PageSetup.LeftMargin - (int)_chart.PageSetup.RightMargin;
+
+    /// <summary>
+    /// Title part 1's lines: split at carriage returns, then word-wrapped to its space less an inset of 4 each side,
+    /// breaking a word too long on its own (docs/rendering/drawing.md).
+    /// </summary>
+    private List<string> TitleLines()
+    {
+        var lines = new List<string>();
+        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        if (at < 0)
+        {
+            return lines;
+        }
+
+        var part = _chart.TitleParts[at];
+        var size = FontFor(part.Style);
+        foreach (string line in part.Text.Split('\r'))
+        {
+            Wrap(line, TitleSpace() - 2 * TitleInset, size, lines);
+        }
+
+        return lines;
+    }
+
+    private const int TitleInset = 4;
 
     /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
     /// <summary>

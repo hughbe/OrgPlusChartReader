@@ -217,6 +217,162 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void OrgPlusEnclosed_StacksChildrenInsideTheParentsBox()
+    {
+        // Style 19 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19): a box's children stack inside its own
+        // outline, below a hairline under its own part, with no lines; the stack's boxes share one width.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "OrgPlus19.opx"))));
+        Assert.All(chart.Groups.Where(g => g.ParentBox >= 0), g => Assert.Equal(19, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var parent = layout.Boxes[root];
+        var kids = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.NotEqual(int.MinValue, parent.Divider);
+        Assert.Single(kids.Select(b => layout.Boxes[b].OutlineLeft + layout.Boxes[b].OutlineRight).Distinct()); // centred alike
+        Assert.All(kids, b =>
+        {
+            var box = layout.Boxes[b];
+            Assert.True(box.OutlineLeft > parent.OutlineLeft && box.OutlineRight < parent.OutlineRight);
+            Assert.True(box.OutlineTop > parent.Divider && box.OutlineBottom < parent.OutlineBottom);
+        });
+        // The first two children enclose their own; the last two don't.
+        Assert.Equal(new[] { true, true, false, false }, kids.Select(b => layout.Boxes[b].Divider != int.MinValue));
+        Assert.DoesNotContain(layout.Lines, l => l.Group != chart.RootGroup && chart.Groups[l.Group].ParentBox >= 0);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus7", 7)]
+    [InlineData("OrgPlus9", 9)]
+    public void OrgPlusListedStack_HangsAFrameBesideALine(string name, int style)
+    {
+        // Styles 7 and 9 (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9): each group below the top is a
+        // stack whose frame stands left (7) or right (9) of a vertical line, joined to it by a horizontal halfway down;
+        // the boxes' rectangles are lined up.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", name + ".opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var groups = chart.Groups.Select((g, i) => (g, i)).Where(x => x.g.ParentBox >= 0).ToList();
+        Assert.NotEmpty(groups);
+        foreach (var (group, g) in groups)
+        {
+            Assert.Equal(style, group.Style);
+            var stem = Assert.Single(layout.Lines, l => l.Group == g && l.Part == ConnectingLinePart.Stem);
+            var branch = Assert.Single(layout.Lines, l => l.Group == g && l.Part == ConnectingLinePart.Branch);
+            var frame = Assert.Single(layout.Frames, f => f.Group == g);
+            Assert.Equal((stem.X2, stem.Y2), (branch.X1, branch.Y1));
+            Assert.True(frame.Top < branch.Y1 && branch.Y1 < frame.Bottom);
+            Assert.Equal(style == 7 ? frame.Right : frame.Left, branch.X2);
+            Assert.Single(group.Boxes.Select(b => layout.Boxes[b].OutlineLeft).Distinct());
+        }
+    }
+
+    [Theory]
+    [InlineData(23)]
+    [InlineData(29)]
+    [InlineData(24)]
+    [InlineData(32)]
+    [InlineData(26)]
+    [InlineData(28)]
+    [InlineData(33)]
+    public void AssistantStyles_PlaceTheAssistantsAsTheProgramDoes(int style)
+    {
+        // docs/rendering/assistants-and-co-managers.md#other-assistant-styles: three assistants beside or under the root.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", $"Assistants{style}.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int g = chart.Boxes[root].ChildGroups[0];
+        Assert.Equal(style, chart.Groups[g].Style);
+        var manager = layout.Boxes[root];
+        int centre = (manager.Left + manager.Right) / 2;
+        var assistants = chart.Groups[g].Boxes.Where(b => chart.Boxes[b].Type != BoxRecord.BoxType.SilentPosition).Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal(3, assistants.Count);
+        switch (style)
+        {
+            case 23 or 29:
+                // One column on one side of the stem, a box a row.
+                Assert.All(assistants, a => Assert.Equal(style == 29, a.Left > centre));
+                Assert.Equal(3, assistants.Select(a => a.Top).Distinct().Count());
+                break;
+            case 24 or 32 or 26:
+                // A chain at the manager's height, joined by a link between each two neighbours.
+                Assert.All(assistants, a => Assert.Equal(manager.Top, a.Top));
+                int left = style == 24 ? 3 : style == 32 ? 0 : 2;
+                Assert.Equal(left, assistants.Count(a => a.Right < manager.Left));
+                Assert.Equal(3, layout.Lines.Count(l => l.Group == g && l.Part == ConnectingLinePart.Link));
+                break;
+            case 28:
+                // A stack in a frame under the manager, the subordinates below the frame.
+                var frame = Assert.Single(layout.Frames, f => f.Group == g);
+                Assert.All(assistants, a => Assert.True(a.Left > frame.Left && a.Right < frame.Right && a.Top > frame.Top));
+                break;
+            case 33:
+                // A stack inside the manager's box, below its hairline.
+                Assert.NotEqual(int.MinValue, manager.Divider);
+                Assert.All(assistants, a => Assert.True(a.Top > manager.Divider && a.Bottom <= manager.Bottom));
+                break;
+        }
+    }
+
+    [Fact]
+    public void StackedBoxOverNarrowerGroups_DrawsItsFrameNearer()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: one box over a narrower stack, under a double border of 8
+        // (outer width 4): it counts ⌈8/2⌉ narrower each side, so its frame's outer lines are 2 outside its rectangle,
+        // not 6.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverNarrowStack");
+        int box = chart.Groups.Select((g, i) => i).Where(i => chart.Groups[i].Boxes.Count == 1)
+            .Select(i => chart.Groups[i].Boxes[0]).Single(b => chart.Boxes[b].ChildGroups.Count > 0 && chart.Boxes[b].Group != chart.RootGroup);
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.Boxes[box].Group);
+        Assert.Equal(layout.Boxes[box].Left - 2, frame.Left);
+        Assert.Equal(layout.Boxes[box].Right + 2, frame.Right);
+    }
+
+    [Fact]
+    public void ShadowedStack_CountsItsShadowInItsFrame()
+    {
+        // docs/rendering/lists-and-stacks.md: a drop shadow 3 left and 5 down. The top frame round the root, which is
+        // wider than its stack, narrows by the shadow, 1 on its left and 2 on its right, and ends 2 below the shadow of
+        // the stack under the root.
+        var (chart, layout) = Laid("Style", "OrgPlus6ShadowedOverStack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var top = Assert.Single(layout.Frames, f => f.Group == chart.RootGroup);
+        var inner = Assert.Single(layout.Frames, f => f.Group == chart.Boxes[root].ChildGroups[0]);
+        Assert.Equal(layout.Boxes[root].Left + 1, top.Left);
+        Assert.Equal(layout.Boxes[root].Right - 2, top.Right);
+        Assert.Equal(inner.Bottom + 5 + 2, top.Bottom);
+    }
+
+    [Fact]
+    public void ParentOverAShadowedStack_StandsOverTheFrameAndShadow()
+    {
+        // docs/rendering/lists-and-stacks.md#across: a drop shadow 8 right; the frame's outline is one outside its lines.
+        var (chart, layout) = Laid("Style", "OrgPlus6ShadowedNested");
+        foreach (var frame in layout.Frames.Where(f => chart.Groups[f.Group].ParentBox >= 0))
+        {
+            var parent = layout.Boxes[chart.Groups[frame.Group].ParentBox];
+            Assert.Equal((frame.Left - 1 + frame.Right + 1 + 8) / 2, (parent.Left + parent.Right) / 2);
+        }
+    }
+
+    private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
+        return (chart, ChartLayout.Compute(chart, FontCatalog.Mac()));
+    }
+
+    [Theory]
+    [InlineData("TitleWrapped",new[] { "Organization Chart", "Title" }, 119)]
+    [InlineData("TitleWrappedInWords", new[] { "Org", "ani", "zati", "on", "Ch", "art", "Titl", "e" }, 317)]
+    public void Title_WrapsToThePageLessItsInsets(string name, string[] lines, int top)
+    {
+        // docs/rendering/drawing.md#the-title: wrapped to the width between the margins less 4 each side, between
+        // words or within a word too long on its own, and the chart starts below all its lines.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", $"{name}.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal(lines, layout.Texts.Where(t => t.Box == -1).Select(t => t.Text));
+        Assert.Equal(top, layout.Boxes[0].OutlineTop);
+    }
+
+    [Fact]
     public void Box_MeasuresItsTextAtLeast18Wide()
     {
         // A plain box holding only "x" (which shares its width and height, as boxes do by default): 18 + 16 wide.

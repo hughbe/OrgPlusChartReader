@@ -23,7 +23,7 @@ public class LayoutTests
     /// the Org Plus columns (12, 16 and 22), trunks (8 and 15) and mirrored text list (18), assistants (25) and
     /// co-managers (34).
     /// </summary>
-    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 1, 2, 3, 4, 5, 6, 8, 12, 15, 16, 18, 22, 25, 34 };
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 16, 18, 19, 22, 23, 24, 25, 26, 28, 29, 32, 33, 34 };
 
     /// <summary>
     /// Charts the layout covers completely: every group in a covered style.
@@ -76,6 +76,19 @@ public class LayoutTests
         ChartDrawing.Draw(chart, layout).Primitives
             .Where(p => p.Kind == PrimitiveKind.Line && (p.Connector >= 0 || p.Shape >= 0
                 && chart.Shapes[p.Shape].Type is not (ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text)))
+            .Select(p =>
+            {
+                var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
+                return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
+            });
+
+    /// <summary>
+    /// The hairlines our drawing puts under the own part of a box that encloses its children (style 19,
+    /// docs/rendering/lists-and-stacks.md#enclosed-stack-style-19): lines, not edges of a rectangle.
+    /// </summary>
+    private static IEnumerable<string> Hairlines(Chart chart, ChartLayout layout) =>
+        ChartDrawing.Draw(chart, layout).Primitives
+            .Where(p => p.Kind == PrimitiveKind.Line && p.Box >= 0 && p.Y1 == p.Y2 && p.Y1 == layout.Boxes[p.Box].Divider)
             .Select(p =>
             {
                 var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
@@ -186,6 +199,7 @@ public class LayoutTests
         }
 
         actual.AddRange(ShapeLines(chart, layout));
+        actual.AddRange(Hairlines(chart, layout));
         actual.Sort(StringComparer.Ordinal);
         Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
     }
@@ -395,10 +409,12 @@ public class LayoutTests
             }
         }
 
-        // Text boxes' fills and shadows are printed as rectangles too.
+        // Text boxes' fills and shadows are printed as rectangles too, and so are the fills of boxes that enclose
+        // their children (only their own part) and of stack frames' shadows.
         foreach (var p in ChartDrawing.Draw(chart, layout).Primitives)
         {
-            if (p.Kind == PrimitiveKind.FillRectangle && p.Shape >= 0)
+            if (p.Kind == PrimitiveKind.FillRectangle
+                && (p.Shape >= 0 || p.Box < 0 && p.Connector < 0 || p.Box >= 0 && layout.Boxes[p.Box].Divider != int.MinValue))
             {
                 printed.Remove($"{p.X1},{p.Y1},{p.X2},{p.Y2}");
             }

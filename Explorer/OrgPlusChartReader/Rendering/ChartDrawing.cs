@@ -193,6 +193,16 @@ public sealed class ChartDrawing
 
     private void DrawGroup(int group)
     {
+        if (_frameByGroup[group] >= 0)
+        {
+            // A stack's frame has its first box's shadow, under everything in it.
+            var frame = _layout.Frames[_frameByGroup[group]];
+            var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
+            DrawShadow(-1, _chart.Boxes[_chart.Groups[group].Boxes[0]].Shadow,
+                new BoxPlacement(frame.Left, frame.Top, frame.Right, frame.Bottom, frame.Left, frame.Top, frame.Right, frame.Bottom),
+                ChartLayout.BorderWidths(border.Style).Outer);
+        }
+
         var lines = _linesByGroup[group];
         if (lines != null)
         {
@@ -212,6 +222,7 @@ public sealed class ChartDrawing
                     ConnectingLinePart.Stem or ConnectingLinePart.Rise =>
                         new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
                     ConnectingLinePart.Drop => new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2),
+                    ConnectingLinePart.Link => new ClipRectangle(Math.Min(line.X1, line.X2), line.Y1 - Margin, Math.Max(line.X1, line.X2), line.Y1 + Margin),
                     ConnectingLinePart.Branch => new ClipRectangle(
                         line.X2 > line.X1 ? line.X1 - Margin : line.X2, line.Y1 - Margin,
                         line.X2 > line.X1 ? line.X2 : line.X1 + Margin, line.Y1 + Margin),
@@ -237,8 +248,15 @@ public sealed class ChartDrawing
             // A stack's frame is drawn with its first box's border.
             var frame = _layout.Frames[_frameByGroup[group]];
             var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
-            int outer = ChartLayout.BorderWidths(border.Style).Outer;
+            var (outer, gap, inner) = ChartLayout.BorderWidths(border.Style);
             Loop(-1, frame.Left, frame.Top, frame.Right, frame.Bottom, outer, ToColorRef(border.Color), Pattern(border));
+            if (inner > 0)
+            {
+                // A double border's inner line, as a box's is drawn.
+                int inset = outer / 2 + gap + inner / 2;
+                Loop(-1, frame.Left + inset, frame.Top + inset, frame.Right - inset, frame.Bottom - inset, inner,
+                    ToColorRef(border.Color), Pattern(border));
+            }
         }
     }
 
@@ -261,9 +279,10 @@ public sealed class ChartDrawing
         var p = _layout.Boxes[b];
         int style = _chart.Groups[box.Group].Style;
         bool textList = ChartLayout.IsTextListStyle(style); // drawn as text alone
-        bool stacked = style == 6; // a fill and text, in its stack's frame
+        // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself.
+        bool stacked = ChartLayout.IsStackStyle(style) && p.Divider == int.MinValue;
         var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
-        _boxShape = textList || stacked ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
+        _boxShape = textList || stacked || p.Divider != int.MinValue ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
         int borderColour = ToColorRef(box.Border.Color);
         if (!textList && !stacked)
         {
@@ -272,7 +291,13 @@ public sealed class ChartDrawing
 
         if (!box.Record.IsDefaultFill && !textList)
         {
-            Fill(b, outer, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, ToColorRef(box.Record.FillColor));
+            // A box enclosing a style 19 group fills only its own part, down to the larger half of its outer width
+            // above its own rectangle's bottom (docs/rendering/lists-and-stacks.md#enclosed-stacks).
+            // A shadow's room below shortens it too.
+            int fillBottom = p.Divider != int.MinValue
+                ? p.OwnBottom - (outer - outer / 2) - ChartLayout.ShadowRoom(box.Shadow).Bottom
+                : p.OutlineBottom;
+            Fill(b, outer, p.OutlineLeft, p.OutlineTop, p.OutlineRight, fillBottom, ToColorRef(box.Record.FillColor));
         }
 
         if (_textsByBox[b] != null)
@@ -310,6 +335,16 @@ public sealed class ChartDrawing
                     Loop(b, l, t, r, bottom, inner, borderColour, pattern);
                 }
             }
+        }
+
+        if (p.Divider != int.MinValue)
+        {
+            // The hairline under its own part, across the innermost line of its border: one to the right for a
+            // hairline border (docs/rendering/lists-and-stacks.md#enclosed-stacks).
+            int inset = (inner > 0 ? outer / 2 + gap + inner / 2 : 0) + p.DividerInset;
+            int nudge = (inner > 0 ? inner : outer) == 1 ? 1 : 0;
+            Edge(b, p.OutlineLeft + inset + nudge, p.Divider, p.OutlineRight - inset + nudge, p.Divider, 1, borderColour,
+                LineStyle.Solid);
         }
 
         _boxShape = BorderRecord.BoxShape.Rectangle;

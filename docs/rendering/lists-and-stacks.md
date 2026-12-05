@@ -53,7 +53,7 @@ The Org Plus mirrored text list: a text list whose boxes hang **left** of the li
 
 A stack puts its boxes one under another inside a **frame**, hung from the parent by a single line.
 
-With *o* the first box's border's outer width, and *o*′ = *o* − ⌊*o*/2⌋.
+With *o* the first box's border's outer width, *o*′ = *o* − ⌊*o*/2⌋, and *W* the border's whole width: its outer line, gap and inner line (*o* for a single border).
 
 ### The boxes
 
@@ -67,11 +67,11 @@ With *o* the first box's border's outer width, and *o*′ = *o* − ⌊*o*/2⌋.
 | | Position |
 |---|---|
 | the frame's top line | where a row's outlines would start: `0x0054` offset 12 + ⌊*o*/2⌋ below the joining line |
-| the first box's rectangle | *o*′ below the frame's top line |
-| each further box | offset 16 + *o*′ below the box above, when that box has nothing below it; or offset 16 + ⌊*o*/2⌋ below the lowest reach of its subtree |
-| the frame's bottom line | *o* below the lowest reach of the last subtree. It counts as the stack's lowest reach. |
+| the first box's rectangle | *W* − ⌊*o*/2⌋ below the frame's top line |
+| each further box | offset 16 + *o*′ below the box above, when that box has nothing below it or a stack below it; or offset 16 + ⌊*o*/2⌋ below the lowest reach of its subtree when that ends in boxes |
+| the frame's bottom line | *W* below the lowest reach of the last subtree. With the frame's shadow below it, it counts as the stack's lowest reach. |
 
-The two cases for a further box differ only for a hairline.
+The two cases for a further box differ only for a hairline. A stack's frame below a box is measured at its line, so the box after it is spaced as after a childless box. A frame's shadow counts below its line: a stack whose last box has a shadowed stack below ends *W* below that shadow. A last subtree that ends in boxes is measured at its outline, one short of its reach for a hairline.
 
 A stacked box's own groups hang from its rectangle's bottom: their joining line is offset 10 (plus the group's drop) below it, and their lines start *o*′ above it.
 
@@ -79,23 +79,97 @@ A stacked box's own groups hang from its rectangle's bottom: their joining line 
 
 **The stack's width** is found with the boxes' rectangles lined up on the left: the furthest any subtree reaches left of its box's rectangle, plus the furthest any reaches right of it.
 
-- Each subtree is centred within that width, halves to the left.
-- The parent goes over its middle, halves to the left.
-- The frame's side lines are *o* outside it.
+- Each subtree is centred within that width, halves to the left, with the exceptions below.
+- The parent goes over the middle of the frame and the frame's shadow, halves to the left. Without a shadow that is the middle of the width.
+- The frame's side lines are *W* outside it.
 
-Usually one subtree reaches furthest on both sides, and the frame is *o* outside the widest subtree. When one reaches furthest left and another furthest right, the frame is wider than any subtree, and every subtree is centred in it.
+A stack's frame counts with its shadow in the subtree it hangs from, so a stack over a shadowed stack lines up and is sized by that shadow too.
+
+Usually one subtree reaches furthest on both sides, and the frame is *W* outside the widest subtree. When one reaches furthest left and another furthest right, the frame is wider than any subtree, and every subtree is centred in it.
 
 Boxes beside a stack are packed against its frame's lines as against outlines: 24 from them with the defaults.
 
 ### Exceptions
 
-- **Every box over a column or text list.** The frame is then ⌈*o*/2⌉ outside, not *o*: one nearer on each side, or two at *o* = 4. One such box among others without a column keeps *o*.
-- **Hairline stacks.** The stack's width counts its subtrees' right side at their outlines, one short of their reach, when a subtree sets it. The parent still goes over the middle of the reaches.
+- **A box wider than its groups below.** A stacked box with groups below that lie within its width counts ⌈*W*/2⌉ narrower on each side, and narrower again by half its shadow's room on the left: ⌊*s*/2⌋ on the left and the rest on the right. A stack whose every box is such a box has its frame that much nearer: at the box's rectangle with the default border, and 2 outside it under a double border of 8. A childless box among them keeps the frame at *W*. The program centres the stack on the page by the narrower frame.
+- **Every box over a column or text list.** Each box then counts as narrower as above whether or not its column reaches past it, and the columns count ⌊*o*/2⌋ narrower on each side, so a frame round a column that reaches furthest is *W* − ⌊*o*/2⌋ outside it. In style 19 the boxes count ⌊*o*/2⌋ narrower too. One such box among others without a column keeps *W*. In such a stack, a box over a column of one childless box counts its subtree one narrower when it is centred, so its odd half goes right.
+- **Hairline stacks.** The stack's width counts its subtrees' right side at their outlines, one short of their reach, when a subtree that ends in boxes sets it; a stack's frame below is counted at its line. A subtree ending in boxes is centred by its outline too, so its odd half goes right. The parent goes over the middle of the reaches, rounded as if they were one wider.
 
 ### Drawing
 
-- The frame is drawn as a box's border would be, along its four lines, with the **first box's border**: its width, colour and dashes. With no border there is no frame.
+- The frame is drawn as a box's border would be, along its four lines, with the **first box's border**: its width, colour and dashes. A double border draws both lines, the inner one ⌊*o*/2⌋ + gap + ⌊inner/2⌋ inside the outer. With no border there is no frame.
 - The parent's line is a single line from its outline bottom to the frame's top line, at the parent's centre, with the group's pen and clip. A stacked parent's outline bottom is as [above](#down-the-page).
+
+## Enclosed stack (style 19)
+
+The Org Plus style 19 is a stack inside its parent's box. The parent's border goes round the parent's own text and the whole stack below it, and a hairline under the parent's text divides the two. There is no line from the parent and no frame of its own.
+
+With *o* the group's first box's border's outer width, *W* its whole width, and the parent's own rectangle the one it would have without the group.
+
+### The boxes
+
+- The group's boxes are stacked boxes, as in a [stack](#the-boxes): fills without borders, sharing widths but not heights.
+- A box that encloses a style 19 group itself is drawn with its border, shadow and text insets as any other box, and spaced by its reach, not shrunk.
+- The boxes of a stack, enclosed or not, share the widest box's width, including a width that enclosing its own group gave it.
+
+### Down the page
+
+| | Position |
+|---|---|
+| the hairline | the parent's own rectangle's bottom; in a row, one below the lowest outline of the row's other boxes if that is lower; in pairs, of the boxes left of it |
+| the first box's rectangle | 2 below the hairline |
+| each further box | as in a [stack](#down-the-page) |
+| the parent's rectangle's bottom | the lowest reach of the last subtree + *o*′, or + ⌊*o*/2⌋ when that subtree ends in boxes and the border is a hairline |
+
+A box that encloses a group stands 2 lower than a stacked box would: its reach, *o*′, is above its rectangle instead of ⌊*o*/2⌋ inside it.
+
+The parent's groups other than the enclosed one hang from its whole rectangle's bottom.
+
+### Across
+
+- The stack is sized as a [stack](#across), with the same exceptions. Where its frame would be is the parent's outline, if that is wider than the parent's own; the parent's rectangle is that, less its border's extent on each side.
+- Otherwise the parent keeps its own width, and the stack is centred under it.
+- A top-level box that encloses a group, an odd width across, in a column stands a unit further from its line.
+
+### Lines
+
+- A column's or pairs' line meets the parent at the middle of its own part: its outline top to its fill's bottom.
+- In pairs, a box beside one that encloses a group is met at that box's middle.
+
+### Drawing
+
+- The parent's border goes round its whole rectangle.
+- Its fill covers only its own part: down to *o*′ above its own rectangle's bottom.
+- The hairline is drawn with a pen of 1 in the border's colour, across the innermost line of the border: from the outline's left to its right, or a double border's inner line's. For a hairline border it is a unit to the right. Where the parent's own width wins and every box has a column below, it stops ⌊*o*/2⌋ short at each end.
+- At the top level, the root's group of style 19 is a stack: its frame goes round the root, *W* outside it.
+
+## Listed stacks (styles 7 and 9)
+
+The Org Plus styles 7 and 9 are stacks hung beside a column's line instead of under the parent's centre: style 9's frame stands right of the line, as [style 2](columns.md)'s boxes do, and style 7's left of it, as [style 16](columns.md#style-16)'s do. The boxes inside are stacked boxes, spaced down the page as in a [stack](#down-the-page).
+
+With *o* the first box's border's outer width, *W* its whole width, *g* `0x0054`'s horizontal gap and *near* = *g* + ⌊*o*/2⌋ for style 9 or *g* + *o* − ⌊*o*/2⌋ for style 7.
+
+### The line
+
+- The line stands where style 2's (for 9) or style 16's (for 7) would. Under a stacked box it is at the box's rectangle's left + ⌊width/8⌋ in both.
+- It runs from where the parent's column line would start down to the **joining y**: ⌊(the first box's rectangle's top + the last box's rectangle's bottom − *W*)/2⌋.
+- A horizontal runs from the line at that y to *near* beyond it, towards the frame.
+- At the top level there is no line. The stack stands as if its line were at the root's stem, and that point counts in the chart's outline.
+
+### Across
+
+The stack's width is found as a [stack](#across)'s, but the boxes' rectangles stay lined up on the left instead of being centred: each box's rectangle starts the furthest any subtree reaches left of its box's rectangle inside the frame's left line.
+
+- **Style 7**: the frame's right line, *W* outside the widest reach (less ⌊*o*/2⌋ when every box has a column below, as in a stack), is *near* left of the line.
+- **Style 9**: the boxes go where a frame round the boxes alone would stand *near* right of the line, and further by as far as any subtree reaches towards the line between the parent's line's top and the last box's rectangle's bottom (the clearance that keeps a column's boxes off a line). A subtree reaching further left than its box widens the frame on the left, and the frame may then cross the line.
+- **Style 9, nearer.** When every box but the last has a column, text list or style 9 group below, and so always for a single box, the boxes' rectangles stand *g* − ⌊pen/2⌋ right of the line, as a column's box does. The frame moves with them, unless there is a single box with groups below: then the frame's left line stays where it was, and moves only if the subtree reaches further left than the box.
+- In style 9 the frame's right line is *W* outside the widest reach, even where its left is *W* − ⌊*o*/2⌋.
+
+For packing, the frame counts as a box's outline does: ⌊*o*/2⌋ − 1 outside its lines. A style 9 frame keeps *g* clear on its left.
+
+### Drawing
+
+The frame is drawn as a stack's, with the first box's border. The line and the horizontal are drawn with the group's pen.
 
 ## Stacked spacing
 
@@ -109,3 +183,9 @@ Boxes beside a stack are packed against its frame's lines as against outlines: 2
 - **Stacks** (internal style 14) were measured on labelled trees with borders of 0, 1, 2, 4 and 8, spacing values changed one at a time, and every other style below a stacked box, then checked on the style 6 groups of the styled trees.
 - **The frame's width.** In `StyledTrees/Styled09`, a stacked box whose pairs reach 466 left of it and another whose column reaches 302 right of it make a frame 772 wide, 25 outside the widest subtree on each side. The same rule gives the 3 and 13 outside of `Styled26`, `Styled33` and `Styled34`. In the column routine (`0x41D011`), each stacked box's record holds its subtree's right and left reach from its rectangle's left (`+0x14`, `+0x18`), plus *o*. The frame's band is the largest of each (`0x420715`), and is drawn at `0x436BF7`. The frame's rectangle was traced to `0x436D89` with `emu.watch_writes`.
 - **Every box over a column:** stacks of one, two and three boxes with 1 and 2 point borders.
+- **A box wider than its groups below.** Stacks of one box over a narrower stack, row (style 0), staggered row (style 1) and column, and of two boxes both or one over a narrower stack, under borders 1, 2, 4 and 22 (`ts_` cases, 48 charts): the frame lines are at the box's rectangle with the default border, 2 outside it with a double border, and 1 outside it (*W*) when another box has no groups below. With every box's drop shadow 1 to 8 left the frame narrows by the shadow's offset, ⌊*s*/2⌋ on its left: a frame 268 wide round a box 274 wide at 6 left (`tf_` cases, 102 charts). The samples are `Generated/Style/OrgPlus6OverNarrowStack` and `OrgPlus6ShadowedOverStack`.
+- **A frame's shadow in its parent's stack.** Stacks over stacks, every group style 6, with drop shadows 3, 6 and 8 left and right and 4 and 5 down (`q6_`, `tg_`, `th_`, `tn_` and `tk_` cases, 154 charts): a parent over a stack whose frame lines are at 462 and 738 with a shadow 8 right stands centred on 461 to 747; a frame round a stack whose last box has a shadowed stack below ends 2 below that shadow, 353 for a shadow reaching 352. The program saves the anchor of a top-level stack at the middle of its frame and shadow, 612 on a page whose middle is 612. The sample is `Generated/Style/OrgPlus6ShadowedNested`.
+- **Enclosed stacks** (style 19): every group style 19, and style 19 under other styles and other styles under it, on eight trees with borders 0, 1, 10, 12, 14 and 22 and pens 1, 4 and 8 (`u19_` and `w19_` cases, 157 charts), with columns of one, two and three boxes below the stacked boxes (`m2_` cases), and in random trees: all match. The hairline is a pen-1 line under the parent's text; the first box's fill starts 2 below it, whatever the border. With borders 1, 12 and 14 the parent's outline is 1, 2 and 4 outside the stacked boxes, its extent; with a double border 22 it is 6. In rows, the hairline under an enclosing box beside an ordinary one is at 283 where it would be 281.
+- **Stack frames with double and hairline borders**: stacks under a root and at the top level, with three boxes and with boxes over stacks and over rows, under borders 10 and 22. A double frame's outer line is 8 outside the boxes and its inner 3, and the first box is 6 below the frame's top line.
+- **Columns of one box under a stack**: stacks of two and three boxes over columns of one to three boxes, with childless boxes among them (`m2_6_` cases): a box over a column of one stands a unit right of one over a longer column, only when every box has a column.
+- **Listed stacks** (styles 7 and 9): every group style 7 or 9, and each under and over other styles, on trees of one to three boxes per stack with columns, rows, stacks and text lists below, under borders 0, `0x0A`, `0x0C` and `0x16`, pens 1, 4 and 8, and with wide boxes (`l7_`, `l9_`, `k7`, `k9`, `j7`, `j9`, `w7` and `w9` cases): 219 of 220 charts match. The one that doesn't is a single style 7 box over a column, a unit off. With the default border, the line under a three-box stack runs to 246, ⌊(184 + 311 − 2)/2⌋, and the horizontal from 647 to the frame's right line at 624, 23 away; under border `0x16` the join is ⌊(202 + 329 − 8)/2⌋ = 261 and the frame's outer line 24 right of the line. The samples are `Generated/Style/OrgPlus7`, `OrgPlus9` and `OrgPlus9Columns`.

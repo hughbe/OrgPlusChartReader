@@ -93,7 +93,10 @@ Part 1 of the [chart title](../format/records/0x0026-title-part-index.md) is cen
 
 - Its first baseline is 4 + its font's ascent below the top margin.
 - Its lines are separated by carriage returns, and each takes the cell height + 2.
+- Each line is word-wrapped to that width less an inset of 4 each side, as a box's wrapping text is ([text](text.md#wrapping)): between words, or within a word too long on its own. Each piece is centred across the whole width.
 - It doesn't move with the chart's anchor.
+
+So the 299-wide "Organization Chart Title" stays on one line on a page 307 wide between its margins, and on one 306 wide wraps to "Organization Chart" and "Title". On a page 58 wide it takes eight lines, "Org", "ani", "zati", "on", "Ch", "art", "Titl", "e", and the chart starts below them all ([the page](page.md#down-the-page)).
 
 ### The other parts
 
@@ -117,7 +120,8 @@ A border round the chart at the margins ([`0x0095`, `0x0096`](../format/records/
 
 - **Boxes and text:** measured on all the row-style charts in the goldens. Default fills: `Generated/Colour/BoxDefault`.
 - **Shapes:** the corner routine is at `0x42D580`. Measured on `Generated/Shape`: both shapes with every border style, every shadow and the dotted border line, and both on `Lots.opx`.
+- **Unbounded clips:** after some shadows, such as a stack frame's block, tapered, flared or outline shadow (types 2, 3, 4 and 9), the program leaves a clip region reaching 2²⁷ every way, so the lines drawn next record that clip. It clips nothing, and `orgharness.scene` reads it as no clip.
 - **Lines inside boxes:** the box painter is `DrawPosition`, at `0x431EDC`.
 - **Shadows:** the shadow painter at `0x42F614` draws types 1–4 and 9, and the border painter at `0x43006B` types 5–8. Measured with offsets (2, 2), (4, 2), (−2, 3), (3, 1), (1, 3), (2, 5) and (5, −2) on charts of two boxes.
-- **The title:** the title layout routine is at `0x4D3558`.
+- **The title:** the title layout routine is at `0x4D3558`, and the word-wrap loop at `0x4E7BE0`. Wrapping measured with the default title on pages 290 to 329 wide between their margins (it wraps up to 306) and 56 to 59 wide (a 56 or 57 wide page puts the chart on two, where it fits): `Samples/Generated/Layout/TitleWrapped` and `TitleWrappedInWords`.
 - **The chart frame:** the routine that builds its rectangle from the page margins is at `0x4AAED6`.

@@ -54,9 +54,9 @@ The chart is printed on as many pages as its reach then needs, and the title is 
 
 ### The saved anchor
 
-The program saves the anchor x it ended up with: the stem's x on the page, centred or not. For top-level boxes in a column hung from a parent (styles 12 and 22), the stem is the first box's centre.
+The program saves the anchor x it ended up with: the stem's x on the page, centred or not. For top-level boxes in a column hung from a parent (styles 12 and 22), the stem is the first box's centre. For a top-level stack (style 6, which is how the program saves a top-level style 19), it is where a parent would stand: over the middle of the frame and the frame's shadow ([stacks](lists-and-stacks.md#across)). A top-level style 7 or 9 stack's stem is where its line would be.
 
-That is why a left or right shadow moves the stored anchor by 2 in the samples. The shadow's room changes the chart's reach, and so where the centred chart's stem falls.
+That is why a left or right shadow moves the stored anchor in the samples. The shadow's room changes the chart's reach, and so where the centred chart's stem falls.
 
 ## Down the page
 
@@ -68,7 +68,7 @@ But the chart never starts above the title's block:
 
 > top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2) + 4)
 
-The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns, and an empty title still takes one line.
+The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns and then [wrapped to the pages' width](drawing.md#the-title), and an empty title still takes one line.
 
 So a chart with a one-line 14 point title can't start above 41 below the top margin, and a second title line moves that down by 33. The samples' anchor of 41 is exactly that limit.
 
@@ -109,6 +109,6 @@ The program refuses a chart larger than about 20 × 15 inches ([maximum chart si
 - The page count: a box with a 56-wide outline between margins leaving 56, 57, 58 and 59 is centred across two, two, one and one pages.
 - Centring across pages: `Samples/Generated/Layout/MarginsTwoPages` is the 1943-wide row.
 - Not centred: measured with a single top box and with `Connectors/Co6` (three top boxes over a subordinate with assistants), with margins of 0 to 400 and anchors of 200 to 900.
-- The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`). The hung top-level stem: `Generated/Style/OrgPlus12` and `OrgPlus22` save 646 and 579, their single top box's centre.
+- The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`). The top-level stack: 38 charts of stacks of one to three boxes with shadows of each direction and depth, saved through the program, and `Generated/Style/OrgPlus19Shadow`. The hung top-level stem: `Generated/Style/OrgPlus12` and `OrgPlus22` save 646 and 579, their single top box's centre.
 - Centre vertically: `Samples/Generated/Layout/CentreVertically` and `CentreVerticallyMargins`. Measured with charts one to four levels deep, titles of one to three lines, top and bottom margins of 100, different gaps and a group drop.
 - What is printed: `StyledTrees/Styled06` is three pages wide. With the first page as the area the program prints 7 boxes, and with four pages all 27, at the same positions.
