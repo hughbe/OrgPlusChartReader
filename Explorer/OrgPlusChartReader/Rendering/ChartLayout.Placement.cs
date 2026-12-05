@@ -637,6 +637,10 @@ public sealed partial class ChartLayout
         /// <summary>Where a nearer column starts, for a pairs or fours side that stands off as far as what is below its
         /// box starts: its boxes' left less the usual near gap (docs/rendering/columns.md#the-right-side-can-stand-off-further).</summary>
         public readonly List<Band> StartMarks = new();
+
+        /// <summary>A style 16 column's overhang at its line's heights, which what is packed beside its parent box
+        /// doesn't keep clear of, but everything further up does (docs/rendering/columns.md#overhang).</summary>
+        public readonly List<Band> OverhangMarks = new();
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
         private int _reachLeft = int.MaxValue, _reachRight = int.MinValue; // drawn, but not packed against
 
@@ -775,6 +779,7 @@ public sealed partial class ChartLayout
             ShiftAll(FarMarks, dx);
             ShiftAll(ParentBands, dx);
             ShiftAll(StartMarks, dx);
+            ShiftAll(OverhangMarks, dx);
 
             if (_reachLeft <= _reachRight)
             {
@@ -819,6 +824,11 @@ public sealed partial class ChartLayout
             foreach (var b in other.StartMarks)
             {
                 StartMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
+            }
+
+            foreach (var b in other.OverhangMarks)
+            {
+                OverhangMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
             }
 
             if (other._reachLeft <= other._reachRight)
@@ -977,6 +987,20 @@ public sealed partial class ChartLayout
             Arrangement.Chain => PlaceChain(group, parent, shapes),
             _ => PlaceRow(group, parent, shapes),
         };
+
+        if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
+            || arrangement == Arrangement.Column && !(BoxesLeftOfLine(group) && !HangsFromStem(group)))
+        {
+            // A style 16 column's overhang at its line's heights isn't kept by what is packed beside its parent box,
+            // nor through rows, but it is by everything packed beside the column-routine group that holds that box
+            // (docs/rendering/columns.md#overhang).
+            foreach (var b in placed.OverhangMarks)
+            {
+                placed.AddBlock(b);
+            }
+
+            placed.OverhangMarks.Clear();
+        }
 
         if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
             && boxes.Exists(b => _chart.Boxes[b].ChildGroups.Count > 0))
@@ -1502,8 +1526,33 @@ public sealed partial class ChartLayout
         // line's pen further (docs/rendering/columns.md#overhang).
         if (overhang > need || (below >= 0 && below >= need))
         {
-            shape.Add(leftOfLine ? new Band(top, Math.Max(top, bottom), line, reach + horizontalGap + pen / 2)
-                : new Band(top, Math.Max(top, bottom), reach - horizontalGap - pen / 2, line), 0);
+            if (leftOfLine && !hung)
+            {
+                // Style 16's counts for centring, and is kept below the boxes, down to the bottom of their subtrees; at
+                // the line's heights it waits for the group above (see PlaceGroup, docs/rendering/columns.md#overhang).
+                shape.AddReach(line, reach + horizontalGap + pen / 2, 0);
+                int boxBottom = int.MinValue, subtreeBottom = int.MinValue;
+                for (int i = 0; i < boxes.Count; i++)
+                {
+                    boxBottom = Math.Max(boxBottom, OwnBand(boxes[i]).Bottom);
+                    foreach (var b in shapes[i].Bands)
+                    {
+                        subtreeBottom = Math.Max(subtreeBottom, b.Bottom);
+                    }
+                }
+
+                if (subtreeBottom > boxBottom)
+                {
+                    shape.AddBlock(new Band(boxBottom + 1, subtreeBottom, line, reach + horizontalGap + pen / 2));
+                }
+
+                shape.OverhangMarks.Add(new Band(top, Math.Max(top, bottom), line, reach + horizontalGap + pen / 2));
+            }
+            else
+            {
+                shape.Add(leftOfLine ? new Band(top, Math.Max(top, bottom), line, reach + horizontalGap + pen / 2)
+                    : new Band(top, Math.Max(top, bottom), reach - horizontalGap - pen / 2, line), 0);
+            }
         }
 
         return shape;

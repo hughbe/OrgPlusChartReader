@@ -5604,6 +5604,139 @@
     "file": "Style/OrgPlus16OneBoxOverRow.opx"
   },
   {
+    "name": "Style/OrgPlus16OverhangBelowBox",
+    "base": null,
+    "note": "a style 16 box over a row reaching past it, beside pairs of one over pairs of one: the lower pairs box keeps the overhang, 47 past the row",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=16",
+      "set=0x0042#4:12:u16=3",
+      "set=0x0042#5:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OverhangBelowBox.opx"
+  },
+  {
+    "name": "Style/OrgPlus16OverhangUnderColumn",
+    "base": null,
+    "note": "the same style 16 column under a style 12 column: at its line's heights the pairs beside keep its overhang too",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            [],
+            []
+          ]
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0042#3:12:u16=16",
+      "set=0x0042#5:12:u16=3",
+      "set=0x0042#6:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OverhangUnderColumn.opx"
+  },
+  {
     "name": "Style/OrgPlus16Pen8",
     "base": null,
     "note": "style 16 with 8-wide lines: the mirrored lines reach half the pen further",

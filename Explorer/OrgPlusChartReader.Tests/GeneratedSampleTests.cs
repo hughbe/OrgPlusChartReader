@@ -759,6 +759,25 @@ public class GeneratedSampleTests
         Assert.Equal(25, layout.Boxes[row].Left - 1 - line);
     }
 
+    [Theory]
+    [InlineData("OrgPlus16OverhangBelowBox", false)]
+    [InlineData("OrgPlus16OverhangUnderColumn", true)]
+    public void OrgPlus16Overhang_IsKeptBelowTheBoxAndAtTheLineBeyondTheParentsGroup(string name, bool underColumn)
+    {
+        // docs/rendering/columns.md#overhang: the row under the style 16 box reaches past it, and the pairs box beside
+        // keeps the overhang, 22 + ⌊w/2⌋ past the row, then 24 more: below the box always, and at the line's heights
+        // when the column's parent box is in a column of its own.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int parent = underColumn ? chart.Groups[chart.Boxes[pairs[0]].ChildGroups[0]].Boxes[0] : pairs[0];
+        int box = chart.Groups[chart.Boxes[parent].ChildGroups[0]].Boxes[0];
+        int row = chart.Groups[chart.Boxes[box].ChildGroups[0]].Boxes.Max(b => layout.Boxes[b].Right);
+        int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        beside = chart.Groups[chart.Boxes[beside].ChildGroups[0]].Boxes[0];
+        Assert.Equal(47, layout.Boxes[beside].Left - 1 - (row + 1)); // their outlines
+    }
+
     [Fact]
     public void PairsRightBox_ClearsTheSubtreeBesideItOnlyDownToItsOwn()
     {
