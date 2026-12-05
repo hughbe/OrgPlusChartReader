@@ -2087,9 +2087,10 @@ public sealed partial class ChartLayout
         {
             // Stacked assistants' frame counts in packing where a stack's would be, a whole width inside its lines.
             // A hairline frame's outline reaches a unit further right when a subtree, not a box, reaches furthest
-            // there (docs/rendering/lists-and-stacks.md#exceptions).
+            // there, and starts a unit further right, past its line, when the stack's width is even
+            // (docs/rendering/lists-and-stacks.md#exceptions).
             int inset = _chart.Groups[group].Style == 28 ? whole : 0;
-            shape.Add(new Band(frameBand.Top, frameBand.Bottom, frameBand.Left + inset, frameBand.Right - inset + (rightPastBox ? o % 2 : 0)), 0);
+            shape.Add(new Band(frameBand.Top, frameBand.Bottom, frameBand.Left + inset + (span % 2 == 0 ? o % 2 : 0), frameBand.Right - inset + (rightPastBox ? o % 2 : 0)), 0);
         }
 
         return shape;

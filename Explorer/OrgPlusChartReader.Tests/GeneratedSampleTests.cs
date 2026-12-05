@@ -361,6 +361,18 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void HairlineFrameRoundAnEvenStack_StartsPastItsLine()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the stack's width is even, so the hairline frame's outline starts
+        // a unit past its left line, and the chart is centred with the parent and the frame on 566..656.
+        var (chart, layout) = Laid("Style", "OrgPlus6HairlineEvenStack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal((566, 656), (frame.Left, frame.Right));
+        Assert.Equal((566, 656), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineRight));
+    }
+
+    [Fact]
     public void StackedBoxOverAStaggeredRow_FrameTakesInTheOutlinePoint()
     {
         // docs/rendering/lists-and-stacks.md#exceptions: the row's first box has a box below, so the row's outline point

@@ -23,7 +23,7 @@ What is centred is the chart's **outline**: how far the outline the program pack
 - a box counts as its rectangle ± its whole border (outer + gap + inner), with the room its shadow reserves;
 - lines, and the space kept beyond them, count as [columns](columns.md#how-far-a-line-reaches) describes, one unit further than the reach these pages pack with.
 - a top-level text list (style 5) starts at its line, where a parent's stem would be; when nothing reaches left of it, the outline counts one unit further right;
-- a hairline frame round stacked boxes reaches one unit further right where a column, not a box, reaches furthest ([stacks](lists-and-stacks.md#exceptions)).
+- a hairline frame round stacked boxes reaches one unit further right where a column, not a box, reaches furthest, and starts a unit past its left line when the stack's width is even ([stacks](lists-and-stacks.md#exceptions)).
 
 With the usual borders the outline is the [reach](reach.md) and one unit more each side. That centres the chart in the same place. It differs where one side of the chart is a box whose outer width *o* isn't 2 or 3 and the other side isn't: a box then counts ⌊*o*/2⌋ − 1 beyond its reach, one unit less without a border and one more with a 4-wide line.
 

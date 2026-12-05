@@ -5643,6 +5643,35 @@
     "file": "Style/OrgPlus6DoubleBorder.opx"
   },
   {
+    "name": "Style/OrgPlus6HairlineEvenStack",
+    "base": null,
+    "note": "a hairline stack of two boxes as wide as their parent, an even width: centred by the frame's outline from a unit past its left line",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 2"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 2"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6HairlineEvenStack.opx"
+  },
+  {
     "name": "Style/OrgPlus6OverColumnDoubleBorder",
     "base": null,
     "note": "a stacked box over a column, border 22: the frame and the box's place count different narrowings",
