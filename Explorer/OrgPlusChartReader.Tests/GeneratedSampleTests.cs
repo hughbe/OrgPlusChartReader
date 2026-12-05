@@ -361,6 +361,21 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void StackedBoxOverAStaggeredRow_FrameTakesInTheOutlinePoint()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the row's first box has a box below, so the row's outline point
+        // (docs/rendering/rows.md#the-outline) is its left edge less half its width and o. The frame's left line is a
+        // unit outside it: 473, 48 left of the box drawn from 521, as the program prints it.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverStaggeredRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int first = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var box = layout.Boxes[first];
+        var frame = layout.Frames.Single(f => f.Group == chart.RootGroup);
+        Assert.Equal(box.OutlineLeft - (box.OutlineRight - box.OutlineLeft) / 2 - 2 - 1, frame.Left);
+        Assert.Equal(473, frame.Left);
+    }
+
+    [Fact]
     public void TextListUnderABox_StandsOffItsLineByItsOwnBorder()
     {
         // docs/rendering/lists-and-stacks.md#place: a text list under an ordinary box is placed as if its border were the

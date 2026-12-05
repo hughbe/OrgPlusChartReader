@@ -564,6 +564,18 @@ public sealed partial class ChartLayout
         // rectangle ± their whole border, the rest as their bands, one less each side (docs/rendering/page.md).
         private int _outlineLeft = int.MaxValue, _outlineRight = int.MinValue;
 
+        // How far left a staggered row's outline point reaches (docs/rendering/rows.md#staggered-rows).
+        private int _pointLeft = int.MaxValue;
+
+        public int PointLeft => _pointLeft;
+
+        /// <summary>A staggered row's outline point, which only the program's outline reaches.</summary>
+        public void AddPoint(int left)
+        {
+            _pointLeft = Math.Min(_pointLeft, left);
+            AddOutline(left, int.MinValue, 0);
+        }
+
         /// <summary>Something drawn from <paramref name="left"/> to <paramref name="right"/> that counts towards the
         /// shape's reach (its <see cref="Left"/> and <see cref="Right"/>) but not when packing against it.</summary>
         public void AddReach(int left, int right, int dx)
@@ -681,6 +693,11 @@ public sealed partial class ChartLayout
                 _outlineLeft += dx;
                 _outlineRight += dx;
             }
+
+            if (_pointLeft != int.MaxValue)
+            {
+                _pointLeft += dx;
+            }
         }
 
         public void AddAll(Shape other, int dx)
@@ -697,6 +714,10 @@ public sealed partial class ChartLayout
             }
 
             AddOutline(other._outlineLeft, other._outlineRight, dx);
+            if (other._pointLeft != int.MaxValue)
+            {
+                _pointLeft = Math.Min(_pointLeft, other._pointLeft + dx);
+            }
         }
 
         public int Left
@@ -995,7 +1016,7 @@ public sealed partial class ChartLayout
             int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
             var own = OwnBand(first);
             int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) ? _lineX[below] : 0;
-            combined.AddOutlineOnly(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first), int.MinValue);
+            combined.AddPoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
         }
 
         combined.Shift(-middle);
@@ -1868,7 +1889,9 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             int rectLeft = -(_width[boxes[i]] / 2);
-            int subtreeLeft = shapes[i].Left, subtreeRight = shapes[i].Right;
+            // A staggered row's outline point, which reaches past anything packed, counts in the frame
+            // (docs/rendering/rows.md#the-outline).
+            int subtreeLeft = shapes[i].PointLeft < shapes[i].Left - 1 ? shapes[i].PointLeft : shapes[i].Left, subtreeRight = shapes[i].Right;
             placing[i] = (subtreeLeft, subtreeRight);
             if (allColumns && !IsListStack(group))
             {

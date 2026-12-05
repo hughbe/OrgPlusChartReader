@@ -5814,6 +5814,49 @@
     "file": "Style/OrgPlus6OverNarrowStack.opx"
   },
   {
+    "name": "Style/OrgPlus6OverStaggeredRow",
+    "base": null,
+    "note": "a stacked box over a staggered row whose first box has a box below: the frame's left line is at the row's outline point",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Box 4",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverStaggeredRow.opx"
+  },
+  {
     "name": "Style/OrgPlus6ShadowedNested",
     "base": null,
     "note": "stacks in stacks with a drop shadow 8 right: each parent stands over its stack's frame and shadow",
