@@ -5887,6 +5887,112 @@
     "file": "Style/OrgPlus6HairlineEvenStack.opx"
   },
   {
+    "name": "Style/OrgPlus6NarrowOverColumnDoubleBorder",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 22: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverColumnDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6NarrowOverColumnThickBorder",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverColumnThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6NarrowOverLongerColumn",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverLongerColumn.opx"
+  },
+  {
     "name": "Style/OrgPlus6OverColumnDoubleBorder",
     "base": null,
     "note": "a stacked box over a column, border 22: the frame and the box's place count different narrowings",
@@ -6458,6 +6564,41 @@
     "file": "Style/OrgPlus7.opx"
   },
   {
+    "name": "Style/OrgPlus7NarrowOverColumnThickBorder",
+    "base": null,
+    "note": "a 51-wide style 7 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7NarrowOverColumnThickBorder.opx"
+  },
+  {
     "name": "Style/OrgPlus7OverColumnsDoubleBorder",
     "base": null,
     "note": "style 7 boxes over columns, border 22: W inside the frame's right line, the frame's left line at the boxes' reach, 2 inside them",
@@ -6786,6 +6927,41 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus9Columns.opx"
+  },
+  {
+    "name": "Style/OrgPlus9NarrowOverColumnDoubleBorder",
+    "base": null,
+    "note": "a 51-wide style 9 box over a column, border 22: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9NarrowOverColumnDoubleBorder.opx"
   },
   {
     "name": "Style/OrgPlus9OverColumns",

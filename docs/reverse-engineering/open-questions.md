@@ -46,6 +46,7 @@ The harness's taint trace agrees: all four are saved but not used.
 |---|---|---|
 | ❓ Why a hairline frame (border 0x0A) round a stacked box wider than its hung column (styles 12 and 22) is a unit off on its right: two charts | [lists and stacks](../rendering/lists-and-stacks.md#exceptions) | Tracing the frame's sizing for `sb_12_10` and `sb_22_10` with a long name. |
 | ❓ Why a style 9 box 117 wide over a text list within it, under border `0x33`, has its frame's left line a unit nearer the box than the near gap puts it: one chart | [lists and stacks](../rendering/lists-and-stacks.md#a-text-list-below) | Measuring box widths between 51 and 221 under borders with a gap and inner line. |
+| ❓ Why a style 9 stack of two boxes, the first 51 wide over a column, under a double border of 8, stands its boxes 25 from the stack's line instead of 21: two charts | [lists and stacks](../rendering/lists-and-stacks.md#exceptions) | Varying the box's width and the border for `yn9_m` and `yn9_d2`. |
 | ❓ Why seven random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing them to the smallest tree that differs. |
 | ❓ Why, in five charts that mix the Org Plus columns with pairs and fours, a box stands one unit off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
 

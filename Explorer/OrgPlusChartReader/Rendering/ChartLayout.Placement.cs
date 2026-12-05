@@ -342,6 +342,16 @@ public sealed partial class ChartLayout
         return (left - d - (extra - extra / 2) - h, right + d + extra / 2 - h, width, needed - column);
     }
 
+    /// <summary>
+    /// For a stacked box over a column (style 2), relative to the box's centre, where a frame round it keeps clear of
+    /// the column's line: 2 left of the line for a column of one childless box, 1 left of it otherwise
+    /// (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private int? ColumnLineInside(int box) =>
+        _chart.Boxes[box].ChildGroups.Exists(g => _chart.Groups[g].Style == 2)
+            ? -(_width[box] / 2) + _width[box] / 8 - (HasSingleColumn(box) ? 2 : 1)
+            : null;
+
     /// <summary>Whether every group below a box is a text list (style 5).</summary>
     private bool OverTextLists(int box) =>
         _chart.Boxes[box].ChildGroups.Count > 0 && _chart.Boxes[box].ChildGroups.TrueForAll(g => _chart.Groups[g].Style == 5);
@@ -1981,8 +1991,21 @@ public sealed partial class ChartLayout
                 var own = StackedBand(boxes[i], true, WholeWidth(boxes[i]) / 2);
                 subtreeLeft = Math.Min(own.Left + narrower, _belowLeft[boxes[i]] + framed);
                 subtreeRight = Math.Max(own.Right - narrower, _belowRight[boxes[i]] - framed);
+                if (six && ColumnLineInside(boxes[i]) is int inside)
+                {
+                    // The frame stays clear of a column's line: (W − o)/2 further than that inside its whole width
+                    // (docs/rendering/lists-and-stacks.md#exceptions).
+                    subtreeLeft = Math.Min(subtreeLeft, inside - (WholeWidth(boxes[i]) - o) / 2);
+                }
+
                 var outer = StackedBand(boxes[i], true, o / 2);
                 placing[i] = (Math.Min(outer.Left + narrower, _belowLeft[boxes[i]] + o / 2), Math.Max(outer.Right - narrower, _belowRight[boxes[i]] - o / 2));
+                if (six && !HasSingleColumn(boxes[i]) && ColumnLineInside(boxes[i]) is int line)
+                {
+                    // And a box over a longer column is centred as if its subtree reached there.
+                    placing[i] = (Math.Min(placing[i].Left, line), placing[i].Right);
+                }
+
                 if (six && allTextLists && _belowRight[boxes[i]] > _width[boxes[i]] - _width[boxes[i]] / 2)
                 {
                     // When every box has a text list below, one reaching past its box has its own frame, and each box
@@ -2170,11 +2193,11 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             // A hairline's subtree ending in boxes is measured at its outline, and, when every box has a column
-            // below, a column of one box (not a text list) a unit narrower than its reach: either's odd half goes
-            // right, where others' go left (docs/rendering/lists-and-stacks.md).
+            // below, a column of one box (not a text list) a unit narrower than its reach under a border without a
+            // gap and inner line: either's odd half goes right, where others' go left (docs/rendering/lists-and-stacks.md).
             var (fromLeft, fromRight) = placing[i];
             int width = fromRight - fromLeft - (EndsInBox(boxes[i]) ? o % 2 : 0)
-                - (allColumns && HasSingleColumn(boxes[i]) && !OverTextLists(boxes[i]) ? 1 : 0);
+                - (allColumns && HasSingleColumn(boxes[i]) && !OverTextLists(boxes[i]) && WholeWidth(boxes[i]) == o ? 1 : 0);
             // In styles 7 and 9 the boxes' rectangles stay lined up, as the frame was sized.
             int centre = (IsListStack(group) ? left + reachLeft + _width[boxes[i]] / 2 + boxShift : left + (span - width) / 2 - fromLeft) + shift;
             _centre[boxes[i]] = centre;
@@ -2194,6 +2217,19 @@ public sealed partial class ChartLayout
         }
 
         _frameLeft[group] = left - margin + shift + (beyondLeft ? boxShift : 0); // the box's own side stays
+        if (IsListStack(group))
+        {
+            // A style 7 or 9 frame's left line stays clear of a column's line, W − ⌊o/2⌋ further left
+            // (docs/rendering/lists-and-stacks.md#exceptions).
+            foreach (int b in boxes)
+            {
+                if (ColumnLineInside(b) is int inside)
+                {
+                    _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + inside - (whole - o / 2));
+                }
+            }
+        }
+
         _frameRight[group] = left + span + marginRight + shift + boxShift; // a single style 9 box takes the far side along
         // The frame has its first box's shadow, whose room it reserves as a box's does.
         var (sl, st, sr, sb) = ShadowRoom(_chart.Boxes[boxes[0]].Shadow);

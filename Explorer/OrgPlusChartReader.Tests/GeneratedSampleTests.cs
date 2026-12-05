@@ -559,6 +559,28 @@ public class GeneratedSampleTests
         Assert.Equal((parent.Left + parent.Right) / 2 + stem, layout.RootStem);
     }
 
+    [Theory]
+    // docs/rendering/lists-and-stacks.md#exceptions: a 51-wide stacked box over a column, whose line is 6 in from the
+    // box. Style 6, border 6: the subtree counts from 2 left of the line, so the frame is 92 wide, not the 90 the box and
+    // its column make. Under a double border of 8 (outer 4), (W − o)/2 = 2 further. Over a column of two, from 1 left of
+    // the line, and the box centred so. Styles 7 and 9: the frame's left line W − ⌊o/2⌋ beyond that point.
+    [InlineData("OrgPlus6NarrowOverColumnThickBorder", 566, 658, 567)]
+    [InlineData("OrgPlus6NarrowOverColumnDoubleBorder", 561, 663, 565)]
+    [InlineData("OrgPlus6NarrowOverLongerColumn", 566, 658, 567)]
+    [InlineData("OrgPlus7NarrowOverColumnThickBorder", 551, 643, 550)]
+    [InlineData("OrgPlus9NarrowOverColumnDoubleBorder", 573, 675, 575)]
+    public void NarrowStackedBoxOverAColumn_FrameKeepsClearOfTheLine(string name, int frameLeft, int frameRight, int boxLeft)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int box = chart.Groups[group].Boxes[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal((frameLeft, frameRight), (frame.Left, frame.Right));
+        Assert.Equal(boxLeft, layout.Boxes[box].Left);
+        Assert.Equal(boxLeft + 6, layout.Lines.First(l => l.Group == chart.Boxes[box].ChildGroups[0] && l.X1 == l.X2).X1);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
