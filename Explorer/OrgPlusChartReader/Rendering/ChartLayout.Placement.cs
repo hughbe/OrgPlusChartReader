@@ -1258,10 +1258,12 @@ public sealed partial class ChartLayout
         int width = _width[parent], left = -(width / 2);
         var (outer, gap, inner) = BorderWidths(_chart.Boxes[parent].Border.Style);
         var parentShape = ShapeOf(parent);
+        // A shadow's room either side counts in the width (docs/rendering/columns.md#where-the-line-is).
+        var (shadowLeft, _, shadowRight, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
         int offset = IsTextList(parent) ? (width - 7) / 8 // a text list's box: its text's width / 8, rounded up
             : IsStacked(parent) ? width / 8 // a stacked box: whatever its border
             : parentShape != BorderRecord.BoxShape.Rectangle ? ShapedColumnLine(parent, left, parentShape) - left
-            : FloorDiv(width - 6 * (outer + gap + inner), 8);
+            : FloorDiv(width - 6 * (outer + gap + inner) + shadowLeft + shadowRight, 8);
         // Boxes left of the line mirror it under a bordered parent; under one without a border it stays where
         // style 2 has it (docs/rendering/columns.md#the-org-plus-columns).
         return !leftOfLine || outer + gap + inner == 0 || IsTextList(parent) || IsStacked(parent) ? left + offset
@@ -1325,6 +1327,14 @@ public sealed partial class ChartLayout
                 own = new Band(own.Top, own.Bottom, own.Left + real, own.Right - real);
             }
 
+            if (leftOfLine)
+            {
+                // Mirrored, the parent's right counts the room its shadow keeps on its left, not on its right
+                // (docs/rendering/columns.md#styles-12-and-22).
+                var (shadowLeft, _, shadowRight, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
+                own = new Band(own.Top, own.Bottom, own.Left, own.Right - shadowRight + shadowLeft);
+            }
+
             line = leftOfLine ? own.Right - _width[parent] % 2 + (IsStacked(parent) ? Outer(parent) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
         }
 
@@ -1349,9 +1359,11 @@ public sealed partial class ChartLayout
         _lineX[group] = line;
         if (parent < 0 && HangsFromStem(group))
         {
-            // The stem of top-level boxes hung from one (styles 12 and 22) is the first box's centre, where its parent
-            // would be; for the other columns it is the line (docs/rendering/page.md#the-saved-anchor).
-            _rootStem = _centre[boxes[0]];
+            // The stem of top-level boxes hung from one (styles 12 and 22) is the middle of the first box's reach, its
+            // shadow's room included, where its parent would be; for the other columns it is the line
+            // (docs/rendering/page.md#the-saved-anchor).
+            var first = OwnBand(boxes[0]);
+            _rootStem = _centre[boxes[0]] + FloorHalf(first.Left + first.Right);
         }
 
         // A column's or text list's line reaches half its pen width left, less one, beside packed boxes; twice that for

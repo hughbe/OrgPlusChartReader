@@ -522,6 +522,43 @@ public class GeneratedSampleTests
         }
     }
 
+    [Theory]
+    // docs/rendering/columns.md#where-the-line-is: the parent's rectangle is 274 wide with the default border, so
+    // without a shadow the line is ⌊(274 − 12) ÷ 8⌋ = 32 in from its left. The shadow's room either side adds to the
+    // width: 8 for a drop shadow 8 right, 12 for one 12 left, 8 each side for a flared shadow 8 across.
+    [InlineData("ColumnUnderDropShadowRight", 33)]
+    [InlineData("ColumnUnderDropShadowLeft", 34)]
+    [InlineData("ColumnUnderFlaredShadow", 34)]
+    public void ColumnUnderAShadowedBox_CountsTheShadowsRoomInItsLine(string name, int offset)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+        Assert.Equal(274, layout.Boxes[root].Right - layout.Boxes[root].Left);
+        Assert.Equal(offset, line - layout.Boxes[root].Left);
+    }
+
+    [Theory]
+    // docs/rendering/columns.md#styles-12-and-22: in style 22 the boxes' right edges line up with the parent's right
+    // and the room its drop shadow keeps on its left: none for a shadow 8 right, 12 for one 12 left. In style 12 their
+    // left edges line up with the parent's, less the same room. docs/rendering/page.md#the-saved-anchor: the top-level
+    // group is hung too, so the saved anchor is the middle of the first box's reach, 4 right or 6 left of its centre.
+    [InlineData("OrgPlus22UnderDropShadowRight", 0, 4)]
+    [InlineData("OrgPlus22UnderDropShadowLeft", 12, -6)]
+    [InlineData("OrgPlus12UnderDropShadowRight", 0, 4)]
+    [InlineData("OrgPlus12UnderDropShadowLeft", -12, -6)]
+    public void HungColumnUnderAShadowedBox_LinesUpWithTheRoomOnItsLeft(string name, int beyond, int stem)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var parent = layout.Boxes[root];
+        Assert.All(chart.Groups[group].Boxes, b => Assert.Equal(name.Contains("22") ? parent.Right + beyond : parent.Left + beyond,
+            name.Contains("22") ? layout.Boxes[b].Right : layout.Boxes[b].Left));
+        Assert.Equal((parent.Left + parent.Right) / 2 + stem, layout.RootStem);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

@@ -4432,6 +4432,93 @@
     "file": "Style/Assistants33.opx"
   },
   {
+    "name": "Style/ColumnUnderDropShadowLeft",
+    "base": null,
+    "note": "a column under a box with shadow type 1, -12 across and 0 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=0",
+      "set=0x0092#*:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/ColumnUnderDropShadowRight",
+    "base": null,
+    "note": "a column under a box with shadow type 1, 8 across and 0 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=0",
+      "set=0x0092#*:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderDropShadowRight.opx"
+  },
+  {
+    "name": "Style/ColumnUnderFlaredShadow",
+    "base": null,
+    "note": "a column under a box with shadow type 4, 8 across and 6 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=4",
+      "set=0x0092#*:4:i16=6",
+      "set=0x0092#*:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderFlaredShadow.opx"
+  },
+  {
     "name": "Style/OrgPlus1",
     "base": null,
     "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
@@ -4684,6 +4771,70 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus12Pen8.opx"
+  },
+  {
+    "name": "Style/OrgPlus12UnderDropShadowLeft",
+    "base": null,
+    "note": "style 12 under a box with a drop shadow -12 across: the boxes' left edges line up with the parent's left and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12UnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/OrgPlus12UnderDropShadowRight",
+    "base": null,
+    "note": "style 12 under a box with a drop shadow 8 across: the boxes' left edges line up with the parent's left and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12UnderDropShadowRight.opx"
   },
   {
     "name": "Style/OrgPlus15",
@@ -5577,6 +5728,70 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus22DoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus22UnderDropShadowLeft",
+    "base": null,
+    "note": "style 22 under a box with a drop shadow -12 across: the boxes' right edges line up with the parent's right and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22UnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/OrgPlus22UnderDropShadowRight",
+    "base": null,
+    "note": "style 22 under a box with a drop shadow 8 across: the boxes' right edges line up with the parent's right and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22UnderDropShadowRight.opx"
   },
   {
     "name": "Style/OrgPlus6DoubleBorder",
