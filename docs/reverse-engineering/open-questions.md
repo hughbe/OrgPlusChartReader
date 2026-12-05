@@ -18,7 +18,6 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The `.ORG` records, the `.OPW` format, and the rest of the text importer's column matching | [older formats](../format/versions.md#older-formats) | Sample files; for text, scripting a drag in the `OPWPASTELIST` control. |
-| ❓ The measurements of the Org Plus layout styles | [layout styles](../format/layout-styles.md#the-org-plus-styles) | Measuring them in the harness, as the eight were. The program can lay them out. |
 
 ## Values the program stores but never uses
 
@@ -43,7 +42,10 @@ The harness's taint trace agrees: all four are saved but not used.
 
 ## Layout and drawing
 
-None known for the eight layout styles of Microsoft's edition.
+| Question | Where | What would settle it |
+|---|---|---|
+| ❓ Why, in two charts that mix the Org Plus columns with pairs and fours (`cs_mix_35`, `cs_mix_50`), boxes stand a few units off. What first narrowed `cs_mix_35`, how far a style 16 line to one box reaches, is settled, but both charts still differ elsewhere | [columns](../rendering/columns.md#how-far-a-line-reaches) | Narrow each again and find the next rule. |
+| ❓ Why pairs whose right box has a column of two, the first with a box below, stand a unit nearer each other than we place them (tree `[[[[]]], [[[]], []]]` with the pairs at the root and style 2 under the right box), whatever the left box's group | [columns](../rendering/columns.md#packing-against-other-columns) | Measure which box of the right subtree the left one is packed against. |
 
 ## The harness
 

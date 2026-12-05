@@ -2662,6 +2662,48 @@
     "file": "Layout/SpaceBefore.opx"
   },
   {
+    "name": "Layout/TitleWrapped",
+    "base": null,
+    "note": "a page 306 wide between its margins: the title wraps to 298, between its words",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0022#0:12:u32=300",
+      "set=0x0022#0:16:u32=618"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/TitleWrapped.opx"
+  },
+  {
+    "name": "Layout/TitleWrappedInWords",
+    "base": null,
+    "note": "a page 58 wide between its margins: the title wraps to 50, breaking within words",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0022#0:12:u32=583",
+      "set=0x0022#0:16:u32=583"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/TitleWrappedInWords.opx"
+  },
+  {
     "name": "Lines/StyleDashed",
     "base": "Samples/Lots.opx",
     "note": "Lines > Style > Dashed",
@@ -3858,6 +3900,3862 @@
     "file": "Structure/ThreeSubordinates.opx"
   },
   {
+    "name": "Style/Assistants23",
+    "base": null,
+    "note": "assistants in a column left of the manager's stem",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=23",
+      "set=0x0042#1:14:u16=23"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants23.opx"
+  },
+  {
+    "name": "Style/Assistants24",
+    "base": null,
+    "note": "assistants in a chain left of the manager, at its height, each joined to the next",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=24",
+      "set=0x0042#1:14:u16=24"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants24.opx"
+  },
+  {
+    "name": "Style/Assistants26",
+    "base": null,
+    "note": "assistants in a chain, the larger half left of the manager and the rest right",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=26",
+      "set=0x0042#1:14:u16=26"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants26.opx"
+  },
+  {
+    "name": "Style/Assistants28",
+    "base": null,
+    "note": "assistants stacked in a frame under the manager, the subordinates hung below the frame",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=28",
+      "set=0x0042#1:14:u16=28"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants28.opx"
+  },
+  {
+    "name": "Style/Assistants29",
+    "base": null,
+    "note": "assistants in a column right of the manager's stem",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=29",
+      "set=0x0042#1:14:u16=29"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants29.opx"
+  },
+  {
+    "name": "Style/Assistants32",
+    "base": null,
+    "note": "assistants in a chain right of the manager",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=32",
+      "set=0x0042#1:14:u16=32"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants32.opx"
+  },
+  {
+    "name": "Style/Assistants33",
+    "base": null,
+    "note": "assistants stacked inside the manager's box, the subordinates hung below it",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        "A",
+        [
+          [],
+          []
+        ]
+      ],
+      "A",
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "11": [
+        "Box 11",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=33",
+      "set=0x0042#1:14:u16=33"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Assistants33.opx"
+  },
+  {
+    "name": "Style/ColumnUnderDropShadowLeft",
+    "base": null,
+    "note": "a column under a box with shadow type 1, -12 across and 0 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=0",
+      "set=0x0092#*:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/ColumnUnderDropShadowRight",
+    "base": null,
+    "note": "a column under a box with shadow type 1, 8 across and 0 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=0",
+      "set=0x0092#*:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderDropShadowRight.opx"
+  },
+  {
+    "name": "Style/ColumnUnderFlaredShadow",
+    "base": null,
+    "note": "a column under a box with shadow type 4, 8 across and 6 down: the line moves an eighth of the shadow's room",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0092#*:2:u16=4",
+      "set=0x0092#*:4:i16=6",
+      "set=0x0092#*:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnUnderFlaredShadow.opx"
+  },
+  {
+    "name": "Style/FoursLastRowStandsOff",
+    "base": null,
+    "note": "fours of six with text lists under the fourth and sixth boxes: the sixth's column stands 27 from its line",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Box 1"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5",
+        "WWWWWWWW"
+      ],
+      "6": [
+        "Box 6"
+      ],
+      "7": [
+        "Box 7",
+        "WWWWWWWW"
+      ],
+      "8": [
+        "Box 8"
+      ],
+      "9": [
+        "Box 9"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0042#3:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastRowStandsOff.opx"
+  },
+  {
+    "name": "Style/FoursOfThreeBesidePairsLine",
+    "base": null,
+    "note": "pairs of five, the third over fours of three whose last box has a box below: the pairs line stands 22 from the fours' second line",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      [
+        [],
+        [],
+        [
+          []
+        ]
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfThreeBesidePairsLine.opx"
+  },
+  {
+    "name": "Style/FoursOfThreeParentAfterPackedColumn",
+    "base": null,
+    "note": "fours of three whose second box is packed out by the first's row: the parent counts the first line moved with it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
+  },
+  {
+    "name": "Style/FoursSecondLineThroughBox",
+    "base": null,
+    "note": "fours of three, a box under the first and a row of two under the second: the second line runs through the third box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursSecondLineThroughBox.opx"
+  },
+  {
+    "name": "Style/OrgPlus1",
+    "base": null,
+    "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus1.opx"
+  },
+  {
+    "name": "Style/OrgPlus12",
+    "base": null,
+    "note": "a column right of a line hung from under the parent's centre",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12.opx"
+  },
+  {
+    "name": "Style/OrgPlus12NoBorder",
+    "base": null,
+    "note": "style 12 under boxes without borders: the hung lines clear those below by the gap, not the near gap",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus12Pen8",
+    "base": null,
+    "note": "style 12 with 8-wide lines: what the lines reach, and the space kept beyond them, grow with the pen",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12Pen8.opx"
+  },
+  {
+    "name": "Style/OrgPlus12UnderDropShadowLeft",
+    "base": null,
+    "note": "style 12 under a box with a drop shadow -12 across: the boxes' left edges line up with the parent's left and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12UnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/OrgPlus12UnderDropShadowRight",
+    "base": null,
+    "note": "style 12 under a box with a drop shadow 8 across: the boxes' left edges line up with the parent's left and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12UnderDropShadowRight.opx"
+  },
+  {
+    "name": "Style/OrgPlus15",
+    "base": null,
+    "note": "pairs hung from a trunk, each pair from a joining line of its own",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=15"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus15.opx"
+  },
+  {
+    "name": "Style/OrgPlus15NoBorder",
+    "base": null,
+    "note": "style 15 without borders: each later row's line is the vertical gap + o/2 below the row above",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=15",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus15NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus16",
+    "base": null,
+    "note": "a column left of a line from the parent's right side",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16.opx"
+  },
+  {
+    "name": "Style/OrgPlus16NoBorder",
+    "base": null,
+    "note": "style 16 under boxes without borders: the line stays where style 2 has it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16NoBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus16OneBoxBesideFours",
+    "base": null,
+    "note": "pairs whose left box has a style 16 column of one box over a row, beside fours of boxes with nothing below: the right side stands 24 from its line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "Carla",
+        "VP"
+      ],
+      "3": [
+        "G",
+        "T"
+      ],
+      "4": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=16",
+      "set=0x0042#4:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OneBoxBesideFours.opx"
+  },
+  {
+    "name": "Style/OrgPlus16OneBoxOverRow",
+    "base": null,
+    "note": "pairs whose left box has a style 16 column of one box over a row: the right side stands 25 from its line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "Carla",
+        "VP"
+      ],
+      "3": [
+        "G",
+        "T"
+      ],
+      "4": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=16",
+      "set=0x0042#4:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16OneBoxOverRow.opx"
+  },
+  {
+    "name": "Style/OrgPlus16Pen8",
+    "base": null,
+    "note": "style 16 with 8-wide lines: the mirrored lines reach half the pen further",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16Pen8.opx"
+  },
+  {
+    "name": "Style/OrgPlus16Rounded",
+    "base": null,
+    "note": "style 16 under rounded boxes: the line is width / 8 in from the right, the corner being larger",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=16",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus16Rounded.opx"
+  },
+  {
+    "name": "Style/OrgPlus18",
+    "base": null,
+    "note": "a text list hung left of its line: style 5 mirrored",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=18"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus18.opx"
+  },
+  {
+    "name": "Style/OrgPlus19",
+    "base": null,
+    "note": "stacked inside the parent's box: the top-level group framed as a stack, each child's own children inside its box below a hairline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus19.opx"
+  },
+  {
+    "name": "Style/OrgPlus19Rounded",
+    "base": null,
+    "note": "style 19 under rounded boxes: a box enclosing others is drawn as a rectangle",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus19Rounded.opx"
+  },
+  {
+    "name": "Style/OrgPlus19Shadow",
+    "base": null,
+    "note": "style 19 with shadows up and left: the frame takes the first box's shadow and stands its room lower",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=-6",
+      "set=0x0092#*:6:i16=-6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus19Shadow.opx"
+  },
+  {
+    "name": "Style/OrgPlus19UnderRow",
+    "base": null,
+    "note": "a row whose first two boxes enclose their children: each widened to its stack and the row's line meeting it at the top",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#1:12:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus19UnderRow.opx"
+  },
+  {
+    "name": "Style/OrgPlus1Columns",
+    "base": null,
+    "note": "a staggered row over columns: the outline reaches a box's width left of the first column line's mirror image",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#1:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus1Columns.opx"
+  },
+  {
+    "name": "Style/OrgPlus22",
+    "base": null,
+    "note": "a column left of a line hung from under the parent's centre",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22.opx"
+  },
+  {
+    "name": "Style/OrgPlus22DoubleBorder",
+    "base": null,
+    "note": "style 22 under a 4 + 2 + 2 double border: the hung lines clear those below by the gap, not the near gap",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22DoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus22UnderDropShadowLeft",
+    "base": null,
+    "note": "style 22 under a box with a drop shadow -12 across: the boxes' right edges line up with the parent's right and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=-12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22UnderDropShadowLeft.opx"
+  },
+  {
+    "name": "Style/OrgPlus22UnderDropShadowRight",
+    "base": null,
+    "note": "style 22 under a box with a drop shadow 8 across: the boxes' right edges line up with the parent's right and its shadow's room on its left",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Another box here"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0092#1:2:u16=1",
+      "set=0x0092#1:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus22UnderDropShadowRight.opx"
+  },
+  {
+    "name": "Style/OrgPlus6DoubleBorder",
+    "base": null,
+    "note": "stacks under a 4 + 2 + 2 double border: the frames are drawn double, a whole border width from the boxes",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6DoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6HairlineEvenStack",
+    "base": null,
+    "note": "a hairline stack of two boxes as wide as their parent, an even width: centred by the frame's outline from a unit past its left line",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 2"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 2"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6HairlineEvenStack.opx"
+  },
+  {
+    "name": "Style/OrgPlus6NarrowOverColumnDoubleBorder",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 22: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverColumnDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6NarrowOverColumnThickBorder",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverColumnThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6NarrowOverLongerColumn",
+    "base": null,
+    "note": "a 51-wide style 6 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverLongerColumn.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnDoubleBorder",
+    "base": null,
+    "note": "a stacked box over a column, border 22: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnHairline",
+    "base": null,
+    "note": "a stacked box over a column, border 10: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnThickInnerBorder",
+    "base": null,
+    "note": "a stacked box over a column, border 51: the frame and the box's place count different narrowings",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnThickInnerBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverHungColumn",
+    "base": null,
+    "note": "a stacked box over a style 12 column under a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverHungColumn.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverNarrowStack",
+    "base": null,
+    "note": "a stack of one box over a narrower stack, under a double border: its frame is half the whole width nearer",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo"
+      ],
+      "2": [
+        "Frances Long-Name"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0053#*:2:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverNarrowStack.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverStaggeredRow",
+    "base": null,
+    "note": "a stacked box over a staggered row whose first box has a box below: the frame's left line is at the row's outline point",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Box 4",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverStaggeredRow.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverTextListDoubleBorder",
+    "base": null,
+    "note": "a childless stacked box and one over a text list, border 22: the list counts its border's half less one nearer at its right",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverTextListHairline",
+    "base": null,
+    "note": "the same under a hairline: the parent stands over the frame's middle with no extra unit",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverTextListsThickBorder",
+    "base": null,
+    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 \u2212 1 outside the lists on the right",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverTextListsThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6ShadowedNested",
+    "base": null,
+    "note": "stacks in stacks with a drop shadow 8 right: each parent stands over its stack's frame and shadow",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name"
+      ],
+      "2": [
+        "Frances Long-Name"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "Frances Long-Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:6:i16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6ShadowedNested.opx"
+  },
+  {
+    "name": "Style/OrgPlus6ShadowedOverStack",
+    "base": null,
+    "note": "top-level stacks with a drop shadow 3 left and 5 down: the frame narrows by the shadow and reaches below the inner frame's shadow",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "y"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=5",
+      "set=0x0092#*:6:i16=-3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6ShadowedOverStack.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverHungColumn",
+    "base": null,
+    "note": "a stacked box over a style 22 column under a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=22",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverHungColumn12Hairline",
+    "base": null,
+    "note": "a stacked box over a style 12 column under a hairline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn12Hairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverHungColumn22Hairline",
+    "base": null,
+    "note": "a stacked box over a style 22 column under a hairline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=22",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn22Hairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverTextList",
+    "base": null,
+    "note": "a stacked box wider than its text list of one, border 2 + 2 + 8: centred as wide as its own band, the list no narrower",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverTextList.opx"
+  },
+  {
+    "name": "Style/OrgPlus6WideOverWideTextList",
+    "base": null,
+    "note": "a wide stacked box over a wider text list, border 22: the frame a column's would have, 2 outside the box and the list",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "A much longer name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverWideTextList.opx"
+  },
+  {
+    "name": "Style/OrgPlus7",
+    "base": null,
+    "note": "stacks left of a column's line, joined halfway down the frame; the boxes' rectangles lined up",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=7"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7.opx"
+  },
+  {
+    "name": "Style/OrgPlus7NarrowOverColumnThickBorder",
+    "base": null,
+    "note": "a 51-wide style 7 box over a column, border 13: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7NarrowOverColumnThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus7OverColumnsDoubleBorder",
+    "base": null,
+    "note": "style 7 boxes over columns, border 22: W inside the frame's right line, the frame's left line at the boxes' reach, 2 inside them",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverColumnsDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus7OverPairsHairline",
+    "base": null,
+    "note": "a hairline style 7 box over pairs, the box reaching furthest right: the stack's width counts it at its reach",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverPairsHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus7OverTextListsThickBorder",
+    "base": null,
+    "note": "style 7 boxes over text lists, border 6: the frame W - floor(o/2) + 1 outside the lists, as wide as in style 6",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7OverTextListsThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus8",
+    "base": null,
+    "note": "rows of four hung from a trunk down from the parent's centre, two boxes either side",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus8.opx"
+  },
+  {
+    "name": "Style/OrgPlus9",
+    "base": null,
+    "note": "stacks right of a column's line, joined halfway down the frame; the boxes' rectangles lined up",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=9"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9.opx"
+  },
+  {
+    "name": "Style/OrgPlus9Columns",
+    "base": null,
+    "note": "a style 9 stack whose boxes have columns below: the boxes stand as near the line as a column's would",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#1:12:u16=9"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9Columns.opx"
+  },
+  {
+    "name": "Style/OrgPlus9NarrowOverColumnBesideLine",
+    "base": null,
+    "note": "a style 9 box 51 wide over a column, above a childless box, border 22: the boxes stand 25 from the line, not 21",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=9",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9NarrowOverColumnBesideLine.opx"
+  },
+  {
+    "name": "Style/OrgPlus9NarrowOverColumnDoubleBorder",
+    "base": null,
+    "note": "a 51-wide style 9 box over a column, border 22: the frame stays clear of the column's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9NarrowOverColumnDoubleBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverColumns",
+    "base": null,
+    "note": "style 9 boxes over columns: the boxes stand as near the line as a column's would, but the frame's left line stays the near gap from it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverColumns.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverPairsHairline",
+    "base": null,
+    "note": "a hairline style 9 box over pairs reaching past it on the right: the frame's outline reaches a unit further right",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverPairsHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverPairsThickBorder",
+    "base": null,
+    "note": "a style 9 box over pairs reaching across its line, border 12: the outline keeps the near gap, 24, clear of the frame",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=3",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverPairsThickBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListAndBox",
+    "base": null,
+    "note": "a style 9 box over a text list above a childless one, border 22: the boxes stand off the line as if the list had its own frame",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListAndBox.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListHairline",
+    "base": null,
+    "note": "a hairline style 9 box over a text list of one: the frame's left line the near gap from the line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListHairline.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListWithinBox",
+    "base": null,
+    "note": "a style 9 box 117 wide over a text list within it, border 0x33: the frame's left line a unit inside the box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "Box two"
+      ],
+      "3": [
+        "B3"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=51"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListWithinBox.opx"
+  },
+  {
+    "name": "Style/OrgPlus9OverTextListsDoubleBorder",
+    "base": null,
+    "note": "style 9 boxes over text lists, border 22: the boxes moved off the line to keep the frame the near gap from it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListsDoubleBorder.opx"
+  },
+  {
+    "name": "Style/PairsRightBoxOverShallowerSubtree",
+    "base": null,
+    "note": "pairs of two whose left box's subtree hangs below the right one's: the right box stays the near gap from the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          [],
+          []
+        ]
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/PairsRightBoxOverShallowerSubtree.opx"
+  },
+  {
     "name": "Style/Style2",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2",
@@ -3962,6 +7860,448 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style5.opx"
+  },
+  {
+    "name": "Style/TextListNoBorder",
+    "base": null,
+    "note": "a text list whose boxes have no border: placed as if they had the default one",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListNoBorder.opx"
+  },
+  {
+    "name": "Style/TextListOverHungColumn",
+    "base": null,
+    "note": "a style 12 column under a text-list box with a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverHungColumn.opx"
+  },
+  {
+    "name": "Style/TextListUnderBoxNoBorder",
+    "base": null,
+    "note": "a text list under a box, border 0, with a row of one below its second box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5"
+      ],
+      "6": [
+        "Frances Long-Name"
+      ],
+      "7": [
+        "Box 7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListUnderBoxNoBorder.opx"
+  },
+  {
+    "name": "Style/TextListUnderBoxThickBorder",
+    "base": null,
+    "note": "a text list under a box, border 12, with a row of one below its second box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5"
+      ],
+      "6": [
+        "Frances Long-Name"
+      ],
+      "7": [
+        "Box 7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListUnderBoxThickBorder.opx"
+  },
+  {
+    "name": "Style/TopTextListOverColumn",
+    "base": null,
+    "note": "a top-level text list over columns: centred a unit left of its outline's middle",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ],
+      "6": [
+        "Box 6",
+        "VP"
+      ],
+      "7": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "8": [
+        "Box 8",
+        "VP"
+      ],
+      "9": [
+        "Box 9",
+        "VP"
+      ],
+      "10": [
+        "Frances Long-Name",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0042#2:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListOverColumn.opx"
+  },
+  {
+    "name": "Style/TopTextListThinLine",
+    "base": "Samples/Generated/Style/Style22.opx",
+    "note": "a top-level text list whose line is 1 wide: its outline starts a unit right of the line, and the chart is centred on it as it is",
+    "commands": [],
+    "edits": [
+      "set=0x0056#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListThinLine.opx"
+  },
+  {
+    "name": "Style/TrunkOfOneBesideLowerBox",
+    "base": null,
+    "note": "two boxes left of a trunk; the first has a trunk of one box over a trunk of one, the second a box over pairs of one, whose box stands 23 from the first trunk: the two stand 46 apart",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=8",
+      "set=0x0042#2:12:u16=8",
+      "set=0x0042#3:12:u16=15",
+      "set=0x0042#5:12:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TrunkOfOneBesideLowerBox.opx"
+  },
+  {
+    "name": "Style/TrunkOfOneBesideRow",
+    "base": null,
+    "note": "two boxes left of a trunk; the first has a trunk of one box over a box, the second a row of two that stands 12 from that trunk",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=8",
+      "set=0x0042#2:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TrunkOfOneBesideRow.opx"
+  },
+  {
+    "name": "Style/TrunkOuterColumnClearsTrunk",
+    "base": null,
+    "note": "a trunk of five with a row of four under the first box: the trunk stands 23 clear of the row",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [],
+        [],
+        []
+      ],
+      [],
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TrunkOuterColumnClearsTrunk.opx"
   },
   {
     "name": "StyledTrees/Styled00",
@@ -6575,6 +10915,32 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/ThreeFieldsOnALine.opx"
+  },
+  {
+    "name": "Text/TrailingSpaces",
+    "base": null,
+    "note": "fields with trailing spaces: sized and drawn without them",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box "
+      ],
+      "2": [
+        "Bo x  "
+      ],
+      "3": [
+        "Box two  ",
+        "VP "
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/TrailingSpaces.opx"
   },
   {
     "name": "Text/TwoFieldsOnALine",

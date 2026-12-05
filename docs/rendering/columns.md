@@ -7,6 +7,7 @@
 | 2 column | one | one line, every box to its right |
 | 3 pairs | two | one line, a box on each side |
 | 4 fours | four | two lines, a box on each side of each |
+| 12, 16, 22 ([Org Plus](#the-org-plus-columns)) | one | one line, the boxes on one side of it |
 
 ## What they share
 
@@ -30,7 +31,7 @@ A box's near edge (its outline) is `0x0054` offset 14 + *o*/2 from its line. Tha
 ### Packing against other columns
 
 - **Bands.** Subtrees are packed against each other in horizontal bands, at the heights their boxes and lines really are, not by tree depth. The subtrees on the two sides of a line are packed against each other band by band, as a row's are.
-- **A box right of a line that has groups below it** also clears the whole subtree to its left in its row, by offset 14 + *o*. A childless one clears only what is at its own height.
+- **A box right of a line that has groups below it** also clears the whole subtree to its left in its row, by offset 14 + *o*, over the heights from its own top down to the bottom of its own subtree: what of the subtree beside it hangs lower doesn't count. A childless one clears only what is at its own height.
 - **Blocks.** To what is beside them, each side of a pairs group, and the boxes of a column, count as a block. The block runs from the side's first box's top down to the lowest of its subtrees that reach the heights the line runs, as far out as they reach. A subtree hanging below where the line ends doesn't make a block.
 - A column's boxes, at their own heights, count against a neighbouring subtree wherever they overlap it vertically.
 
@@ -44,6 +45,9 @@ Lines count for packing too. With *w* the line's pen width:
 | a column of **one box with nothing below** | twice as far: x + 1 − 2⌊*w*/2⌋ |
 | a pairs or fours line | x − 1 on both sides, whatever its pen |
 | a **top-level** group's line, on its left | as a column's: x + 1 − ⌊*w*/2⌋ |
+| a line with its boxes on its **left** (styles 16 and 22) | the mirror image, on its right: x − 1 + ⌊*w*/2⌋. A style 16 or 22 line to one box with nothing below reaches twice that. A style 16 line to one box **with** a group below reaches twice that only beside the boxes of a pairs, fours or trunk group one of whose boxes has a group below. Beside a row's boxes, and beside pairs and fours of boxes with nothing below, it reaches once. A style 22 line reaches twice that also when its boxes are [nearer](#when-the-boxes-are-nearer). |
+| a **top-level** line with its boxes on its left | x − 1 + 2⌊*w*/2⌋ on its right |
+| the horizontal of a hung line (styles 12 and 22) | from under the parent's centre to one unit short of the line |
 
 The last shows on the page: a top-level column or text list moves one unit left with a hairline and one right with an 8-wide pen, because the chart is centred on that reach.
 
@@ -58,6 +62,8 @@ Under an ordinary parent:
 > line x = the parent's rectangle left + ⌊(*width* − 6*t*) ÷ 8⌋
 
 with *width* the rectangle's width and *t* the parent's whole border width: outer + gap + inner. That is 0 for no border, 1 for a hairline, 2 for the default and 8 for a 4 + 2 + 2 double.
+
+**A shadow widens it.** When the parent has a [shadow](reach.md#the-room-a-shadow-reserves), the room the shadow keeps on its left and on its right both count in *width*. A drop shadow 8 right adds 8, one 12 left adds 12, a flared shadow 8 across adds 16 and a tapered one nothing. The mirrored line of [style 16](#style-16) takes the same width.
 
 With the default border that is round(width ÷ 8) − 2, halves up.
 
@@ -75,9 +81,9 @@ A column of one box always is nearer. With the default pen that makes the gap 22
 
 ### Overhang
 
-What a box's subtree reaches **left of the box**, beyond what moving the column out has cleared, the program keeps clear to the left of the line instead.
+What a box's subtree reaches **left of the box**, beyond what moving the column out has cleared, the program keeps clear to the left of the line instead. It does so also when what is below a box reaches at least as far left as the box itself, and at least as far as moving the column out has cleared.
 
-The kept space runs to offset 14 + 1 (23) left of the leftmost reach of the column's subtrees, whatever the borders. It counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line.
+The kept space runs to offset 14 + ⌊*w*/2⌋ left of the leftmost [outline](page.md#centred) of the column's subtrees, with *w* the line's pen width: 23 with the default pen, whatever the borders. It counts when the chart is centred on the page. So a column whose box has a pairs group below it reaching 50 left of the box is centred as if the chart reached about 50 left of the line.
 
 ## Pairs (style 3)
 
@@ -115,9 +121,17 @@ Two lines hang from a joining line under the parent, at the height a row's joini
 The boxes go: left of the first line, right of it, left of the second, right of it, then the next row.
 
 - The two middle columns' widest boxes are offset 14 + *o* apart (24).
-- The parent is midway between the lines.
+- The parent is midway between the lines. When the column right of the first line is packed further out than the near gap, by the subtrees beside it, the parent counts the first line as moved out by as much.
 
 So with the defaults each line is 12 + its inner column's width + 23 from the parent.
+
+**The second line is drawn short of the push.** The column right of the first line is packed out by its subtrees, and the boxes after it move out with it, but the second line moves out only as far as those subtrees would push the column if the ones in the last row reached no further left than their boxes. Where they do reach further left, the second line stays behind its boxes by the difference: it can run through the box left of it, or stand left of that box, with the box's branch still drawn from the line to the box's right side, clipped from there to 100 past the line. The parent still stands midway as if the line had moved with the boxes, and the chart is still packed and centred by that line.
+
+### The right columns can stand off further
+
+As in [pairs](#the-right-side-can-stand-off-further), a box right of a line can move its column out from that line, by the same rule: to the line + the larger of the near gap and (where its subtree below starts − the box's left + 1).
+
+Only the **last row** counts: its box right of the first line moves that column, and its box right of the second line moves the second. A box in an earlier row moves nothing, even when its subtree starts further in. The parent then stands midway between the lines as if the moved column's line had moved by as much.
 
 ### Small groups
 
@@ -129,7 +143,68 @@ So with the defaults each line is 12 + its inner column's width + 23 from the pa
 ### Fours beside a neighbour
 
 - **A group whose boxes have no groups below** counts its lines as other lines do. A group of two counts the second line it doesn't draw, under the parent: a row beside it stands 46 from its second box, not 24.
-- **A group with any groups below** is packed by the column routine's needs ([below](#how-the-program-does-it)), which stop at its boxes and their subtrees. A group of two then counts no second line. A group of three counts its second line, which has nothing right of it, only towards the chart's reach on the page, so a row beside it stands one unit past that line.
+- **A group with any groups below** is packed by the column routine's needs ([below](#how-the-program-does-it)), which stop at its boxes and their subtrees. A group of two then counts no second line. A group of three counts its second line, which has nothing right of it, only towards the chart's reach on the page, so a row beside it stands one unit past that line. A line above it, such as the pairs line its parent hangs from, still keeps 22 clear of that line, as of a subtree's line.
+
+## The Org Plus columns
+
+Three of the [Org Plus styles](../format/layout-styles.md#the-org-plus-styles) are columns. Microsoft's edition greys them out on its Styles menu but lays them out. Each is a [column](#column-style-2) with these changes.
+
+| Style | Boxes | Line |
+|---|---|---|
+| 16 | left of the line, right edges lined up | from the parent, as far in from its right as style 2's is from its left |
+| 12 | right of the line, left edges lined up with the **parent's** left | hung from under the parent's centre |
+| 22 | left of the line, right edges lined up with the **parent's** right | hung from under the parent's centre |
+
+Otherwise they keep the column's rules: the near gap, moving out until the subtrees clear the line, the blocks and the overhang, each on the boxes' side of the line.
+
+### Style 16
+
+Under a bordered parent:
+
+> line x = the parent's rectangle right − ⌊(*width* − 6*t*) ÷ 8⌋
+
+Under a rounded or octagonal parent, take the same grown rectangle as for [style 2](#where-the-line-is). The line is in from its right by:
+
+- its width ÷ 8, truncated, when the shape's corner is **at least** that;
+- otherwise the corner + 3.
+
+That is the other way round from style 2, which uses the corner + 3 when the corner is the larger.
+
+**Under a parent without a border, the line isn't mirrored.** It comes down where style 2's would, at the rectangle's left + ⌊*width* ÷ 8⌋, and the boxes still hang left of it.
+
+### Styles 12 and 22
+
+- A stem comes down from the parent's centre to the height a row's joining line would have (`0x0054` offset 10 + *o*/2 below the parent's outline). A horizontal joins it to the column's line, which runs from there down to the last box's middle.
+- The boxes don't move with the line. In style 12 their left edges line up with the parent's left; in style 22 their right edges line up with its right, or one unit left of it when the parent's rectangle is an odd number of units wide.
+- Both count the boxes' shadows as their [reach](reach.md#the-room-a-shadow-reserves): in style 12 the reaches' left edges line up. In style 22 the boxes' reach lines up with the parent's right **plus the room its shadow keeps on its left**, not on its right. So under a parent with a drop shadow 12 left, the boxes stand 12 further right than the parent; under one with a drop shadow right, their right edges line up with the parent's rectangle and the shadow is ignored. In style 12 the same parent's boxes stand 12 further left than it, and under a shadow right their left edges line up with its rectangle's.
+- The line stands off from the boxes instead: the near gap, or, when the subtrees reach the heights the line runs, offset 14 + 1 beyond the furthest they reach towards it, whichever is further. That clearance doesn't depend on the boxes' borders, unlike style 2's, which adds to the near gap.
+
+So the boxes of a chain of these groups stay under each other, and each line is further out than the line below it.
+
+### What differs from style 2
+
+- **Nearer.** A column whose boxes are right of the line (12) is nearer under the same condition as style 2, and only style 2 and 5 groups count as columns below. A column whose boxes are **left** of the line (16, 22) is nearer only when it has one box.
+- **Overhang.** The space kept beyond the line runs to offset 14 + ⌊*w*/2⌋ past the furthest outline of the subtrees on the line's side, as for [style 2](#overhang).
+- **How far the line reaches**, away from its boxes, is the mirror image of a column's, as the [table](#how-far-a-line-reaches) gives.
+- **The stem of top-level boxes** in style 12 or 22 is the first box's centre, and that is the anchor x the program [saves](page.md#the-saved-anchor).
+- ❓ In a few charts that mix these styles with pairs and fours, a box stands one unit off. Under a top-level text list or stack, these styles, and style 2 too, don't yet match the program.
+
+## Trunks (styles 8 and 15)
+
+Two more [Org Plus styles](../format/layout-styles.md#the-org-plus-styles) are laid out by the column routine. A **trunk** comes down from the parent's centre, and the boxes hang in rows from a joining line across it, a drop to each box's top, as in a row.
+
+| Style | A row | Placed as |
+|---|---|---|
+| 15 | two boxes, one either side of the trunk | [pairs](#pairs-style-3): the trunk is the pairs line, and every pairs rule applies |
+| 8 | four boxes, two either side | the columns nearest the trunk as pairs' sides; the outer two packed against them as a row's boxes are, 24 apart with the defaults |
+
+- **Which side.** The boxes fill the rows from the left: in style 15 the first of each pair goes left of the trunk; in style 8 the first two do. So a group of one box, or of two in style 8, has every box left of the trunk, the nearest the near gap from it, and nothing on the right.
+- **The columns** line up from row to row, each side's edges towards the trunk lined up.
+- **Down the page.** The first row hangs from the group's joining line as a row does. Each later row hangs from a joining line of its own, offset 16 + ⌊*o*/2⌋ below the bottom of the row above's subtrees, with *o* the outer width of the row above's boxes, and its boxes hang offset 12 + ⌊*o*/2⌋ below that line.
+- **Lines.** The trunk runs from the parent's outline down to each row's joining line in turn, and stops at the last. Each row's joining line runs from its leftmost drop to its rightmost, or to the trunk, in pieces between the drops and the trunk.
+- **Packing.** For packing, the trunk runs on down to the last box's middle, as a pairs line does, though it isn't drawn there. Below a parent it counts as x − ⌊*o*/2⌋, so a box packed against it stands its near gap from it. A top-level group's trunk counts as x − 1, as a pairs line does. A style 8 group of one box with groups below counts its trunk down to its joining line, and again from below the box down to the bottom of what hangs below it, but not beside the box: a neighbour's subtree beside the box may come within 12 of the trunk, but lower down stands its near gap from it.
+- **Both columns clear the trunk.** In style 8, the subtrees of a side's outer column, not only its nearest, may not cross the trunk where it runs: when one reaches nearer it than the near gap, the whole side moves out. With a second row of boxes, a row under the first box then stands the near gap clear of the trunk, where with one row it would hang across it.
+- **The right side** of style 8 clears the left side's subtrees, and stands further out under the rules for [pairs](#the-right-side-can-stand-off-further): the group's last box on the right stands off as far as what is below it starts right of it, and a box with groups below clears the whole subtree left of the trunk in its row.
 
 ## How the program does it
 
@@ -152,7 +227,27 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 - **Needs.** `Styled25`: the right side of a pairs group stands 152 from the line, 151 for the left side's push and 1, not 23. `Styled27` shows the fours case.
 - **Line reach.** Pens of 1, 2, 4, 6 and 8 beside a neighbour's row, under columns of one and two boxes with and without groups below (`lw_`, `fc_` cases), and `Styled05` and `Styled18`. Pairs and fours of one to three boxes on either side of a row with each pen (`edge_` cases). Top-level: `Generated/Style/Style23` and `Style22`.
 - **Column line.** Widths of 38 to 848 with every border style but one double (`0x29`), and charts with up to three boxes below the column. The program's own columns of every border style are `Generated/Border/ColumnBorder1` to `12`. Under shaped boxes: read from `0x423619`, measured with seven borders and four widths for each shape. Under stacked boxes: widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
+- **Shadows.** The column line under a parent with a drop shadow 1 to 16 either side, at widths 91 and 280; block, tapered, flared and outline shadows; and styles 12, 16 and 22 under drop, block, flared and outline shadows on the parent only, on every box, and on no box: 123 charts, all matching. Samples: `Generated/Style/ColumnUnderDropShadowRight`, `ColumnUnderDropShadowLeft` and `ColumnUnderFlaredShadow` (the line 33, 34 and 34 in from a 274-wide rectangle, against 32 without a shadow), `OrgPlus22UnderDropShadowRight` and `OrgPlus22UnderDropShadowLeft` (the boxes' right edges at the parent's, and 12 right of it), and `OrgPlus12UnderDropShadowRight` and `OrgPlus12UnderDropShadowLeft` (their left edges at the parent's, and 12 left of it). The program saved those four with the anchor x 4 right and 6 left of the first box's centre ([the saved anchor](page.md#the-saved-anchor)).
 - **Nearer boxes.** Columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes, as in `Styled27`.
 - **Overhang.** Every border style under a column box over a row of three, of three widths: the chart's page offset moves by one or two units with the border width, as the rule says.
 - **The last box's push.** A group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments): the fourth box is pushed one unit further than the side. The routine's `OffsetRect` at `0x41DD45` places the last row with the fourth box at its own packed x (197), and the one at `0x41F52F` then moves the right column's other boxes only to the side (196). Checked against all the pairs, column and styled-tree charts.
+- **The Org Plus columns.** The styles were set by an `0x0042` offset 12 edit on charts built by `orgharness.trees`.
+  - Trees: six of each style, 336 chains of two to four groups of styles 2, 12, 16 and 22, and 140 random trees whose groups each have a random style among 0, 2, 3, 4, 12, 16 and 22. All but two match the program's printed picture exactly. In those two, mixed with pairs and fours, a box stands off by a few units.
+  - Pens: chains of two and three groups of styles 2, 12, 16 and 22 with pens of 1 to 8, 720 charts, and 439 more trees and chains with pens of 1, 4, 6 and 8. All match.
+  - Borders and shapes: 288 charts of each style under borders 0, 1, 22 and 51 with each shape, including tall, narrow shaped parents, all match. So do nested style 12, 16 and 22 groups under borders 0, 1, 10, 12, 14 and 22 and pens 1, 4 and 8, 30 charts. Over a hung group, the outer line stands 22 + ⌊*w*/2⌋ beyond the inner one whatever the border: with the default pen, 45, 46, 47 and 49 from the boxes under no border, the default, a 4-wide and an 8-wide border, as the inner line's near gap grows. Adding that to the near gap, as for style 2, put it one unit too near without a border and one to three too far under the wider ones. Under a top-level text list or stack, 42 of 48 don't match.
+  - The samples are `Generated/Style/OrgPlus12`, `OrgPlus16`, `OrgPlus16NoBorder`, `OrgPlus16Rounded` and `OrgPlus22`, with `OrgPlus12NoBorder` and `OrgPlus22DoubleBorder` for the hung lines' clearance and `OrgPlus12Pen8` and `OrgPlus16Pen8` for the pens.
+- **Trunks.** The routine that gives a style's boxes per row (`0x4383F0`) returns 4 for internal styles 3 (file 4) and 8, 2 for 5 (file 3), 15 and 25, and 1 otherwise: styles 8 and 15 are column-routine styles, like fours and pairs.
+  - Every group style 8 or 15 on the six trees of the Org Plus sweep; the same under borders 0, `0x0A`, `0x0C` and `0x16` and pens 1, 4 and 8, and mixed with styles 0, 2 and 3 above or below, on seven trees: 168 charts, all matching the program's printed picture.
+  - 44 random trees of three levels whose groups are each styles 0, 2, 3, 4, 8 or 15, some with other borders or pens: all match, among them two whose fours second line is [drawn short of the push](#fours-style-4).
+  - Later rows: style 15 with three boxes under borders 0, 2 and 4: the second row's line is at 307, 315 and 323, 14 + 0, 1 and 2 below the first row's bottom (293, 300 and 307).
+  - The trunk as x − ⌊*o*/2⌋: style 8 under borders 0, 1 and 4, a group of two below the first box beside one below the second: the second's subtree stands 22, 23 and 24 from the first's trunk, its near gap, not x − 1 + 24.
+  - The samples are `Generated/Style/OrgPlus8`, `OrgPlus15` and `OrgPlus15NoBorder`.
+- **Trunks' outer columns.** A style 8 trunk of five boxes with a row of four under the first: the row's outline ends 23 short of the trunk, at 649 against 672, and the inner box 53 short; with four boxes it crosses the trunk (`test_a_trunks_outer_column_keeps_its_subtree_clear_of_the_trunk`; sample `Generated/Style/TrunkOuterColumnClearsTrunk`). Narrowed from the random tree `t815_97`.
+- **Style 16 reach.** A style 16 column of one box with a group of style 0, 2, 3, 4, 5, 6, 12 or 16 below it, left of a pairs line: the box right of the pairs line stands 25 from the style 16 line every time (`test_a_style_16_line_to_one_box_reaches_twice_as_far_whatever_is_below`; sample `Generated/Style/OrgPlus16OneBoxOverRow`). Narrowed from `cs_mix_24`. With fours of two boxes with nothing below instead, the first stands 24 (`test_a_style_16_line_to_one_box_over_a_group_reaches_twice_only_for_a_column_routine_group_with_groups_below`; sample `Generated/Style/OrgPlus16OneBoxBesideFours`). The test also measures 24 beside a row of two (whether or not its boxes have groups below) and 25 beside fours of two whose first has a box below, a trunk of the same, and pairs whose second has one. Narrowed from `cs_mix_35`.
+- **Clearing down to its own subtree.** Pairs of two whose left box has a box over a row of three, and whose right box has one box below: the right box stands 23 from the line while the row, two levels down, reaches past it (`test_a_right_box_clears_the_subtree_beside_it_only_down_to_its_own`; sample `Generated/Style/PairsRightBoxOverShallowerSubtree`). Narrowed from `t815_4` and `t815_22`.
+- **Fours parent.** Fours of three under the root, a row of two under the first box and one box under the second: the second box is packed 8 out, and the parent's centre is at 661, midway between 590 and 732, not 582 and 732 (`test_a_fours_parent_counts_the_first_line_moved_with_its_packed_column`; sample `Generated/Style/FoursOfThreeParentAfterPackedColumn`). Narrowed from `t815_70`.
+- **A trunk of one.** Two boxes left of a trunk, the first over a style 8 group of one box over a box, the second over a row of two: the boxes stand 24 apart at 564..600 and 624..660, and the row starts at 594, 12 from the first box's trunk at 582 (`test_a_style_8_trunk_of_one_box_over_a_group_counts_only_down_to_its_joining_line`; sample `Generated/Style/TrunkOfOneBesideRow`). A group of one childless box (`u8_g_` cases) and of two (`u8_b_`) still count the trunk down to the last box's middle. Narrowed from `t815_42`. With the first box's trunk of one over a trunk of one and the second box over a box over pairs of one, the pairs box stands 23 from the first trunk two rows down, at 614 against 591, and the boxes stand 46 apart; so do rows of three and five and a style 16 column there, and a style 15 group's second row beside the box's subtree (`test_a_style_8_trunk_of_one_box_over_a_group_counts_again_below_its_box`; sample `Generated/Style/TrunkOfOneBesideLowerBox`). Narrowed from `t815_117`.
+- **Fours of three below a pairs line.** Pairs of five, the third over fours of three whose last box has a box below: the pairs line is at 694 and the fours' second line at 672, and the left side's boxes stand 75 from the pairs line (`test_a_fours_of_threes_second_line_keeps_a_line_above_clear`; sample `Generated/Style/FoursOfThreeBesidePairsLine`). Narrowed from `t815_42`.
+- **The second line.** Fours of three under the root, rows of 0 to 4 boxes 36 wide under the first and the second box, the third childless: the second line stands 142 right of the first, plus the push a single box under the second would get (0, 8, 38 and 68 for rows of 1 to 4 under the first), however wide the row under the second. With rows of 2 under both, the second box is packed out 38 and the line 8; with a row of 4 under the second it runs 67 inside the third box's right side. A box under the third adds its own push to the line's (`test_a_fours_second_line_leaves_out_the_push_from_its_middle_subtrees_reach_left`; sample `Generated/Style/FoursSecondLineThroughBox`). Narrowed from `t815_89`; `t815_70`, whose second line runs through its third box's middle at 1918, matches too.
+- **Fours' right columns.** Groups of two, four, five, six and eight boxes with a text list or a row under a wide box right of a line, in the last row or an earlier one: the columns stand 46 apart, or 50 when that box is in the last row (`test_only_the_last_row_of_fours_moves_a_right_column_out`). Sample: `Generated/Style/FoursLastRowStandsOff`, whose second and sixth boxes stand 50 from the first and fifth, and whose fourth stands 46 from the third. Two of the five charts mixing the Org Plus columns with pairs and fours (below) differed by this before.
 - **Fours beside a neighbour.** Groups of two, three, five, six and seven boxes, with and without a box below each of the first three, beside a row on either side, with pens of 1 to 8 (`edge_`, `fr_` cases).

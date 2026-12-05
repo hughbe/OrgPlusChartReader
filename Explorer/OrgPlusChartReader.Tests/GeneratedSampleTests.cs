@@ -143,6 +143,666 @@ public class GeneratedSampleTests
         Assert.Equal((width, height), (root.OutlineRight - root.OutlineLeft, root.OutlineBottom - root.OutlineTop));
     }
 
+    [Theory]
+    [InlineData("OrgPlus12", 12)]
+    [InlineData("OrgPlus16", 16)]
+    [InlineData("OrgPlus22", 22)]
+    [InlineData("OrgPlus16NoBorder", 16)]
+    [InlineData("OrgPlus16Rounded", 16)]
+    [InlineData("OrgPlus12NoBorder", 12, 22)]
+    [InlineData("OrgPlus22DoubleBorder", 22, 24)]
+    [InlineData("OrgPlus12Pen8", 12)]
+    [InlineData("OrgPlus16Pen8", 16)]
+    public void OrgPlusColumn_IsKeptAndHangsItsBoxesBesideItsLine(string name, int style, int joining = 23)
+    {
+        // The program keeps an Org Plus style through its save, and lays it out (docs/rendering/columns.md#the-org-plus-columns):
+        // 16 and 22 hang the boxes left of the line (16Rounded: the line width / 8 in from the right, the corner being larger), 12 lines its boxes up with the parent's left, 22 with its right.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", name + ".opx"))));
+        Assert.All(chart.Groups.Where(g => g.Boxes.Count > 0), g => Assert.Equal(style, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0], group = chart.Boxes[root].ChildGroups[0];
+        var parent = layout.Boxes[root];
+        var branches = layout.Lines.Where(l => l.Group == group && l.Part == ConnectingLinePart.Branch).ToList();
+        int line = Assert.Single(branches.Select(l => l.X1).Distinct());
+        // Every box stands the same distance from the line, on its side: far enough that the subtrees clear it.
+        int distance = Assert.Single(chart.Groups[group].Boxes
+            .Select(b => style == 12 ? layout.Boxes[b].OutlineLeft - line : line - layout.Boxes[b].OutlineRight).Distinct());
+        Assert.True(distance >= 22);
+        foreach (int b in chart.Groups[group].Boxes)
+        {
+            var box = layout.Boxes[b];
+            if (style == 12)
+            {
+                Assert.Equal(parent.OutlineLeft, box.OutlineLeft);
+            }
+            else if (style == 22)
+            {
+                Assert.Equal(parent.OutlineRight - (parent.Right - parent.Left) % 2, box.OutlineRight);
+            }
+        }
+
+        if (style != 16)
+        {
+            // Hung from a horizontal at the height of a row's joining line, from under the parent's centre: offset 10 + o/2
+            // below the parent's outline, 23 with the default border.
+            var across = Assert.Single(layout.Lines, l => l.Group == group && l.Part == ConnectingLinePart.Joining);
+            Assert.Equal((parent.OutlineBottom + joining, line), (across.Y1, across.X2));
+        }
+    }
+
+    [Fact]
+    public void OrgPlusStaggered_HangsEverySecondBoxALevelLower()
+    {
+        // Style 1 (docs/rendering/rows.md#staggered-rows): the second and fourth boxes hang a level lower, the vertical
+        // gap + the outer width (14 + 2) below the upper boxes; each lower box's drop stands the near gap (22 + o/2) from
+        // the upper boxes either side, and every box's groups hang from below the lower boxes.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "OrgPlus1.opx"))));
+        Assert.All(chart.Groups.Where(g => g.Boxes.Count > 0), g => Assert.Equal(1, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0], group = chart.Boxes[root].ChildGroups[0];
+        var boxes = chart.Groups[group].Boxes.Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal((boxes[0].OutlineTop, boxes[1].OutlineTop), (boxes[2].OutlineTop, boxes[3].OutlineTop));
+        Assert.Equal(boxes[0].OutlineBottom + 14 + 2, boxes[1].OutlineTop);
+
+        var drops = layout.Lines.Where(l => l.Group == group && l.Part == ConnectingLinePart.Drop).Select(l => l.X1).OrderBy(x => x).ToList();
+        Assert.Equal(4, drops.Count);
+        // The third box stands against the second's drop, and the fourth's drop against the third box; the second
+        // stands further out, as its children clear the first's.
+        Assert.Equal((23, 23), (boxes[2].OutlineLeft - drops[1], drops[3] - boxes[2].OutlineRight));
+        Assert.True(drops[1] - boxes[0].OutlineRight > 23);
+
+        // The first two boxes' groups, one upper and one lower, hang from the same height.
+        var below = chart.Groups[group].Boxes.Take(2).Select(b => chart.Boxes[b].ChildGroups[0]).ToList();
+        Assert.Single(below.Select(g => layout.Lines.First(l => l.Group == g && l.Part == ConnectingLinePart.Joining).Y1).Distinct());
+    }
+
+    [Fact]
+    public void OrgPlusEnclosed_StacksChildrenInsideTheParentsBox()
+    {
+        // Style 19 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19): a box's children stack inside its own
+        // outline, below a hairline under its own part, with no lines; the stack's boxes share one width.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "OrgPlus19.opx"))));
+        Assert.All(chart.Groups.Where(g => g.ParentBox >= 0), g => Assert.Equal(19, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var parent = layout.Boxes[root];
+        var kids = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.NotEqual(int.MinValue, parent.Divider);
+        Assert.Single(kids.Select(b => layout.Boxes[b].OutlineLeft + layout.Boxes[b].OutlineRight).Distinct()); // centred alike
+        Assert.All(kids, b =>
+        {
+            var box = layout.Boxes[b];
+            Assert.True(box.OutlineLeft > parent.OutlineLeft && box.OutlineRight < parent.OutlineRight);
+            Assert.True(box.OutlineTop > parent.Divider && box.OutlineBottom < parent.OutlineBottom);
+        });
+        // The first two children enclose their own; the last two don't.
+        Assert.Equal(new[] { true, true, false, false }, kids.Select(b => layout.Boxes[b].Divider != int.MinValue));
+        Assert.DoesNotContain(layout.Lines, l => l.Group != chart.RootGroup && chart.Groups[l.Group].ParentBox >= 0);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus7", 7)]
+    [InlineData("OrgPlus9", 9)]
+    public void OrgPlusListedStack_HangsAFrameBesideALine(string name, int style)
+    {
+        // Styles 7 and 9 (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9): each group below the top is a
+        // stack whose frame stands left (7) or right (9) of a vertical line, joined to it by a horizontal halfway down;
+        // the boxes' rectangles are lined up.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", name + ".opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var groups = chart.Groups.Select((g, i) => (g, i)).Where(x => x.g.ParentBox >= 0).ToList();
+        Assert.NotEmpty(groups);
+        foreach (var (group, g) in groups)
+        {
+            Assert.Equal(style, group.Style);
+            var stem = Assert.Single(layout.Lines, l => l.Group == g && l.Part == ConnectingLinePart.Stem);
+            var branch = Assert.Single(layout.Lines, l => l.Group == g && l.Part == ConnectingLinePart.Branch);
+            var frame = Assert.Single(layout.Frames, f => f.Group == g);
+            Assert.Equal((stem.X2, stem.Y2), (branch.X1, branch.Y1));
+            Assert.True(frame.Top < branch.Y1 && branch.Y1 < frame.Bottom);
+            Assert.Equal(style == 7 ? frame.Right : frame.Left, branch.X2);
+            Assert.Single(group.Boxes.Select(b => layout.Boxes[b].OutlineLeft).Distinct());
+        }
+    }
+
+    [Theory]
+    [InlineData(23)]
+    [InlineData(29)]
+    [InlineData(24)]
+    [InlineData(32)]
+    [InlineData(26)]
+    [InlineData(28)]
+    [InlineData(33)]
+    public void AssistantStyles_PlaceTheAssistantsAsTheProgramDoes(int style)
+    {
+        // docs/rendering/assistants-and-co-managers.md#other-assistant-styles: three assistants beside or under the root.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", $"Assistants{style}.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int g = chart.Boxes[root].ChildGroups[0];
+        Assert.Equal(style, chart.Groups[g].Style);
+        var manager = layout.Boxes[root];
+        int centre = (manager.Left + manager.Right) / 2;
+        var assistants = chart.Groups[g].Boxes.Where(b => chart.Boxes[b].Type != BoxRecord.BoxType.SilentPosition).Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal(3, assistants.Count);
+        switch (style)
+        {
+            case 23 or 29:
+                // One column on one side of the stem, a box a row.
+                Assert.All(assistants, a => Assert.Equal(style == 29, a.Left > centre));
+                Assert.Equal(3, assistants.Select(a => a.Top).Distinct().Count());
+                break;
+            case 24 or 32 or 26:
+                // A chain at the manager's height, joined by a link between each two neighbours.
+                Assert.All(assistants, a => Assert.Equal(manager.Top, a.Top));
+                int left = style == 24 ? 3 : style == 32 ? 0 : 2;
+                Assert.Equal(left, assistants.Count(a => a.Right < manager.Left));
+                Assert.Equal(3, layout.Lines.Count(l => l.Group == g && l.Part == ConnectingLinePart.Link));
+                break;
+            case 28:
+                // A stack in a frame under the manager, the subordinates below the frame.
+                var frame = Assert.Single(layout.Frames, f => f.Group == g);
+                Assert.All(assistants, a => Assert.True(a.Left > frame.Left && a.Right < frame.Right && a.Top > frame.Top));
+                break;
+            case 33:
+                // A stack inside the manager's box, below its hairline.
+                Assert.NotEqual(int.MinValue, manager.Divider);
+                Assert.All(assistants, a => Assert.True(a.Top > manager.Divider && a.Bottom <= manager.Bottom));
+                break;
+        }
+    }
+
+    [Fact]
+    public void StackedBoxOverNarrowerGroups_DrawsItsFrameNearer()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: one box over a narrower stack, under a double border of 8
+        // (outer width 4): it counts ⌈8/2⌉ narrower each side, so its frame's outer lines are 2 outside its rectangle,
+        // not 6.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverNarrowStack");
+        int box = chart.Groups.Select((g, i) => i).Where(i => chart.Groups[i].Boxes.Count == 1)
+            .Select(i => chart.Groups[i].Boxes[0]).Single(b => chart.Boxes[b].ChildGroups.Count > 0 && chart.Boxes[b].Group != chart.RootGroup);
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.Boxes[box].Group);
+        Assert.Equal(layout.Boxes[box].Left - 2, frame.Left);
+        Assert.Equal(layout.Boxes[box].Right + 2, frame.Right);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus6OverColumnDoubleBorder", 2)]
+    [InlineData("OrgPlus6OverColumnThickInnerBorder", 5)]
+    public void StackedBoxOverAColumn_SizesItsFrameByTheWholeBorderAndPlacesItsBoxByTheOuter(string name, int outside)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a stacked box over a column, under a border whose whole width W
+        // is more than its outer width o (8 and 4; 12 and 2). The frame counts the box and the column ⌈W/2⌉ narrower, so
+        // its outer line is (W − o)/2 outside the box's rectangle, and the parent stands over the frame's middle; the
+        // box itself is placed as if they were o/2 narrower.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(layout.Boxes[box].Left - outside, frame.Left);
+        Assert.Equal((layout.Boxes[root].Left + layout.Boxes[root].Right) / 2, (frame.Left + frame.Right) / 2);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus6OverHungColumn", 29, 54)]
+    [InlineData("OrgPlus6WideOverHungColumn", 2, 150)]
+    public void StackedBoxOverAHungColumn_CountsTheLineNearer(string name, int outside, int parentFromBox)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions, under a double border (outer width 4, whole 8). Over a style 12
+        // column the line, 22 left of the box, counts 4/2 − 1 nearer, so the frame's outer line is 29 left of the box
+        // and the parent 54 right of its left side. In style 22 a box wider than its column sizes its frame 4 narrower
+        // each side: 2 outside the box, the parent over the middle.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(layout.Boxes[box].Left - outside, frame.Left);
+        Assert.Equal(layout.Boxes[box].Left + parentFromBox, (layout.Boxes[root].Left + layout.Boxes[root].Right) / 2);
+    }
+
+    [Fact]
+    public void TrunkOfOneBoxOverAGroup_CountsOnlyDownToItsJoiningLine()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: the first box's trunk of one box over a box counts in
+        // packing only as far as it is drawn, so the second box's row may come within 12 of it lower down, and the two
+        // boxes stand a row's 24 apart.
+        var (chart, layout) = Laid("Style", "TrunkOfOneBesideRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.Equal(24, layout.Boxes[boxes[1]].OutlineLeft - layout.Boxes[boxes[0]].OutlineRight);
+    }
+
+    [Fact]
+    public void TrunkOfOneBoxOverAGroup_CountsAgainBelowItsBox()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: below its box the trunk counts again, so the pairs box two
+        // rows down under the second box stands 23 from it, and the two boxes stand 46 apart.
+        var (chart, layout) = Laid("Style", "TrunkOfOneBesideLowerBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.Equal(46, layout.Boxes[boxes[1]].OutlineLeft - layout.Boxes[boxes[0]].OutlineRight);
+    }
+
+    [Fact]
+    public void FoursOfThreeOverGroups_KeepsTheLineAboveClearOfItsSecondLine()
+    {
+        // docs/rendering/columns.md#fours-beside-a-neighbour: the pairs line stands 22 from the second line of the fours
+        // group under its third box, as from a subtree's line, though boxes beside the fours don't count that line.
+        var (chart, layout) = Laid("Style", "FoursOfThreeBesidePairsLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int pairs = chart.Boxes[root].ChildGroups[0];
+        int fours = chart.Boxes[chart.Groups[pairs].Boxes[2]].ChildGroups[0];
+        int pairsLine = layout.Lines.Where(l => l.Group == pairs && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        int foursLine = layout.Lines.Where(l => l.Group == fours && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        Assert.Equal(22, pairsLine - foursLine);
+    }
+
+    [Fact]
+    public void FoursSecondLine_LeavesOutThePushFromTheMiddleSubtreesReachLeft()
+    {
+        // docs/rendering/columns.md#fours-style-4: the row of two under the second box reaches left of it, which
+        // pushes the box out but not the second line, so the line runs through the third box, left of it.
+        var (chart, layout) = Laid("Style", "FoursSecondLineThroughBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int fours = chart.Boxes[root].ChildGroups[0];
+        int third = chart.Groups[fours].Boxes[2];
+        int line2 = layout.Lines.Where(l => l.Group == fours && l.Part == ConnectingLinePart.Column).Max(l => l.X1);
+        Assert.InRange(line2, layout.Boxes[third].Left + 1, layout.Boxes[third].Right - 1);
+        var branch = layout.Lines.Single(l => l.Group == fours && l.Part == ConnectingLinePart.Branch && l.X1 == line2 && l.Layer == 2);
+        Assert.True(branch.BoxLeft);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus6WideOverHungColumn12Hairline", false)]
+    [InlineData("OrgPlus6WideOverHungColumn22Hairline", true)]
+    public void HairlineStackedBoxWiderThanItsHungColumn_EndsItsFrameAtItsReach(string name, bool column)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under a hairline, a stacked box wider than its style 12 column
+        // reaches furthest right itself and is measured at its reach, so the frame's right line is on the box's; in
+        // style 22 the frame's right line is on the column's line.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int box = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        int columnGroup = chart.Boxes[box].ChildGroups[0];
+        var frame = Assert.Single(layout.Frames);
+        int right = column ? layout.Lines.Where(l => l.Group == columnGroup && l.X1 == l.X2).Max(l => l.X1) : layout.Boxes[box].Right;
+        Assert.Equal(right, frame.Right);
+    }
+
+    [Theory]
+    [InlineData("Style22")]
+    [InlineData("TopTextListThinLine")]
+    public void TopLevelTextList_IsCentredFromItsLineWhateverItsPen(string name)
+    {
+        // docs/rendering/page.md#centred: the same top-level text list with its line 2 and 1 wide. The outline starts at
+        // the line either way, so the line is at 489 in both, as the program prints it.
+        var (chart, layout) = Laid("Style", name);
+        Assert.Equal(489, layout.Lines.First(l => l.Group == chart.RootGroup && l.X1 == l.X2).X1);
+    }
+
+    [Fact]
+    public void Style7OverColumns_FrameLeftLineAtTheBoxesReach()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: every box over a column, under a double border
+        // (outer 4, whole 8). The columns' boxes stand the whole width, 8, inside the frame's right line, and the frame's
+        // left line is at the boxes' reach, 2 inside their rectangles: 408 and 758 round boxes from 406 and to 750.
+        var (chart, layout) = Laid("Style", "OrgPlus7OverColumnsDoubleBorder");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        int boxesLeft = chart.Groups[group].Boxes.Min(b => layout.Boxes[b].OutlineLeft);
+        int columnsRight = chart.Groups[group].Boxes.SelectMany(b => chart.Groups[chart.Boxes[b].ChildGroups[0]].Boxes).Max(b => layout.Boxes[b].OutlineRight);
+        Assert.Equal((406, 750), (boxesLeft, columnsRight));
+        Assert.Equal((boxesLeft + 2, columnsRight + 8), (frame.Left, frame.Right));
+    }
+
+    [Fact]
+    public void Style9OverColumns_FrameStaysTheNearGapFromTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: both boxes over columns, so the last box has
+        // groups below. The boxes stand as near the line as a column's would, 21 right of it, but the frame's left line
+        // stays the near gap, 23, from it.
+        var (chart, layout) = Laid("Style", "OrgPlus9OverColumns");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal(450, line);
+        Assert.Equal(line + 23, frame.Left);
+        Assert.All(chart.Groups[group].Boxes, b => Assert.Equal(line + 21, layout.Boxes[b].OutlineLeft));
+    }
+
+    [Theory]
+    [InlineData("OrgPlus7OverPairsHairline", 474)]
+    [InlineData("OrgPlus9OverPairsThickBorder", 496)]
+    [InlineData("OrgPlus9OverPairsHairline", 431)]
+    public void ListedStackOverPairs_IsPlacedAsTheProgramPrintsIt(string name, int rootLeft)
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a hairline box reaching furthest right is
+        // counted at its reach; a style 9 frame reaching across its line keeps the near gap clear of it in the outline;
+        // a hairline style 9 frame's outline reaches a unit further right past pairs that reach past their box.
+        var (chart, layout) = Laid("Style", name);
+        Assert.Equal(rootLeft, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].OutlineLeft);
+    }
+
+    [Fact]
+    public void HairlineFrameRoundAnEvenStack_StartsPastItsLine()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the stack's width is even, so the hairline frame's outline starts
+        // a unit past its left line, and the chart is centred with the parent and the frame on 566..656.
+        var (chart, layout) = Laid("Style", "OrgPlus6HairlineEvenStack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal((566, 656), (frame.Left, frame.Right));
+        Assert.Equal((566, 656), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineRight));
+    }
+
+    [Theory]
+    // docs/rendering/lists-and-stacks.md#a-text-list-below, as the program prints them.
+    // Border 6, every box over a list of two: m = 1, so the frame is 1 outside the boxes on the left and 1 + 1 − 1
+    // outside the lists on the right; the second box stands 2 higher than under the default border's spacing.
+    [InlineData("OrgPlus6OverTextListsThickBorder", 572, 652, new[] { 573, 573 }, new[] { 196, 367 })]
+    // Border 22, a childless box and one over a list: the list counts 1 nearer at its right, and each box is centred.
+    [InlineData("OrgPlus6OverTextListDoubleBorder", 566, 657, new[] { 586, 572 }, new[] { 202, 249 })]
+    // A hairline: the parent stands over the frame's middle, 611, with no extra unit.
+    [InlineData("OrgPlus6OverTextListHairline", 571, 651, new[] { 586, 572 }, new[] { 181, 228 })]
+    // A box wider than its list of one, border 2 + 2 + 8: centred in the frame, its odd half not moved right.
+    [InlineData("OrgPlus6WideOverTextList", 468, 756, new[] { 473 }, new[] { 214 })]
+    // A wide box over a wider list: the frame a column's would have, (W − o)/2 = 2 outside the box and the list.
+    [InlineData("OrgPlus6WideOverWideTextList", 443, 780, new[] { 445 }, new[] { 202 })]
+    // Style 7, border 6: the frame as wide as in style 6, W − ⌊o/2⌋ + 1 outside the lists on the right.
+    [InlineData("OrgPlus7OverTextListsThickBorder", 557, 637, new[] { 555, 555 }, new[] { 196, 367 })]
+    // Style 9, border 22: the boxes stand 25 from the line at 560, not 21, so the frame round the first box's list
+    // keeps the near gap, 24, from it.
+    [InlineData("OrgPlus9OverTextListsDoubleBorder", 584, 670, new[] { 585, 585 }, new[] { 202, 373 })]
+    // A hairline style 9 box over a list of one: the frame's left line stays the near gap, 22, from the line at 565.
+    [InlineData("OrgPlus9OverTextListHairline", 587, 664, new[] { 586 }, new[] { 181 })]
+    // A style 9 box over a list above a childless box: the boxes stand off the line as above, the frame W − ⌊o/2⌋
+    // outside them.
+    [InlineData("OrgPlus9OverTextListAndBox", 579, 670, new[] { 585, 585 }, new[] { 202, 373 })]
+    public void StackedBoxesOverTextLists_ArePlacedAsTheProgramPrintsThem(string name, int frameLeft, int frameRight, int[] lefts, int[] tops)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal((frameLeft, frameRight), (frame.Left, frame.Right));
+        Assert.Equal(lefts, chart.Groups[group].Boxes.Select(b => layout.Boxes[b].OutlineLeft).ToArray());
+        Assert.Equal(tops, chart.Groups[group].Boxes.Select(b => layout.Boxes[b].OutlineTop).ToArray());
+    }
+
+    [Fact]
+    public void StackedBoxOverAStaggeredRow_FrameTakesInTheOutlinePoint()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the row's first box has a box below, so the row's outline point
+        // (docs/rendering/rows.md#the-outline) is its left edge less half its width and o. The frame's left line is a
+        // unit outside it: 473, 48 left of the box drawn from 521, as the program prints it.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverStaggeredRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int first = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var box = layout.Boxes[first];
+        var frame = layout.Frames.Single(f => f.Group == chart.RootGroup);
+        Assert.Equal(box.OutlineLeft - (box.OutlineRight - box.OutlineLeft) / 2 - 2 - 1, frame.Left);
+        Assert.Equal(473, frame.Left);
+    }
+
+    [Fact]
+    public void TextListUnderABox_StandsOffItsLineByItsOwnBorder()
+    {
+        // docs/rendering/lists-and-stacks.md#place: a text list under an ordinary box is placed as if its border were the
+        // default, but stands off its line by half its own border's outer width. With an outer width of 4 its boxes
+        // stand 4 further from the line than with none, as the program prints them (text 127 and 123 from the line).
+        int Offset(string name)
+        {
+            var (chart, layout) = Laid("Style", name);
+            int root = chart.Groups[chart.RootGroup].Boxes[0];
+            int group = chart.Boxes[root].ChildGroups[0];
+            int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+            return layout.Boxes[chart.Groups[group].Boxes[0]].Left - line;
+        }
+
+        Assert.Equal(4, Offset("TextListUnderBoxThickBorder") - Offset("TextListUnderBoxNoBorder"));
+    }
+
+    [Fact]
+    public void ShadowedStack_CountsItsShadowInItsFrame()
+    {
+        // docs/rendering/lists-and-stacks.md: a drop shadow 3 left and 5 down. The top frame round the root, which is
+        // wider than its stack, narrows by the shadow, 1 on its left and 2 on its right, and ends 2 below the shadow of
+        // the stack under the root.
+        var (chart, layout) = Laid("Style", "OrgPlus6ShadowedOverStack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var top = Assert.Single(layout.Frames, f => f.Group == chart.RootGroup);
+        var inner = Assert.Single(layout.Frames, f => f.Group == chart.Boxes[root].ChildGroups[0]);
+        Assert.Equal(layout.Boxes[root].Left + 1, top.Left);
+        Assert.Equal(layout.Boxes[root].Right - 2, top.Right);
+        Assert.Equal(inner.Bottom + 5 + 2, top.Bottom);
+    }
+
+    [Fact]
+    public void ParentOverAShadowedStack_StandsOverTheFrameAndShadow()
+    {
+        // docs/rendering/lists-and-stacks.md#across: a drop shadow 8 right; the frame's outline is one outside its lines.
+        var (chart, layout) = Laid("Style", "OrgPlus6ShadowedNested");
+        foreach (var frame in layout.Frames.Where(f => chart.Groups[f.Group].ParentBox >= 0))
+        {
+            var parent = layout.Boxes[chart.Groups[frame.Group].ParentBox];
+            Assert.Equal((frame.Left - 1 + frame.Right + 1 + 8) / 2, (parent.Left + parent.Right) / 2);
+        }
+    }
+
+    [Theory]
+    // docs/rendering/columns.md#where-the-line-is: the parent's rectangle is 274 wide with the default border, so
+    // without a shadow the line is ⌊(274 − 12) ÷ 8⌋ = 32 in from its left. The shadow's room either side adds to the
+    // width: 8 for a drop shadow 8 right, 12 for one 12 left, 8 each side for a flared shadow 8 across.
+    [InlineData("ColumnUnderDropShadowRight", 33)]
+    [InlineData("ColumnUnderDropShadowLeft", 34)]
+    [InlineData("ColumnUnderFlaredShadow", 34)]
+    public void ColumnUnderAShadowedBox_CountsTheShadowsRoomInItsLine(string name, int offset)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+        Assert.Equal(274, layout.Boxes[root].Right - layout.Boxes[root].Left);
+        Assert.Equal(offset, line - layout.Boxes[root].Left);
+    }
+
+    [Theory]
+    // docs/rendering/columns.md#styles-12-and-22: in style 22 the boxes' right edges line up with the parent's right
+    // and the room its drop shadow keeps on its left: none for a shadow 8 right, 12 for one 12 left. In style 12 their
+    // left edges line up with the parent's, less the same room. docs/rendering/page.md#the-saved-anchor: the top-level
+    // group is hung too, so the saved anchor is the middle of the first box's reach, 4 right or 6 left of its centre.
+    [InlineData("OrgPlus22UnderDropShadowRight", 0, 4)]
+    [InlineData("OrgPlus22UnderDropShadowLeft", 12, -6)]
+    [InlineData("OrgPlus12UnderDropShadowRight", 0, 4)]
+    [InlineData("OrgPlus12UnderDropShadowLeft", -12, -6)]
+    public void HungColumnUnderAShadowedBox_LinesUpWithTheRoomOnItsLeft(string name, int beyond, int stem)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var parent = layout.Boxes[root];
+        Assert.All(chart.Groups[group].Boxes, b => Assert.Equal(name.Contains("22") ? parent.Right + beyond : parent.Left + beyond,
+            name.Contains("22") ? layout.Boxes[b].Right : layout.Boxes[b].Left));
+        Assert.Equal((parent.Left + parent.Right) / 2 + stem, layout.RootStem);
+    }
+
+    [Theory]
+    // docs/rendering/lists-and-stacks.md#exceptions: a 51-wide stacked box over a column, whose line is 6 in from the
+    // box. Style 6, border 6: the subtree counts from 2 left of the line, so the frame is 92 wide, not the 90 the box and
+    // its column make. Under a double border of 8 (outer 4), (W − o)/2 = 2 further. Over a column of two, from 1 left of
+    // the line, and the box centred so. Styles 7 and 9: the frame's left line W − ⌊o/2⌋ beyond that point.
+    [InlineData("OrgPlus6NarrowOverColumnThickBorder", 566, 658, 567)]
+    [InlineData("OrgPlus6NarrowOverColumnDoubleBorder", 561, 663, 565)]
+    [InlineData("OrgPlus6NarrowOverLongerColumn", 566, 658, 567)]
+    [InlineData("OrgPlus7NarrowOverColumnThickBorder", 551, 643, 550)]
+    [InlineData("OrgPlus9NarrowOverColumnDoubleBorder", 573, 675, 575)]
+    public void NarrowStackedBoxOverAColumn_FrameKeepsClearOfTheLine(string name, int frameLeft, int frameRight, int boxLeft)
+    {
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int box = chart.Groups[group].Boxes[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        Assert.Equal((frameLeft, frameRight), (frame.Left, frame.Right));
+        Assert.Equal(boxLeft, layout.Boxes[box].Left);
+        Assert.Equal(boxLeft + 6, layout.Lines.First(l => l.Group == chart.Boxes[box].ChildGroups[0] && l.X1 == l.X2).X1);
+    }
+
+    [Fact]
+    public void FoursLastRow_RightBoxWithAnInsetSubtree_MovesItsColumnOut()
+    {
+        // docs/rendering/columns.md#the-right-columns-can-stand-off-further: the sixth box, right of the first line in
+        // the last row, has a text list below whose line starts 27 inside it, so that column stands 27 from the line,
+        // not 23: its rectangles 52 from the left column's, not 48. The fourth box's text list, in the first row, moves
+        // nothing.
+        var (chart, layout) = Laid("Style", "FoursLastRowStandsOff");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes.Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal(52, boxes[1].Left - boxes[0].Right);
+        Assert.Equal(52, boxes[5].Left - boxes[4].Right);
+        Assert.Equal(48, boxes[3].Left - boxes[2].Right);
+    }
+
+    private static int StemX(Chart chart, ChartLayout layout, int group) =>
+        layout.Lines.First(l => l.Group == group && l.Part == ConnectingLinePart.Stem).X1;
+
+    private static List<BoxPlacement> BoxesOf(Chart chart, ChartLayout layout, int group) =>
+        chart.Groups[group].Boxes.Select(b => layout.Boxes[b]).ToList();
+
+    [Fact]
+    public void TrunkOuterColumn_KeepsItsSubtreeClearOfTheTrunk()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: the row of four under the first box, in the outer column
+        // left of the trunk, stands the near gap (23 from its outline) clear of the trunk, which runs down to the
+        // second row; so the first row's inner box stands 53 from it, not 23.
+        var (chart, layout) = Laid("Style", "TrunkOuterColumnClearsTrunk");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int trunk = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, trunk);
+        var row = BoxesOf(chart, layout, chart.Boxes[chart.Groups[trunk].Boxes[0]].ChildGroups[0]);
+        Assert.Equal(23, line - (row.Max(b => b.Right) + 1));
+        Assert.Equal(53, line - (layout.Boxes[chart.Groups[trunk].Boxes[1]].Right + 1));
+    }
+
+    [Fact]
+    public void OrgPlus16LineToOneBox_ReachesTwiceAsFarBesideFoursWithGroupsBelow()
+        // docs/rendering/columns.md#how-far-a-line-reaches: the style 16 line to Dominique Smith, who has a row below,
+        // reaches x − 1 + 2 beside fours whose box has a group below, so the pairs side beside it stands 24 past that:
+        // its box's outline 25 from the line.
+    {
+        var (chart, layout) = Laid("Style", "OrgPlus16OneBoxOverRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int column = chart.Boxes[pairs[0]].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
+        int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(25, layout.Boxes[beside].Left - 1 - line);
+    }
+
+    [Fact]
+    public void OrgPlus16LineToOneBox_ReachesOnceBesideFoursWithNothingBelow()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: beside fours whose boxes have nothing below, the same line
+        // reaches only x − 1 + 1, so the first of them stands 24 from it.
+        var (chart, layout) = Laid("Style", "OrgPlus16OneBoxBesideFours");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int column = chart.Boxes[pairs[0]].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
+        int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(24, layout.Boxes[beside].Left - 1 - line);
+    }
+
+    [Fact]
+    public void PairsRightBox_ClearsTheSubtreeBesideItOnlyDownToItsOwn()
+    {
+        // docs/rendering/columns.md#packing-against-other-columns: the row two levels under the left box hangs below
+        // the right box's whole subtree, so the right box stays the near gap from the line though the row reaches past.
+        var (chart, layout) = Laid("Style", "PairsRightBoxOverShallowerSubtree");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int pairs = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, pairs);
+        var right = layout.Boxes[chart.Groups[pairs].Boxes[1]];
+        Assert.Equal(23, right.Left - 1 - line);
+        int child = chart.Groups[chart.Boxes[chart.Groups[pairs].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.True(BoxesOf(chart, layout, chart.Boxes[child].ChildGroups[0]).Max(b => b.Right) > right.Left);
+    }
+
+    [Fact]
+    public void FoursOfThree_ParentCountsTheFirstLineMovedWithItsPackedColumn()
+    {
+        // docs/rendering/columns.md#fours-style-4: the second box is packed 8 out by the first box's row, and the parent
+        // stands midway between the second line and the first line moved out by as much: 4 right of the lines' middle.
+        var (chart, layout) = Laid("Style", "FoursOfThreeParentAfterPackedColumn");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = BoxesOf(chart, layout, chart.Boxes[root].ChildGroups[0]);
+        int line1 = boxes[0].Right + 1 + 23, line2 = boxes[2].Right + 1 + 23;
+        Assert.Equal(23 + 8, boxes[1].Left - 1 - line1);
+        Assert.Equal((line1 + 8 + line2) / 2, layout.Boxes[root].CentreX);
+    }
+
+    [Fact]
+    public void OrgPlus9OverTextListWithinBox_FrameGoesAsFarInAsTheListLetsIt()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: a style 9 box 117 wide over a text list within it,
+        // border 0x33: the frame's left line is ⌊117/8⌋ − 13 = 1 inside the box's rectangle, as it would be over a list
+        // reaching past the box, not the 2 a box with nothing below would give.
+        var (chart, layout) = Laid("Style", "OrgPlus9OverTextListWithinBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        var frame = layout.Frames.Single(f => f.Group == group);
+        var box = layout.Boxes[chart.Groups[group].Boxes[0]];
+        Assert.Equal(117, box.Right - box.Left);
+        Assert.Equal(1, frame.Left - box.Left);
+    }
+
+    [Fact]
+    public void TrailingSpaces_AreNeitherMeasuredNorDrawn()
+    {
+        // docs/rendering/text.md#which-lines-a-box-has: the file keeps "Box ", but the box is sized and drawn as "Box".
+        var (chart, layout) = Laid("Text", "TrailingSpaces");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Contains(chart.Boxes[root].Fields, f => f.Text == "Box ");
+        Assert.Contains(layout.Texts, t => t.Box == root && t.Text == "Box");
+        Assert.DoesNotContain(layout.Texts, t => t.Text.EndsWith(" "));
+    }
+
+    [Fact]
+    public void OrgPlus9NarrowBoxOverAColumn_KeepsTheColumnsLineClearOfTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: the first box, 51 wide, has its column's
+        // line ⌊51/8⌋ = 6 into it, which stays 23 + W = 31 from the stack's line under border 22, so the boxes'
+        // rectangles stand 25 from it, not 21.
+        var (chart, layout) = Laid("Style", "OrgPlus9NarrowOverColumnBesideLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int group = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, group);
+        var boxes = BoxesOf(chart, layout, group);
+        Assert.Equal(51, boxes[0].Right - boxes[0].Left);
+        Assert.All(boxes, b => Assert.Equal(25, b.Left - line));
+    }
+
+    private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
+        return (chart, ChartLayout.Compute(chart, FontCatalog.Mac()));
+    }
+
+    [Theory]
+    [InlineData("TitleWrapped",new[] { "Organization Chart", "Title" }, 119)]
+    [InlineData("TitleWrappedInWords", new[] { "Org", "ani", "zati", "on", "Ch", "art", "Titl", "e" }, 317)]
+    public void Title_WrapsToThePageLessItsInsets(string name, string[] lines, int top)
+    {
+        // docs/rendering/drawing.md#the-title: wrapped to the width between the margins less 4 each side, between
+        // words or within a word too long on its own, and the chart starts below all its lines.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", $"{name}.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal(lines, layout.Texts.Where(t => t.Box == -1).Select(t => t.Text));
+        Assert.Equal(top, layout.Boxes[0].OutlineTop);
+    }
+
     [Fact]
     public void Box_MeasuresItsTextAtLeast18Wide()
     {

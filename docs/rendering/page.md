@@ -16,13 +16,25 @@ A renderer takes the page size as an input.
 
 ### Centred
 
-With **centre horizontally** set (`0x0022` offset 10, as in every sample), the chart is centred between the left and right margins. What is centred is the chart's whole reach: the outermost outlines plus the room shadows reserve. The anchor x is ignored.
+With **centre horizontally** set (`0x0022` offset 10, as in every sample), the chart is centred between the left and right margins. The anchor x is ignored.
 
-**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the chart's reach and *n* = ⌈*E* / (*W* − *L* − *R*)⌉ pages:
+What is centred is the chart's **outline**: how far the outline the program packs subtrees with reaches, at any height. In it:
 
-> chart's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
+- a box counts as its rectangle ± its whole border (outer + gap + inner), with the room its shadow reserves;
+- lines, and the space kept beyond them, count as [columns](columns.md#how-far-a-line-reaches) describes, one unit further than the reach these pages pack with.
+- a top-level text list (style 5) starts at its line, where a parent's stem would be. When nothing reaches left of the line's x, not even the line's own left half, the outline starts at the line whatever its pen and counts one unit further right;
+- a hairline frame round stacked boxes reaches one unit further right where a column, not a box, reaches furthest, and starts a unit past its left line when the stack's width is even ([stacks](lists-and-stacks.md#exceptions)).
+- a style 9 frame counts *near* clear of its left line, and a hairline listed frame a unit further right where a subtree reaches past its box ([listed stacks](lists-and-stacks.md#listed-stacks-styles-7-and-9)).
 
-So it is centred between the left margin and *n* pages less the right margin.
+With the usual borders the outline is the [reach](reach.md) and one unit more each side. That centres the chart in the same place. It differs where one side of the chart is a box whose outer width *o* isn't 2 or 3 and the other side isn't: a box then counts ⌊*o*/2⌋ − 1 beyond its reach, one unit less without a border and one more with a 4-wide line.
+
+**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the width of the chart's outline and *n* = ⌈*E* / (*W* − *L* − *R*)⌉ pages:
+
+> outline's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
+
+So it is centred between the left margin and *n* pages less the right margin. A box whose outline is 56 wide (a 54-wide rectangle with the usual border) needs two pages when the margins leave 57 between them, and one when they leave 58.
+
+In the table, the widths and left edges are of the reach, one unit inside the outline:
 
 | Chart | Left edge |
 |---|---|
@@ -45,9 +57,9 @@ The chart is printed on as many pages as its reach then needs, and the title is 
 
 ### The saved anchor
 
-The program saves the anchor x it ended up with: the stem's x on the page, centred or not.
+The program saves the anchor x it ended up with: the stem's x on the page, centred or not. For top-level boxes in a column hung from a parent (styles 12 and 22), the stem is the middle of the first box's [reach](reach.md#the-room-a-shadow-reserves): its centre, moved by half the difference between the room its shadow keeps on its right and on its left, rounded down. A drop shadow 8 right moves it 4 right, one 12 left 6 left. For a top-level stack (style 6, which is how the program saves a top-level style 19), it is where a parent would stand: over the middle of the frame and the frame's shadow ([stacks](lists-and-stacks.md#across)). A top-level style 7 or 9 stack's stem is where its line would be.
 
-That is why a left or right shadow moves the stored anchor by 2 in the samples. The shadow's room changes the chart's reach, and so where the centred chart's stem falls.
+That is why a left or right shadow moves the stored anchor in the samples. The shadow's room changes the chart's reach, and so where the centred chart's stem falls.
 
 ## Down the page
 
@@ -59,7 +71,7 @@ But the chart never starts above the title's block:
 
 > top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2) + 4)
 
-The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns, and an empty title still takes one line.
+The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns and then [wrapped to the pages' width](drawing.md#the-title), and an empty title still takes one line.
 
 So a chart with a one-line 14 point title can't start above 41 below the top margin, and a second title line moves that down by 33. The samples' anchor of 41 is exactly that limit.
 
@@ -95,8 +107,13 @@ The program refuses a chart larger than about 20 × 15 inches ([maximum chart si
 
 ## Evidence
 
+- **A top-level text list:** charts whose top-level group is a text list, with text lists, columns, mirrored text lists and staggered rows below (`cr_os_5_`, `s5_`, `s18_` and `v1_s5_` cases, 71 charts): the chart is centred a unit left of an outline starting at the line exactly when nothing reaches left of the line, as in `Generated/Style/TopTextListOverColumn`. A line 1 wide counts from a unit right of its x, but the chart is centred as with a line 2 wide: `Generated/Style/Style22` and `TopTextListThinLine` put the line at 489, as do the 27 `cr_tl_` charts, nine samples with lines 1, 4 and 8 wide. A line 4 wide reaches left of its x, and the chart is centred on its outline as it is.
+
+- The outline: pagination (`0x4D23C0`) centres at `0x4D2F8C`, halving the space left by the width at `[obj+0]` and adding `[obj+0x28]`, how far the outline reaches left of the chart's origin. `0x41A77F` fills those from a rectangle at offset `0x1C` of the chart's block, which `0x436BF7` sets (`SetRect` at `0x436D83`) from the root's left and right contours.
+- The outline's reach was compared, side by side, with the layout's on 2,685 charts: chains of styles 2, 12, 16 and 22 with pens of 1 to 8, random trees, and borders and shapes. A single box under borders 0, 1, `0x0A`, `0x0C`, `0x0E`, `0x16` and `0x1F` reaches its rectangle ± 0, 2, 1, 4, 8, 8 and 8.
+- The page count: a box with a 56-wide outline between margins leaving 56, 57, 58 and 59 is centred across two, two, one and one pages.
 - Centring across pages: `Samples/Generated/Layout/MarginsTwoPages` is the 1943-wide row.
 - Not centred: measured with a single top box and with `Connectors/Co6` (three top boxes over a subordinate with assistants), with margins of 0 to 400 and anchors of 200 to 900.
-- The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`).
+- The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`). The top-level stack: 38 charts of stacks of one to three boxes with shadows of each direction and depth, saved through the program, and `Generated/Style/OrgPlus19Shadow`. The hung top-level stem: `Generated/Style/OrgPlus12` and `OrgPlus22` save 646 and 579, their single top box's centre. With a drop shadow on that box, `OrgPlus12UnderDropShadowRight` and `OrgPlus22UnderDropShadowRight` (8 right) save 4 right of its centre, and the `Left` samples (12 left) 6 left of it.
 - Centre vertically: `Samples/Generated/Layout/CentreVertically` and `CentreVerticallyMargins`. Measured with charts one to four levels deep, titles of one to three lines, top and bottom margins of 100, different gaps and a group drop.
 - What is printed: `StyledTrees/Styled06` is three pages wide. With the first page as the area the program prints 7 boxes, and with four pages all 27, at the same positions.

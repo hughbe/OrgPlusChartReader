@@ -74,6 +74,10 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
 | `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
+| `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
+| `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |
+| `0x436BF7`, `0x436D83` | also sets the chart's outline from the root's left and right contours (`SetRect`) | the page |
+| `0x4358C0` | the right contour of a subtree, per level | the page |
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
 | `0x4AAED6` | builds the chart frame's rectangle | drawing |
 | `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |

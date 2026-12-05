@@ -549,7 +549,11 @@ public sealed class ChartGroup
         ParentGroupId = record.ParentGroupId;
         ParentBoxNumber = record.ParentBoxNumber;
         IsCoManager = record.IsCoManager;
+        IsAssistant = record.AssistantCount > 0;
     }
+
+    /// <summary>Whether the group holds assistants (0x0041's assistant count isn't 0).</summary>
+    public bool IsAssistant { get; }
 
     /// <summary>The group's id (0x0041 offset 2).</summary>
     public int Id { get; }
@@ -569,8 +573,11 @@ public sealed class ChartGroup
     /// <summary>The group's layout record (0x0042), or null.</summary>
     public GroupLayoutRecord? Layout { get; internal set; }
 
-    /// <summary>The file style code (docs/format/layout-styles.md).</summary>
-    public int Style => Layout?.Style ?? 0;
+    /// <summary>
+    /// The file style code (docs/format/layout-styles.md): for an assistant group, the assistant part's
+    /// (<c>0x0042</c> offset 14), which the program reads for it (docs/format/records/0x0042-group-layout.md).
+    /// </summary>
+    public int Style => (IsAssistant ? Layout?.AssistantStyle : Layout?.Style) ?? 0;
 
     /// <summary>The indexes of the group's boxes in <see cref="Chart.Boxes"/>, in order.</summary>
     public List<int> Boxes { get; } = new();

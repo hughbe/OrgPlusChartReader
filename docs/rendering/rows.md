@@ -53,6 +53,35 @@ Then, for both:
 
 With `0xFFFF` the program doesn't use the position stored at `0x0042` offset 2. It only copies it and writes it back.
 
+## Staggered rows
+
+Org Plus [layout style](../format/layout-styles.md#the-org-plus-styles) 1 (internal code 2) is a row whose first, third… boxes are **upper** boxes, hung from the joining line as a row's are, and whose second, fourth… boxes are **lower** boxes, a level down. A group of one box is an ordinary row.
+
+### Levels
+
+| | Distance |
+|---|---|
+| the lower boxes | `0x0054` offset 16 + *o* below the upper boxes' reach, measured to their rectangles, plus their own shadow's room above. The upper boxes' subtrees don't count. |
+| every box's groups | hung from below the lower boxes, as if each box reached as low as the lowest of them: their joining line is offset 10 + the group's drop + *o*/2 below that. Upper and lower boxes' groups start at the same height. |
+
+With the defaults a lower box is 16 below the upper boxes.
+
+### Packing
+
+The subtrees are packed as a row's are, and three more things are packed against:
+
+- each lower box's drop, from the joining line down to the box;
+- each upper box's stem, down past the lower boxes to its groups' joining line;
+- any other line under an upper box (a column's, a pair's), down to the bottom of the lower boxes. Below that it counts as it does under any box.
+
+Boxes beside these lines stand the [near gap](columns.md#lines) from them, `0x0054` offset 14 + *o*/2: 23 with the defaults. So with nothing below them, the upper boxes are twice that apart, 46, and each lower box's drop is midway between its neighbours.
+
+The parent is placed over the row as over any row.
+
+### The outline
+
+When the first box has groups below it, the chart's outline, which the page [centres](page.md) on, reaches further left than anything drawn: to the box's left edge − ⌊its width / 2⌋ − *o*, taking the edge and width of the rectangle as drawn. When the line down from the box leaves it some way right of where its drop meets it, as a style 16 or 18 column's line does, the point is that much further left; when left of it, that much further right. Nothing is packed against it, and the parent isn't centred on it.
+
 ## Evidence
 
 - Measured with the default style on the program-written samples and 26 random trees.
@@ -60,3 +89,5 @@ With `0xFFFF` the program doesn't use the position stored at `0x0042` offset 2. 
 - Space before a box: `Samples/Generated/Layout/SpaceBefore`. `0x0051` offset 24 does nothing.
 - Stem position: measured on a group of three. Org Plus offers stems 1 and 2 as style variants: commands 340 and 350, which aren't on Microsoft's menu, apply style 0 with stems 1 and 2, and 342 and 352 do the same for style 1.
 - The row routine is at `0x421E72`.
+- Staggered rows: 196 charts built record by record and laid out by the program. They cover eight tree shapes with borders 0, 10, 12 and 22, pens 1, 4 and 8, the rows above or below in styles 0, 2 and 3, and taller boxes. They also cover the first box's groups in each style 0–22, with one to three boxes, narrow and wide. All match. Where every other group is a stack (style 6), the frame takes in the outline point ([stacks](lists-and-stacks.md#exceptions)). The levels and the near gap from the drops hold for borders 0, 10, 12 and 22: 14 and 22, 15 and 22, 18 and 24, 18 and 24 drawn. A hairline's drop is 23 right of the box on its left and 22 left of the box on its right. In `Generated/Style/OrgPlus1`, the third box is 23 right of the second's drop and the fourth's drop 23 right of the third box. The second box stands further out, because its children clear the first's.
+- The outline: read where pagination centres the chart (the hook at `0x4D2FAE`). With the first box's groups a row, it is the box's left edge less 140 for a box 276 wide, 47 for one 91 wide, and 137, 138, 143 and 147 for borders 0, 10, 12 and 22. With a style 16 column below a box 276 wide it is 245, and with a column (style 2) the column's own reach is further left. `Generated/Style/OrgPlus1Columns` has a column under each box.

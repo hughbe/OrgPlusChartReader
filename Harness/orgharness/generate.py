@@ -372,6 +372,10 @@ def _edited_recipes() -> List[Recipe]:
         elif name == "WrapOctagonRoot":
             edits.append("set=0x0053#*:4:u16=2")
         out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=tree, texts=texts, note=note))
+    # Trailing spaces don't count in a field's width and aren't drawn (docs/rendering/text.md#which-lines-a-box-has)
+    out.append(Recipe("Text/TrailingSpaces", None, [], tree=[[], []],
+                      texts={1: ["Box "], 2: ["Bo x  "], 3: ["Box two  ", "VP "]},
+                      note="fields with trailing spaces: sized and drawn without them"))
     # Several fields on one template line (no menu edits templates in this edition): the master template's
     # instructions rewritten in place, padded to the same length
     for name, instructions, note in (("TwoFieldsOnALine", "0401000101060102060103060000", "Name and Title on one line"),
@@ -384,6 +388,233 @@ def _edited_recipes() -> List[Recipe]:
     out.append(Recipe("Text/FieldsSpread", None, [], edits=["set=0x0023#0:10:hex=0401000101060102060103060000"],
                       tree=[], texts={1: ["A", "Bee", "A much wider comment line", "x"]},
                       note="two short fields on a line of a box made wide by another line: their shares fill it"))
+    # The Org Plus column styles, greyed out on this edition's Styles menu but laid out: every group set by edit
+    # (0x0042 offset 12) on a root with four children, the first two with two of their own
+    tree = [[[], []], [[], []], [], []]
+    texts = {i: [f"Box {i}", "T"] for i in range(1, 10)}
+    for style, extra, label, note in (
+            (12, [], "12", "a column right of a line hung from under the parent's centre"),
+            (16, [], "16", "a column left of a line from the parent's right side"),
+            (22, [], "22", "a column left of a line hung from under the parent's centre"),
+            (16, ["set=0x0053#*:2:u16=0"], "16NoBorder", "style 16 under boxes without borders: the line stays where style 2 has it"),
+            (16, ["set=0x0053#*:4:u16=1"], "16Rounded", "style 16 under rounded boxes: the line is width / 8 in from the right, the corner being larger"),
+            (12, ["set=0x0053#*:2:u16=0"], "12NoBorder", "style 12 under boxes without borders: the hung lines clear those below by the gap, not the near gap"),
+            (22, ["set=0x0053#*:2:u16=22"], "22DoubleBorder", "style 22 under a 4 + 2 + 2 double border: the hung lines clear those below by the gap, not the near gap"),
+            (12, ["set=0x0056#*:4:u16=8"], "12Pen8", "style 12 with 8-wide lines: what the lines reach, and the space kept beyond them, grow with the pen"),
+            (16, ["set=0x0056#*:4:u16=8"], "16Pen8", "style 16 with 8-wide lines: the mirrored lines reach half the pen further"),
+            (8, [], "8", "rows of four hung from a trunk down from the parent's centre, two boxes either side"),
+            (15, [], "15", "pairs hung from a trunk, each pair from a joining line of its own"),
+            (15, ["set=0x0053#*:2:u16=0"], "15NoBorder", "style 15 without borders: each later row's line is the vertical gap + o/2 below the row above"),
+            (18, [], "18", "a text list hung left of its line: style 5 mirrored"),
+            (1, [], "1", "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it"),
+            (2, ["set=0x0042#1:12:u16=1"], "1Columns", "a staggered row over columns: the outline reaches a box's width left of the first column line's mirror image"),
+            (19, [], "19", "stacked inside the parent's box: the top-level group framed as a stack, each child's own children inside its box below a hairline"),
+            (19, ["set=0x0042#1:12:u16=0"], "19UnderRow", "a row whose first two boxes enclose their children: each widened to its stack and the row's line meeting it at the top"),
+            (19, ["set=0x0053#*:4:u16=1"], "19Rounded", "style 19 under rounded boxes: a box enclosing others is drawn as a rectangle"),
+            (19, ["set=0x0092#*:2:u16=1", "set=0x0092#*:4:i16=-6", "set=0x0092#*:6:i16=-6"], "19Shadow",
+             "style 19 with shadows up and left: the frame takes the first box's shadow and stands its room lower"),
+            (6, ["set=0x0053#*:2:u16=22"], "6DoubleBorder", "stacks under a 4 + 2 + 2 double border: the frames are drawn double, a whole border width from the boxes"),
+            (7, [], "7", "stacks left of a column's line, joined halfway down the frame; the boxes' rectangles lined up"),
+            (9, [], "9", "stacks right of a column's line, joined halfway down the frame; the boxes' rectangles lined up"),
+            (2, ["set=0x0042#1:12:u16=9"], "9Columns", "a style 9 stack whose boxes have columns below: the boxes stand as near the line as a column's would")):
+        out.append(Recipe(f"Style/OrgPlus{label}", None, [], edits=[f"set=0x0042#*:12:u16={style}"] + extra,
+                          tree=tree, texts=texts, note=note))
+    out.append(Recipe("Style/TextListNoBorder", None, [], edits=["set=0x0042#*:12:u16=5", "set=0x0053#*:2:u16=0"],
+                      tree=tree, texts=texts, note="a text list whose boxes have no border: placed as if they had the default one"))
+    # A stacked box over narrower groups counts narrower in its frame, and a frame's shadow counts in the stack's reach
+    # (docs/rendering/lists-and-stacks.md#across)
+    long = "Frances Long-Name"
+    out.append(Recipe("Style/OrgPlus6OverNarrowStack", None, [], tree=[[[]]], texts={1: ["Bo"], 2: [long], 3: ["x"]},
+                      edits=["set=0x0042#*:12:u16=6", "set=0x0042#0:12:u16=0", "set=0x0053#*:2:u16=4"],
+                      note="a stack of one box over a narrower stack, under a double border: its frame is half the whole width nearer"))
+    out.append(Recipe("Style/OrgPlus6ShadowedOverStack", None, [], tree=[[], []], texts={1: [long], 2: ["x"], 3: ["y"]},
+                      edits=["set=0x0042#*:12:u16=6", "set=0x0092#*:2:u16=1", "set=0x0092#*:4:i16=5", "set=0x0092#*:6:i16=-3"],
+                      note="top-level stacks with a drop shadow 3 left and 5 down: the frame narrows by the shadow and reaches below the inner frame's shadow"))
+    out.append(Recipe("Style/OrgPlus6ShadowedNested", None, [], tree=[[[]], []], texts={1: [long], 2: [long], 3: ["x"], 4: [long]},
+                      edits=["set=0x0042#*:12:u16=6", "set=0x0092#*:2:u16=1", "set=0x0092#*:6:i16=8"],
+                      note="stacks in stacks with a drop shadow 8 right: each parent stands over its stack's frame and shadow"))
+    # A narrow stacked box over a column: the frame keeps clear of the column's line (docs/rendering/lists-and-stacks.md#exceptions)
+    for style, border, tree, label in ((6, 13, [[[]]], "6NarrowOverColumnThickBorder"), (6, 22, [[[]]], "6NarrowOverColumnDoubleBorder"),
+                                       (6, 13, [[[], []]], "6NarrowOverLongerColumn"), (7, 13, [[[]]], "7NarrowOverColumnThickBorder"),
+                                       (9, 22, [[[]]], "9NarrowOverColumnDoubleBorder")):
+        out.append(Recipe(f"Style/OrgPlus{label}", None, [], tree=tree, texts={1: ["B1"], 2: ["B"], 3: ["B3"], 4: ["B4"]},
+                          edits=["set=0x0042#*:12:u16=2", "set=0x0042#0:12:u16=0", f"set=0x0042#1:12:u16={style}", f"set=0x0053#*:2:u16={border}"],
+                          note=f"a 51-wide style {style} box over a column, border {border}: the frame stays clear of the column's line"))
+    # A shadow's room either side counts in the width that places a column's line (docs/rendering/columns.md#where-the-line-is)
+    for kind, v, h, label in ((1, 0, 8, "DropShadowRight"), (1, 0, -12, "DropShadowLeft"), (4, 6, 8, "FlaredShadow")):
+        out.append(Recipe(f"Style/ColumnUnder{label}", None, [], tree=[[]], texts={1: [long, "T"], 2: ["Box 2", "T"]},
+                          edits=["set=0x0042#*:12:u16=2", f"set=0x0092#*:2:u16={kind}", f"set=0x0092#*:4:i16={v}", f"set=0x0092#*:6:i16={h}"],
+                          note=f"a column under a box with shadow type {kind}, {h} across and {v} down: the line moves an eighth of the shadow's room"))
+    # Style 22 lines its boxes up with the parent's right and the room its shadow keeps on its left (docs/rendering/columns.md#styles-12-and-22)
+    for style, h, label in ((22, 8, "Right"), (22, -12, "Left"), (12, 8, "Right"), (12, -12, "Left")):
+        side = "right edges line up with the parent's right" if style == 22 else "left edges line up with the parent's left"
+        out.append(Recipe(f"Style/OrgPlus{style}UnderDropShadow{label}", None, [], tree=[[], []],
+                          texts={1: [long, "T"], 2: ["Box 2", "T"], 3: ["Another box here"]},
+                          edits=[f"set=0x0042#*:12:u16={style}", "set=0x0092#1:2:u16=1", f"set=0x0092#1:6:i16={h}"],
+                          note=f"style {style} under a box with a drop shadow {h} across: the boxes' {side} and its shadow's room on its left"))
+    # A plain column under a stacked box: the frame is sized as if the box and the column were half the border's
+    # whole width narrower each side, the box centred as if half its outer width (docs/rendering/lists-and-stacks.md#exceptions)
+    for border, label in ((22, "DoubleBorder"), (51, "ThickInnerBorder"), (10, "Hairline")):
+        out.append(Recipe(f"Style/OrgPlus6OverColumn{label}", None, [], tree=[[[], []]], texts={1: ["R"], 2: ["N"], 3: ["Q"], 4: ["Quentin"]},
+                          edits=["set=0x0042#1:12:u16=6", "set=0x0042#2:12:u16=2", f"set=0x0053#*:2:u16={border}"],
+                          note=f"a stacked box over a column, border {border}: the frame and the box's place count different narrowings"))
+    # Listed stacks (styles 7 and 9) whose every box has a column or pairs below (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9)
+    gen_texts = lambda n: {i: ["Frances Long-Name" if i % 3 == 1 else f"Box {i}", "VP"] for i in range(1, n + 1)}
+    for label, style, below, tree, border, note in (
+            ("OrgPlus7OverColumnsDoubleBorder", 7, 2, [[[], []], [[], []]], 22,
+             "style 7 boxes over columns, border 22: W inside the frame's right line, the frame's left line at the boxes' reach, 2 inside them"),
+            ("OrgPlus7OverPairsHairline", 7, 3, [[[]]], 10,
+             "a hairline style 7 box over pairs, the box reaching furthest right: the stack's width counts it at its reach"),
+            ("OrgPlus9OverColumns", 9, 2, [[[], []], [[], []]], 1,
+             "style 9 boxes over columns: the boxes stand as near the line as a column's would, but the frame's left line stays the near gap from it"),
+            ("OrgPlus9OverPairsThickBorder", 9, 3, [[[]]], 12,
+             "a style 9 box over pairs reaching across its line, border 12: the outline keeps the near gap, 24, clear of the frame"),
+            ("OrgPlus9OverPairsHairline", 9, 3, [[[], []]], 10,
+             "a hairline style 9 box over pairs reaching past it on the right: the frame's outline reaches a unit further right")):
+        out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=gen_texts(str(tree).count("[")), note=note,
+                          edits=[f"set=0x0042#*:12:u16={below}", "set=0x0042#0:12:u16=0", f"set=0x0042#1:12:u16={style}",
+                                 f"set=0x0053#*:2:u16={border}"]))
+    # A hairline frame round a stack whose width is even starts a unit further right in the outline the chart is centred
+    # by (docs/rendering/lists-and-stacks.md#exceptions)
+    out.append(Recipe("Style/OrgPlus6HairlineEvenStack", None, [], tree=[[], []], texts={1: ["Box 2"], 2: ["Box 2"], 3: ["Box 2"]},
+                      edits=["set=0x0042#1:12:u16=6", "set=0x0053#*:2:u16=10"],
+                      note="a hairline stack of two boxes as wide as their parent, an even width: centred by the frame's outline from a unit past its left line"))
+    # A hung column (12, 22) under a stacked box: its line counts half the outer width, less one, nearer the box; in
+    # style 22 a box wider than its column sizes its frame half the whole width narrower each side; under a hairline
+    # such a box's frame ends at its reach (docs/rendering/lists-and-stacks.md#exceptions)
+    for style, label, name, border in ((12, "OrgPlus6OverHungColumn", "N", 22), (22, "OrgPlus6WideOverHungColumn", "A much longer name", 22),
+                                       (12, "OrgPlus6WideOverHungColumn12Hairline", "A much longer name", 10),
+                                       (22, "OrgPlus6WideOverHungColumn22Hairline", "A much longer name", 10)):
+        out.append(Recipe(f"Style/{label}", None, [], tree=[[[], []]], texts={1: ["R"], 2: [name], 3: ["Q"], 4: ["Quentin"]},
+                          edits=["set=0x0042#1:12:u16=6", f"set=0x0042#2:12:u16={style}", f"set=0x0053#*:2:u16={border}"],
+                          note=f"a stacked box over a style {style} column under " + ("a double border" if border == 22 else "a hairline")))
+    # A text list under an ordinary box, under a border other than the default: its boxes stand off the line by their
+    # own border, a row below a bordered subtree goes half the outer width less one lower, and a hung column below a
+    # text-list box lines up with where its own border would put its edge (docs/rendering/lists-and-stacks.md#place)
+    for border, label in ((0, "NoBorder"), (12, "ThickBorder")):
+        out.append(Recipe(f"Style/TextListUnderBox{label}", None, [], tree=[[[], []], [[]], []],
+                          texts={1: ["Bo", "VP"], 2: ["Box 2"], 3: ["Box 3"], 4: ["Box 4"], 5: ["Box 5"], 6: ["Frances Long-Name"], 7: ["Box 7"]},
+                          edits=["set=0x0042#1:12:u16=5", "set=0x0042#2:12:u16=5", f"set=0x0053#*:2:u16={border}"],
+                          note=f"a text list under a box, border {border}, with a row of one below its second box"))
+    out.append(Recipe("Style/TextListOverHungColumn", None, [], tree=[[[], []]], texts={1: ["R"], 2: ["N"], 3: ["Q"], 4: ["Quentin"]},
+                      edits=["set=0x0042#1:12:u16=5", "set=0x0042#2:12:u16=12", "set=0x0053#*:2:u16=22"],
+                      note="a style 12 column under a text-list box with a double border"))
+    # A style 8 group of one box with groups below counts its trunk in packing only down to its joining line, as drawn
+    # (docs/rendering/columns.md#trunks-styles-8-and-15)
+    out.append(Recipe("Style/TrunkOfOneBesideRow", None, [], tree=[[[[]]], [[], []]],
+                      texts={i: ["x"] for i in range(1, 8)},
+                      edits=["set=0x0042#*:12:u16=0", "set=0x0042#1:12:u16=8", "set=0x0042#2:12:u16=8"],
+                      note="two boxes left of a trunk; the first has a trunk of one box over a box, the second a row of two that stands 12 from that trunk"))
+    # Below its box, that trunk counts again, down to the bottom of what hangs below (docs/rendering/columns.md#trunks-styles-8-and-15)
+    out.append(Recipe("Style/TrunkOfOneBesideLowerBox", None, [], tree=[[[[]]], [[[]]]],
+                      texts={i: ["x"] for i in range(1, 8)},
+                      edits=["set=0x0042#*:12:u16=0", "set=0x0042#1:12:u16=8", "set=0x0042#2:12:u16=8",
+                             "set=0x0042#3:12:u16=15", "set=0x0042#5:12:u16=3"],
+                      note="two boxes left of a trunk; the first has a trunk of one box over a trunk of one, the second a box over pairs of one, whose box stands 23 from the first trunk: the two stand 46 apart"))
+    # A fours group of three whose boxes have groups below keeps its second line clear of a line above beside it
+    # (docs/rendering/columns.md#fours-beside-a-neighbour)
+    out.append(Recipe("Style/FoursOfThreeBesidePairsLine", None, [], tree=[[], [], [[], [], [[]]], [], []],
+                      texts={i: ["x"] for i in range(1, 11)},
+                      edits=["set=0x0042#*:12:u16=0", "set=0x0042#1:12:u16=3", "set=0x0042#2:12:u16=4"],
+                      note="pairs of five, the third over fours of three whose last box has a box below: the pairs line stands 22 from the fours' second line"))
+    # In fours, the second line leaves out the push from the middle column's last-row subtrees reaching left of their
+    # boxes, so it can run through the box left of it (docs/rendering/columns.md#fours-style-4)
+    out.append(Recipe("Style/FoursSecondLineThroughBox", None, [], tree=[[[]], [[], []], []],
+                      texts={1: ["A"]}, edits=["set=0x0042#1:12:u16=4"],
+                      note="fours of three, a box under the first and a row of two under the second: the second line runs through the third box"))
+    # In fours, a box right of its line in the last row whose subtree starts well inside it moves its column out
+    # from the line; one in an earlier row doesn't (docs/rendering/columns.md#the-right-columns-can-stand-off-further)
+    out.append(Recipe("Style/FoursLastRowStandsOff", None, [], tree=[[], [], [], [[]], [], [[]]],
+                      texts={**{i: [f"Box {i}"] for i in range(1, 10)}, 5: ["Box 5", "WWWWWWWW"], 7: ["Box 7", "WWWWWWWW"]},
+                      edits=["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=5", "set=0x0042#3:12:u16=5"],
+                      note="fours of six with text lists under the fourth and sixth boxes: the sixth's column stands 27 from its line"))
+    # A style 8 trunk's outer column keeps its subtree clear of the trunk where it runs; a style 16 line to one box
+    # reaches twice as far whatever is below; a right box with groups below clears the subtree beside it only down to
+    # its own; a fours parent counts the first line moved out with its packed column (docs/rendering/columns.md)
+    for label, tree, edits, texts, note in (
+            ("TrunkOuterColumnClearsTrunk", [[[], [], [], []], [], [], [], []], ["set=0x0042#1:12:u16=8"], {},
+             "a trunk of five with a row of four under the first box: the trunk stands 23 clear of the row"),
+            ("OrgPlus16OneBoxOverRow", [[[[]]], [[[]]]],
+             ["set=0x0042#1:12:u16=3", "set=0x0042#2:12:u16=16", "set=0x0042#4:12:u16=4"],
+             {2: ["Carla", "VP"], 3: ["G", "T"], 4: ["Dominique Smith", "Manager"], 6: ["Frances Long-Name", "T"]},
+             "pairs whose left box has a style 16 column of one box over a row: the right side stands 25 from its line"),
+            ("OrgPlus16OneBoxBesideFours", [[[[]]], [[], []]],
+             ["set=0x0042#1:12:u16=3", "set=0x0042#2:12:u16=16", "set=0x0042#4:12:u16=4"],
+             {2: ["Carla", "VP"], 3: ["G", "T"], 4: ["Dominique Smith", "Manager"], 6: ["Frances Long-Name", "T"]},
+             "pairs whose left box has a style 16 column of one box over a row, beside fours of boxes with nothing below: the right side stands 24 from its line"),
+            ("PairsRightBoxOverShallowerSubtree", [[[[], [], []]], [[]]], ["set=0x0042#1:12:u16=3"], {},
+             "pairs of two whose left box's subtree hangs below the right one's: the right box stays the near gap from the line"),
+            ("FoursOfThreeParentAfterPackedColumn", [[[], []], [[]], []], ["set=0x0042#1:12:u16=4"], {},
+             "fours of three whose second box is packed out by the first's row: the parent counts the first line moved with it")):
+        all_texts = {i: ["x"] for i in range(2, 12)}
+        all_texts.update({1: ["Bo", "Manager"], **texts})
+        out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=all_texts, edits=edits, note=note))
+    # A top-level text list with nothing left of its line is centred as if a unit wider on the right (docs/rendering/page.md#centred)
+    out.append(Recipe("Style/TopTextListOverColumn", None, [], tree=[[[], []], [[[], []]], []],
+                      texts={i: ["Frances Long-Name" if i % 3 == 1 else f"Box {i}", "VP"] for i in range(1, 11)},
+                      edits=["set=0x0042#0:12:u16=5", "set=0x0042#1:12:u16=2", "set=0x0042#2:12:u16=2"],
+                      note="a top-level text list over columns: centred a unit left of its outline's middle"))
+    # The same with a line 1 wide, which counts from a unit right of its x: no extra unit (docs/rendering/page.md#centred)
+    out.append(Recipe("Style/TopTextListThinLine", "Samples/Generated/Style/Style22.opx", [], edits=["set=0x0056#*:4:u16=1"],
+                      note="a top-level text list whose line is 1 wide: its outline starts a unit right of the line, and the chart is centred on it as it is"))
+    # A staggered row whose first box has groups below, under a top-level stacked box: the frame takes in the row's outline
+    # point (docs/rendering/lists-and-stacks.md#exceptions)
+    out.append(Recipe("Style/OrgPlus6OverStaggeredRow", None, [], tree=[[[]], [], []],
+                      texts={i: [f"Box {i}", "VP"] for i in range(1, 6)},
+                      edits=["set=0x0042#*:12:u16=6", "set=0x0042#1:12:u16=1"],
+                      note="a stacked box over a staggered row whose first box has a box below: the frame's left line is at the row's outline point"))
+    # Stacked boxes over text lists under borders other than the default: the frame, the boxes' places and the spacing
+    # down the stack count the lists' boxes by their own border at their right and bottom
+    # (docs/rendering/lists-and-stacks.md#a-text-list-below)
+    for label, tree, border, texts, note in (
+            ("OrgPlus6OverTextListsThickBorder", [[[], []], [[], []]], 13, None,
+             "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 − 1 outside the lists on the right"),
+            ("OrgPlus6OverTextListDoubleBorder", [[], [[], []]], 22, None,
+             "a childless stacked box and one over a text list, border 22: the list counts its border's half less one nearer at its right"),
+            ("OrgPlus6OverTextListHairline", [[], [[], []]], 10, None,
+             "the same under a hairline: the parent stands over the frame's middle with no extra unit"),
+            ("OrgPlus6WideOverTextList", [[[]]], 51, {1: ["B1"], 2: ["A much longer name"], 3: ["B3"]},
+             "a stacked box wider than its text list of one, border 2 + 2 + 8: centred as wide as its own band, the list no narrower"),
+            ("OrgPlus6WideOverWideTextList", [[[]]], 22, {1: ["B1"], 2: ["A much longer name"], 3: ["A much longer name"]},
+             "a wide stacked box over a wider text list, border 22: the frame a column's would have, 2 outside the box and the list"),
+            ("OrgPlus7OverTextListsThickBorder", [[[], []], [[], []]], 13, None,
+             "style 7 boxes over text lists, border 6: the frame W - floor(o/2) + 1 outside the lists, as wide as in style 6"),
+            ("OrgPlus9OverTextListsDoubleBorder", [[[], []], [[], []]], 22, None,
+             "style 9 boxes over text lists, border 22: the boxes moved off the line to keep the frame the near gap from it"),
+            ("OrgPlus9OverTextListHairline", [[[]]], 10, None,
+             "a hairline style 9 box over a text list of one: the frame's left line the near gap from the line"),
+            ("OrgPlus9OverTextListWithinBox", [[[]]], 51, {1: ["B1"], 2: ["Box two"], 3: ["B3"]},
+             "a style 9 box 117 wide over a text list within it, border 0x33: the frame's left line a unit inside the box"),
+            ("OrgPlus9OverTextListAndBox", [[[], []], []], 22, None,
+             "a style 9 box over a text list above a childless one, border 22: the boxes stand off the line as if the list had its own frame")):
+        style = 7 if "OrgPlus7" in label else 9 if "OrgPlus9" in label else 6
+        out.append(Recipe(f"Style/{label}", None, [], tree=tree, note=note,
+                          texts=texts or {i: [f"B{i}"] for i in range(1, str(tree).count("[") + 1)},
+                          edits=["set=0x0042#*:12:u16=5", "set=0x0042#0:12:u16=0", f"set=0x0042#1:12:u16={style}",
+                                 f"set=0x0053#*:2:u16={border}"]))
+    # A style 9 box over a column beside the line keeps the column's line 23 + W from it (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9)
+    out.append(Recipe("Style/OrgPlus9NarrowOverColumnBesideLine", None, [], tree=[[[], []], []],
+                      texts={i: [f"B{i}"] for i in range(1, 6)},
+                      edits=["set=0x0042#1:12:u16=9", "set=0x0042#2:12:u16=2", "set=0x0053#*:2:u16=22"],
+                      note="a style 9 box 51 wide over a column, above a childless box, border 22: the boxes stand 25 from the line, not 21"))
+    # The title word-wraps to the page's width less the margins and an inset of 4 each side (docs/rendering/drawing.md#the-title)
+    for label, left, usable, note in (("TitleWrapped", 300, 306, "a page 306 wide between its margins: the title wraps to 298, between its words"),
+                                      ("TitleWrappedInWords", 583, 58, "a page 58 wide between its margins: the title wraps to 50, breaking within words")):
+        out.append(Recipe(f"Layout/{label}", None, [], tree=[], texts={1: ["Bo", "VP"]}, note=note,
+                          edits=[f"set=0x0022#0:12:u32={left}", f"set=0x0022#0:16:u32={1224 - left - usable}"]))
+    # The assistant styles, which only an assistant group may have: three assistants, the second with two children,
+    # and two subordinates, the first with two children (docs/rendering/assistants-and-co-managers.md#other-assistant-styles)
+    helpers = ["A", ("A", [[], []]), "A", [[], []], []]
+    named = {i: ["Frances Long-Name" if i % 3 == 1 else f"Box {i}", "VP"] for i in range(1, 12)}
+    for style, note in ((23, "assistants in a column left of the manager's stem"),
+                        (29, "assistants in a column right of the manager's stem"),
+                        (24, "assistants in a chain left of the manager, at its height, each joined to the next"),
+                        (32, "assistants in a chain right of the manager"),
+                        (26, "assistants in a chain, the larger half left of the manager and the rest right"),
+                        (28, "assistants stacked in a frame under the manager, the subordinates hung below the frame"),
+                        (33, "assistants stacked inside the manager's box, the subordinates hung below it")):
+        out.append(Recipe(f"Style/Assistants{style}", None, [], edits=[f"set=0x0042#1:12:u16={style}", f"set=0x0042#1:14:u16={style}"],
+                          tree=helpers, texts=named, note=note))
     # Microsoft's edition has no command for a box's shape (0x0053 offset 4): rounded and octagonal boxes by edit
     lots = "Samples/Lots.opx"
     for shape, label in ((1, "Rounded"), (2, "Octagon")):

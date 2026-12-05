@@ -4,8 +4,8 @@ Charts written by Microsoft Organization Chart's own save code: the 1995 build o
 
 `manifest.json` says how each file was made:
 - `base`: the sample it started from;
-- `tree` and `texts`: for some `Text` samples, the tree `orgharness.trees` built in place of a base sample;
-- `edits`: for `Arrow`, `Palette`, `Shape`, the `Text` samples made by edit and the anchored and thin `Draw` shapes, the records added or changed in the sample before the program opened it, because no menu makes them;
+- `tree` and `texts`: for some `Text` samples and the `Style/OrgPlus` ones, the tree `orgharness.trees` built in place of a base sample;
+- `edits`: for `Arrow`, `Palette`, `Shape`, the `Text` samples made by edit, the `Style/OrgPlus` styles and the anchored and thin `Draw` shapes, the records added or changed in the sample before the program opened it, because no menu makes them;
 - `commands`: the menu commands and mouse steps;
 - `note`: what the steps did;
 - `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
@@ -14,7 +14,7 @@ The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again
 
 | Folder | What changes |
 |---|---|
-| `Style` | each layout style on the Styles menu |
+| `Style` | each layout style on the Styles menu; by edit, the Org Plus column styles 12, 16 and 22, which the menu greys out, and 16 under borderless and rounded boxes |
 | `Shadow` | the eight box shadows |
 | `Border` | the twelve border styles and three border line styles |
 | `Lines` | line thickness and line style of the connecting lines |

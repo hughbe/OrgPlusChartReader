@@ -89,7 +89,7 @@ The layout is only exact with the same fonts the program measured with.
 
 Layout styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), which are [all that Microsoft's edition offers](format/layout-styles.md), with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes and anchored shapes.
 
-The [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) aren't laid out.
+Of the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), the columns 12, 16 and 22 are laid out ([columns](rendering/columns.md#the-org-plus-columns)). The others are laid out as rows, which the program doesn't do.
 
 ## Tools
 

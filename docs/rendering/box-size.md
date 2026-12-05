@@ -110,11 +110,20 @@ Of two such boxes, a narrow four-line box followed by a wide one-line box come o
 
 They are a level below the co-managers.
 
+### Assistants
+
+A silent position doesn't count as a level: the groups below it are at its level, the assistants' level. So the parent's other children share sizes with its assistants, and the assistants' own children are a level below them.
+
 ### Stacked boxes
 
 A [stacked](lists-and-stacks.md#stack-style-6) box shares widths with its level but not heights. A [text-list](lists-and-stacks.md#text-list-style-5) box shares neither.
 
+A box that encloses a group ([styles 19 and 33](lists-and-stacks.md#enclosed-stack-style-19)) doesn't take its level's width: it keeps its own and is widened to its stack. It gives its own width to the levels above it, but not to its own.
+
 ## Evidence
+
+- **Assistants' levels**: with four assistants, one of them wide, the parent's other children take the wide assistant's width; an assistant's own children, beside a wide subordinate's children, keep theirs (the `aw` and `as` cases in [assistants](assistants-and-co-managers.md#evidence)).
+- **Enclosing boxes**: a box enclosing a style 19 or 33 group beside a wider box at its level stays its own width, 91 against 276; a wide enclosing box beside narrow ones leaves them narrow and widens the root above them (`ae` and `af` cases).
 
 - The measure is at `0x440DAD`. It gives a sharing box's text at least 18 of width at `0x4428CF`, before working out the corners. `Generated/Text/NarrowText`, `Generated/Shape/OctagonNarrowText`.
 - The corner allowance was read from `0x440CD6`, and the second pass from `0x442CA2`. Measured on 3 texts and 13 stored sizes, both shapes, and on every border style, shadow and the dotted border line (`Generated/Shape`).

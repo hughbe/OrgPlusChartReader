@@ -277,9 +277,9 @@ public sealed partial class ChartLayout
     /// <summary>
     /// Whether a box's side is one the program marks as taken by the box's own connecting lines, so a connector
     /// there moves aside (<c>0x44EFF8</c>, by the group's internal style): the top of a box in a row; the left of
-    /// the first, third… box of a pairs or fours group and the right of the others; the left of a box in a column or
-    /// text list; the top and bottom of a co-manager; nothing for a stack. A box with groups below has its bottom
-    /// taken too.
+    /// the first, third… box of a pairs or fours group and the right of the others; the side of a column's or text
+    /// list's line; both sides in a chain of assistants; the top and bottom of a co-manager; nothing for a stack. A box
+    /// with groups below has its bottom taken too.
     /// </summary>
     private bool Taken(int box, ConnectorRecord.Anchor side)
     {
@@ -289,21 +289,23 @@ public sealed partial class ChartLayout
         }
 
         var group = _chart.Groups[_chart.Boxes[box].Group];
+        // By the table at 0x44F119 (docs/rendering/connectors.md#which-sides-are-taken).
         switch (group.Style)
         {
-            case 0:
+            case 0 or 1 or 8 or 15:
                 return side == ConnectorRecord.Anchor.Top;
-            case 2:
-            case 5:
+            case 2 or 5 or 12 or 29:
                 return side == ConnectorRecord.Anchor.Left;
-            case 3:
-            case 4:
-            case 25:
+            case 16 or 18 or 22 or 23:
+                return side == ConnectorRecord.Anchor.Right;
+            case 3 or 4 or 25:
                 return group.Boxes.IndexOf(box) % 2 == 0 ? side == ConnectorRecord.Anchor.Left : side == ConnectorRecord.Anchor.Right;
+            case 24 or 26 or 32:
+                return side is ConnectorRecord.Anchor.Left or ConnectorRecord.Anchor.Right;
             case 34:
                 return side is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom;
             default:
-                return false;
+                return false; // stacks: 6, 7, 9, 19, 28 and 33
         }
     }
 }

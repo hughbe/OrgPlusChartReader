@@ -42,6 +42,7 @@ The box's [template](../format/records/0x0023-box-template.md) decides. Each `06
 
 - A field flagged hidden (`09`) isn't shown, and a row whose fields are all hidden takes no space.
 - Without wrapping, an empty field takes no height.
+- **Trailing spaces** are dropped from a field that doesn't wrap, for its width and when it is drawn: "Box " makes the same box as "Box", and only "Box" is drawn. Leading spaces, spaces between words and a trailing tab are kept. A field of nothing but spaces still counts as text.
 - **The lines come from the master template** (id 0), whatever the box's own template says. A box's own template lists only its non-empty fields. A chart without a master uses the box's own.
 
 ### Several fields on a line
@@ -122,5 +123,6 @@ A line of one field is drawn as one string, its style runs one after another.
 - Measured on all the row-style charts in the goldens.
 - Wrapping: 13 texts and 7 trees. The insets and lines from the master template: a two-line box drawn with insets of 4 when the master's were 4 and its own template's left was 8 (`s_m4` in the harness experiments).
 - Several fields on a line: `Samples/Generated/Text/TwoFieldsOnALine`, `ThreeFieldsOnALine`, `FieldsSpread`. Wrapping fields and multi-field lines are made by edit, since no menu sets them in Microsoft's edition.
+- Trailing spaces: boxes named "Box ", "Bo x  ", "Box  " over "VP ", "Box two  ", " A " and "   ", and text-list boxes "List  " and "B ": the program draws "Box" and "Bo x", and sizes each box as without its trailing spaces; "  Box", "Box\t" and "A  B" keep theirs (`test_a_fields_trailing_spaces_dont_count`; sample `Generated/Text/TrailingSpaces`).
 - Text shadows: measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box for size, and with (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind for drawing.
 - The missing-face substitution was measured on `Plus/Level2`, whose stored face name is garbage.

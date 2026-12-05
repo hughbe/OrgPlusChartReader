@@ -28,6 +28,9 @@ Point = Tuple[int, int]
 Rect = Tuple[int, int, int, int]
 
 
+UNBOUNDED = 1 << 26  # a clip reaching this far every way clips nothing
+
+
 @dataclass
 class Text:
     x: int
@@ -46,6 +49,7 @@ class Scene:
     line_pens: List[dict] = field(default_factory=list)  # the pen of each of lines
     line_clips: List[Optional[Rect]] = field(default_factory=list)  # each line's clip rectangle, or None
     box_pens: List[dict] = field(default_factory=list)  # the pen and brush of each of boxes
+    fills: List[Tuple[Rect, Optional[dict], Optional[dict]]] = field(default_factory=list)  # every rectangle drawn, with its pen and brush, repeats included
     box_brushes: List[dict] = field(default_factory=list)
     polygon_brushes: List[dict] = field(default_factory=list)  # the brush of each of polygons
     polygon_pens: List[dict] = field(default_factory=list)  # the pen of each of polygons (an octagonal box's outline)
@@ -65,6 +69,8 @@ class Scene:
                 return x - ox, y - oy
 
             clip = transform[5] if transform and len(transform) > 5 else None
+            if clip is not None and clip[0] <= -UNBOUNDED and clip[1] <= -UNBOUNDED and clip[2] >= UNBOUNDED and clip[3] >= UNBOUNDED:
+                clip = None  # a region the program selects after some shadows, which clips nothing
             if clip is not None:
                 clip = (*at(clip[0], clip[1]), *at(clip[2], clip[3]))
 
@@ -84,6 +90,9 @@ class Scene:
                 if len(pts) == 5 and pts[0] == pts[-1] and _is_rect(pts):
                     xs, ys = zip(*pts)
                     rect = (min(xs), min(ys), max(xs), max(ys))
+                    # A box's fill over a shadow drawn at the same rectangle is a second fill, not the same box
+                    if (rect, pen, brush) not in scene.fills:
+                        scene.fills.append((rect, pen, brush))
                     if rect not in scene.boxes:
                         scene.boxes.append(rect)
                         scene.box_pens.append(pen)

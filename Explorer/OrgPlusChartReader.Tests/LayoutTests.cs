@@ -19,10 +19,11 @@ public class LayoutTests
     });
 
     /// <summary>
-    /// The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5), a stack (6)
-    /// assistants (25) and co-managers (34).
+    /// The group styles the layout covers: rows (0), staggered rows (1), a column (2), pairs (3), fours (4), a text list (5), a stack (6),
+    /// the Org Plus columns (12, 16 and 22), trunks (8 and 15) and mirrored text list (18), assistants (25) and
+    /// co-managers (34).
     /// </summary>
-    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6, 25, 34 };
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 16, 18, 19, 22, 23, 24, 25, 26, 28, 29, 32, 33, 34 };
 
     /// <summary>
     /// Charts the layout covers completely: every group in a covered style.
@@ -81,6 +82,19 @@ public class LayoutTests
                 return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
             });
 
+    /// <summary>
+    /// The hairlines our drawing puts under the own part of a box that encloses its children (style 19,
+    /// docs/rendering/lists-and-stacks.md#enclosed-stack-style-19): lines, not edges of a rectangle.
+    /// </summary>
+    private static IEnumerable<string> Hairlines(Chart chart, ChartLayout layout) =>
+        ChartDrawing.Draw(chart, layout).Primitives
+            .Where(p => p.Kind == PrimitiveKind.Line && p.Box >= 0 && p.Y1 == p.Y2 && p.Y1 == layout.Boxes[p.Box].Divider)
+            .Select(p =>
+            {
+                var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
+                return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
+            });
+
     /// <summary>The rectangles the program printed as rectangles: filled boxes and drop shadows.</summary>
     private static List<string> PrintedRectangles(string path) =>
         s_goldens.Value[path].GetProperty("boxes").EnumerateArray()
@@ -118,6 +132,29 @@ public class LayoutTests
     private static (int, int, int, int) Segment(int x1, int y1, int x2, int y2) =>
         (Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2));
 
+    /// <summary>The printed boxes' rectangles and outlines.</summary>
+    private static List<(int L, int T, int R, int B)> RectangleEdges(string path)
+    {
+        var rectangles = new List<(int L, int T, int R, int B)>();
+        foreach (var b in s_goldens.Value[path].GetProperty("boxes").EnumerateArray().Select(b => b.EnumerateArray().ToArray()))
+        {
+            rectangles.Add((b[0].GetInt32(), b[1].GetInt32(), b[2].GetInt32(), b[3].GetInt32()));
+        }
+
+        foreach (var outline in PrintedOutlines(path))
+        {
+            var v = outline.Split(',').Select(int.Parse).ToArray();
+            rectangles.Add((v[0], v[1], v[2], v[3]));
+        }
+
+        return rectangles;
+    }
+
+    /// <summary>Whether a segment lies along one of the rectangles' edges.</summary>
+    private static bool OnRectangle((int, int, int, int) s, List<(int L, int T, int R, int B)> rectangles) => rectangles.Any(r =>
+        s.Item2 == s.Item4 && (s.Item2 == r.T || s.Item2 == r.B) && s.Item1 >= r.L && s.Item3 <= r.R
+        || s.Item1 == s.Item3 && (s.Item1 == r.L || s.Item1 == r.R) && s.Item2 >= r.T && s.Item4 <= r.B);
+
     /// <summary>
     /// The lines the program printed that aren't edges of a rectangle: the connecting lines, as "l,t,r,b" and their
     /// pens' widths and colours. (Box borders, double borders' inner lines and stepped shadows are all rectangles.)
@@ -136,22 +173,9 @@ public class LayoutTests
                 .Add(pen.ValueKind == JsonValueKind.Null ? "no pen" : $"{pen[1].GetInt32()}/{pen[2].GetInt32():X6}");
         }
 
-        var rectangles = new List<(int L, int T, int R, int B)>();
-        foreach (var b in golden.GetProperty("boxes").EnumerateArray().Select(b => b.EnumerateArray().ToArray()))
-        {
-            rectangles.Add((b[0].GetInt32(), b[1].GetInt32(), b[2].GetInt32(), b[3].GetInt32()));
-        }
-
-        foreach (var outline in PrintedOutlines(path))
-        {
-            var v = outline.Split(',').Select(int.Parse).ToArray();
-            rectangles.Add((v[0], v[1], v[2], v[3]));
-        }
-
         // Remove the rectangles' edges, and the pieces of dashed and dotted ones.
-        segments.RemoveWhere(s => rectangles.Any(r =>
-            s.Item2 == s.Item4 && (s.Item2 == r.T || s.Item2 == r.B) && s.Item1 >= r.L && s.Item3 <= r.R
-            || s.Item1 == s.Item3 && (s.Item1 == r.L || s.Item1 == r.R) && s.Item2 >= r.T && s.Item4 <= r.B));
+        var rectangles = RectangleEdges(path);
+        segments.RemoveWhere(s => OnRectangle(s, rectangles));
 
         return segments.SelectMany(s => pens[s].Select(pen => $"{s.Item1},{s.Item2},{s.Item3},{s.Item4} {pen}"))
             .OrderBy(s => s, StringComparer.Ordinal).ToList();
@@ -169,6 +193,7 @@ public class LayoutTests
 
         var layout = ChartLayout.Compute(chart, s_fonts);
         var actual = new List<string>();
+        var rectangles = RectangleEdges(path);
         foreach (var line in layout.Lines)
         {
             if (line.Style == LineStyle.None)
@@ -181,10 +206,16 @@ public class LayoutTests
                 return; // printed in pieces: compared by Picture_MatchesTheProgram
             }
             var (l, t, r, b) = Segment(line.X1, line.Y1, line.X2, line.Y2);
+            if (OnRectangle((l, t, r, b), rectangles))
+            {
+                continue; // removed from the printed lines too, where a line runs along a frame
+            }
+
             actual.Add($"{l},{t},{r},{b} {line.Thickness}/{line.Colour:X6}");
         }
 
         actual.AddRange(ShapeLines(chart, layout));
+        actual.AddRange(Hairlines(chart, layout));
         actual.Sort(StringComparer.Ordinal);
         Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
     }
@@ -374,7 +405,7 @@ public class LayoutTests
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
             var p = layout.Boxes[b];
-            if (chart.Groups[chart.Boxes[b].Group].Style == 5 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition)
+            if (chart.Groups[chart.Boxes[b].Group].Style is 5 or 18 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition)
             {
                 continue; // a text list's box has no outline, and a silent position isn't drawn
             }
@@ -394,10 +425,12 @@ public class LayoutTests
             }
         }
 
-        // Text boxes' fills and shadows are printed as rectangles too.
+        // Text boxes' fills and shadows are printed as rectangles too, and so are the fills of boxes that enclose
+        // their children (only their own part) and of stack frames' shadows.
         foreach (var p in ChartDrawing.Draw(chart, layout).Primitives)
         {
-            if (p.Kind == PrimitiveKind.FillRectangle && p.Shape >= 0)
+            if (p.Kind == PrimitiveKind.FillRectangle
+                && (p.Shape >= 0 || p.Box < 0 && p.Connector < 0 || p.Box >= 0 && layout.Boxes[p.Box].Divider != int.MinValue))
             {
                 printed.Remove($"{p.X1},{p.Y1},{p.X2},{p.Y2}");
             }
