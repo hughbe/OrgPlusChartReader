@@ -625,6 +625,14 @@ public sealed partial class ChartLayout
         /// <summary>Lines that a line above keeps clear of but packing beside doesn't count: a fours group of three's
         /// second line, when its boxes have groups below (docs/rendering/columns.md#fours-beside-a-neighbour).</summary>
         public readonly List<Band> LineMarks = new();
+
+        /// <summary>How far a style 16 line to one box with groups below reaches for the <see cref="ParentBands"/>
+        /// packed against it: twice as far as for others (docs/rendering/columns.md#how-far-a-line-reaches).</summary>
+        public readonly List<Band> FarMarks = new();
+
+        /// <summary>The bands of the boxes of pairs, fours and trunks one of whose boxes has a group below, which a
+        /// style 16 line's <see cref="FarMarks"/> keep clear.</summary>
+        public readonly List<Band> ParentBands = new();
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
         private int _reachLeft = int.MaxValue, _reachRight = int.MinValue; // drawn, but not packed against
 
@@ -736,6 +744,15 @@ public sealed partial class ChartLayout
             }
         }
 
+        private static void ShiftAll(List<Band> bands, int dx)
+        {
+            for (int i = 0; i < bands.Count; i++)
+            {
+                var b = bands[i];
+                bands[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
+            }
+        }
+
         /// <summary>Moves the whole shape across by dx, in place.</summary>
         public void Shift(int dx)
         {
@@ -750,11 +767,9 @@ public sealed partial class ChartLayout
                 Bands[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
             }
 
-            for (int i = 0; i < LineMarks.Count; i++)
-            {
-                var b = LineMarks[i];
-                LineMarks[i] = new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx);
-            }
+            ShiftAll(LineMarks, dx);
+            ShiftAll(FarMarks, dx);
+            ShiftAll(ParentBands, dx);
 
             if (_reachLeft <= _reachRight)
             {
@@ -784,6 +799,16 @@ public sealed partial class ChartLayout
             foreach (var b in other.LineMarks)
             {
                 LineMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
+            }
+
+            foreach (var b in other.FarMarks)
+            {
+                FarMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
+            }
+
+            foreach (var b in other.ParentBands)
+            {
+                ParentBands.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
             }
 
             if (other._reachLeft <= other._reachRight)
@@ -931,7 +956,8 @@ public sealed partial class ChartLayout
             return row;
         }
 
-        return ArrangementOf(group) switch
+        var arrangement = ArrangementOf(group);
+        var placed = arrangement switch
         {
             Arrangement.Stack => PlaceStackAndSilent(group, parent, shapes),
             Arrangement.Column => PlaceColumn(group, parent, shapes),
@@ -941,6 +967,23 @@ public sealed partial class ChartLayout
             Arrangement.Chain => PlaceChain(group, parent, shapes),
             _ => PlaceRow(group, parent, shapes),
         };
+
+        if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
+            && boxes.Exists(b => _chart.Boxes[b].ChildGroups.Count > 0))
+        {
+            // Pairs, fours and trunks with groups below are packed by the column routine's needs, as one: a style 16
+            // line reaches twice as far for all their boxes (docs/rendering/columns.md#how-far-a-line-reaches).
+            foreach (int b in boxes)
+            {
+                if (!IsSilent(b))
+                {
+                    var own = OwnBand(b);
+                    placed.ParentBands.Add(new Band(own.Top, own.Bottom, own.Left + _centre[b], own.Right + _centre[b]));
+                }
+            }
+        }
+
+        return placed;
     }
 
     /// <summary>
@@ -1394,8 +1437,17 @@ public sealed partial class ChartLayout
         // A column's or text list's line reaches half its pen width left, less one, beside packed boxes; twice that for
         // the line to a single box with nothing below, and for a style 22 line whose boxes are nearer (measured with
         // pens 1 to 8, docs/rendering/columns.md#how-far-a-line-reaches).
-        bool single = boxes.Count == 1 && (_chart.Boxes[boxes[0]].ChildGroups.Count == 0 || leftOfLine && !hung);
+        bool single = boxes.Count == 1
+            && (_chart.Boxes[boxes[0]].ChildGroups.Count == 0 || group == _chart.RootGroup && leftOfLine && !hung);
         AddLine(shape, group, top, bottom, line, single || (hung && leftOfLine && nearer) ? 2 : 1, leftOfLine);
+        if (boxes.Count == 1 && !single && leftOfLine && !hung && group != _chart.RootGroup)
+        {
+            // A style 16 line to one box with groups below reaches twice as far only beside pairs, fours and trunks
+            // one of whose boxes has a group below.
+            int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
+            int twice = line - 1 + 2 * (width / 2);
+            shape.FarMarks.Add(new Band(top, Math.Max(top, bottom), twice, twice));
+        }
         if (hung)
         {
             // The horizontal from under the parent's centre to the line.
@@ -1445,7 +1497,7 @@ public sealed partial class ChartLayout
         return clipped;
     }
 
-    private int Clear(List<(Shape Shape, int Centre)> placed, Shape shape, int box, int centre, int spacing = -1)
+    private int Clear(List<(Shape Shape, int Centre)> placed, Shape shape, int box, int centre, int spacing = -1, bool far = true)
     {
         spacing = spacing < 0 ? Spacing(box) : spacing;
         foreach (var (other, at) in placed)
@@ -1453,6 +1505,17 @@ public sealed partial class ChartLayout
             foreach (var b in shape.Bands)
             {
                 foreach (var a in other.Bands)
+                {
+                    if (a.Overlaps(b))
+                    {
+                        centre = Math.Max(centre, at + a.Right - b.Left + spacing);
+                    }
+                }
+            }
+
+            foreach (var b in far ? shape.ParentBands : new List<Band>())
+            {
+                foreach (var a in other.FarMarks)
                 {
                     if (a.Overlaps(b))
                     {
@@ -1585,7 +1648,7 @@ public sealed partial class ChartLayout
         {
             int last = boxes.Count - 1;
             var own = OwnBand(boxes[last]);
-            int packed = Clear(left, shapes[last], boxes[last], int.MinValue, gap);
+            int packed = Clear(left, shapes[last], boxes[last], int.MinValue, gap, far: false);
             if (packed != int.MinValue)
             {
                 int leftEdge = left[last / 2].Item2 + OwnBand(boxes[last - 1]).Right;

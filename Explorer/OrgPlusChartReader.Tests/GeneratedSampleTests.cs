@@ -687,9 +687,10 @@ public class GeneratedSampleTests
     }
 
     [Fact]
-    public void OrgPlus16LineToOneBox_ReachesTwiceAsFarWithARowBelow()
+    public void OrgPlus16LineToOneBox_ReachesTwiceAsFarBesideFoursWithGroupsBelow()
         // docs/rendering/columns.md#how-far-a-line-reaches: the style 16 line to Dominique Smith, who has a row below,
-        // reaches x − 1 + 2, so the pairs side beside it stands 24 past that: its box's outline 25 from the line.
+        // reaches x − 1 + 2 beside fours whose box has a group below, so the pairs side beside it stands 24 past that:
+        // its box's outline 25 from the line.
     {
         var (chart, layout) = Laid("Style", "OrgPlus16OneBoxOverRow");
         int root = chart.Groups[chart.RootGroup].Boxes[0];
@@ -698,6 +699,20 @@ public class GeneratedSampleTests
         int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
         int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
         Assert.Equal(25, layout.Boxes[beside].Left - 1 - line);
+    }
+
+    [Fact]
+    public void OrgPlus16LineToOneBox_ReachesOnceBesideFoursWithNothingBelow()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: beside fours whose boxes have nothing below, the same line
+        // reaches only x − 1 + 1, so the first of them stands 24 from it.
+        var (chart, layout) = Laid("Style", "OrgPlus16OneBoxBesideFours");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var pairs = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        int column = chart.Boxes[pairs[0]].ChildGroups[0];
+        int line = layout.Lines.First(l => l.Group == column && l.X1 == l.X2).X1;
+        int beside = chart.Groups[chart.Boxes[pairs[1]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(24, layout.Boxes[beside].Left - 1 - line);
     }
 
     [Fact]
