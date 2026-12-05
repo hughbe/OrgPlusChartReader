@@ -3858,6 +3858,69 @@
     "file": "Structure/ThreeSubordinates.opx"
   },
   {
+    "name": "Style/OrgPlus1",
+    "base": null,
+    "note": "staggered rows: the second and fourth boxes a level lower, each lower box's drop the near gap from the boxes beside it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus1.opx"
+  },
+  {
     "name": "Style/OrgPlus12",
     "base": null,
     "note": "a column right of a line hung from under the parent's centre",
@@ -4492,6 +4555,70 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus18.opx"
+  },
+  {
+    "name": "Style/OrgPlus1Columns",
+    "base": null,
+    "note": "a staggered row over columns: the outline reaches a box's width left of the first column line's mirror image",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "T"
+      ],
+      "2": [
+        "Box 2",
+        "T"
+      ],
+      "3": [
+        "Box 3",
+        "T"
+      ],
+      "4": [
+        "Box 4",
+        "T"
+      ],
+      "5": [
+        "Box 5",
+        "T"
+      ],
+      "6": [
+        "Box 6",
+        "T"
+      ],
+      "7": [
+        "Box 7",
+        "T"
+      ],
+      "8": [
+        "Box 8",
+        "T"
+      ],
+      "9": [
+        "Box 9",
+        "T"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#1:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus1Columns.opx"
   },
   {
     "name": "Style/OrgPlus22",

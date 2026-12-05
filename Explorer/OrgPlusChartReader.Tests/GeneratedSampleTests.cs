@@ -191,6 +191,32 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void OrgPlusStaggered_HangsEverySecondBoxALevelLower()
+    {
+        // Style 1 (docs/rendering/rows.md#staggered-rows): the second and fourth boxes hang a level lower, the vertical
+        // gap + the outer width (14 + 2) below the upper boxes; each lower box's drop stands the near gap (22 + o/2) from
+        // the upper boxes either side, and every box's groups hang from below the lower boxes.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "OrgPlus1.opx"))));
+        Assert.All(chart.Groups.Where(g => g.Boxes.Count > 0), g => Assert.Equal(1, g.Style));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0], group = chart.Boxes[root].ChildGroups[0];
+        var boxes = chart.Groups[group].Boxes.Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal((boxes[0].OutlineTop, boxes[1].OutlineTop), (boxes[2].OutlineTop, boxes[3].OutlineTop));
+        Assert.Equal(boxes[0].OutlineBottom + 14 + 2, boxes[1].OutlineTop);
+
+        var drops = layout.Lines.Where(l => l.Group == group && l.Part == ConnectingLinePart.Drop).Select(l => l.X1).OrderBy(x => x).ToList();
+        Assert.Equal(4, drops.Count);
+        // The third box stands against the second's drop, and the fourth's drop against the third box; the second
+        // stands further out, as its children clear the first's.
+        Assert.Equal((23, 23), (boxes[2].OutlineLeft - drops[1], drops[3] - boxes[2].OutlineRight));
+        Assert.True(drops[1] - boxes[0].OutlineRight > 23);
+
+        // The first two boxes' groups, one upper and one lower, hang from the same height.
+        var below = chart.Groups[group].Boxes.Take(2).Select(b => chart.Boxes[b].ChildGroups[0]).ToList();
+        Assert.Single(below.Select(g => layout.Lines.First(l => l.Group == g && l.Part == ConnectingLinePart.Joining).Y1).Distinct());
+    }
+
+    [Fact]
     public void Box_MeasuresItsTextAtLeast18Wide()
     {
         // A plain box holding only "x" (which shares its width and height, as boxes do by default): 18 + 16 wide.

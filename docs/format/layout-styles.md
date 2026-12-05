@@ -56,7 +56,7 @@ Drawn by the 1995 build for a root with four children, the first two with two ch
 
 | File code | Arrangement |
 |---|---|
-| 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width |
+| 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width ([staggered rows](../rendering/rows.md#staggered-rows)) |
 | 7 | **enclosed list, joined on the right**: the children are lines of text inside one shared outline, right-aligned. The parent's line comes down on the right and joins each at its text. A child's own children are a smaller enclosed list to its left, joined from under the child's text. |
 | 8 | **split rows**: rows of four, two boxes either side of a trunk down from the parent's centre (2 + 1 for three children, 2 + 2 for four, and a fifth starts a second row), so the gap the trunk runs through is wider by a second [`0x0054`](records/0x0054-box-layout.md) offset 14. See [trunks](../rendering/columns.md#trunks-styles-8-and-15). |
 | 9 | as 7, mirrored: text left-aligned, joined on the left |
@@ -82,7 +82,7 @@ The assistant styles, drawn for four assistants:
 
 An assistant style needs an assistant group. On an ordinary group the program refuses the file: "Unable to complete operation".
 
-The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 8, 12, 15, 16, 18 and 22 ([columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18)). It lays out 1, 7, 9 and 19, and the assistant styles other than 25, as rows.
+The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 1, 8, 12, 15, 16, 18 and 22 ([staggered rows](../rendering/rows.md#staggered-rows), [columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18)). It lays out 7, 9 and 19, and the assistant styles other than 25, as rows.
 
 ## Versions
 

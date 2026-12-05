@@ -39,6 +39,33 @@ public sealed partial class ChartLayout
     /// </summary>
     private bool HangsFromTrunk(int group) => _chart.Groups[group].Style is 8 or 15;
 
+    /// <summary>
+    /// Whether a row is staggered, its second, fourth… boxes a level lower: the Org Plus style 1
+    /// (docs/rendering/rows.md#staggered-rows).
+    /// </summary>
+    private bool IsStaggered(int group) => _chart.Groups[group].Style == 1 && _chart.Groups[group].Boxes.Count > 1;
+
+    /// <summary>The lowest reach of a staggered row's lower boxes themselves.</summary>
+    private int LowerRowBottom(int group)
+    {
+        var boxes = Placed(group);
+        int bottom = int.MinValue;
+        for (int i = 1; i < boxes.Count; i += 2)
+        {
+            var (_, _, _, eb) = Reach(boxes[i]);
+            bottom = Math.Max(bottom, _top[boxes[i]] + _height[boxes[i]] + eb);
+        }
+
+        return bottom;
+    }
+
+    /// <summary>Whether a group hangs from one of a staggered row's upper boxes (its first, third…).</summary>
+    private bool UnderUpperBox(int group)
+    {
+        int parent = _chart.Groups[group].ParentBox;
+        return parent >= 0 && IsStaggered(_chart.Boxes[parent].Group) && Placed(_chart.Boxes[parent].Group).IndexOf(parent) % 2 == 0;
+    }
+
     /// <summary>Whether a group is a column or text list of Microsoft's edition (style 2 or 5).</summary>
     private bool IsPlainColumn(int group) => _chart.Groups[group].Style is 2 or 5;
 
@@ -119,6 +146,11 @@ public sealed partial class ChartLayout
         if (arrangement == Arrangement.Stack)
         {
             return PlaceStackVertically(group, line);
+        }
+
+        if (IsStaggered(group))
+        {
+            return PlaceStaggeredVertically(group, line);
         }
 
         int perRow = PerRow(arrangement, boxes.Count);
@@ -218,12 +250,50 @@ public sealed partial class ChartLayout
         return _frameBottom[group];
     }
 
-    /// <summary>Places a box's groups below it, and returns the lowest reach of its subtree.</summary>
-    private int PlaceBoxSubtree(int box)
+    /// <summary>
+    /// A staggered row (style 1): the first, third… boxes hang from the joining line as a row's do; the others a
+    /// second row lower, the vertical gap + their outline width below the first row's boxes. Every box's groups hang
+    /// from below the lower row (docs/rendering/rows.md#staggered-rows).
+    /// </summary>
+    private int PlaceStaggeredVertically(int group, int line)
+    {
+        var spacing = _chart.DefaultLayout;
+        var boxes = Placed(group);
+        int upper = int.MinValue, lower = int.MinValue;
+        for (int i = 0; i < boxes.Count; i += 2)
+        {
+            int b = boxes[i];
+            var (_, et, _, eb) = Reach(b);
+            _top[b] = line + spacing.LineToBoxGap + Outer(b) / 2 + et;
+            upper = Math.Max(upper, _top[b] + _height[b] + eb);
+        }
+
+        for (int i = 1; i < boxes.Count; i += 2)
+        {
+            int b = boxes[i];
+            var (_, et, _, eb) = Reach(b);
+            _top[b] = upper + spacing.VerticalGap + EvenOuter(b) + et;
+            lower = Math.Max(lower, _top[b] + _height[b] + eb);
+        }
+
+        int bottom = int.MinValue;
+        foreach (int b in boxes)
+        {
+            bottom = Math.Max(bottom, PlaceBoxSubtree(b, lower));
+        }
+
+        return bottom;
+    }
+
+    /// <summary>
+    /// Places a box's groups below it, or below <paramref name="from"/> when that is lower, and returns the lowest
+    /// reach of its subtree.
+    /// </summary>
+    private int PlaceBoxSubtree(int box, int from = int.MinValue)
     {
         var spacing = _chart.DefaultLayout;
         var (_, _, _, eb) = Reach(box);
-        int bottom = _top[box] + _height[box] + eb;
+        int bottom = Math.Max(from, _top[box] + _height[box] + eb);
         int lowest = bottom;
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
@@ -332,6 +402,9 @@ public sealed partial class ChartLayout
 
         /// <summary>A band packed against that doesn't reach beyond what the shape already holds.</summary>
         public void AddBlock(Band band) => Merge(band, 0);
+
+        /// <summary>Something that only the program's outline of the shape reaches.</summary>
+        public void AddOutlineOnly(int left, int right) => AddOutline(left, right, 0);
 
         private void AddOutline(int left, int right, int dx)
         {
@@ -555,6 +628,34 @@ public sealed partial class ChartLayout
         var centres = new int[boxes.Count];
         var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
         int gap = _chart.DefaultLayout.HorizontalGap;
+        if (IsStaggered(group))
+        {
+            // A lower box's drop counts where it runs beside the upper boxes, so that they stand its near gap from
+            // it: as x ± (⌊o/2⌋ − the even outer width), against which they are packed by the usual spacing
+            // (docs/rendering/rows.md#staggered-rows).
+            for (int i = 1; i < boxes.Count; i += 2)
+            {
+                int b = boxes[i], o = Outer(b);
+                var (_, et, _, _) = Reach(b);
+                shapes[i].AddBlock(new Band(_joining[group], _top[b] - et, EvenOuter(b) - o / 2, o / 2 - EvenOuter(b)));
+            }
+
+            // So does an upper box's stem, down past the lower boxes to its groups' joining line. A column's own line
+            // is already in its shape.
+            for (int i = 0; i < boxes.Count; i += 2)
+            {
+                int b = boxes[i], o = Outer(b);
+                var groups = _chart.Boxes[b].ChildGroups;
+                if (groups.Count == 0 || (ArrangementOf(groups[0]) == Arrangement.Column && !HangsFromStem(groups[0])))
+                {
+                    continue;
+                }
+
+                var (_, _, _, eb) = Reach(b);
+                shapes[i].AddBlock(new Band(_top[b] + _height[b] + eb, _joining[groups[0]], EvenOuter(b) - o / 2, o / 2 - EvenOuter(b)));
+            }
+        }
+
         for (int i = 0; i < boxes.Count; i++)
         {
             int centre = 0;
@@ -601,6 +702,18 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             _centre[boxes[i]] = centres[i] - middle;
+        }
+
+        if (IsStaggered(group) && _chart.Boxes[boxes[0]].ChildGroups.Count > 0)
+        {
+            // When a staggered row's first box has groups below it, the program's outline reaches a box's width left of
+            // the stem's mirror image about its centre: the width of its reach, less 2 and plus twice the larger half of
+            // its border's outer width; the near gap further when the boxes below stand right of their line (styles 2,
+            // 5 and 12). That moves the chart on the page but packs nothing (docs/rendering/rows.md#staggered-rows).
+            int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
+            var own = OwnBand(first);
+            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) ? _lineX[below] : 0;
+            combined.AddOutlineOnly(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first), int.MinValue);
         }
 
         combined.Shift(-middle);
@@ -1426,19 +1539,41 @@ public sealed partial class ChartLayout
     private void AddLine(Shape shape, int group, int top, int bottom, int x, int halves = -1, bool mirrored = false)
     {
         int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
+        int left, right;
         if (mirrored)
         {
-            int far = x - 1 + halves * (width / 2);
-            shape.Add(new Band(top, Math.Max(top, bottom), far, group == _chart.RootGroup ? x - 1 + 2 * (width / 2) : far), 0);
+            left = x - 1 + halves * (width / 2);
+            right = group == _chart.RootGroup ? x - 1 + 2 * (width / 2) : left;
+        }
+        else
+        {
+            // A trunk below a parent (styles 8 and 15) counts as x − ⌊o/2⌋, so that a box packed against it stands its
+            // near gap from it (docs/rendering/columns.md#trunks).
+            right = halves >= 0 ? x + 1 - halves * (width / 2)
+                : HangsFromTrunk(group) && group != _chart.RootGroup ? x - Outer(_chart.Groups[group].Boxes[0]) / 2 : x - 1;
+            // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (docs/rendering/columns.md).
+            left = group == _chart.RootGroup ? x + 1 - width / 2 : right;
+        }
+
+        bottom = Math.Max(top, bottom);
+        if (UnderUpperBox(group))
+        {
+            // Beside a staggered row's lower boxes, a line under an upper box keeps them only their near gap away, as
+            // its stem does, whatever is below it; further down it counts as usual, and it still reaches as far as
+            // usual for centring its parent and the chart (docs/rendering/rows.md#staggered-rows).
+            int parent = _chart.Groups[group].ParentBox, o = Outer(parent);
+            int split = Math.Min(bottom, Math.Max(top, LowerRowBottom(_chart.Boxes[parent].Group)));
+            shape.AddBlock(new Band(top, split, x + EvenOuter(parent) - o / 2, x + o / 2 - EvenOuter(parent)));
+            if (split < bottom)
+            {
+                shape.AddBlock(new Band(split, bottom, left, right));
+            }
+
+            shape.AddReach(left, right, 0);
             return;
         }
 
-        // A trunk below a parent (styles 8 and 15) counts as x − ⌊o/2⌋, so that a box packed against it stands its near
-        // gap from it (docs/rendering/columns.md#trunks).
-        int edge = halves >= 0 ? x + 1 - halves * (width / 2)
-            : HangsFromTrunk(group) && group != _chart.RootGroup ? x - Outer(_chart.Groups[group].Boxes[0]) / 2 : x - 1;
-        // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (docs/rendering/columns.md).
-        shape.Add(new Band(top, Math.Max(top, bottom), group == _chart.RootGroup ? x + 1 - width / 2 : edge, edge), 0);
+        shape.Add(new Band(top, bottom, left, right), 0);
     }
 
     /// <summary>

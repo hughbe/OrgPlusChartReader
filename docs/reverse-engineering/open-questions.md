@@ -18,7 +18,7 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The `.ORG` records, the `.OPW` format, and the rest of the text importer's column matching | [older formats](../format/versions.md#older-formats) | Sample files; for text, scripting a drag in the `OPWPASTELIST` control. |
-| ❓ The measurements of the Org Plus layout styles 1, 7, 9 and 19 and the assistant styles. The renderer lays them out as rows, which the program doesn't | [layout styles](../format/layout-styles.md#the-org-plus-styles) | Measuring them in the harness, as the columns were. The program can lay them out. |
+| ❓ The measurements of the Org Plus layout styles 7, 9 and 19 and the assistant styles. The renderer lays them out as rows, which the program doesn't | [layout styles](../format/layout-styles.md#the-org-plus-styles) | Measuring them in the harness, as the columns were. The program can lay them out. |
 
 ## Values the program stores but never uses
 
@@ -47,6 +47,7 @@ The harness's taint trace agrees: all four are saved but not used.
 |---|---|---|
 | ❓ Where a row or column of bordered boxes goes under a text-list box whose border isn't the default, and a column under a top-level text list: one unit off. Text lists themselves match under every border | [lists and stacks](../rendering/lists-and-stacks.md#below-a-text-list-box) | Tracing the column routine's needs for such a box. |
 | ❓ Where a column goes under a stacked box with no border or a double one | [lists and stacks](../rendering/lists-and-stacks.md), [columns](../rendering/columns.md#where-the-line-is) | Tracing the column routine's line x under such a box, as was done for shaped boxes. |
+| ❓ Why a staggered row (style 1) among stacks (style 6) is a unit off the stack's frame: six charts where the first box's groups and every group but the row are stacks | [rows](../rendering/rows.md#staggered-rows) | Comparing the stack's frame with the row's outline, which reaches past the first box. |
 | ❓ Why seven random trees with pairs or fours under a trunk (styles 8 and 15) don't match | [columns](../rendering/columns.md#trunks-styles-8-and-15) | Narrowing them to the smallest tree that differs. |
 | ❓ Why, in five charts that mix the Org Plus columns with pairs and fours, a box stands one unit off | [columns](../rendering/columns.md#what-differs-from-style-2) | Tracing the needs record for those charts. |
 

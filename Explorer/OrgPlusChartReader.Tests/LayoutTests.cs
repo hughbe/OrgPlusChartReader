@@ -19,11 +19,11 @@ public class LayoutTests
     });
 
     /// <summary>
-    /// The group styles the layout covers: rows (0), a column (2), pairs (3), fours (4), a text list (5), a stack (6),
+    /// The group styles the layout covers: rows (0), staggered rows (1), a column (2), pairs (3), fours (4), a text list (5), a stack (6),
     /// the Org Plus columns (12, 16 and 22), trunks (8 and 15) and mirrored text list (18), assistants (25) and
     /// co-managers (34).
     /// </summary>
-    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 2, 3, 4, 5, 6, 8, 12, 15, 16, 18, 22, 25, 34 };
+    private static readonly HashSet<int> s_laidOutStyles = new() { 0, 1, 2, 3, 4, 5, 6, 8, 12, 15, 16, 18, 22, 25, 34 };
 
     /// <summary>
     /// Charts the layout covers completely: every group in a covered style.
