@@ -361,6 +361,24 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TextListUnderABox_StandsOffItsLineByItsOwnBorder()
+    {
+        // docs/rendering/lists-and-stacks.md#place: a text list under an ordinary box is placed as if its border were the
+        // default, but stands off its line by half its own border's outer width. With an outer width of 4 its boxes
+        // stand 4 further from the line than with none, as the program prints them (text 127 and 123 from the line).
+        int Offset(string name)
+        {
+            var (chart, layout) = Laid("Style", name);
+            int root = chart.Groups[chart.RootGroup].Boxes[0];
+            int group = chart.Boxes[root].ChildGroups[0];
+            int line = layout.Lines.First(l => l.Group == group && l.X1 == l.X2).X1;
+            return layout.Boxes[chart.Groups[group].Boxes[0]].Left - line;
+        }
+
+        Assert.Equal(4, Offset("TextListUnderBoxThickBorder") - Offset("TextListUnderBoxNoBorder"));
+    }
+
+    [Fact]
     public void ShadowedStack_CountsItsShadowInItsFrame()
     {
         // docs/rendering/lists-and-stacks.md: a drop shadow 3 left and 5 down. The top frame round the root, which is

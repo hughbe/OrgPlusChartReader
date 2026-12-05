@@ -170,6 +170,16 @@ public sealed partial class ChartLayout
         }
     }
 
+    /// <summary>
+    /// How much further down a text list's row goes below a box whose subtree has bordered boxes: half its own border's
+    /// outer width less one, for the default border nothing (docs/rendering/lists-and-stacks.md#place).
+    /// </summary>
+    private int BorderedBelowShift(int above, int box)
+    {
+        bool Bordered(int b) => _chart.Boxes[b].ChildGroups.Exists(g => _chart.Groups[g].Boxes.Exists(c => !IsTextList(c) || Bordered(c)));
+        return Bordered(above) ? BorderWidths(_chart.Boxes[box].Border.Style).Outer / 2 - 1 : 0;
+    }
+
     private int PlaceGroupVertically(int group, int line)
     {
         var spacing = _chart.DefaultLayout;
@@ -214,7 +224,7 @@ public sealed partial class ChartLayout
                 // other rows also leave room for their outlines.
                 _top[b] = trunk ? line + spacing.LineToBoxGap + Outer(b) / 2 + et
                     : IsTextList(b)
-                    ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap)
+                    ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap + BorderedBelowShift(boxes[start - perRow], b))
                     : (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et : rowBottom + spacing.VerticalGap + EvenOuter(b) + et);
             }
 
@@ -1042,8 +1052,14 @@ public sealed partial class ChartLayout
     /// How far a box's nearest edge is from its line in a column arrangement: the horizontal gap + half its outline
     /// width (a column's boxes can be one nearer, see <see cref="PlaceColumn"/>).
     /// </summary>
-    private int Near(int box, int count, Arrangement arrangement) =>
-        _chart.DefaultLayout.HorizontalGap + Outer(box) / 2;
+    private int Near(int box, int count, Arrangement arrangement)
+    {
+        // A text list under an ordinary box stands off its line by its boxes' own border, though they are otherwise
+        // placed as if it were the default (docs/rendering/lists-and-stacks.md#place).
+        int parent = _chart.Groups[_chart.Boxes[box].Group].ParentBox;
+        int outer = IsTextList(box) && count > 1 && parent >= 0 && !IsTextList(parent) ? BorderWidths(_chart.Boxes[box].Border.Style).Outer : Outer(box);
+        return _chart.DefaultLayout.HorizontalGap + outer / 2;
+    }
 
     /// <summary>
     /// How much further from its line a box must go so that nothing in its subtree crosses the line, counting only
@@ -1226,6 +1242,14 @@ public sealed partial class ChartLayout
             // The boxes' near edges line up with the parent's, and the line stands off from them. Under a stacked
             // hairline box, whose band is a unit short on its right, the right edges still line up (docs/rendering/lists-and-stacks.md#exceptions).
             var own = OwnBand(parent);
+            if (IsTextList(parent))
+            {
+                // A text-list box is placed as if its border were the default, but its column's boxes line up with
+                // where its real border would put its edge (docs/rendering/lists-and-stacks.md#below-a-text-list-box).
+                int real = BorderWidths(_chart.Boxes[parent].Border.Style).Outer / 2 - 1;
+                own = new Band(own.Top, own.Bottom, own.Left + real, own.Right - real);
+            }
+
             line = leftOfLine ? own.Right - _width[parent] % 2 + (IsStacked(parent) ? Outer(parent) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
         }
 

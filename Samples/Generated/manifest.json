@@ -6338,6 +6338,139 @@
     "file": "Style/TextListNoBorder.opx"
   },
   {
+    "name": "Style/TextListOverHungColumn",
+    "base": null,
+    "note": "a style 12 column under a text-list box with a double border",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "N"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverHungColumn.opx"
+  },
+  {
+    "name": "Style/TextListUnderBoxNoBorder",
+    "base": null,
+    "note": "a text list under a box, border 0, with a row of one below its second box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5"
+      ],
+      "6": [
+        "Frances Long-Name"
+      ],
+      "7": [
+        "Box 7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListUnderBoxNoBorder.opx"
+  },
+  {
+    "name": "Style/TextListUnderBoxThickBorder",
+    "base": null,
+    "note": "a text list under a box, border 12, with a row of one below its second box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "VP"
+      ],
+      "2": [
+        "Box 2"
+      ],
+      "3": [
+        "Box 3"
+      ],
+      "4": [
+        "Box 4"
+      ],
+      "5": [
+        "Box 5"
+      ],
+      "6": [
+        "Frances Long-Name"
+      ],
+      "7": [
+        "Box 7"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListUnderBoxThickBorder.opx"
+  },
+  {
     "name": "StyledTrees/Styled00",
     "base": null,
     "note": "random tree 0 of orgharness.goldens --styled 40 (seed 2), built record by record by orgharness.trees and saved by the program",

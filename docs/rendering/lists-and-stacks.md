@@ -35,6 +35,11 @@ A text list's box is placed as if it had the default border, *o* = 2, whatever i
 
 With the default border both are 0.
 
+Under an ordinary box, a text list of more than one box follows its own border in two more ways:
+
+- its boxes stand the horizontal gap + ⌊*o*/2⌋ from its line, not the gap + 1;
+- a row after a box with bordered boxes anywhere below it starts ⌊*o*/2⌋ − 1 further down.
+
 ### Lines
 
 The line joins a box at its **first line shown**: the first line's top + half its height, rounding up. That is 17 for a 33-high line. For an empty box it joins at the first line's top.
@@ -43,7 +48,8 @@ The line joins a box at its **first line shown**: the first line's top + half it
 
 - A group below hangs from the box's bottom like any box's, from its left + ⌊width / 2⌋. So a row of one box under a text-list box reaches two left of it.
 - A column below it has its line at the box's left + ⌈its text's width ÷ 8⌉, not the [usual formula](columns.md#where-the-line-is). So has a column whose boxes are left of its line (styles 16, 18 and 22): the line isn't mirrored.
-- ❓ A row or column of bordered boxes under a text-list box whose border isn't the default is placed one unit off, and so is a column under a top-level text list.
+- A column hung from the parent (styles 12 and 22) under a text-list box lines its boxes up with where the box's own border would put its edge: ⌊*o*/2⌋ − 1 further in.
+- ❓ A chart whose top-level group is a text list with a column or mirrored text list under it is centred on the page one unit off.
 
 ## Style 18
 
@@ -178,6 +184,8 @@ The frame is drawn as a stack's, with the first box's border. The line and the h
 `0x0054` offset 16 is the gap between boxes that a style stacks in a column. For internal styles 4, 9, 13, 14, 18, 19, 28 and 33 the program keeps a separate value for it, which offset 16 is written from and read into.
 
 ## Evidence
+
+- **A text list under an ordinary box:** a text list of three under a box, the second over a row of one, under borders 0, 0x0A, 1, 0x0C and 0x16 (`s5b0_` and `s18b0_` cases, 8 charts): the first text stands 30, 31, 32, 34 and 38 right of the line and the third text 39, 40, 40, 41 and 41 below the row's box. A single text-list box over a style 12, 16, 22 or 2 column under borders 0 and 0x16 (`sh_*_5` cases, 24 charts). The samples are `Generated/Style/TextListUnderBoxNoBorder`, `TextListUnderBoxThickBorder` and `TextListOverHungColumn`.
 
 - **A text list's border.** Text lists of three and four boxes, every group style 5, under borders 0, `0x0A`, `0x0C` and `0x16`: the text stands where it does with the default border (`Box 2` at 505,220 under each), while the line down from the root text starts at 151, 150, 149 and 149 and the branches end at 497, 497, 499 and 499. The sample is `Generated/Style/TextListNoBorder`. With rows of bordered boxes under the text-list boxes, 4 of 8 such charts are one unit off.
 - **Style 18.** Every group style 18 on the six trees of the Org Plus sweep, chains of three groups of styles 0, 2, 5, 16 and 18 with 18 among them, and style 18 under four borders: 75 charts. All match but six, the two cases that style 5 shares: a top-level text list over columns (two), and rows of bordered boxes under text-list boxes with a border other than the default (four). The sample is `Generated/Style/OrgPlus18`.
