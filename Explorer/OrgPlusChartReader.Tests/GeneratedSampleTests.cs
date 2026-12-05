@@ -914,6 +914,37 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void ColumnUnderATextList_HasItsLineItsTextsWidthOver8Plus1In()
+    {
+        // docs/rendering/lists-and-stacks.md#below-a-text-list-box: the root's text, "Manager", is 112 wide, so the
+        // column's line is 112 / 8 + 1 = 15 right of the text-list box's left, not 14.
+        var (_, layout) = Laid("Style", "TextListColumnLine");
+        var levels = Levels(layout).Values.ToList();
+        var root = levels[0][0];
+        int first = levels[1][0].OutlineTop;
+        int line = layout.Lines.Single(l => l.X1 == l.X2 && Math.Min(l.Y1, l.Y2) < first && Math.Max(l.Y1, l.Y2) > first).X1;
+        Assert.Equal(15, line - root.OutlineLeft);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus19TopOverStyle22", 0, 1)]
+    [InlineData("OrgPlus7TopOverStyle22", 1, 2)]
+    public void StackFrameBesideAStyle22Column_IsNarrowed(string name, int left, int right)
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a top-level style 19 group is framed as a style 6 stack, a unit
+        // narrower each side beside a style 22 column: from the root's outline to a unit past the column's line. Style 7
+        // narrows its frame too, but keeps its boxes where they were, so the frame starts a unit inside the root's
+        // outline and ends W = 2 past the line.
+        var (_, layout) = Laid("Style", name);
+        var levels = Levels(layout).Values.ToList();
+        var root = levels[0][0];
+        int line = BranchFrom(layout, levels[1][0], true);
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(root.OutlineLeft + left, frame.Left);
+        Assert.Equal(line + right, frame.Right);
+    }
+
+    [Fact]
     public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
     {
         // docs/rendering/columns.md#packing-against-other-columns: beside a style 2 column box whose only box below is

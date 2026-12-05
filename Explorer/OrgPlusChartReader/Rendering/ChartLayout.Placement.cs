@@ -1369,7 +1369,7 @@ public sealed partial class ChartLayout
         var parentShape = ShapeOf(parent);
         // A shadow's room either side counts in the width (docs/rendering/columns.md#where-the-line-is).
         var (shadowLeft, _, shadowRight, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
-        int offset = IsTextList(parent) ? (width - 7) / 8 // a text list's box: its text's width / 8, rounded up
+        int offset = IsTextList(parent) ? (width - 6) / 8 // a text list's box: its text's width / 8, rounded down, + 1
             : IsStacked(parent) ? width / 8 // a stacked box: whatever its border
             : parentShape != BorderRecord.BoxShape.Rectangle ? ShapedColumnLine(parent, left, parentShape) - left
             : FloorDiv(width - 6 * (outer + gap + inner) + shadowLeft + shadowRight, 8);
@@ -2317,7 +2317,7 @@ public sealed partial class ChartLayout
         // reaches left of its box's rectangle plus the furthest any reaches right of it. Each subtree is centred in
         // that width, so the frame is wider than the widest subtree when one reaches furthest left and another
         // furthest right (docs/rendering/lists-and-stacks.md).
-        int reachLeft = int.MinValue, reachRight = int.MinValue;
+        int reachLeft = int.MinValue, reachRight = int.MinValue, placedRight = int.MinValue;
         bool rightFromSubtree = false, rightPastBox = false, rightFromTextList = false;
         bool allColumns = boxes.TrueForAll(b => _chart.Boxes[b].ChildGroups.Exists(IsPlainColumn));
         bool allTextLists = boxes.TrueForAll(OverTextLists);
@@ -2408,10 +2408,11 @@ public sealed partial class ChartLayout
                 }
 
                 placing[i] = (subtreeLeft, subtreeRight);
-                if (leftOfLine && _chart.Groups[group].Style == 6 && subtreeLeft < _belowLeft[boxes[i]])
+                if (leftOfLine && (_chart.Groups[group].Style is 6 or 7 || _chart.Groups[group].Style == 19 && !IsEnclosed(group)) && subtreeLeft < _belowLeft[boxes[i]])
                 {
                     // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
                     // width narrower each side, though it is placed as before; a hairline's a unit narrower on its right.
+                    // So does a top-level style 19 group, which is a stack, and style 7.
                     int half = WholeWidth(boxes[i]) / 2;
                     subtreeLeft += half;
                     subtreeRight -= half + o % 2;
@@ -2419,6 +2420,7 @@ public sealed partial class ChartLayout
             }
 
             extents[i] = (subtreeLeft, subtreeRight);
+            placedRight = Math.Max(placedRight, placing[i].Right - rectLeft);
             reachLeft = Math.Max(reachLeft, rectLeft - subtreeLeft);
             if (subtreeRight - rectLeft > reachRight)
             {
@@ -2599,6 +2601,12 @@ public sealed partial class ChartLayout
                 - (allColumns && HasSingleColumn(boxes[i]) && !OverTextLists(boxes[i]) && WholeWidth(boxes[i]) == o ? 1 : 0);
             // In styles 7 and 9 the boxes' rectangles stay lined up, as the frame was sized.
             int centre = (IsListStack(group) ? left + reachLeft + _width[boxes[i]] / 2 + boxShift : left + (span - width) / 2 - fromLeft) + shift;
+            if (_chart.Groups[group].Style == 7)
+            {
+                // Style 7 stands its boxes off its line as if the frame weren't narrowed beside a style 22 column
+                // (docs/rendering/lists-and-stacks.md#exceptions).
+                centre += reachRight - placedRight;
+            }
             _centre[boxes[i]] = centre;
             shape.AddAll(shapes[i], centre);
         }

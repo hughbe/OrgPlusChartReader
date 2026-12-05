@@ -6988,6 +6988,60 @@
     "file": "Style/OrgPlus19Shadow.opx"
   },
   {
+    "name": "Style/OrgPlus19TopOverStyle22",
+    "base": null,
+    "note": "a top-level style 19 group over a style 22 column: framed as a style 6 stack, narrowed beside the column",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=19",
+      "set=0x0042#1:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus19TopOverStyle22.opx"
+  },
+  {
     "name": "Style/OrgPlus19UnderRow",
     "base": null,
     "note": "a row whose first two boxes enclose their children: each widened to its stack and the row's line meeting it at the top",
@@ -8322,6 +8376,60 @@
     "file": "Style/OrgPlus7OverTextListsThickBorder.opx"
   },
   {
+    "name": "Style/OrgPlus7TopOverStyle22",
+    "base": null,
+    "note": "a top-level style 7 group over a style 22 column: its frame is narrowed, its boxes keep their place",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=7",
+      "set=0x0042#1:12:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus7TopOverStyle22.opx"
+  },
+  {
     "name": "Style/OrgPlus8",
     "base": null,
     "note": "rows of four hung from a trunk down from the parent's centre, two boxes either side",
@@ -9095,6 +9203,60 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style5.opx"
+  },
+  {
+    "name": "Style/TextListColumnLine",
+    "base": null,
+    "note": "a column under a top-level text list whose text is 112 wide: its line is 112 / 8 + 1 = 15 into the box",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "A",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#1:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListColumnLine.opx"
   },
   {
     "name": "Style/TextListNoBorder",
