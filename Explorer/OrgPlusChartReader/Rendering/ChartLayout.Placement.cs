@@ -1809,8 +1809,24 @@ public sealed partial class ChartLayout
         }
 
         _lineX[group] = 0;
-        // With nothing right of it, the trunk counts only as drawn, down to the joining line (docs/rendering/columns.md#trunks-styles-8-and-15).
-        AddLine(shape, group, top, boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0 ? _rowLines[group][0] : bottom, 0);
+        if (boxes.Count == 1 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0)
+        {
+            // A trunk to one box with groups below counts down to its joining line, and again from below the box down
+            // to the bottom of what hangs below it, but not beside the box (docs/rendering/columns.md#trunks-styles-8-and-15).
+            int below = int.MinValue;
+            foreach (var band in shape.Bands)
+            {
+                below = Math.Max(below, band.Bottom);
+            }
+
+            AddLine(shape, group, top, _rowLines[group][0], 0);
+            AddLine(shape, group, OwnBand(boxes[0]).Bottom, below, 0);
+        }
+        else
+        {
+            AddLine(shape, group, top, bottom, 0);
+        }
+
         return shape;
     }
 

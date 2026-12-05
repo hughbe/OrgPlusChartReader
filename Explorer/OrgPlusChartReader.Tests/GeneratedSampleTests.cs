@@ -373,6 +373,17 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TrunkOfOneBoxOverAGroup_CountsAgainBelowItsBox()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: below its box the trunk counts again, so the pairs box two
+        // rows down under the second box stands 23 from it, and the two boxes stand 46 apart.
+        var (chart, layout) = Laid("Style", "TrunkOfOneBesideLowerBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var boxes = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes;
+        Assert.Equal(46, layout.Boxes[boxes[1]].OutlineLeft - layout.Boxes[boxes[0]].OutlineRight);
+    }
+
+    [Fact]
     public void FoursOfThreeOverGroups_KeepsTheLineAboveClearOfItsSecondLine()
     {
         // docs/rendering/columns.md#fours-beside-a-neighbour: the pairs line stands 22 from the second line of the fours
