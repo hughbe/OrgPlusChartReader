@@ -46,6 +46,7 @@ Lines count for packing too. With *w* the line's pen width:
 | a pairs or fours line | x − 1 on both sides, whatever its pen |
 | a **top-level** group's line, on its left | as a column's: x + 1 − ⌊*w*/2⌋ |
 | a line with its boxes on its **left** (styles 16 and 22) | the mirror image, on its right: x − 1 + ⌊*w*/2⌋. A style 16 or 22 line to one box with nothing below reaches twice that. A style 16 line to one box **with** a group below reaches twice that only beside the boxes of a pairs, fours or trunk group one of whose boxes has a group below. Beside a row's boxes, and beside pairs and fours of boxes with nothing below, it reaches once. A style 22 line reaches twice that also when its boxes are [nearer](#when-the-boxes-are-nearer). |
+| a style 12 line to two or more boxes that are [nearer](#when-the-boxes-are-nearer) | twice a column's, on its left: x + 1 − 2⌊*w*/2⌋. To one box, nearer as it always is, only when nothing is below it, as for a column. |
 | a **top-level** line with its boxes on its left | x − 1 + 2⌊*w*/2⌋ on its right |
 | the horizontal of a hung line (styles 12 and 22) | from under the parent's centre to one unit short of the line |
 
@@ -75,7 +76,9 @@ With the default border that is round(width ÷ 8) − 2, halves up.
 
 ### When the boxes are nearer
 
-The boxes stand nearer the line by half the line's pen width, ⌊*w*/2⌋, when **every box of the column but the last has a column or text list below it**. What the last has doesn't matter.
+The boxes stand nearer the line by half the line's pen width, ⌊*w*/2⌋, when **every box of the column but the last has something below it that stays right of the box's left edge**. What the last has doesn't matter.
+
+A column or text list below always stays inside, its line being inside the box. A row, pairs or stack does when it is narrower than the box, as under a box widened to its level's widest. Something as wide as the box, reaching its left edge, doesn't, and nor does nothing below.
 
 A column of one box always is nearer. With the default pen that makes the gap 22 instead of 23. A single box stands 23, 22, 21, 20 and 19 from a line of pen 1, 2, 4, 6 and 8.
 
@@ -100,6 +103,8 @@ When the group's **last** box is on the right, and its subtree below it starts w
 > the line + the larger of the near gap and (that start − the box's left + 1)
 
 This happens with a row child centred under a wide box, and with column and text-list children, whose line starts that far in.
+
+A column below starts where its boxes are less the near gap, so a [nearer](#when-the-boxes-are-nearer) column starts ⌊*w*/2⌋ left of its line: with the default pen the side stands a unit nearer than over a column that isn't.
 
 Only the last box counts. With four boxes, a text list below the fourth moves the right side out and one below the second doesn't. With three boxes, the last is on the left and nothing does. The left side has no such rule.
 
@@ -183,7 +188,7 @@ So the boxes of a chain of these groups stay under each other, and each line is 
 
 ### What differs from style 2
 
-- **Nearer.** A column whose boxes are right of the line (12) is nearer under the same condition as style 2, and only style 2 and 5 groups count as columns below. A column whose boxes are **left** of the line (16, 22) is nearer only when it has one box.
+- **Nearer.** A column whose boxes are right of the line (12) is nearer under the same condition as style 2. Its line to two or more boxes then reaches twice as far left, as style 22's does right. A column whose boxes are **left** of the line (16, 22) is nearer only when it has one box.
 - **Overhang.** The space kept beyond the line runs to offset 14 + ⌊*w*/2⌋ past the furthest outline of the subtrees on the line's side, as for [style 2](#overhang).
 - **How far the line reaches**, away from its boxes, is the mirror image of a column's, as the [table](#how-far-a-line-reaches) gives.
 - **The stem of top-level boxes** in style 12 or 22 is the first box's centre, and that is the anchor x the program [saves](page.md#the-saved-anchor).
@@ -229,6 +234,8 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 - **Column line.** Widths of 38 to 848 with every border style but one double (`0x29`), and charts with up to three boxes below the column. The program's own columns of every border style are `Generated/Border/ColumnBorder1` to `12`. Under shaped boxes: read from `0x423619`, measured with seven borders and four widths for each shape. Under stacked boxes: widths of 51, 198 and 328 and borders of 0, 1, 2, 4 and 8.
 - **Shadows.** The column line under a parent with a drop shadow 1 to 16 either side, at widths 91 and 280; block, tapered, flared and outline shadows; and styles 12, 16 and 22 under drop, block, flared and outline shadows on the parent only, on every box, and on no box: 123 charts, all matching. Samples: `Generated/Style/ColumnUnderDropShadowRight`, `ColumnUnderDropShadowLeft` and `ColumnUnderFlaredShadow` (the line 33, 34 and 34 in from a 274-wide rectangle, against 32 without a shadow), `OrgPlus22UnderDropShadowRight` and `OrgPlus22UnderDropShadowLeft` (the boxes' right edges at the parent's, and 12 right of it), and `OrgPlus12UnderDropShadowRight` and `OrgPlus12UnderDropShadowLeft` (their left edges at the parent's, and 12 left of it). The program saved those four with the anchor x 4 right and 6 left of the first box's centre ([the saved anchor](page.md#the-saved-anchor)).
 - **Nearer boxes.** Columns of two, three and four boxes with columns, text lists, rows, pairs and stacks below different boxes, as in `Styled27`.
+- **Nearer over narrower groups.** A column of two under a root, its first box widened to 233 by the second: with a row of one 36-wide box below the first, the boxes stand 22 from the line; with that row 217, 209, 203, 180, 153 or 130 wide, 22; with it 233 wide, 23. A row of two or three narrow boxes, pairs or a stack below the first box: 22. Style 12 alike, 22 and 23, its line reaching twice as far for centring, with pens 1, 2, 6 and 8; to one box over a row, with pen 6, it doesn't, as the chains `ch_*_12_*` and `pf_*_*_12_2` show. Below a column whose own subtree spreads past the box, the boxes stand where moving out puts them (`test_a_column_is_nearer_when_what_is_below_each_box_but_the_last_stays_inside_it`; samples `Generated/Style/ColumnNearerOverNarrowRow`, `Generated/Style/OrgPlus12NearerOverNarrowRow`). Found in a tree from `cs_mix_35`.
+- **Standing off over a nearer column.** Pairs whose right box, widened to 233, has a column of two whose first box has a row below: the right box stands 28 from the pairs line when the row is narrower than the column's box, its column's boxes 50 right of it, and 29 when the row is as wide, with them 51 right. With a column below the first box instead, 28; with a 6-wide pen, 27 (`test_a_pairs_right_side_over_a_nearer_column_stands_off_from_where_its_boxes_less_the_near_gap_start`; sample `Generated/Style/PairsRightOverNearerColumn`).
 - **Overhang.** Every border style under a column box over a row of three, of three widths: the chart's page offset moves by one or two units with the border width, as the rule says.
 - **The last box's push.** A group of four with a fours group below the first box, pairs below the third and a row below the fourth (`dbl_a` in the harness experiments): the fourth box is pushed one unit further than the side. The routine's `OffsetRect` at `0x41DD45` places the last row with the fourth box at its own packed x (197), and the one at `0x41F52F` then moves the right column's other boxes only to the side (196). Checked against all the pairs, column and styled-tree charts.
 - **The Org Plus columns.** The styles were set by an `0x0042` offset 12 edit on charts built by `orgharness.trees`.

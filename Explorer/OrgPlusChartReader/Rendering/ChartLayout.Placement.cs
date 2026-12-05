@@ -633,6 +633,10 @@ public sealed partial class ChartLayout
         /// <summary>The bands of the boxes of pairs, fours and trunks one of whose boxes has a group below, which a
         /// style 16 line's <see cref="FarMarks"/> keep clear.</summary>
         public readonly List<Band> ParentBands = new();
+
+        /// <summary>Where a nearer column starts, for a pairs or fours side that stands off as far as what is below its
+        /// box starts: its boxes' left less the usual near gap (docs/rendering/columns.md#the-right-side-can-stand-off-further).</summary>
+        public readonly List<Band> StartMarks = new();
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
         private int _reachLeft = int.MaxValue, _reachRight = int.MinValue; // drawn, but not packed against
 
@@ -770,6 +774,7 @@ public sealed partial class ChartLayout
             ShiftAll(LineMarks, dx);
             ShiftAll(FarMarks, dx);
             ShiftAll(ParentBands, dx);
+            ShiftAll(StartMarks, dx);
 
             if (_reachLeft <= _reachRight)
             {
@@ -809,6 +814,11 @@ public sealed partial class ChartLayout
             foreach (var b in other.ParentBands)
             {
                 ParentBands.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
+            }
+
+            foreach (var b in other.StartMarks)
+            {
+                StartMarks.Add(new Band(b.Top, b.Bottom, b.Left + dx, b.Right + dx));
             }
 
             if (other._reachLeft <= other._reachRight)
@@ -1366,14 +1376,24 @@ public sealed partial class ChartLayout
             }
         }
 
-        // The boxes are half the line's pen width nearer the line when every box but the last has a column or text
-        // list (style 2 or 5) below it, so always for a column of one box. Boxes left of their line are nearer only
-        // then (docs/rendering/columns.md).
+        // The boxes are half the line's pen width nearer the line when every box but the last has something below it
+        // that stays right of its left edge, as a column or text list always does; so always for a column of one box.
+        // Boxes left of their line are nearer only then (docs/rendering/columns.md#when-the-boxes-are-nearer).
         int pen = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
         bool nearer = true;
         for (int i = 0; i < boxes.Count - 1; i++)
         {
-            nearer &= !leftOfLine && _chart.Boxes[boxes[i]].ChildGroups.Exists(IsPlainColumn);
+            var own = OwnBand(boxes[i]);
+            int belowLeft = int.MaxValue;
+            foreach (var b in shapes[i].Bands)
+            {
+                if (b.Top >= own.Bottom)
+                {
+                    belowLeft = Math.Min(belowLeft, b.Left);
+                }
+            }
+
+            nearer &= !leftOfLine && belowLeft != int.MaxValue && belowLeft > own.Left;
         }
 
         // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1, whatever their borders, rather
@@ -1439,7 +1459,7 @@ public sealed partial class ChartLayout
         // pens 1 to 8, docs/rendering/columns.md#how-far-a-line-reaches).
         bool single = boxes.Count == 1
             && (_chart.Boxes[boxes[0]].ChildGroups.Count == 0 || group == _chart.RootGroup && leftOfLine && !hung);
-        AddLine(shape, group, top, bottom, line, single || (hung && leftOfLine && nearer) ? 2 : 1, leftOfLine);
+        AddLine(shape, group, top, bottom, line, single || (hung && nearer && (leftOfLine || boxes.Count > 1)) ? 2 : 1, leftOfLine);
         if (boxes.Count == 1 && !single && leftOfLine && !hung && group != _chart.RootGroup)
         {
             // A style 16 line to one box with groups below reaches twice as far only beside pairs, fours and trunks
@@ -1447,6 +1467,13 @@ public sealed partial class ChartLayout
             int width = Math.Max(1, new GroupPens(_chart, _chart.Groups[group]).Thickness);
             int twice = line - 1 + 2 * (width / 2);
             shape.FarMarks.Add(new Band(top, Math.Max(top, bottom), twice, twice));
+        }
+
+        if (nearer && !leftOfLine && !hung)
+        {
+            // What is below a pairs or fours box starts where the column's boxes are less the usual near gap, so a
+            // nearer column starts half the pen further left than its line (docs/rendering/columns.md#the-right-side-can-stand-off-further).
+            shape.StartMarks.Add(new Band(top, Math.Max(top, bottom), line + need - pen / 2, line + need - pen / 2));
         }
         if (hung)
         {
@@ -1468,6 +1495,22 @@ public sealed partial class ChartLayout
         }
 
         return shape;
+    }
+
+    /// <summary>Where what is below a box starts, for a side that stands off that far
+    /// (docs/rendering/columns.md#the-right-side-can-stand-off-further); <see cref="int.MaxValue"/> when nothing is.</summary>
+    private static int StartBelow(Shape shape, Band own)
+    {
+        int below = int.MaxValue;
+        foreach (var band in shape.Bands.Concat(shape.StartMarks))
+        {
+            if (band.Top >= own.Bottom)
+            {
+                below = Math.Min(below, band.Left);
+            }
+        }
+
+        return below;
     }
 
     /// <summary>
@@ -1615,14 +1658,7 @@ public sealed partial class ChartLayout
         for (int i = boxes.Count - 1; i == boxes.Count - 1 && OnRight(group, i); i++)
         {
             var own = OwnBand(boxes[i]);
-            int below = int.MaxValue;
-            foreach (var band in shapes[i].Bands)
-            {
-                if (band.Top >= own.Bottom)
-                {
-                    below = Math.Min(below, band.Left);
-                }
-            }
+            int below = StartBelow(shapes[i], own);
 
             if (below != int.MaxValue)
             {
@@ -1766,14 +1802,7 @@ public sealed partial class ChartLayout
                         {
                             // As in pairs, the group's last box stands further out when what is below it starts well
                             // right of its own left (docs/rendering/columns.md#the-right-side-can-stand-off-further).
-                            int below = int.MaxValue;
-                            foreach (var band in shapes[i].Bands)
-                            {
-                                if (band.Top >= own.Bottom)
-                                {
-                                    below = Math.Min(below, band.Left);
-                                }
-                            }
+                            int below = StartBelow(shapes[i], own);
 
                             if (below != int.MaxValue)
                             {
@@ -2016,14 +2045,7 @@ public sealed partial class ChartLayout
             }
 
             var own = OwnBand(boxes[index]);
-            int below = int.MaxValue;
-            foreach (var band in shapes[index].Bands)
-            {
-                if (band.Top >= own.Bottom)
-                {
-                    below = Math.Min(below, band.Left);
-                }
-            }
+            int below = StartBelow(shapes[index], own);
 
             if (below != int.MaxValue && below - own.Left + 1 - near > need[slot])
             {

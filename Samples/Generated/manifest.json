@@ -4432,6 +4432,62 @@
     "file": "Style/Assistants33.opx"
   },
   {
+    "name": "Style/ColumnNearerOverNarrowRow",
+    "base": null,
+    "note": "a column whose first box has a row narrower than it below: the boxes stand 22 from the line, nearer",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnNearerOverNarrowRow.opx"
+  },
+  {
     "name": "Style/ColumnUnderDropShadowLeft",
     "base": null,
     "note": "a column under a box with shadow type 1, -12 across and 0 down: the line moves an eighth of the shadow's room",
@@ -4848,6 +4904,62 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus12.opx"
+  },
+  {
+    "name": "Style/OrgPlus12NearerOverNarrowRow",
+    "base": null,
+    "note": "style 12 whose first box has a row narrower than it below: the line stands 22 from the boxes and reaches twice",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus12NearerOverNarrowRow.opx"
   },
   {
     "name": "Style/OrgPlus12NoBorder",
@@ -7754,6 +7866,66 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/PairsRightBoxOverShallowerSubtree.opx"
+  },
+  {
+    "name": "Style/PairsRightOverNearerColumn",
+    "base": null,
+    "note": "pairs whose right box has a nearer column: the right side stands where the column's boxes less 23 start, + 1",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "Dominique Smith",
+        "Manager"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#2:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/PairsRightOverNearerColumn.opx"
   },
   {
     "name": "Style/Style2",

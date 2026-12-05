@@ -715,6 +715,35 @@ public class GeneratedSampleTests
         Assert.Equal(24, layout.Boxes[beside].Left - 1 - line);
     }
 
+    [Theory]
+    [InlineData("ColumnNearerOverNarrowRow")]
+    [InlineData("OrgPlus12NearerOverNarrowRow")]
+    public void ColumnBoxes_AreNearerOverARowNarrowerThanTheBox(string name)
+    {
+        // docs/rendering/columns.md#when-the-boxes-are-nearer: the first box's row stays inside its left edge, so the
+        // boxes stand the near gap less half the pen, 22, from the line.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int column = chart.Boxes[root].ChildGroups[0];
+        int line = layout.Lines.Where(l => l.Group == column && l.X1 == l.X2).Min(l => l.X1);
+        Assert.All(chart.Groups[column].Boxes, b => Assert.Equal(22, layout.Boxes[b].Left - 1 - line));
+    }
+
+    [Fact]
+    public void PairsRightSide_StandsOffFromWhereANearerColumnsBoxesLessTheNearGapStart()
+    {
+        // docs/rendering/columns.md#the-right-side-can-stand-off-further: the right box's column is nearer, its boxes 50
+        // right of the box, so the side stands at the line + 50 − 23 + 1.
+        var (chart, layout) = Laid("Style", "PairsRightOverNearerColumn");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int pairs = chart.Boxes[root].ChildGroups[0];
+        int line = StemX(chart, layout, pairs);
+        int right = chart.Groups[pairs].Boxes[1];
+        int column = chart.Groups[chart.Boxes[right].ChildGroups[0]].Boxes[0];
+        Assert.Equal(50, layout.Boxes[column].Left - layout.Boxes[right].Left);
+        Assert.Equal(28, layout.Boxes[right].Left - 1 - line);
+    }
+
     [Fact]
     public void PairsRightBox_ClearsTheSubtreeBesideItOnlyDownToItsOwn()
     {
