@@ -44,6 +44,8 @@ The harness's taint trace agrees: all four are saved but not used.
 
 | Question | Where | What would settle it |
 |---|---|---|
+| ❓ How a hairline stack's frame is sized round pairs, a text list, or a stack in a stack under a row or column below it. Under the default border these match | [stacks](../rendering/lists-and-stacks.md#exceptions) | More probes of each with the harness: the `tu_` cases with styles 3 and 5 below and the `tx_` cases still differ. |
+| ❓ How a stacked box wider than its groups below sizes its frame under a hairline (the frame is a unit outside the box, not at it), and under a border of 8 over a row of two or a column | [stacks](../rendering/lists-and-stacks.md#exceptions) | More probes with the harness: the `ty_` cases. |
 
 ## The harness
 

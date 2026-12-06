@@ -61,7 +61,7 @@ Org Plus [layout style](../format/layout-styles.md#the-org-plus-styles) 1 (inter
 
 | | Distance |
 |---|---|
-| the lower boxes | `0x0054` offset 16 + *o* below the upper boxes' reach, measured to their rectangles, plus their own shadow's room above. The upper boxes' subtrees don't count. |
+| the lower boxes | `0x0054` offset 16 + *o* below the upper boxes' reach, measured to their rectangles, plus their own shadow's room above. The upper boxes' subtrees don't count. An upper box that encloses a group ([style 19](lists-and-stacks.md#enclosed-stack-style-19)) counts its own rectangle its border's whole width short: to its fill with the default border. |
 | every box's groups | hung from below the lower boxes, as if each box reached as low as the lowest of them: their joining line is offset 10 + the group's drop + *o*/2 below that. Upper and lower boxes' groups start at the same height. |
 
 With the defaults a lower box is 16 below the upper boxes.
@@ -91,3 +91,4 @@ When the first box has groups below it, the chart's outline, which the page [cen
 - The row routine is at `0x421E72`.
 - Staggered rows: 196 charts built record by record and laid out by the program. They cover eight tree shapes with borders 0, 10, 12 and 22, pens 1, 4 and 8, the rows above or below in styles 0, 2 and 3, and taller boxes. They also cover the first box's groups in each style 0–22, with one to three boxes, narrow and wide. All match. Where every other group is a stack (style 6), the frame takes in the outline point ([stacks](lists-and-stacks.md#exceptions)). The levels and the near gap from the drops hold for borders 0, 10, 12 and 22: 14 and 22, 15 and 22, 18 and 24, 18 and 24 drawn. A hairline's drop is 23 right of the box on its left and 22 left of the box on its right. In `Generated/Style/OrgPlus1`, the third box is 23 right of the second's drop and the fourth's drop 23 right of the third box. The second box stands further out, because its children clear the first's.
 - The outline: read where pagination centres the chart (the hook at `0x4D2FAE`). With the first box's groups a row, it is the box's left edge less 140 for a box 276 wide, 47 for one 91 wide, and 137, 138, 143 and 147 for borders 0, 10, 12 and 22. With a style 16 column below a box 276 wide it is 245, and with a column (style 2) the column's own reach is further left. `Generated/Style/OrgPlus1Columns` has a column under each box.
+- An upper box enclosing a group: with the default border its fill ends at 265 and the lower box's fill starts at 281; under borders 0x0C, 0x0E and 0x33 the lower box stands 4, 8 and 12 higher than the box's rectangle would put it (`tv_` cases in [enclosed stacks](lists-and-stacks.md#evidence)). `Generated/Style/EnclosedInStaggeredRow`.

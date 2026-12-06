@@ -4834,6 +4834,188 @@
     "file": "Style/ColumnUnderFlaredShadow.opx"
   },
   {
+    "name": "Style/EnclosedBoxesShareHairline",
+    "base": null,
+    "note": "two boxes enclosing groups in a row: both draw their hairline at the lower one's",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x",
+        "N"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedBoxesShareHairline.opx"
+  },
+  {
+    "name": "Style/EnclosedInRowBorder14",
+    "base": null,
+    "note": "a box enclosing a group in a row under a border of 8: its hairline is o/2 below the others' outlines, and it keeps its height",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x",
+        "N"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedInRowBorder14.opx"
+  },
+  {
+    "name": "Style/EnclosedInStaggeredRow",
+    "base": null,
+    "note": "an upper box enclosing a group in a staggered row: the lower box counts it W short, and its hairline is below the lower box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x",
+        "N"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedInStaggeredRow.opx"
+  },
+  {
     "name": "Style/FoursLastBoxClearsUnpushed",
     "base": null,
     "note": "fours of six: the last box clears the style 22 line beside as if the first column weren't pushed by the first box's pairs",
@@ -5381,6 +5563,124 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/FoursSecondLineThroughBox.opx"
+  },
+  {
+    "name": "Style/HairlineNestedStacks",
+    "base": null,
+    "note": "hairline stacks in stacks: a frame round an even-width hairline frame is W outside its lines",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x",
+        "Frances Long-Name"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=1",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineNestedStacks.opx"
+  },
+  {
+    "name": "Style/HairlineStackOverRowOfStack",
+    "base": null,
+    "note": "a hairline stack over a row whose box has a stack below: the frame ends W below that stack's box's reach",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineStackOverRowOfStack.opx"
   },
   {
     "name": "Style/HairlineStackOverStyle16",
@@ -9320,6 +9620,65 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/StackOverHungColumnRow.opx"
+  },
+  {
+    "name": "Style/StackOverStaggeredRowBorder14",
+    "base": null,
+    "note": "a stack over a staggered row under a border of 8: the frame's left line is W - o/2 outside the outline point",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "x",
+        "N"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=1",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverStaggeredRowBorder14.opx"
   },
   {
     "name": "Style/Style2",

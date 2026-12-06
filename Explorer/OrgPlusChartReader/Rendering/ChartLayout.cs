@@ -491,7 +491,7 @@ public sealed partial class ChartLayout
                 sharedWidth[GivesTo(b)] = Math.Max(sharedWidth[GivesTo(b)], naturalWidth[b]);
             }
 
-            if (record.SharesHeight && !IsStacked(b) && !HasWrapping(b))
+            if (SharesLevelHeight(b) && !HasWrapping(b))
             {
                 sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
             }
@@ -565,7 +565,7 @@ public sealed partial class ChartLayout
                     _wrapWidth = -1;
                 }
 
-                if (record.SharesHeight && !IsStacked(b)) // a stack's boxes share widths but not heights
+                if (SharesLevelHeight(b))
                 {
                     sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
                 }
@@ -579,7 +579,7 @@ public sealed partial class ChartLayout
                     continue;
                 }
 
-                _height[b] = record.SharesHeight && !IsStacked(b) ? sharedHeight[_level[b]] : naturalHeight[b];
+                _height[b] = SharesLevelHeight(b) ? sharedHeight[_level[b]] : naturalHeight[b];
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
@@ -694,6 +694,13 @@ public sealed partial class ChartLayout
     /// exactly as style 6 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
     private bool IsPlainStack(int group) => _chart.Groups[group].Style == 6 || _chart.Groups[group].Style == 19 && !IsEnclosed(group);
+
+    /// <summary>
+    /// Whether a box shares its level's height: not a stacked box, nor one that encloses a group, which keeps its own
+    /// height and gives it to no other (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private bool SharesLevelHeight(int box) =>
+        _chart.Boxes[box].Record.SharesHeight && !IsStacked(box) && !_chart.Boxes[box].ChildGroups.Exists(IsEnclosed);
 
     private bool IsEnclosed(int group) => _chart.Groups[group].Style is 19 or 33 && _chart.Groups[group].ParentBox >= 0;
 

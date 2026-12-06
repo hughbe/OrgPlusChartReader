@@ -989,6 +989,80 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void StackFrameOverAStaggeredRow_IsWLessHalfOOutsideTheOutlinePoint()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under a border of 8 the subtree reaches ⌊o/2⌋ = 4 inside the
+        // staggered row's outline point, the first box's left less half its width and o, so the frame's left line is
+        // W − ⌊o/2⌋ = 4 outside that point.
+        var (_, layout) = Laid("Style", "StackOverStaggeredRowBorder14");
+        var root = layout.Boxes.OrderBy(b => b.Top).First();
+        var first = layout.Boxes.Where(b => b.Top > root.Bottom).OrderBy(b => b.Top).ThenBy(b => b.Left).First();
+        // The rectangle as drawn: the border's lines are ⌊o/2⌋ outside the placement's own.
+        int drawnLeft = first.Left - 4, drawnWidth = first.Right - first.Left + 8;
+        int point = drawnLeft - drawnWidth / 2 - 8;
+        Assert.Equal(point - 4, layout.Frames.Min(f => f.Left));
+    }
+
+    [Fact]
+    public void EnclosingBoxInARow_DrawsItsHairlineHalfOBelowTheOthersAndKeepsItsHeight()
+    {
+        // docs/rendering/lists-and-stacks.md#down-the-page-1: under a border of 8 the hairline is ⌈o/2⌉ = 4 below the
+        // other boxes' outlines; docs/rendering/box-size.md#stacked-boxes: the enclosing box doesn't take the two-line
+        // box's height.
+        var (_, layout) = Laid("Style", "EnclosedInRowBorder14");
+        var row = Levels(layout).Values.ElementAt(1);
+        var enclosing = Assert.Single(row, b => b.Divider != int.MinValue);
+        var others = row.Where(b => b.Divider == int.MinValue).ToList();
+        Assert.Equal(others.Max(b => b.OutlineBottom) + 4, enclosing.Divider);
+        Assert.True(enclosing.OwnBottom - enclosing.Top < others.Max(b => b.Bottom - b.Top));
+    }
+
+    [Fact]
+    public void EnclosingUpperBoxInAStaggeredRow_IsCountedWShortAndDrawsItsHairlineBelowTheLowerBox()
+    {
+        // docs/rendering/rows.md#levels: the lower box stands 16 + o below the enclosing box's own rectangle less its
+        // border's whole width, W = 2; docs/rendering/lists-and-stacks.md#down-the-page-1: the hairline is one below the lower
+        // box's outline.
+        var (_, layout) = Laid("Style", "EnclosedInStaggeredRow");
+        var row = Levels(layout).Values.ElementAt(1);
+        var enclosing = Assert.Single(row, b => b.Divider != int.MinValue);
+        var lower = layout.Boxes.Where(b => b.Top > enclosing.Top && b.Left > enclosing.Right).OrderBy(b => b.Top).First();
+        Assert.Equal(16 + 2 - 2, lower.Top - enclosing.OwnBottom); // 18 for a box not enclosing a group
+        Assert.Equal(lower.OutlineBottom + 1, enclosing.Divider);
+    }
+
+    [Fact]
+    public void EnclosingBoxesInARow_ShareTheLowestHairline()
+    {
+        // docs/rendering/lists-and-stacks.md#down-the-page-1.
+        var (_, layout) = Laid("Style", "EnclosedBoxesShareHairline");
+        var enclosing = Levels(layout).Values.ElementAt(1).Where(b => b.Divider != int.MinValue).ToList();
+        Assert.Equal(2, enclosing.Count);
+        Assert.Equal(enclosing[0].Divider, enclosing[1].Divider);
+        Assert.Equal(enclosing.Max(b => b.OwnBottom), enclosing[0].Divider);
+    }
+
+    [Fact]
+    public void HairlineStackFrame_EndsWBelowAStackFurtherDown()
+    {
+        // docs/rendering/lists-and-stacks.md#down-the-page: what reaches lowest is a stack's box two levels down, so the
+        // frame is measured from its reach, not one short at its outline.
+        var (_, layout) = Laid("Style", "HairlineStackOverRowOfStack");
+        var lowest = layout.Boxes.OrderBy(b => b.Bottom).Last();
+        Assert.Equal(1, layout.Frames.Max(f => f.Bottom) - lowest.Bottom);
+    }
+
+    [Fact]
+    public void HairlineFrameRoundAnEvenWidthFrame_IsWOutsideItsLines()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a frame round an even-width hairline frame measures it at its
+        // lines, so it stands a unit outside it on both sides.
+        var (_, layout) = Laid("Style", "HairlineNestedStacks");
+        Assert.Contains(layout.Frames, outer => layout.Frames.Any(inner => inner.Top > outer.Top
+            && inner.Left == outer.Left + 1 && inner.Right == outer.Right - 1));
+    }
+
+    [Fact]
     public void ColumnBlock_RunsDownToTheBottomOfItsSubtrees()
     {
         // docs/rendering/columns.md#packing-against-other-columns: beside a style 2 column box whose only box below is
