@@ -8262,6 +8262,45 @@
     "file": "Style/OrgPlus6NarrowOverLongerColumn.opx"
   },
   {
+    "name": "Style/OrgPlus6NarrowOverLongerColumnBorder8",
+    "base": null,
+    "note": "a top-level stack of a narrow box over a column of one over a column of three, border 8: the box starts 3 inside the frame",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=6",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6NarrowOverLongerColumnBorder8.opx"
+  },
+  {
     "name": "Style/OrgPlus6OverColumnDoubleBorder",
     "base": null,
     "note": "a stacked box over a column, border 22: the frame and the box's place count different narrowings",
@@ -9679,6 +9718,39 @@
     "file": "Style/OrgPlus9OverTextListAndBox.opx"
   },
   {
+    "name": "Style/OrgPlus9OverTextListBesideLine",
+    "base": null,
+    "note": "a style 9 stack of a narrow box over a text list of one and a childless box, border 8: the boxes stand 28 from the line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "Frances Long-Name 0"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus9OverTextListBesideLine.opx"
+  },
+  {
     "name": "Style/OrgPlus9OverTextListHairline",
     "base": null,
     "note": "a hairline style 9 box over a text list of one: the frame's left line the near gap from the line",
@@ -10250,6 +10322,26 @@
     "file": "Style/Style5.opx"
   },
   {
+    "name": "Style/TextListBorder8",
+    "base": null,
+    "note": "a text list of two under a box, every border 8 wide: the list's boxes stand 23 from the line, as with the default border",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {},
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListBorder8.opx"
+  },
+  {
     "name": "Style/TextListBoxOverRowBorder14",
     "base": null,
     "note": "a text list of two, the first over a row of one, border 8: the row's box stands 26 from the list's line",
@@ -10571,6 +10663,60 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TextListOverHungColumn.opx"
+  },
+  {
+    "name": "Style/TextListOverStyle16Border8",
+    "base": null,
+    "note": "a text list of two, the first over a style 16 column of one, every border 8 wide: the column's box stands 26 from the list's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "4": [
+        "Frances Long-Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=16",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverStyle16Border8.opx"
+  },
+  {
+    "name": "Style/TextListOverStyle18Border8",
+    "base": null,
+    "note": "the same over a style 18 text list: its box stands 23 from the list's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "4": [
+        "Frances Long-Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#2:12:u16=18",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverStyle18Border8.opx"
   },
   {
     "name": "Style/TextListUnderBoxNoBorder",

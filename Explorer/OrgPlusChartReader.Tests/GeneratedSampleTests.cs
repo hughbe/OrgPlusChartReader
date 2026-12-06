@@ -1124,6 +1124,60 @@ public class GeneratedSampleTests
         Assert.Equal(30, levels[4][1].OutlineLeft - levels[3][1].OutlineLeft);
     }
 
+    private static int ColumnLineX(ChartLayout layout, int group) =>
+        layout.Lines.Where(l => l.Group == group && l.X1 == l.X2).Min(l => l.X1);
+
+    [Fact]
+    public void TextList_StandsOffItsLineAsWithTheDefaultBorder()
+    {
+        // docs/rendering/lists-and-stacks.md#place: under borders 8 wide, a text list of two still stands its boxes the
+        // gap + 1 from its line, as with the default border.
+        var (chart, layout) = Laid("Style", "TextListBorder8");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int list = chart.Boxes[root].ChildGroups[0];
+        int line = ColumnLineX(layout, list);
+        Assert.All(chart.Groups[list].Boxes, b => Assert.Equal(23, layout.Boxes[b].Left - line));
+    }
+
+    [Theory]
+    [InlineData("TextListOverStyle16Border8", 26)]
+    [InlineData("TextListOverStyle18Border8", 23)]
+    public void TextListBox_MovesOutUntilWhatHangsBelowStandsItsOwnNearGap(string name, int gap)
+    {
+        // docs/rendering/lists-and-stacks.md#place: what hangs below the first box, left of its line and past the box,
+        // stands its own near gap from the list's line: a style 16 column's box's outline 22 + ⌊8/2⌋, a style 18 text
+        // list's box 23, as with the default border.
+        var (chart, layout) = Laid("Style", name);
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int list = chart.Boxes[root].ChildGroups[0];
+        int below = chart.Groups[chart.Boxes[chart.Groups[list].Boxes[0]].ChildGroups[0]].Boxes[0];
+        var placed = layout.Boxes[below];
+        Assert.Equal(gap, (name.Contains("16") ? placed.OutlineLeft : placed.Left) - ColumnLineX(layout, list));
+    }
+
+    [Fact]
+    public void OrgPlus9BoxOverATextListBesideTheLine_MovesTheBoxesOnePastItsFramesWidening()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: border 8 widens the box's own style 6 frame by 6, so
+        // the boxes stand 7 further than a nearer column's box's 21 from the line.
+        var (chart, layout) = Laid("Style", "OrgPlus9OverTextListBesideLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stack = chart.Boxes[root].ChildGroups[0];
+        int line = ColumnLineX(layout, stack);
+        Assert.All(chart.Groups[stack].Boxes, b => Assert.Equal(21 + 7, layout.Boxes[b].Left - line));
+    }
+
+    [Fact]
+    public void NarrowStackedBoxOverALongerColumn_IsCentredByItsNarrowedReach()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under border 8 the box is centred as if its subtree reached
+        // 2⌊8/2⌋ − 1 inside its rectangle, not 1 left of the column's line, so it starts 3 inside the frame.
+        var (chart, layout) = Laid("Style", "OrgPlus6NarrowOverLongerColumnBorder8");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.RootGroup);
+        Assert.Equal(3, layout.Boxes[root].Left - frame.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
