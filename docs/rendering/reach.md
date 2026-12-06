@@ -31,6 +31,7 @@ What follows from it:
 | boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart | |
 | a box's middle, where a line meets it from the side, is the middle of its reach | a hairline box's is half a unit lower than its outline's |
 | a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line | |
+| a stack's frame below a box is packed in a row, and beside a column's line, as a box is: a hairline frame counts as reaching 1 past its right line | 23 between hairline frames |
 
 A stack measures two things to outlines instead: the gap below a stacked box's subtree, and the subtrees' right side ([stacks](lists-and-stacks.md#stack-style-6)).
 
@@ -59,4 +60,5 @@ So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines in
 ## Evidence
 
 - The counted reach: measured on hairline rows of one box, three boxes and a deeper tree, and on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
+- A hairline frame's reach: [stacks](lists-and-stacks.md#exceptions), and its Evidence. Over 8,130 charts the C# layout gives the same picture whether the unit is counted for every hairline frame below a box or only for one whose right a frame inside it sets.
 - Shadow room: measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only.

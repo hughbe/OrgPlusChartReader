@@ -14,7 +14,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private ConnectingLine[] ConnectLines()
     {
-        var lines = new List<ConnectingLine>();
+        var lines = _work.Lines;
         for (int g = 0; g < _chart.Groups.Length; g++)
         {
             var group = _chart.Groups[g];
@@ -28,15 +28,6 @@ public sealed partial class ChartLayout
             bool top = g == _chart.RootGroup;
             if (!top && parent < 0)
             {
-                if (group.ParentGroup >= 0 && _chart.Groups[group.ParentGroup].IsCoManager
-                    && _chart.Groups[group.ParentGroup].ParentBox >= 0 && ArrangementOf(g) == Arrangement.Row)
-                {
-                    // Below co-managers: from their second joining line, at the parent's stem.
-                    var co = _chart.Groups[group.ParentGroup];
-                    ConnectRow(lines, new GroupPens(_chart, group), g, co.ParentBox, false, boxes,
-                        _secondLine[group.ParentGroup]);
-                }
-
                 continue;
             }
 
@@ -72,14 +63,14 @@ public sealed partial class ChartLayout
                         int x = _lineX[g], y = ListJoin(g);
                         int near = ListNear(g);
                         int edge = BoxesLeftOfLine(g) ? x - near : x + near;
-                        Add(lines, pens, g, 0, ConnectingLinePart.Stem, x, StemTop(parent), x, y);
+                        Add(lines, pens, g, 0, ConnectingLinePart.Stem, x, GroupStemTop(g), x, y);
                         Add(lines, pens, g, 1, ConnectingLinePart.Branch, x, y, edge, y, BoxesLeftOfLine(g));
                     }
                     else if (parent >= 0 && !IsEnclosed(g))
                     {
                         // A stack hangs from a single line from its parent to its frame; an enclosed one has none.
                         int x = _centre[parent];
-                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, StemTop(parent), x, _frameTop[g]);
+                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, GroupStemTop(g), x, _frameTop[g]);
                     }
 
                     break;
@@ -101,7 +92,7 @@ public sealed partial class ChartLayout
     {
         if (stemTop == int.MinValue && !top)
         {
-            stemTop = StemTop(parent);
+            stemTop = GroupStemTop(g);
         }
 
         if (!top && boxes.Count == 1)
@@ -161,10 +152,13 @@ public sealed partial class ChartLayout
             low = Math.Max(low, Boxes[b].OutlineBottom);
         }
 
-        int y = low + _chart.DefaultLayout.LineToBoxGap + Outer(boxes[0]) / 2;
+        // The line is the larger half of the outer width below the gap, and each rise starts at the box's
+        // outline, ⌊o/2⌋ − 1 below its border's reach (docs/rendering/assistants-and-co-managers.md#the-second-joining-line).
+        int o = Outer(boxes[0]);
+        int y = low + _chart.DefaultLayout.LineToBoxGap + LargerHalf(o);
         foreach (int b in boxes)
         {
-            Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b), _centre[b], y);
+            Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b) + Math.Max(0, OutlineBeyondReach(Outer(b))), _centre[b], y);
         }
 
         bool split = false;
@@ -226,7 +220,7 @@ public sealed partial class ChartLayout
             // The Org Plus styles 12 and 22: a stem from the parent's centre to the height of a row's joining line, a
             // horizontal from there to the line, and the line down from it (docs/rendering/columns.md#the-org-plus-columns).
             int y = _joining[g], stem = _centre[parent];
-            Add(lines, pens, g, index++, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
+            Add(lines, pens, g, index++, ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
             Branches(lines, pens, g, x, boxes, 0, boxes.Count, 1, ref index);
             LinePieces(lines, pens, g, x, y, boxes, 0, 1, ref index);
             Add(lines, pens, g, index, ConnectingLinePart.Joining, stem, y, x, y);
@@ -235,7 +229,7 @@ public sealed partial class ChartLayout
 
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, StemTop(parent), x, first);
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, GroupStemTop(g), x, first);
         }
 
         index++;
@@ -252,7 +246,7 @@ public sealed partial class ChartLayout
     {
         var rows = _rowLines[g];
         int stem = parent >= 0 ? _centre[parent] : _rootStem;
-        int index = 0, y = parent >= 0 ? StemTop(parent) : rows[0];
+        int index = 0, y = parent >= 0 ? GroupStemTop(g) : rows[0];
         foreach (int row in rows)
         {
             if (row > y)
@@ -300,7 +294,7 @@ public sealed partial class ChartLayout
         int index = 0;
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, StemTop(parent), stem, y);
+            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
         }
 
         index++;
@@ -324,22 +318,28 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// Where a column's or pair's line meets a box: its middle, except that a pair beside a box enclosing a group is met
-    /// at that box's middle (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// Where a column's or pair's line meets a box: its middle, except that a row of pairs or fours with a box
+    /// enclosing a group is met all at the highest middle of the row's boxes (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
     private int LineY(int box)
     {
         int g = _chart.Boxes[box].Group;
-        if (ArrangementOf(g) == Arrangement.Pairs && !IsOneSided(g))
+        var arrangement = ArrangementOf(g);
+        if (arrangement == Arrangement.Pairs && !IsOneSided(g) || arrangement == Arrangement.Fours)
         {
             var placed = Placed(g);
-            int at = placed.IndexOf(box);
-            for (int i = at - at % 2; at >= 0 && i < Math.Min(placed.Count, at - at % 2 + 2); i++)
+            int at = placed.IndexOf(box), per = arrangement == Arrangement.Fours ? 4 : 2;
+            int first = at - at % per, end = Math.Min(placed.Count, first + per), y = int.MaxValue;
+            bool encloses = false;
+            for (int i = first; at >= 0 && i < end; i++)
             {
-                if (_divider[placed[i]] != int.MinValue)
-                {
-                    return Middle(placed[i]);
-                }
+                encloses |= _divider[placed[i]] != int.MinValue;
+                y = Math.Min(y, Middle(placed[i]));
+            }
+
+            if (encloses)
+            {
+                return y;
             }
         }
 
@@ -359,7 +359,7 @@ public sealed partial class ChartLayout
             // A pairs group's last box pushed past its side still has its branch end at the side (docs/rendering/columns.md).
             // A text list's box is placed as if it had the default border, but its lines still end by its own border's
             // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
-            int o = IsTextList(boxes[i]) ? BorderWidths(_chart.Boxes[boxes[i]].Border.Style).Outer : 2;
+            int o = IsTextList(boxes[i]) ? OwnOuter(boxes[i]) : 2;
             Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y,
                 right ? p.OutlineLeft - _ownPush[boxes[i]] + o / 2 - 1 : p.OutlineRight - (o - o / 2) + 1, y, !right);
         }
@@ -382,7 +382,7 @@ public sealed partial class ChartLayout
                 int y = int.MinValue;
                 for (int i = row * 4 + offset; i < Math.Min(boxes.Count, row * 4 + offset + span); i++)
                 {
-                    y = Math.Max(y, Middle(boxes[i]));
+                    y = Math.Max(y, LineY(boxes[i]));
                 }
 
                 if (y != int.MinValue && y != previous)

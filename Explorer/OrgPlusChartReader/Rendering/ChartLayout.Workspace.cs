@@ -1,0 +1,183 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    /// <summary>
+    /// The working storage a layout borrows while it runs: the lists its results are gathered in and the contours its
+    /// subtrees are packed with. One is kept per thread from one layout to the next, so that laying a chart out
+    /// allocates little beyond its results (docs/library.md#performance).
+    /// </summary>
+    private sealed class Workspace
+    {
+        private const int MostKept = 4096; // a list or pool that grew past this isn't kept for the next layout
+
+        [ThreadStatic]
+        private static Workspace? t_spare;
+
+        public List<TextPlacement> Texts = new();
+        public List<ConnectingLine> Lines = new();
+
+        /// <summary>A box's lines of text, as <see cref="TemplateLines"/> last gathered them.</summary>
+        public List<List<ChartField>> TextLines = new();
+
+        /// <summary>Each of those lines' extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
+        public List<int> TextLineExtras = new();
+
+        /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
+        public readonly List<(Contour Contour, int Centre)> Placed = new();
+
+        /// <summary>A second such list, for the side or column a group packs against separately.</summary>
+        public readonly List<(Contour Contour, int Centre)> PlacedBeside = new();
+
+        /// <summary>The font sizes and faces resolved so far: a chart uses few, so each is found by looking through them.</summary>
+        public (int Font, int Points, bool Bold, bool Italic, FontSize Size)[] Sizes = new (int, int, bool, bool, FontSize)[4];
+        public int SizeCount;
+        public (int Font, string Face)[] Faces = new (int, string)[4];
+        public int FaceCount;
+
+        /// <summary>The boxes of the tree being sized.</summary>
+        public readonly List<int> Subtree = new();
+
+        private int[][] _ints = new int[64][];
+        private int _intsUsed;
+        private BoxTraits[] _traits = Array.Empty<BoxTraits>();
+        private (int, int, int, int)[] _extents = Array.Empty<(int, int, int, int)>(), _reaches = Array.Empty<(int, int, int, int)>();
+        private List<int>[] _placedBoxes = Array.Empty<List<int>>();
+        private int[][] _rowLines = Array.Empty<int[]>();
+        private StackedSubtree[] _stacked = Array.Empty<StackedSubtree>();
+
+        private Contour[] _contours = new Contour[16];
+        private int _contourCount;
+
+        /// <summary>The thread's spare workspace, or a new one.</summary>
+        public static Workspace Rent()
+        {
+            var workspace = t_spare ?? new Workspace();
+            t_spare = null; // a layout started while this one runs gets its own
+            return workspace;
+        }
+
+        /// <summary>Gives the workspace back for the thread's next layout.</summary>
+        public void Return()
+        {
+            Texts = Emptied(Texts);
+            Lines = Emptied(Lines);
+            Placed.Clear();
+            PlacedBeside.Clear();
+            Subtree.Clear();
+            Array.Clear(Sizes, 0, SizeCount);
+            Array.Clear(Faces, 0, FaceCount);
+            SizeCount = FaceCount = 0;
+            for (int i = 0; i < _intsUsed; i++)
+            {
+                if (_ints[i].Length > MostKept)
+                {
+                    _ints[i] = null!;
+                }
+            }
+
+            _intsUsed = 0;
+            _traits = Kept(_traits);
+            _extents = Kept(_extents);
+            _reaches = Kept(_reaches);
+            _placedBoxes = Kept(_placedBoxes);
+            _rowLines = Kept(_rowLines);
+            if (TextLines.Count > MostKept)
+            {
+                TextLines = new List<List<ChartField>>();
+                TextLineExtras = new List<int>();
+            }
+
+            foreach (var line in TextLines)
+            {
+                line.Clear();
+            }
+
+            t_spare = this;
+        }
+
+        /// <summary>The buffer, holding nothing of the chart's, unless it grew too large to keep.</summary>
+        private static T[] Kept<T>(T[] buffer)
+        {
+            if (buffer.Length > MostKept)
+            {
+                return Array.Empty<T>();
+            }
+
+            Array.Clear(buffer, 0, buffer.Length);
+            return buffer;
+        }
+
+        private static List<T> Emptied<T>(List<T> list)
+        {
+            if (list.Capacity > MostKept)
+            {
+                return new List<T>();
+            }
+
+            list.Clear();
+            return list;
+        }
+
+        /// <summary>
+        /// A zeroed array of at least <paramref name="count"/> integers, the layout's until it returns the workspace.
+        /// </summary>
+        public int[] Ints(int count)
+        {
+            if (_intsUsed == _ints.Length)
+            {
+                Array.Resize(ref _ints, 2 * _intsUsed);
+            }
+
+            ref int[] buffer = ref _ints[_intsUsed++];
+            return Sized(ref buffer!, count);
+        }
+
+        public BoxTraits[] Traits(int count) => Sized(ref _traits, count);
+
+        public StackedSubtree[] StackedSubtrees(int count) => Sized(ref _stacked, count);
+
+        public (int, int, int, int)[] Extents(int count) => Sized(ref _extents, count);
+
+        public (int, int, int, int)[] Reaches(int count) => Sized(ref _reaches, count);
+
+        public List<int>[] PlacedBoxes(int count) => Sized(ref _placedBoxes, count);
+
+        public int[][] RowLines(int count) => Sized(ref _rowLines, count);
+
+        /// <summary>The buffer, zeroed, made larger if it holds fewer than <paramref name="count"/>.</summary>
+        private static T[] Sized<T>(ref T[] buffer, int count)
+        {
+            if (buffer == null || buffer.Length < count)
+            {
+                buffer = new T[Math.Max(count, 16)];
+            }
+            else
+            {
+                Array.Clear(buffer, 0, count);
+            }
+
+            return buffer;
+        }
+
+        /// <summary>An empty contour: a spare one when there is one.</summary>
+        public Contour NewContour() => _contourCount > 0 ? _contours[--_contourCount] : new Contour();
+
+        /// <summary>Takes back a contour that nothing holds any more, to be used again.</summary>
+        public void Release(Contour contour)
+        {
+            if (_contourCount == _contours.Length)
+            {
+                if (_contourCount >= MostKept)
+                {
+                    return;
+                }
+
+                Array.Resize(ref _contours, 2 * _contourCount);
+            }
+
+            contour.Reset();
+            _contours[_contourCount++] = contour;
+        }
+    }
+}

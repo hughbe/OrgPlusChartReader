@@ -244,8 +244,37 @@ public sealed partial class ChartLayout
     private int[] _divider = Array.Empty<int>(); // per box enclosing a style 19 group: its hairline's y, or int.MinValue
     private int[] _ownBottom = Array.Empty<int>(); // per box enclosing a style 19 group: its own rectangle's bottom
     private int[] _dividerInset = Array.Empty<int>(); // per box enclosing a style 19 group: how far its hairline stops short
+    private int[] _listTop = Array.Empty<int>(); // per text list's box enclosing a group: its top as a text list's box
+    private int[] _enclosedWidth = Array.Empty<int>(); // per box enclosing a group: the width the group is centred as
     private int _pagesAcross = 1;
     private int _titleLineCount = -1; // the title's lines once wrapped, or -1 before the chart's pages are known
+
+    // What the chart fixes about each box and group, worked out once (see Prepare).
+    private BoxTraits[] _traits = Array.Empty<BoxTraits>(); // per box: what kind of box it is and what is below it
+    private int[] _outer = Array.Empty<int>(); // per box: the outer width o it is placed by
+    private int[] _whole = Array.Empty<int>(); // per box: its border's whole width W
+    private (int Left, int Top, int Right, int Bottom)[] _extent = Array.Empty<(int, int, int, int)>(); // per box: its drawn outline beyond its rectangle
+    private (int Left, int Top, int Right, int Bottom)[] _reach = Array.Empty<(int, int, int, int)>(); // per box: its reach beyond its rectangle
+    private int[] _arrangement = Array.Empty<int>(); // per group: its Arrangement
+    private int[] _pen = Array.Empty<int>(); // per group: its lines' pen width, at least 1
+    private List<int>[] _placed = Array.Empty<List<int>>(); // per group: its boxes without its silent positions
+
+    /// <summary>What kind of box a box is, and what hangs below it: fixed by the chart's structure.</summary>
+    [Flags]
+    private enum BoxTraits
+    {
+        None = 0,
+        TextList = 1 << 0, // in a text list (styles 5 and 18)
+        Silent = 1 << 1, // a silent position
+        Encloses = 1 << 2, // encloses a group below it (styles 19 and 33)
+        Stacked = 1 << 3, // drawn as a stacked box
+        OverTextLists = 1 << 4, // has groups below, every one a text list (style 5)
+        OverOnlyStacks = 1 << 5, // has groups below, every one a stack with a frame of its own
+        OverColumnLine = 1 << 6, // has a column (style 2) below
+        OverLoneLeaf = 1 << 7, // its only group is a column or text list (style 2 or 5) of one childless box
+        OverColumn = 1 << 9, // over a column or text list (style 2 or 5), directly or through rows of one box
+        OverColumnKnown = 1 << 10, // whether OverColumn has been worked out
+    }
 
     /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
     public int PageWidth => _pageWidth;
@@ -326,28 +355,48 @@ public sealed partial class ChartLayout
 
     private void Run()
     {
-        int n = _chart.Boxes.Length;
-        _level = new int[n];
-        _width = new int[n];
-        _height = new int[n];
-        _centre = new int[n];
-        _top = new int[n];
-        _firstLine = new int[n];
-        _shapeInset = new int[n];
-        _naturalShapeInset = new int[n];
-        _textWrap = new int[n];
-        _divider = new int[n];
-        _ownBottom = new int[n];
-        _dividerInset = new int[n];
+        _work = Workspace.Rent();
+        try
+        {
+            Place();
+            TitleLines(); // wrapped now, while the workspace's font sizes are at hand, for Compute to check
+        }
+        finally
+        {
+            _work.Return();
+            _work = null!;
+        }
+    }
+
+    private void Place()
+    {
+        // The working arrays are the workspace's, zeroed: nothing reads them once the layout has run.
+        int n = _chart.Boxes.Length, groups = _chart.Groups.Length;
+        _level = _work.Ints(n);
+        _width = _work.Ints(n);
+        _height = _work.Ints(n);
+        _centre = _work.Ints(n);
+        _top = _work.Ints(n);
+        _firstLine = _work.Ints(n);
+        _shapeInset = _work.Ints(n);
+        _naturalShapeInset = _work.Ints(n);
+        _textWrap = _work.Ints(n);
+        _divider = _work.Ints(n);
+        _ownBottom = _work.Ints(n);
+        _dividerInset = _work.Ints(n);
+        _listTop = _work.Ints(n);
+        _enclosedWidth = _work.Ints(n);
         for (int b = 0; b < n; b++)
         {
             _divider[b] = int.MinValue;
         }
-        _joining = new int[_chart.Groups.Length];
-        _rowLines = new int[_chart.Groups.Length][];
-        _frameTop = new int[_chart.Groups.Length];
-        _secondLine = new int[_chart.Groups.Length];
-        _frameBottom = new int[_chart.Groups.Length];
+
+        Prepare();
+        _joining = _work.Ints(groups);
+        _rowLines = _work.RowLines(groups);
+        _frameTop = _work.Ints(groups);
+        _secondLine = _work.Ints(groups);
+        _frameBottom = _work.Ints(groups);
         Boxes = new BoxPlacement[n];
         if (_chart.RootGroup < 0)
         {
@@ -359,16 +408,16 @@ public sealed partial class ChartLayout
 
         // Vertically first: the arrangements stack rows by their subtrees' heights, which packing then needs.
         PlaceVertically();
-        _lineX = new int[_chart.Groups.Length];
-        _nearer = new bool[_chart.Groups.Length];
-        _lineX2 = new int[_chart.Groups.Length];
-        _frameLeft = new int[_chart.Groups.Length];
-        _frameRight = new int[_chart.Groups.Length];
-        _ownPush = new int[n];
-        _belowLeft = new int[n];
-        _belowRight = new int[n];
-        _belowOutlineLeft = new int[n];
-        _belowOutlineRight = new int[n];
+        _lineX = _work.Ints(groups);
+        _nearer = _work.Ints(groups);
+        _lineX2 = _work.Ints(groups);
+        _frameLeft = _work.Ints(groups);
+        _frameRight = _work.Ints(groups);
+        _ownPush = _work.Ints(n);
+        _belowLeft = _work.Ints(n);
+        _belowRight = _work.Ints(n);
+        _belowOutlineLeft = _work.Ints(n);
+        _belowOutlineRight = _work.Ints(n);
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {
@@ -376,6 +425,7 @@ public sealed partial class ChartLayout
         }
 
         int shift = CentreOnPage(chartShape);
+        _work.Release(chartShape);
         _rootStem += shift;
 
         for (int b = 0; b < n; b++)
@@ -393,11 +443,113 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// Works out what the chart fixes about each box and group, which the layout asks for again and again: the kind
+    /// of box, its border's widths, its outline and reach (docs/rendering/reach.md), and each group's arrangement,
+    /// pen and placed boxes.
+    /// </summary>
+    private void Prepare()
+    {
+        int n = _chart.Boxes.Length, groups = _chart.Groups.Length;
+        _arrangement = _work.Ints(groups);
+        _pen = _work.Ints(groups);
+        for (int g = 0; g < groups; g++)
+        {
+            var group = _chart.Groups[g];
+            _arrangement[g] = (int)ArrangementOfStyle(group.Style, group.Boxes.Count);
+            _pen[g] = Math.Max(1, new GroupPens(_chart, group).Thickness);
+        }
+
+        _traits = _work.Traits(n);
+        _outer = _work.Ints(n);
+        _whole = _work.Ints(n);
+        _extent = _work.Extents(n);
+        _reach = _work.Reaches(n);
+        for (int b = 0; b < n; b++)
+        {
+            var box = _chart.Boxes[b];
+            var below = box.ChildGroups;
+            int style = _chart.Groups[box.Group].Style;
+            var traits = BoxTraits.None;
+            bool onlyTextLists = below.Count > 0, onlyStacks = below.Count > 0;
+            foreach (int g in below)
+            {
+                int belowStyle = _chart.Groups[g].Style;
+                bool enclosed = IsEnclosed(g);
+                traits |= enclosed ? BoxTraits.Encloses : 0;
+                traits |= belowStyle == 2 ? BoxTraits.OverColumnLine : 0;
+                onlyTextLists &= belowStyle == 5;
+                onlyStacks &= ArrangementOf(g) == Arrangement.Stack && !enclosed;
+            }
+
+            if (below.Count == 1 && IsPlainColumn(below[0]) && _chart.Groups[below[0]].Boxes.Count == 1
+                && _chart.Boxes[_chart.Groups[below[0]].Boxes[0]].ChildGroups.Count == 0)
+            {
+                traits |= BoxTraits.OverLoneLeaf;
+            }
+
+            // A text list's or stack's box enclosing a group is laid out and drawn as an ordinary box
+            // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+            bool encloses = (traits & BoxTraits.Encloses) != 0;
+            bool textList = IsTextListStyle(style) && !encloses, silent = box.Type == BoxRecord.BoxType.SilentPosition;
+            bool stacked = IsStackStyle(style) && !encloses;
+            traits |= (textList ? BoxTraits.TextList : 0) | (silent ? BoxTraits.Silent : 0) | (stacked ? BoxTraits.Stacked : 0)
+                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyStacks ? BoxTraits.OverOnlyStacks : 0);
+            _traits[b] = traits;
+
+            // A text list's box draws no border and is placed as if it had the default one, 2
+            // (docs/rendering/lists-and-stacks.md#place).
+            var (outer, gap, inner) = BorderWidths(box.Border.Style);
+            int o = _outer[b] = textList ? DefaultOuter : outer;
+            _whole[b] = textList ? DefaultOuter : outer + gap + inner;
+            var extent = _extent[b] = textList || stacked || silent ? (0, 0, 0, 0) : Extent(box.Border);
+            if (stacked)
+            {
+                // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
+                // on its left and top and the rest on its right and bottom (docs/rendering/lists-and-stacks.md#the-boxes).
+                _reach[b] = (-SmallerHalf(o), -SmallerHalf(o), -LargerHalf(o), -LargerHalf(o));
+                continue;
+            }
+
+            // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
+            // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
+            var (sl, st, sr, sb) = textList || silent ? (0, 0, 0, 0) : ShadowRoom(box.Shadow);
+            _reach[b] = (extent.Left + sl, extent.Top + st, extent.Left + sr, extent.Top + sb);
+        }
+
+        _placed = _work.PlacedBoxes(groups);
+        for (int g = 0; g < groups; g++)
+        {
+            var boxes = _chart.Groups[g].Boxes;
+            List<int>? placed = null;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                if (IsSilent(boxes[i]) && placed == null)
+                {
+                    placed = boxes.GetRange(0, i);
+                }
+                else if (!IsSilent(boxes[i]))
+                {
+                    placed?.Add(boxes[i]);
+                }
+            }
+
+            _placed[g] = placed ?? boxes;
+        }
+    }
+
+    /// <summary>
     /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the one above
     /// it, so that it widens the levels above but not its own (docs/rendering/box-size.md#stacked-boxes).
     /// </summary>
+    /// <summary>
+    /// Whether a box gives its width to the levels it shares with: one that shares widths, unless it encloses a group
+    /// in a text list, which keeps its width to itself as the list's other boxes do (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private bool GivesWidth(int box) =>
+        _chart.Boxes[box].Record.SharesWidth && !(Encloses(box) && IsTextListStyle(_chart.Groups[_chart.Boxes[box].Group].Style));
+
     private int GivesTo(int box) =>
-        _chart.Boxes[box].ChildGroups.Exists(IsEnclosed) ? Math.Max(0, _level[box] - 1) : _level[box];
+        Encloses(box) ? Math.Max(0, _level[box] - 1) : _level[box];
 
     private int AssignLevels(int group, int level)
     {
@@ -433,9 +585,7 @@ public sealed partial class ChartLayout
     private void MeasureBoxes(int levels)
     {
         int n = _chart.Boxes.Length;
-        var naturalWidth = new int[n];
-        var naturalHeight = new int[n];
-        var unwidened = new int[n];
+        int[] naturalWidth = _work.Ints(n), naturalHeight = _work.Ints(n), unwidened = _work.Ints(n);
         for (int b = 0; b < n; b++)
         {
             Measure(b, out naturalWidth[b], out naturalHeight[b]);
@@ -454,10 +604,8 @@ public sealed partial class ChartLayout
             }
         }
 
-        var sharedWidth = new int[levels];
-        var sharedHeight = new int[levels];
-        var widthBelow = new int[levels];
-        var subtree = new List<int>(n);
+        int[] sharedWidth = _work.Ints(levels), sharedHeight = _work.Ints(levels), widthBelow = _work.Ints(levels);
+        var subtree = _work.Subtree;
         // The program sizes the trees in one pass, each box taking the sizes found so far; when the chart has levels
         // below its top boxes, the levels' sizes always change in that pass, and it measures every box again with the
         // sizes the pass ended with (0x43F494): so then every box, empty ones with their stored size, gives its width
@@ -471,8 +619,7 @@ public sealed partial class ChartLayout
             int widest = 0;
             foreach (int c in deep ? Enumerable.Range(0, n) : subtree)
             {
-                if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels
-                    && _chart.Boxes[c].Record.SharesWidth)
+                if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels && GivesWidth(c))
                 {
                     widest = Math.Max(widest, naturalWidth[c]);
                 }
@@ -488,8 +635,7 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            var record = _chart.Boxes[b].Record;
-            if (record.SharesWidth)
+            if (GivesWidth(b))
             {
                 sharedWidth[GivesTo(b)] = Math.Max(sharedWidth[GivesTo(b)], naturalWidth[b]);
             }
@@ -506,13 +652,12 @@ public sealed partial class ChartLayout
             CollectSubtree(top, subtree);
             foreach (int b in subtree)
             {
-                var record = _chart.Boxes[b].Record;
                 if (IsTextList(b) || IsSilent(b))
                 {
                     continue; // a text list's boxes keep their own size; a silent position has none
                 }
 
-                if (record.SharesWidth)
+                if (GivesWidth(b))
                 {
                     sharedWidth[GivesTo(b)] = Math.Max(sharedWidth[GivesTo(b)], naturalWidth[b]);
                 }
@@ -544,7 +689,7 @@ public sealed partial class ChartLayout
 
                 // A box enclosing a group (styles 19 and 33) doesn't take its level's width: it is widened to its stack
                 // instead (docs/rendering/box-size.md#stacked-boxes).
-                _width[b] = record.SharesWidth && !_chart.Boxes[b].ChildGroups.Exists(IsEnclosed) ? widthBelow[_level[b]] : naturalWidth[b];
+                _width[b] = record.SharesWidth && !Encloses(b) ? widthBelow[_level[b]] : naturalWidth[b];
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
@@ -590,19 +735,6 @@ public sealed partial class ChartLayout
                 }
             }
         }
-    }
-
-    private bool HasText(int b)
-    {
-        foreach (var field in _chart.Boxes[b].Fields)
-        {
-            if (field.Text.Length > 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Whether any of a box's fields wraps.</summary>
@@ -658,40 +790,35 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
     /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
     private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
 
-    private bool IsTextList(int box) => IsTextListStyle(_chart.Groups[_chart.Boxes[box].Group].Style);
+    /// <summary>Whether a box is in a text list (styles 5 and 18): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
+    private bool IsTextList(int box) => (_traits[box] & BoxTraits.TextList) != 0;
 
     /// <summary>Whether a style draws its boxes as text alone: a text list (5), or the Org Plus mirrored one (18).</summary>
     internal static bool IsTextListStyle(int style) => style is 5 or 18;
 
     /// <summary>
-    /// Whether a box is stacked (style 6): a fill without a border or top and bottom insets, in a frame drawn round the
-    /// whole stack (docs/rendering/lists-and-stacks.md).
+    /// Whether a box is drawn as a stacked box, a fill and text without a border or top and bottom insets: one in a
+    /// stack (6, 7, 9, 28) or an enclosed stack (19, 33), unless it encloses a group itself, when it is drawn and
+    /// spaced as any other box (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
-    /// <summary>
-    /// Whether a box is drawn as a stacked box, a fill and text: one in a stack (6) or an enclosed stack (19), unless it
-    /// encloses a group itself, when it is drawn and spaced as any other box (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
-    /// </summary>
-    private bool IsStacked(int box) =>
-        IsStackStyle(_chart.Groups[_chart.Boxes[box].Group].Style) && !_chart.Boxes[box].ChildGroups.Exists(IsEnclosed);
+    private bool IsStacked(int box) => (_traits[box] & BoxTraits.Stacked) != 0;
+
+    /// <summary>Whether a box encloses a group below it (styles 19 and 33) (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).</summary>
+    private bool Encloses(int box) => (_traits[box] & BoxTraits.Encloses) != 0;
 
     /// <summary>
     /// A box's shape: a box enclosing a group is a rectangle whatever its border says
     /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
     private BorderRecord.BoxShape ShapeOf(int box) =>
-        _chart.Boxes[box].ChildGroups.Exists(IsEnclosed) ? BorderRecord.BoxShape.Rectangle : _chart.Boxes[box].Border.Shape;
+        Encloses(box) ? BorderRecord.BoxShape.Rectangle : _chart.Boxes[box].Border.Shape;
 
     /// <summary>Whether a group's boxes are stacked: a stack (6), or the Org Plus style 19 that its parent's box encloses.</summary>
     internal static bool IsStackStyle(int style) => style is 6 or 7 or 9 or 19 or 28 or 33;
 
-    /// <summary>
-    /// Whether a group is enclosed in its parent's box: the Org Plus style 19 under a box
-    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
-    /// </summary>
     /// <summary>
     /// Whether a group is a plain stack: style 6, or a top-level style 19 group, which the program lays out and draws
     /// exactly as style 6 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
@@ -703,21 +830,30 @@ public sealed partial class ChartLayout
     /// height and gives it to no other (docs/rendering/box-size.md#stacked-boxes).
     /// </summary>
     private bool SharesLevelHeight(int box) =>
-        _chart.Boxes[box].Record.SharesHeight && !IsStacked(box) && !_chart.Boxes[box].ChildGroups.Exists(IsEnclosed);
+        (_traits[box] & (BoxTraits.Stacked | BoxTraits.Encloses)) == 0 && _chart.Boxes[box].Record.SharesHeight;
 
-    private bool IsEnclosed(int group) => _chart.Groups[group].Style is 19 or 33 && _chart.Groups[group].ParentBox >= 0;
+    /// <summary>
+    /// Whether a group is enclosed in its parent's box: the Org Plus style 19 (or 33) under a box
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    /// <summary>
+    /// Whether a group is enclosed by its parent's box (styles 19 and 33): not at the top, nor below co-managers, which
+    /// have no box of their own to enclose it, so it is a plain stack (docs/rendering/assistants-and-co-managers.md#the-groups-below).
+    /// </summary>
+    private bool IsEnclosed(int group) => _chart.Groups[group].Style is 19 or 33 && _chart.Groups[group].ParentBox >= 0 && !BelowCoManagers(group);
 
     /// <summary>Whether a box is a silent position: where an assistants' group's parent's other groups hang from.</summary>
-    private bool IsSilent(int box) => _chart.Boxes[box].Type == BoxRecord.BoxType.SilentPosition;
+    private bool IsSilent(int box) => (_traits[box] & BoxTraits.Silent) != 0;
 
-    private readonly List<List<ChartField>> _lines = new();
+    private Workspace _work = null!; // while the layout runs
+    private List<List<ChartField>> _lines => _work.TextLines;
     private int _lineCount;
 
     /// <summary>The width wrapping fields are broken to, or −1 while measuring boxes' natural widths.</summary>
     private int _wrapWidth = -1;
 
     /// <summary>Each line's extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
-    private readonly List<int> _lineExtras = new();
+    private List<int> _lineExtras => _work.TextLineExtras;
 
     private (string Word, int Extra) WidestWord(ChartField field)
     {
@@ -756,9 +892,14 @@ public sealed partial class ChartLayout
         }
 
         bool textList = IsTextList(b);
-        bool shown = !textList || !template.Instructions.Any(x => x.Opcode == BoxTemplateRecord.Opcode.MarkerA);
-        var line = NextLine();
         var instructions = template.Instructions;
+        bool shown = true;
+        for (int i = 0; textList && i < instructions.Count; i++)
+        {
+            shown &= instructions[i].Opcode != BoxTemplateRecord.Opcode.MarkerA; // a text list shows from the first marker
+        }
+
+        var line = NextLine();
         for (int i = 0; i <= instructions.Count; i++)
         {
             bool end = i == instructions.Count || instructions[i].Opcode == BoxTemplateRecord.Opcode.EndOfLine;
@@ -1023,23 +1164,54 @@ public sealed partial class ChartLayout
         return false;
     }
 
-    private readonly Dictionary<(int, int, bool, bool), FontSize> _sizes = new();
-
-    private FontSize FontFor(TextStyle style)
+    private FontSize FontFor(in TextStyle style)
     {
-        var key = (style.FontIndex, style.PointSize, style.Bold, style.Italic);
-        if (!_sizes.TryGetValue(key, out var size))
+        int font = style.FontIndex, points = style.PointSize;
+        bool bold = style.Bold, italic = style.Italic;
+        for (int i = 0; i < _work.SizeCount; i++)
         {
-            size = _fonts.GetFace(FaceName(style), style.Bold, style.Italic).AtHeight(-2 * style.PointSize);
-            _sizes[key] = size;
+            ref var known = ref _work.Sizes[i];
+            if (known.Font == font && known.Points == points && known.Bold == bold && known.Italic == italic)
+            {
+                return known.Size;
+            }
         }
 
+        var size = _fonts.GetFace(FaceName(style), bold, italic).AtHeight(-2 * points);
+        if (_work.SizeCount == _work.Sizes.Length)
+        {
+            Array.Resize(ref _work.Sizes, 2 * _work.SizeCount);
+        }
+
+        _work.Sizes[_work.SizeCount++] = (font, points, bold, italic, size);
         return size;
     }
 
-    private string FaceName(TextStyle style)
+    /// <summary>The face a text style is drawn in (docs/rendering/text.md).</summary>
+    private string FaceName(in TextStyle style)
     {
-        if (!_chart.Fonts.TryGetValue(style.FontIndex, out string? face))
+        int font = style.FontIndex;
+        for (int i = 0; i < _work.FaceCount; i++)
+        {
+            if (_work.Faces[i].Font == font)
+            {
+                return _work.Faces[i].Face;
+            }
+        }
+
+        string face = ResolveFaceName(font);
+        if (_work.FaceCount == _work.Faces.Length)
+        {
+            Array.Resize(ref _work.Faces, 2 * _work.FaceCount);
+        }
+
+        _work.Faces[_work.FaceCount++] = (font, face);
+        return face;
+    }
+
+    private string ResolveFaceName(int fontIndex)
+    {
+        if (!_chart.Fonts.TryGetValue(fontIndex, out string? face))
         {
             // A text style that names a missing font gets the first font that exists.
             face = "Arial";
@@ -1088,35 +1260,11 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// How far a box reaches beyond its rectangle when boxes are packed and levels spaced: its drawn outline plus the
-    /// room its shadow reserves. A drop, block or outline shadow reserves its offsets on the sides they point to; a
-    /// tapered one only its vertical offset; a flared one its horizontal offset on both sides and its vertical
-    /// offset on one; the raised, sunken and frame types both offsets on every side.
+    /// How far a box reaches beyond its rectangle when boxes are packed and levels spaced: the larger half of its
+    /// border's outer width on every side, with the rest of a double border, plus the room its shadow reserves; a
+    /// stacked box, its rectangle shrunk by its outer width (docs/rendering/reach.md).
     /// </summary>
-    private (int Left, int Top, int Right, int Bottom) Reach(int box)
-    {
-        if (IsStacked(box))
-        {
-            // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
-            // on its left and top and the rest on its right and bottom (docs/rendering/lists-and-stacks.md).
-            int o = Outer(box);
-            return (-(o / 2), -(o / 2), -(o - o / 2), -(o - o / 2));
-        }
-
-        // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
-        // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
-        var (l, t, r, b) = BoxExtent(box);
-        r = l;
-        b = t;
-        var shadow = _chart.Boxes[box].Shadow;
-        if (shadow == null || IsTextList(box) || IsSilent(box))
-        {
-            return (l, t, r, b);
-        }
-
-        var (sl, st, sr, sb) = ShadowRoom(shadow);
-        return (l + sl, t + st, r + sr, b + sb);
-    }
+    private (int Left, int Top, int Right, int Bottom) Reach(int box) => _reach[box];
 
     /// <summary>
     /// The room a shadow reserves beyond what it shades, on each side (docs/rendering/reach.md): a drop, block or outline
@@ -1154,22 +1302,47 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>How far a box's drawn outline reaches beyond its rectangle: nothing for a text list's or a stacked box.</summary>
-    private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) =>
-        IsTextList(box) || IsStacked(box) || IsSilent(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
+    private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) => _extent[box];
+
+    // ----- border geometry -----------------------------------------------------------------------------------------
+    // With o a border's outer width, a box's drawn outline reaches ⌈o/2⌉ outside its rectangle on the left and top
+    // and ⌊o/2⌋ on the right and bottom, but the box is packed as reaching ⌈o/2⌉ on every side. The two halves
+    // differ only for the hairline, the one odd width (docs/rendering/reach.md).
+
+    /// <summary>The default border's outer width, which a text list's boxes are placed by whatever their own.</summary>
+    private const int DefaultOuter = 2;
+
+    /// <summary>⌊o/2⌋: how far a drawn outline reaches right of and below its rectangle.</summary>
+    private static int SmallerHalf(int o) => o / 2;
+
+    /// <summary>o − ⌊o/2⌋ (o′ in the docs): how far a box reaches, on every side, when it is packed.</summary>
+    private static int LargerHalf(int o) => o - o / 2;
 
     /// <summary>
-    /// A box's border's outer width. A text list's box draws no border and is placed as if it had the default one, 2
-    /// (docs/rendering/lists-and-stacks.md).
+    /// The unit by which a hairline's reach is past its drawn outline on the right and bottom, 0 for every other
+    /// width: where the program measures an outline, the packing's reach is this much too far (docs/rendering/reach.md).
     /// </summary>
-    private int Outer(int box) => IsTextList(box) ? 2 : BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+    private static int HairlineUnit(int o) => o % 2;
 
-    /// <summary>A box's border's whole width: its outer line, the gap and its inner line.</summary>
-    private int WholeWidth(int box)
-    {
-        var (outer, gap, inner) = BorderWidths(_chart.Boxes[box].Border.Style);
-        return IsTextList(box) ? 2 : outer + gap + inner;
-    }
+    /// <summary>
+    /// ⌊o/2⌋ − 1: how far the program's outline of a box or frame, which the page is centred on and stacks measure
+    /// some things by, lies beyond the reach the packing uses (docs/rendering/page.md#centred). It is 0 for the
+    /// default border; so it is also how much nearer a border counts than the default one would.
+    /// </summary>
+    private static int OutlineBeyondReach(int o) => o / 2 - 1;
 
-    /// <summary>The outer width rounded down to even: what boxes are spaced by beyond the horizontal gap.</summary>
-    private int EvenOuter(int box) => Outer(box) / 2 * 2;
+    /// <summary>
+    /// A box's border's outer width o. A text list's box draws no border and is placed as if it had the default one, 2
+    /// (docs/rendering/lists-and-stacks.md#place); <see cref="OwnOuter"/> gives its own.
+    /// </summary>
+    private int Outer(int box) => _outer[box];
+
+    /// <summary>A box's own border's outer width, also for a text list's box.</summary>
+    private int OwnOuter(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+
+    /// <summary>A box's border's whole width W: its outer line, the gap and its inner line.</summary>
+    private int WholeWidth(int box) => _whole[box];
+
+    /// <summary>The outer width rounded down to even, 2⌊o/2⌋: what boxes are spaced by beyond the horizontal gap.</summary>
+    private int EvenOuter(int box) => 2 * SmallerHalf(_outer[box]);
 }

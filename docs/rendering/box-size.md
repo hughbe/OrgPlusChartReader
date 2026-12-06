@@ -118,7 +118,7 @@ A silent position doesn't count as a level: the groups below it are at its level
 
 A [stacked](lists-and-stacks.md#stack-style-6) box shares widths with its level but not heights. A [text-list](lists-and-stacks.md#text-list-style-5) box shares neither.
 
-A box that encloses a group ([styles 19 and 33](lists-and-stacks.md#enclosed-stack-style-19)) doesn't take its level's width: it keeps its own and is widened to its stack. It gives its own width to the levels above it, but not to its own. Nor does it share its level's height: it keeps its own and gives it to no other box.
+A box that encloses a group ([styles 19 and 33](lists-and-stacks.md#enclosed-stack-style-19)) doesn't take its level's width: it keeps its own and is widened to its stack. It gives its own width to the levels above it, but not to its own. Nor does it share its level's height: it keeps its own and gives it to no other box. A text list's box that encloses a group is sized as an ordinary box, widened to its stack, but gives its width to no other box, as the list's other boxes don't.
 
 ## Evidence
 

@@ -6,7 +6,7 @@ public sealed partial class ChartLayout
 
     private TextPlacement[] PlaceTexts()
     {
-        var texts = new List<TextPlacement>();
+        var texts = _work.Texts;
         PlaceTitle(texts);
         for (int b = 0; b < _chart.Boxes.Length; b++)
         {
@@ -336,8 +336,8 @@ public sealed partial class ChartLayout
         int start = 0;
         while (start < line.Length)
         {
-            int end = start, lastBreak = -1;
-            while (end < line.Length && size.TextWidth(line.Substring(start, end - start + 1)) <= width)
+            int end = start, lastBreak = -1, fits = 0;
+            while (end < line.Length && (fits += size.CharWidth(line[end])) <= width)
             {
                 if (line[end] == ' ')
                 {
@@ -458,7 +458,12 @@ public sealed partial class ChartLayout
     /// </summary>
     private List<string> TitleLines()
     {
-        var lines = new List<string>();
+        if (_titleLines != null)
+        {
+            return _titleLines;
+        }
+
+        var lines = _titleLines = new List<string>(1);
         int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
         if (at < 0)
         {
@@ -467,13 +472,22 @@ public sealed partial class ChartLayout
 
         var part = _chart.TitleParts[at];
         var size = FontFor(part.Style);
+        int width = TitleSpace() - 2 * TitleInset;
+        if (part.Text.IndexOf('\r') < 0)
+        {
+            Wrap(part.Text, width, size, lines);
+            return lines;
+        }
+
         foreach (string line in part.Text.Split('\r'))
         {
-            Wrap(line, TitleSpace() - 2 * TitleInset, size, lines);
+            Wrap(line, width, size, lines);
         }
 
         return lines;
     }
+
+    private List<string>? _titleLines; // title part 1's lines, once the chart's pages are known
 
     private const int TitleInset = 4;
 

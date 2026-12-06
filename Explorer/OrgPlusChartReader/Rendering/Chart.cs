@@ -200,8 +200,9 @@ public sealed class Chart
             if (groups[parentGroup].IsCoManager)
             {
                 // Groups below co-managers hang from the group's silent position, which isn't stored: they name the
-                // first co-manager (docs/format/structure.md).
-                group.ParentBox = -1;
+                // first co-manager (docs/format/structure.md). They hang under the co-managers' parent's stem, so that
+                // is the box they hang from, though they aren't among its child groups.
+                group.ParentBox = groups[parentGroup].ParentBox;
                 groups[parentGroup].CoManagerChildren.Add(g);
             }
             else if (boxByGroupAndNumber.TryGetValue((group.ParentGroupId, group.ParentBoxNumber), out int parentBox))
@@ -567,7 +568,11 @@ public sealed class ChartGroup
     /// <summary>The index of the parent group in <see cref="Chart.Groups"/>, or -1 for the root group.</summary>
     public int ParentGroup { get; internal set; } = -1;
 
-    /// <summary>The index of the parent box in <see cref="Chart.Boxes"/>, or -1.</summary>
+    /// <summary>
+    /// The index of the box the group hangs from in <see cref="Chart.Boxes"/>, or -1 for the root group. For a group
+    /// below co-managers it is the co-managers' parent, under whose stem it hangs, though it isn't one of that box's
+    /// <see cref="ChartBox.ChildGroups"/>.
+    /// </summary>
     public int ParentBox { get; internal set; } = -1;
 
     /// <summary>The group's layout record (0x0042), or null.</summary>

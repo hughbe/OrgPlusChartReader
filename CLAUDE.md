@@ -86,6 +86,7 @@ Details and evidence are in `docs/format`.
 ```bash
 cd Harness && .venv/bin/python -m pytest -q          # harness tests, about 2.5 minutes
 dotnet test Explorer/OrgPlusChartReader.Tests          # C# tests
+ORGPLUS_CORPUS=$PWD/Harness/.cache/corpus dotnet test Explorer/OrgPlusChartReader.Tests --filter CorpusTests   # layout against ~8,600 charts
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
 cd Harness && .venv/bin/python -m orgharness.generate ../Samples/Generated --only Picture

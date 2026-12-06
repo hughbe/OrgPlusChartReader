@@ -68,42 +68,53 @@ public sealed partial class ChartLayout
                 (sa, sb) = (sb, sa);
             }
 
-            int d1 = (int)r.Distance1, d2 = (int)r.Distance2, d3 = (int)r.Distance3;
+            int d1 = Offset(r.Distance1), d2 = Offset(r.Distance2), d3 = Offset(r.Distance3);
             var (x1, y1) = Anchor(a, sa);
             var (x2, y2) = Anchor(b, sb);
 
-            // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
-            // and the end drawn from also when its box's top is (docs/rendering/connectors.md); to the right, the way the route goes
-            // round, when the ends are one above the other.
-            if (sa is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom && Taken(a, ConnectorRecord.Anchor.Top))
-            {
-                x1 += Toward(x1, x2) * TakenOffset;
-            }
-
-            if (sb is ConnectorRecord.Anchor.Top or ConnectorRecord.Anchor.Bottom && Taken(b, sb))
-            {
-                x2 += Toward(x2, x1) * TakenOffset;
-            }
-
             var (ux1, uy1) = Out(sa);
             var (ux2, uy2) = Out(sb);
+            bool v1 = uy1 != 0, v2 = uy2 != 0;
             // Of two ends on the same kind of side, the outer one's stub is the first offset and the other's the third.
             bool laterOuter = sa == sb && Outward(b, sb) > Outward(a, sa);
+            var pa = ConnectorEdges(a);
+            var pb = ConnectorEdges(b);
+            // Two tops or bottoms that don't face each other go round the boxes: two of a kind when the outer end is
+            // over the other box, round its right; a top and a bottom when the boxes overlap across, round the end's
+            // box's right, or its left when that would run through the start's box.
+            int roundSide = sa != sb && Within(pb.OutlineRight + d2, pa) ? -1 : 1;
+            bool roundAbout = v1 && v2 && !((y2 - y1) * uy1 > 0 && (y1 - y2) * uy2 > 0)
+                && (sa != sb ? pa.OutlineLeft < pb.OutlineRight && pb.OutlineLeft < pa.OutlineRight : laterOuter ? Over(x2, pa) : Over(x1, pb));
+
+            // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
+            // and the end drawn from also when its box's top is (docs/rendering/connectors.md); to the right, the way the route goes,
+            // when it goes round the right.
             int e1 = laterOuter ? d3 : d1, e2 = laterOuter ? d1 : d3;
-            int sx1 = x1 + e1 * ux1, sy1 = y1 + e1 * uy1;
+            int sy1 = y1 + e1 * uy1;
+            bool corner = v1 && !v2 && (y2 - sy1) * uy1 >= 0 && (x1 - (x2 + e2 * ux2)) * ux2 >= 0;
+            int sideStub = SideStub(x2, ux2, d2, sy1, y2, pa);
+            bool startMoved = v1 && Taken(a, ConnectorRecord.Anchor.Top);
+            if (startMoved)
+            {
+                // The way the route first goes.
+                x1 += (roundAbout ? roundSide : Toward(x1, v2 || corner ? x2 : sideStub)) * TakenOffset;
+            }
+
+            if (v2 && Taken(b, sb))
+            {
+                x2 += (roundAbout ? roundSide : Toward(x2, x1)) * TakenOffset;
+            }
+
+            int sx1 = x1 + e1 * ux1;
             int sx2 = x2 + e2 * ux2, sy2 = y2 + e2 * uy2;
-            bool v1 = uy1 != 0, v2 = uy2 != 0;
             bool facing = (x2 - x1) * ux1 + (y2 - y1) * uy1 > 0 && (x1 - x2) * ux2 + (y1 - y2) * uy2 > 0;
             var points = new List<int>();
             bool round = false;
-            var pa = Boxes[a];
-            var pb = Boxes[b];
-            bool across = pa.OutlineLeft < pb.OutlineRight && pb.OutlineLeft < pa.OutlineRight;
             bool above = pa.OutlineBottom < pb.OutlineTop || pb.OutlineBottom < pa.OutlineTop;
-            if (v1 && v2 && across && !facing)
+            if (roundAbout)
             {
-                // Ends that don't face each other on boxes one above another: round the right of both.
-                int xm = Math.Max(pa.OutlineRight, pb.OutlineRight) + d2;
+                int far = Side(sa != sb || laterOuter ? pb : pa, roundSide);
+                int xm = far + roundSide * (d2 + (startMoved ? TakenOffset : 0));
                 points.AddRange(new[] { x1, y1, x1, sy1, xm, sy1, xm, sy2, x2, sy2, x2, y2 });
             }
             else if (v1 && v2)
@@ -116,8 +127,8 @@ public sealed partial class ChartLayout
                 }
                 else if (facing)
                 {
-                    // A bottom above a top: across the first offset out from the end.
-                    int y = y2 + d1 * uy2;
+                    // A bottom above a top: across the first offset below the bottom, but at most 1 above the top.
+                    int y = Math.Min(y2 + d1, y1 - 1);
                     points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
                 }
                 else
@@ -134,9 +145,7 @@ public sealed partial class ChartLayout
                 }
                 else
                 {
-                    // Two middle segments: the start's stub, then the side's, its offset the second.
-                    int sx = x2 + d2 * ux2;
-                    points.AddRange(new[] { x1, y1, sx1, sy1, sx, sy1, sx, y2, x2, y2 });
+                    points.AddRange(new[] { x1, y1, sx1, sy1, sideStub, sy1, sideStub, y2, x2, y2 });
                 }
             }
             else if (y1 == y2 && (x2 - x1) * ux1 > 0 && (x1 - x2) * ux2 > 0)
@@ -170,7 +179,7 @@ public sealed partial class ChartLayout
             else
             {
                 round = true;
-                int y = Math.Max(Boxes[a].OutlineBottom, Boxes[b].OutlineBottom) + d2;
+                int y = Math.Max(ConnectorEdges(a).OutlineBottom, ConnectorEdges(b).OutlineBottom) + d2;
                 points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
             }
 
@@ -204,6 +213,33 @@ public sealed partial class ChartLayout
 
         return paths;
     }
+
+    /// <summary>A segment offset as drawn: 0 is drawn as 22 (docs/rendering/connectors.md#offsets).</summary>
+    private static int Offset(uint stored) => stored == 0 ? UnsetOffset : (int)stored;
+
+    private const int UnsetOffset = 22;
+
+    /// <summary>
+    /// Where a route from a top or bottom runs down or up to a side end: the side's stub, the second offset out; but
+    /// the second offset beyond the start's box when the stub would run through it.
+    /// </summary>
+    private static int SideStub(int x, int ux, int d2, int fromY, int toY, BoxPlacement start)
+    {
+        int sx = x + d2 * ux;
+        if (start.OutlineLeft < sx && sx < start.OutlineRight && Math.Min(fromY, toY) < start.OutlineBottom && start.OutlineTop < Math.Max(fromY, toY))
+        {
+            sx = (ux > 0 ? start.OutlineRight : start.OutlineLeft) + d2 * ux;
+        }
+
+        return sx;
+    }
+
+    private static bool Within(int x, BoxPlacement box) => box.OutlineLeft < x && x < box.OutlineRight;
+
+    private static int Side(BoxPlacement box, int side) => side > 0 ? box.OutlineRight : box.OutlineLeft;
+
+    /// <summary>Whether an end's x is over a box, within its outline's left and right.</summary>
+    private static bool Over(int x, BoxPlacement box) => box.OutlineLeft <= x && x <= box.OutlineRight;
 
     private static int Toward(int from, int to) => to >= from ? 1 : -1;
 
@@ -260,10 +296,24 @@ public sealed partial class ChartLayout
         _ => (0, 1),
     };
 
+    /// <summary>
+    /// The edges a connector is routed by: a box's outline, but 1 inside it for a stacked box and 2 below the top for a text list's (docs/rendering/connectors.md).
+    /// </summary>
+    private BoxPlacement ConnectorEdges(int box)
+    {
+        var p = Boxes[box];
+        if (IsStacked(box))
+        {
+            return new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + 1, p.OutlineTop + 1, p.OutlineRight - 1, p.OutlineBottom - 1);
+        }
+
+        return IsTextList(box) ? new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft, p.OutlineTop + 2, p.OutlineRight, p.OutlineBottom) : p;
+    }
+
     /// <summary>Where a connector leaves a box: the middle of that edge of its outline.</summary>
     private (int, int) Anchor(int box, ConnectorRecord.Anchor side)
     {
-        var p = Boxes[box];
+        var p = ConnectorEdges(box);
         int middle = (p.OutlineTop + p.OutlineBottom) / 2;
         return side switch
         {

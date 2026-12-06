@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrgPlusChartDumper", "OrgPl
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrgPlusChartReader.Tests", "OrgPlusChartReader.Tests\OrgPlusChartReader.Tests.csproj", "{C412F5BF-FB36-463D-869B-51DA85753C4D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrgPlusChartReader.Benchmarks", "OrgPlusChartReader.Benchmarks\OrgPlusChartReader.Benchmarks.csproj", "{064FF8BD-7170-48DC-9F7B-7664A4D9525F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{C412F5BF-FB36-463D-869B-51DA85753C4D}.Release|x64.Build.0 = Release|Any CPU
 		{C412F5BF-FB36-463D-869B-51DA85753C4D}.Release|x86.ActiveCfg = Release|Any CPU
 		{C412F5BF-FB36-463D-869B-51DA85753C4D}.Release|x86.Build.0 = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|x64.Build.0 = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Debug|x86.Build.0 = Debug|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|x64.ActiveCfg = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|x64.Build.0 = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|x86.ActiveCfg = Release|Any CPU
+		{064FF8BD-7170-48DC-9F7B-7664A4D9525F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,1007 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    // ----- stacks: styles 6, 7, 9, 19 and 28 (docs/rendering/lists-and-stacks.md) ------------------------------------
+
+    /// <summary>How far a style 7 or 9 stack's frame stands from its line: the gap and the half of the border's outer width on the frame's side of its line.</summary>
+    private int ListNear(int group)
+    {
+        int o = Outer(_chart.Groups[group].Boxes[0]);
+        return _chart.DefaultLayout.HorizontalGap + (BoxesLeftOfLine(group) ? LargerHalf(o) : SmallerHalf(o));
+    }
+
+    /// <summary>
+    /// The y of a style 7 or 9 stack's joining line: halfway down its boxes, from the first's top to the last's bottom,
+    /// less half the border's whole width, rounded down. A first box enclosing a group counts from where a stacked box
+    /// would stand, a last one to its own rectangle's bottom (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+    /// </summary>
+    private int ListJoin(int group)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        int first = boxes[0], last = boxes[boxes.Count - 1];
+        int top = Encloses(first) ? _top[first] - Reach(first).Top - SmallerHalf(Outer(first)) : _top[first];
+        int bottom = Encloses(last) ? _ownBottom[last] : _top[last] + _height[last];
+        return FloorDiv(top + bottom - WholeWidth(first), 2);
+    }
+
+    /// <summary>Whether a stack hangs beside a column's line, joined at its frame's middle: the Org Plus styles 7 (left of it) and 9.</summary>
+    private bool IsListStack(int group) => _chart.Groups[group].Style is 7 or 9;
+
+    /// <summary>
+    /// The style 6 frame round a stacked box over a text list reaching past it, relative to the box's centre, and its
+    /// width: the frame a column would have, (W − o)/2 outside the box and the list, widened, the larger half on the
+    /// left, to the list's width from its line, as if it stood no further than a single box, and W − ⌊o/2⌋ + 1 each
+    /// side. A hairline frame stands a unit left (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// </summary>
+    private (int Left, int Right, int Width, int Extra) ListFrame(int box, int o)
+    {
+        int whole = WholeWidth(box), rectLeft = -(_width[box] / 2), d = o == 1 ? 0 : (whole - o) / 2, r = whole - o / 2;
+        // The list's boxes count at their reach, what is below them at its outline (docs/rendering/lists-and-stacks.md#a-text-list-below).
+        int right = Math.Max(TextListItemsRight(box), _belowOutlineRight[box]) + 1, left = Math.Min(rectLeft, _belowLeft[box]);
+        int line = rectLeft + _width[box] / 8, further = TextListFurther(_chart.Boxes[box].ChildGroups[0]);
+        // The width the list needs from its line counts 2 more, but not for text lists below its boxes.
+        int widest = ListReachesPastItems(box) ? _belowOutlineRight[box] + 1 : Math.Max(TextListItemsRight(box), _belowOutlineRight[box]) + 3;
+        int column = right + d - (left - d), needed = widest - further - line + 2 * r, width = Math.Max(column, needed), extra = width - column;
+        int h = o == 1 ? 1 : 0;
+        return (left - d - (extra - extra / 2) - h, right + d + extra / 2 - h, width, needed - column);
+    }
+
+    /// <summary>
+    /// For a stacked box over a column (style 2), relative to the box's centre, where a frame round it keeps clear of
+    /// the column's line: 2 left of the line for a column of one childless box, 1 left of it otherwise
+    /// (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private int? ColumnLineInside(int box) =>
+        (_traits[box] & BoxTraits.OverColumnLine) != 0
+            ? -(_width[box] / 2) + _width[box] / 8 - (HasSingleColumn(box) ? 2 : 1)
+            : null;
+
+    /// <summary>Whether every group below a box is a text list (style 5).</summary>
+    private bool OverTextLists(int box) => (_traits[box] & BoxTraits.OverTextLists) != 0;
+
+    /// <summary>How far right of a box's centre its text lists' own boxes reach, not what is below them.</summary>
+    /// <summary>Whether text lists below a box's text list's boxes, and nothing else, reach further right than they do.</summary>
+    private bool ListReachesPastItems(int box) => _belowOutlineRight[box] > TextListItemsRight(box) && OnlyTextListsBelowItems(box);
+
+    /// <summary>Whether everything hanging below a box's text list's boxes is a text list.</summary>
+    private bool OnlyTextListsBelowItems(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int item in _chart.Groups[g].Boxes)
+            {
+                foreach (int below in _chart.Boxes[item].ChildGroups)
+                {
+                    if (!IsTextListStyle(_chart.Groups[below].Style))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private int TextListItemsRight(int box)
+    {
+        int right = int.MinValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int item in _chart.Groups[g].Boxes)
+            {
+                right = Math.Max(right, _centre[item] + OwnBand(item).Right);
+            }
+        }
+
+        return right;
+    }
+
+    /// <summary>A box's last group's last box: the lowest of a text list.</summary>
+    private int LastTextListBox(int box)
+    {
+        var below = _chart.Boxes[box].ChildGroups;
+        var items = _chart.Groups[below[below.Count - 1]].Boxes;
+        return items[items.Count - 1];
+    }
+
+    /// <summary>
+    /// How much nearer than the default border a text list's box counts at its right and bottom in a stack: the
+    /// smaller half of its own border's outer width, less one (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// </summary>
+    /// <summary>The box in a box's subtree whose rectangle reaches lowest; the first of those that reach as low.</summary>
+    private int LowestBox(int box)
+    {
+        int lowest = box;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int b in _chart.Groups[g].Boxes)
+            {
+                int candidate = LowestBox(b);
+                if (_top[candidate] + _height[candidate] > _top[lowest] + _height[lowest])
+                {
+                    lowest = candidate;
+                }
+            }
+        }
+
+        return lowest;
+    }
+
+    private int TextListInset(int item) => OwnOuter(item) / 2 - 1;
+
+    /// <summary>
+    /// How much further from its line a text list's boxes stand than a single box would: half the line's pen, unless
+    /// every box but the last has a column or text list below (docs/rendering/columns.md).
+    /// </summary>
+    private int TextListFurther(int group)
+    {
+        return _nearer[group] != 0 ? 0 : Pen(group) / 2;
+    }
+
+    /// <summary>
+    /// Whether a stacked box's subtree ends in a box, whose reach is measured, rather than in a stack's frame or the
+    /// box itself, which are measured at their lines: the next box then stands the smaller, not the larger, half of the
+    /// outer width further down (docs/rendering/lists-and-stacks.md).
+    /// </summary>
+    private bool EndsInBox(int box) =>
+        _chart.Boxes[box].ChildGroups.Count > 0 && (_traits[box] & BoxTraits.OverOnlyStacks) == 0;
+
+    /// <summary>
+    /// Whether a stacked box's subtree ends, at its lowest, in a box, whose reach is measured, rather than in a stack's
+    /// frame at any depth or the box itself (docs/rendering/lists-and-stacks.md#down-the-page).
+    /// </summary>
+    private bool EndsLowInBox(int box) => _chart.Boxes[box].ChildGroups.Count > 0 && !EndsInFrame(box);
+
+    /// <summary>
+    /// Whether a stack below a box is measured down the page as a box would be, at its frame's reach: below a box in
+    /// a column, text list or pairs (docs/rendering/lists-and-stacks.md#down-the-page).
+    /// </summary>
+    private bool StackMeasuredAsBox(int box) =>
+        ArrangementOf(_chart.Boxes[box].Group) is Arrangement.Column or Arrangement.Pairs or Arrangement.Fours;
+
+    /// <summary>Whether what reaches lowest in a box's subtree is a stack's frame, at any depth.</summary>
+    private bool EndsInFrame(int box)
+    {
+        if (StackMeasuredAsBox(box))
+        {
+            return false; // a stack below it counts as a box
+        }
+
+        var below = _chart.Boxes[box].ChildGroups;
+        if ((_traits[box] & BoxTraits.OverOnlyStacks) != 0)
+        {
+            return true;
+        }
+
+        int lowest = _subtreeBottom[box];
+        foreach (int g in below)
+        {
+            if (IsEnclosed(g) || ArrangementOf(g) == Arrangement.Stack)
+            {
+                continue;
+            }
+
+            foreach (int b in Placed(g))
+            {
+                if (_subtreeBottom[b] >= lowest && _chart.Boxes[b].ChildGroups.Count > 0 && EndsInFrame(b))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a box is over a column (style 2 or 5), directly or through rows of one box
+    /// (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private bool OverColumn(int box)
+    {
+        if ((_traits[box] & BoxTraits.OverColumnKnown) == 0)
+        {
+            var below = _chart.Boxes[box].ChildGroups;
+            bool over = false;
+            foreach (int g in below)
+            {
+                over |= IsPlainColumn(g);
+            }
+
+            over = over || below.Count == 1 && _chart.Groups[below[0]].Style == 0 && _chart.Groups[below[0]].Boxes.Count == 1
+                && OverColumn(_chart.Groups[below[0]].Boxes[0]);
+            _traits[box] |= BoxTraits.OverColumnKnown | (over ? BoxTraits.OverColumn : 0);
+        }
+
+        return (_traits[box] & BoxTraits.OverColumn) != 0;
+    }
+
+    /// <summary>Whether a box's only group is a plain column of one childless box.</summary>
+    private bool HasSingleColumn(int box) => (_traits[box] & BoxTraits.OverLoneLeaf) != 0;
+
+    /// <summary>Whether what hangs below a box reaches right of the box's rectangle.</summary>
+    private bool BelowReachesPast(int box) => _belowRight[box] > _width[box] - _width[box] / 2;
+
+    /// <summary>A box's only group, or −1 when it has none or several.</summary>
+    private int OnlyGroup(int box)
+    {
+        var below = _chart.Boxes[box].ChildGroups;
+        return below.Count == 1 ? below[0] : -1;
+    }
+
+    /// <summary>Whether a box's only group is a column hung under its centre (styles 12 and 22).</summary>
+    private bool OverHungColumn(int box) => OnlyGroup(box) is >= 0 and var g && HangsFromStem(g);
+
+    /// <summary>Whether a box has groups below that lie within its own band (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+    private bool GroupsWithin(int box)
+    {
+        var band = OwnBand(box);
+        return _chart.Boxes[box].ChildGroups.Count > 0 && _belowLeft[box] >= band.Left && _belowRight[box] <= band.Right;
+    }
+
+    /// <summary>
+    /// How much narrower a stack's frame is when every box has groups below that lie within its width: the least of
+    /// their border's whole width and the room their groups leave them on either side; 0 when any box has none, or
+    /// has a column or text list below (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private int WithinBoxes(List<int> boxes)
+    {
+        int narrower = int.MaxValue;
+        foreach (int b in boxes)
+        {
+            var band = OwnBand(b);
+            if (_chart.Boxes[b].ChildGroups.Count == 0 || OverColumn(b) || _belowLeft[b] < band.Left || _belowRight[b] > band.Right)
+            {
+                return 0;
+            }
+
+            narrower = Math.Min(narrower, Math.Min(WholeWidth(b), Math.Min(_belowLeft[b] - band.Left, band.Right - _belowRight[b])));
+        }
+
+        return narrower;
+    }
+
+    /// <summary>
+    /// A box's own band, but a stacked box with groups below that lie within its width counts its border's whole
+    /// width narrower in all, or as much narrower as the room its groups leave it if that is less, the smaller half
+    /// on the left; and half its shadow's room on the left narrower again, the larger half on the right. That narrows
+    /// its frame (docs/rendering/lists-and-stacks.md#exceptions). With <paramref name="narrowing"/>, it counts that
+    /// much narrower each side instead, whether or not its groups reach past it: as when every box is over a column.
+    /// </summary>
+    private Band StackedBand(int box, int narrowing = -1)
+    {
+        var band = OwnBand(box);
+        int group = _chart.Boxes[box].Group;
+        if (!IsStacked(box) || !(IsPlainStack(group) || narrowing < 0 && IsEnclosed(group)) || _chart.Boxes[box].ChildGroups.Count == 0)
+        {
+            return band;
+        }
+
+        int left = narrowing, right = narrowing;
+        if (narrowing < 0)
+        {
+            if (_belowLeft[box] < band.Left || _belowRight[box] > band.Right)
+            {
+                return band; // its groups below reach past it
+            }
+
+            int narrower = Math.Min(WholeWidth(box), Math.Min(_belowLeft[box] - band.Left, band.Right - _belowRight[box]));
+            left = narrower / 2;
+            right = narrower - narrower / 2;
+        }
+
+        int shadow = ShadowRoom(_chart.Boxes[box].Shadow).Left;
+        return new Band(band.Top, band.Bottom, band.Left + left + shadow / 2, band.Right - right - (shadow - shadow / 2));
+    }
+
+    // ----- down the page -------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A stack (style 6): its frame's top line is where a row's outlines would start; the first box's rectangle
+    /// starts the border's whole width less ⌊o/2⌋ below it; the frame's bottom line is the whole width below the last
+    /// subtree. Returns the stack's lowest reach (docs/rendering/lists-and-stacks.md#down-the-page).
+    /// </summary>
+    private int PlaceStackVertically(int group, int line)
+    {
+        var boxes = Placed(group);
+        int o = Outer(boxes[0]), whole = WholeWidth(boxes[0]);
+        var shadow = ShadowRoom(_chart.Boxes[boxes[0]].Shadow);
+        // The frame stands its shadow's room lower, as a box would.
+        int frame = line + _chart.DefaultLayout.LineToBoxGap + o / 2 + shadow.Top;
+        int bottom = PlaceStackedBoxes(boxes, o, frame + whole - o / 2);
+        _frameTop[group] = frame;
+        _frameBottom[group] = bottom + whole;
+        // The frame's shadow below it counts in the stack's lowest reach. Below a box in a column, text list or pairs,
+        // the stack counts to its frame's reach, as a box would: a unit lower for a hairline
+        // (docs/rendering/lists-and-stacks.md#down-the-page).
+        int parentBox = _chart.Groups[group].ParentBox;
+        int asBox = parentBox >= 0 && StackMeasuredAsBox(parentBox) ? HairlineUnit(o) : 0;
+        return Math.Max(_frameBottom[group] + shadow.Bottom + asBox, PlaceSilent(group, _frameBottom[group] + LargerHalf(o))); // the frame's outline, as a box's lines start
+    }
+
+    /// <summary>
+    /// A group its parent's box encloses (the Org Plus style 19): a stack whose first box starts 2 below the parent's
+    /// own rectangle, with no frame of its own. Returns where the parent's rectangle then ends: the stack's lowest reach
+    /// grown back by the larger half of the boxes' border's outer width (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    private int PlaceEnclosedVertically(int group, int divider)
+    {
+        var boxes = Placed(group);
+        int o = Outer(boxes[0]);
+        return PlaceStackedBoxes(boxes, o, divider + 2) + LargerHalf(o);
+    }
+
+    /// <summary>
+    /// Places a stack's boxes down the page, the first from <paramref name="firstTop"/>, and returns where the last
+    /// subtree ends, as the frame measures it (docs/rendering/lists-and-stacks.md#down-the-page):
+    /// <list type="bullet">
+    /// <item>each box's rectangle starts ⌊o/2⌋ below where it is placed from, as it counts shrunk; a box drawn with its
+    /// border, enclosing a group, that border's reach lower;</item>
+    /// <item>each further box is placed the vertical gap below the subtree above, and the larger half of o further;
+    /// the smaller half when that subtree ends in a box, which is measured at its outline, one short of its reach
+    /// for a hairline;</item>
+    /// <item>the last subtree is measured at its outline too when it ends in a box.</item>
+    /// </list>
+    /// </summary>
+    private int PlaceStackedBoxes(List<int> boxes, int o, int firstTop)
+    {
+        int from = firstTop, bottom = 0, below = o;
+        bool endsInBox = false;
+        foreach (int b in boxes)
+        {
+            _top[b] = from + o / 2 + Reach(b).Top;
+            bottom = PlaceBoxSubtree(b);
+            if (OverTextLists(b) && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count == 0)
+            {
+                // A text list below counts its boxes' own border at its bottom, unless something hangs below its last
+                // box (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                bottom -= TextListInset(LastTextListBox(b));
+            }
+
+            endsInBox = EndsLowInBox(b);
+            // Below a text list with something hanging from its last box, the larger half of the lowest box's border
+            // instead.
+            below = OverTextLists(b) && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count > 0 ? Outer(LowestBox(b)) : o;
+            from = bottom + _chart.DefaultLayout.VerticalGap + LargerHalf(below) - (endsInBox ? HairlineUnit(below) : 0);
+        }
+
+        return bottom + LargerHalf(below) - LargerHalf(o) - (endsInBox ? HairlineUnit(below) : 0);
+    }
+
+    // ----- across --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A stack, with any silent position under the parent's centre: the assistant styles 28 and 33 hang the parent's
+    /// other groups from below the frame or the parent's box (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
+    /// </summary>
+    private Contour PlaceStackAndSilent(int group, int parent, Contour[] shapes)
+    {
+        var shape = PlaceStack(group, parent, shapes);
+        var all = _chart.Groups[group].Boxes;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (IsSilent(all[i]))
+            {
+                _centre[all[i]] = 0;
+                shape.AddAll(shapes[i], 0);
+            }
+        }
+
+        return shape;
+    }
+
+    /// <summary>What a stack's layout across turns on: its style, and what its boxes are over.</summary>
+    private readonly struct StackRules
+    {
+        public StackRules(int group, int outer, bool plain, bool listed, bool leftOfLine, bool overColumns, bool overTextLists, bool listsPast)
+        {
+            Group = group;
+            Outer = outer;
+            Plain = plain;
+            Listed = listed;
+            LeftOfLine = leftOfLine;
+            OverColumns = overColumns;
+            OverTextLists = overTextLists;
+            ListsPast = listsPast;
+        }
+
+        public int Group { get; }
+
+        /// <summary>The first box's border's outer width o, which the frame is drawn with.</summary>
+        public int Outer { get; }
+
+        /// <summary>A stack under its parent's centre in a frame of its own: style 6, or a top-level 19.</summary>
+        public bool Plain { get; }
+
+        /// <summary>A stack beside a column's line: styles 7 and 9.</summary>
+        public bool Listed { get; }
+
+        /// <summary>A listed stack left of its line: style 7.</summary>
+        public bool LeftOfLine { get; }
+
+        /// <summary>Every box is over a column or text list (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+        public bool OverColumns { get; }
+
+        /// <summary>Every box's groups are all text lists.</summary>
+        public bool OverTextLists { get; }
+
+        /// <summary>A listed stack whose every box is over text lists reaching past it.</summary>
+        public bool ListsPast { get; }
+    }
+
+    /// <summary>How far a stacked box's subtree counts as reaching, relative to the box's centre.</summary>
+    private struct StackedSubtree
+    {
+        /// <summary>What the frame is sized round.</summary>
+        public int Left, Right;
+
+        /// <summary>What the box is centred in the frame by.</summary>
+        public int PlaceLeft, PlaceRight;
+
+        /// <summary>Style 9 over text lists: how far inside the box's rectangle the frame's left line may go.</summary>
+        public int ListInside;
+    }
+
+    /// <summary>A stack's width as its frame is sized, and where it stands relative to the parent's centre.</summary>
+    private struct StackSpan
+    {
+        /// <summary>Where the width starts.</summary>
+        public int Left;
+
+        /// <summary>The width: the furthest any subtree reaches left of its box's rectangle's left, plus the furthest right.</summary>
+        public int Width;
+
+        public int ReachLeft, ReachRight;
+
+        /// <summary>How far outside the width the frame's left and right lines are.</summary>
+        public int MarginLeft, MarginRight;
+
+        /// <summary>How far the frame moves from there, and how much further its boxes move than it.</summary>
+        public int Shift, BoxShift;
+
+        /// <summary>Whether the frame's left line goes with the boxes: a style 9 subtree reaches further left than its box.</summary>
+        public bool LeftWithBoxes;
+    }
+
+    /// <summary>
+    /// A stack (styles 6, 7, 9, 19 and 28): the frame is sized with the boxes' rectangles lined up on the left, as
+    /// wide as the furthest any subtree reaches left of its box's rectangle plus the furthest any reaches right of it.
+    /// Each subtree is centred in that width, so the frame is wider than the widest subtree when one reaches furthest
+    /// left and another furthest right; the parent is over its middle; the frame's lines are the border's whole width
+    /// outside it. Boxes beside the stack are packed against its frame's lines (docs/rendering/lists-and-stacks.md#across).
+    /// </summary>
+    private Contour PlaceStack(int group, int parent, Contour[] shapes)
+    {
+        var boxes = Placed(group); // a silent position comes last, so the shapes line up
+        ShareStackWidth(boxes, shapes);
+
+        bool listed = IsListStack(group), allColumns = true, allTextLists = true, allListsPast = true, allHung = true;
+        foreach (int b in boxes)
+        {
+            allColumns &= OverColumn(b);
+            allTextLists &= OverTextLists(b);
+            allListsPast &= OverTextLists(b) && BelowReachesPast(b);
+            allHung &= OverHungColumn(b);
+        }
+
+        int o = Outer(boxes[0]), hairline = HairlineUnit(o), style = _chart.Groups[group].Style;
+        var stack = new StackRules(group, o, IsPlainStack(group), listed, BoxesLeftOfLine(group), allColumns, allTextLists, listed && allListsPast);
+
+        // The width, and what sets its right side.
+        var subtrees = _work.StackedSubtrees(boxes.Count);
+        var span = new StackSpan { ReachLeft = int.MinValue, ReachRight = int.MinValue };
+        bool rightAtOutline = false;
+        int placedRight = int.MinValue;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int rectLeft = -(_width[boxes[i]] / 2);
+            var subtree = subtrees[i] = MeasureStacked(stack, boxes[i], shapes[i]);
+            placedRight = Math.Max(placedRight, subtree.PlaceRight - rectLeft);
+            span.ReachLeft = Math.Max(span.ReachLeft, rectLeft - subtree.Left);
+            if (subtree.Right - rectLeft > span.ReachRight)
+            {
+                span.ReachRight = subtree.Right - rectLeft;
+                rightAtOutline = RightMeasuredAtOutline(stack, boxes[i], shapes[i], subtree.Right);
+            }
+        }
+
+        // The program measures the subtrees' right side at their outlines, which for a hairline is one short of the
+        // reach the packing uses (docs/rendering/reach.md).
+        span.Width = span.ReachLeft + span.ReachRight - (rightAtOutline ? hairline : 0);
+
+        if (!listed)
+        {
+            // The parent goes over the middle of the reaches, rounded as if a hairline's were one wider; the frame's
+            // own shadow counts in that middle (docs/rendering/lists-and-stacks.md#across). A hairline adds nothing
+            // when every box has a column below, as the boxes were narrowed already, nor when the right is measured at
+            // a subtree's outline, as a text list's is (docs/rendering/lists-and-stacks.md#exceptions). A listed stack
+            // stands by its line instead.
+            var (shadowLeft, _, shadowRight, _) = IsEnclosed(group) ? (0, 0, 0, 0) : ShadowRoom(_chart.Boxes[boxes[0]].Shadow);
+            bool noHairlineHalf = allColumns || allHung || rightAtOutline;
+            span.Left = -((span.ReachLeft + span.ReachRight + (noHairlineHalf ? 0 : hairline) + shadowRight - shadowLeft) / 2);
+        }
+
+        // The frame is the border's whole width outside that. Styles 7 and 9 line their boxes up instead: when every
+        // box has a column below, a style 9 frame's left line is ⌊o/2⌋ nearer, and a style 7 frame's is at the boxes'
+        // reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9). Stacked assistants (style 28) stand a
+        // further whole width inside their frame (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
+        int whole = WholeWidth(boxes[0]);
+        span.MarginLeft = (allColumns && listed ? (stack.LeftOfLine ? 0 : whole - o / 2) : whole) + (style == 28 ? whole : 0);
+        span.MarginRight = listed ? whole : span.MarginLeft;
+        if (listed && stack.LeftOfLine && parent >= 0)
+        {
+            // A style 7 stack whose every box is wider than its groups below has its frame's left line as much nearer
+            // as a style 6 frame's would be in all; its boxes and right line keep their place
+            // (docs/rendering/lists-and-stacks.md#exceptions).
+            span.MarginLeft -= WithinBoxes(boxes);
+        }
+
+        if (listed)
+        {
+            StandBesideLine(stack, parent, boxes, shapes, subtrees, ref span);
+        }
+        else if (IsEnclosed(group))
+        {
+            // The parent's outline is where the frame would be, if that is wider than its own; the stack is centred in
+            // it (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+            var (el, _, er, _) = BoxExtent(parent);
+            int l = span.Left - span.MarginLeft + el, r = span.Left + span.Width + span.MarginLeft - er;
+            int width = Math.Max(_width[parent], r - l);
+            // Where its own width wins and every box has a column below, the hairline stops half the outer width short.
+            _dividerInset[parent] = width > r - l && allColumns ? o / 2 : 0;
+            span.Shift = -(width / 2) + (width - (r - l)) / 2 - l;
+            _width[parent] = width;
+            _enclosedWidth[parent] = r - l;
+        }
+
+        // A box enclosing a group reaches beyond its rectangle where a stacked box falls short of it: in styles 7 and
+        // 9 the boxes line up by their reach on the side away from the line, the furthest reaching where the
+        // rectangles would be. Style 7 measures it as on the left, mirrored, so a hairline's right side, a unit
+        // short, counts in full (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+        int furthest = int.MinValue;
+        for (int i = 0; listed && i < boxes.Count; i++)
+        {
+            furthest = Math.Max(furthest, Reach(boxes[i]).Left);
+        }
+
+        var shape = _work.NewContour();
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int b = boxes[i], centre;
+            if (listed)
+            {
+                // In styles 7 and 9 the boxes' rectangles stay lined up, as the frame was sized. Style 7 stands its
+                // boxes off its line as if the frame weren't narrowed beside a style 22 column; nothing else narrows
+                // a listed frame without its boxes (docs/rendering/lists-and-stacks.md#exceptions).
+                centre = span.Left + span.ReachLeft + _width[b] / 2 + span.BoxShift + span.ReachRight - placedRight
+                    + (stack.LeftOfLine ? furthest - Reach(b).Left : Reach(b).Left - furthest);
+            }
+            else
+            {
+                // A hairline's subtree ending in boxes is measured at its outline, and, when every box has a column
+                // below, a column of one box (not a text list) a unit narrower than its reach under a border without a
+                // gap and inner line: either's odd half goes right, where others' go left
+                // (docs/rendering/lists-and-stacks.md#exceptions).
+                int width = subtrees[i].PlaceRight - subtrees[i].PlaceLeft - (EndsInBox(b) && !GroupsWithin(b) ? hairline : 0)
+                    - (allColumns && HasSingleColumn(b) && !OverTextLists(b) && WholeWidth(b) == o ? 1 : 0);
+                centre = span.Left + (span.Width - width) / 2 - subtrees[i].PlaceLeft;
+            }
+
+            _centre[b] = centre + span.Shift;
+            shape.AddAll(shapes[i], _centre[b]);
+        }
+
+        if (IsEnclosed(group))
+        {
+            return shape; // the parent's own band, added next, covers it
+        }
+
+        if (parent < 0 && !listed)
+        {
+            // A top-level stack's stem, which the program saves as the anchor, is where a parent would stand: over the
+            // middle of its frame and the frame's shadow (docs/rendering/page.md#the-saved-anchor).
+            _rootStem = 0;
+        }
+
+        _frameLeft[group] = span.Left - span.MarginLeft + span.Shift + (span.LeftWithBoxes ? span.BoxShift : 0);
+        _frameRight[group] = span.Left + span.Width + span.MarginRight + span.Shift + span.BoxShift; // a single style 9 box takes the far side along
+        if (listed)
+        {
+            // A style 7 or 9 frame's left line stays clear of a column's line, W − ⌊o/2⌋ further left
+            // (docs/rendering/lists-and-stacks.md#exceptions).
+            foreach (int b in boxes)
+            {
+                if (ColumnLineInside(b) is int inside)
+                {
+                    _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + inside - (whole - o / 2));
+                }
+            }
+        }
+
+        AddFrame(shape, stack, parent, boxes[0], span.Width);
+        return shape;
+    }
+
+    /// <summary>
+    /// The boxes of a stack share a width, which a box enclosing a group may have widened
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    private void ShareStackWidth(List<int> boxes, Contour[] shapes)
+    {
+        int shared = 0;
+        foreach (int b in boxes)
+        {
+            shared = Math.Max(shared, _width[b]);
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            if (_width[boxes[i]] < shared)
+            {
+                // A group it encloses stays centred from its left, rounded down (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                foreach (int g in _chart.Boxes[boxes[i]].ChildGroups)
+                {
+                    if (IsEnclosed(g))
+                    {
+                        int inner = _enclosedWidth[boxes[i]], old = _width[boxes[i]];
+                        int delta = (shared - inner) / 2 - shared / 2 - ((old - inner) / 2 - old / 2);
+                        foreach (int c in _chart.Groups[g].Boxes)
+                        {
+                            _centre[c] += delta;
+                        }
+                    }
+                }
+
+                _width[boxes[i]] = shared;
+                shapes[i].AddBox(StackedBand(boxes[i]), OutlineBeyondReach(Outer(boxes[i])));
+            }
+        }
+    }
+
+    /// <summary>
+    /// How far a stacked box's subtree counts as reaching, for sizing the frame and for centring the box in it
+    /// (docs/rendering/lists-and-stacks.md#across).
+    /// </summary>
+    private StackedSubtree MeasureStacked(in StackRules stack, int box, Contour shape)
+    {
+        int o = stack.Outer, whole = WholeWidth(box), rectLeft = -(_width[box] / 2);
+        var below = _chart.Boxes[box].ChildGroups;
+
+        // On the left, the subtree's reach; but a staggered row's outline point, which reaches past anything packed,
+        // counts, as an outline: ⌊o/2⌋ − 1 beyond the reach it stands for (docs/rendering/lists-and-stacks.md#exceptions).
+        int point = shape.PointLeft == int.MaxValue ? int.MaxValue : shape.PointLeft + OutlineBeyondReach(o);
+        int left = point < shape.Left - 1 ? point : shape.Left;
+        int right = shape.Right;
+        if (OverTextLists(box) && right == _belowRight[box])
+        {
+            // A text list reaching furthest right counts its boxes' own border there
+            // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            right -= TextListInset(_chart.Groups[below[0]].Boxes[0]);
+        }
+
+        var subtree = new StackedSubtree { Left = left, Right = right, PlaceLeft = left, PlaceRight = right };
+        if (stack.OverColumns && !stack.Listed)
+        {
+            // When every box has a column or text list below, the frame is sized as if the groups below and a
+            // style 6 box were narrowed each side by half the boxes' border's whole width, rounded up; each box is
+            // centred in it as if they were narrowed by half its outer width (docs/rendering/lists-and-stacks.md#exceptions).
+            // Outside style 6 the boxes count half the outer width narrower and the groups below half the outer
+            // width throughout.
+            int narrower = stack.Plain ? 0 : o / 2, framed = stack.Plain ? (whole + 1) / 2 : o / 2;
+            var own = StackedBand(box, whole / 2);
+            subtree.Left = Math.Min(own.Left + narrower, _belowLeft[box] + framed);
+            subtree.Right = Math.Max(own.Right - narrower, _belowRight[box] - framed);
+            var outer = StackedBand(box, o / 2);
+            subtree.PlaceLeft = Math.Min(outer.Left + narrower, _belowLeft[box] + o / 2);
+            subtree.PlaceRight = Math.Max(outer.Right - narrower, _belowRight[box] - o / 2);
+            if (stack.Plain && ColumnLineInside(box) is int line)
+            {
+                // The frame stays clear of a column's line: (W − o)/2 further than that inside its whole width. And a
+                // box over a longer column is centred as if its subtree reached there, or a unit outside the box's
+                // narrowed reach where that is further right (docs/rendering/lists-and-stacks.md#exceptions).
+                subtree.Left = Math.Min(subtree.Left, line - (whole - o) / 2);
+                subtree.PlaceLeft = HasSingleColumn(box) ? subtree.PlaceLeft : Math.Min(subtree.PlaceLeft, Math.Max(line, outer.Left - 1));
+            }
+
+            if (stack.Plain && stack.OverTextLists && BelowReachesPast(box))
+            {
+                // When every box has a text list below, one reaching past its box has its own frame, and each box
+                // is centred by it (docs/rendering/lists-and-stacks.md#a-text-list-below). A hairline's right is
+                // measured at its outline below.
+                var frame = ListFrame(box, o);
+                subtree.Left = subtree.PlaceLeft = frame.Left + whole;
+                subtree.Right = subtree.PlaceRight = frame.Right - whole + HairlineUnit(o);
+            }
+        }
+        if (stack.ListsPast)
+        {
+            // Styles 7 and 9 over text lists reaching past their boxes: the frame's right line is W outside the
+            // lists. In style 7 its left is as far from that as in style 6; in style 9 it stays the near gap from
+            // the line, less one more than the style 6 frame's widening (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            var frame = ListFrame(box, o);
+            int frameRight = _belowRight[box] + 1 + whole - o / 2 - HairlineUnit(o);
+            subtree.ListInside = o / 2 + Pen(stack.Group) / 2 - Math.Max(0, frame.Extra + 1);
+            subtree.Left = subtree.PlaceLeft = stack.LeftOfLine ? frameRight - frame.Width : rectLeft + subtree.ListInside + whole - o / 2;
+        }
+        else if (OverHungColumn(box))
+        {
+            // A hung column's line (styles 12 and 22), where it reaches furthest, counts as its outline would:
+            // ⌊o/2⌋ − 1 nearer the box (docs/rendering/lists-and-stacks.md#exceptions).
+            int toward = OutlineBeyondReach(o);
+            bool leftOfLine = BoxesLeftOfLine(below[0]);
+            if (leftOfLine)
+            {
+                subtree.Right -= toward; // the line stands right of the box, so always reaches furthest
+            }
+            else
+            {
+                subtree.Left += subtree.Left == _belowLeft[box] ? toward : 0;
+            }
+
+            subtree.PlaceLeft = subtree.Left;
+            subtree.PlaceRight = subtree.Right;
+            if (leftOfLine && (stack.Plain || _chart.Groups[stack.Group].Style == 7) && subtree.Left < _belowLeft[box])
+            {
+                // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
+                // width narrower each side, though it is placed as before; a hairline's a unit narrower on its right.
+                // So does style 7.
+                subtree.Left += whole / 2;
+                subtree.Right -= whole / 2 + HairlineUnit(o);
+            }
+        }
+
+        return subtree;
+    }
+
+    /// <summary>
+    /// Whether the subtree that sets a stack's right side, at <paramref name="right"/>, is measured there at its
+    /// outline: a unit short of its reach for a hairline, and the same place otherwise
+    /// (docs/rendering/lists-and-stacks.md#exceptions). A subtree that ends in boxes is, except:
+    /// <list type="bullet">
+    /// <item>where a stack's frame below sets it, which is measured at its line already, unless that frame is over
+    /// text lists;</item>
+    /// <item>where the box sets it itself, which is measured at its reach: narrowed over groups within it, or
+    /// reaching furthest right while its groups reach past it on the left; and in styles 7 and 9 any box that its
+    /// subtree doesn't reach past (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).</item>
+    /// </list>
+    /// </summary>
+    private bool RightMeasuredAtOutline(in StackRules stack, int box, Contour shape, int right)
+    {
+        var own = OwnBand(box);
+        bool pastBox = right > _width[box] - _width[box] / 2;
+        bool frameBelow = shape.FrameRight != int.MinValue && shape.FrameRight >= shape.Right;
+        bool boxItself = right < own.Right || right == own.Right && _belowLeft[box] < own.Left;
+        return EndsInBox(box) && (pastBox || !stack.Listed) && !(frameBelow && !OverTextLists(box)) && !boxItself;
+    }
+
+    /// <summary>
+    /// Stands a style 7 or 9 stack beside its column's line: the frame the near gap from it, left of it in 7 and right
+    /// in 9. At the top the line is where a parent's stem would be, drawn nowhere
+    /// (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+    /// </summary>
+    private void StandBesideLine(in StackRules stack, int parent, List<int> boxes, Contour[] shapes, StackedSubtree[] subtrees, ref StackSpan span)
+    {
+        int group = stack.Group, o = stack.Outer, gap = _chart.DefaultLayout.HorizontalGap;
+        int line = parent >= 0 ? ColumnLine(group, parent, stack.LeftOfLine) : 0, near = ListNear(group);
+        _lineX[group] = parent >= 0 ? line : int.MinValue;
+        if (stack.LeftOfLine)
+        {
+            // Style 7: the frame, round the whole subtrees, stands off the line.
+            span.Shift = line - near - (span.Left + span.Width + span.MarginRight);
+            return;
+        }
+
+        // Style 9: the boxes, lined up, go where a frame round them alone would stand off the line, and further
+        // by as far as a subtree reaches towards the line from the parent down to the last box's bottom. A frame
+        // round subtrees reaching further left, below that, may cross the line.
+        int ownLeft = int.MinValue, lineTop = parent >= 0 ? GroupStemTop(group) : int.MinValue, need = 0, last = boxes[boxes.Count - 1];
+        bool nearer = true;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            var own = OwnBand(boxes[i]);
+            ownLeft = Math.Max(ownLeft, -(_width[boxes[i]] / 2) - own.Left);
+            need = Math.Max(need, Clearance(shapes[i], own, true, lineTop, _top[last] + _height[last]));
+            nearer &= i == boxes.Count - 1 || OverColumnOrListedRight(boxes[i]) || BelowStaysRight(boxes[i], shapes[i]);
+        }
+
+        span.Shift = line + near + need - (span.Left - span.MarginLeft) - (span.ReachLeft - ownLeft);
+        span.LeftWithBoxes = span.ReachLeft > ownLeft;
+        if (!nearer)
+        {
+            return;
+        }
+
+        // Style 9's boxes are nearer, as a column's are, when every box but the last has a column, text list or
+        // style 9 group below, so always when there is one: placed as a column's box, its rectangle the gap from
+        // the line less half the pen, as a stacked box has no border. The frame goes with them, but when the
+        // last box has groups below, its near side stays where it was.
+        int boxLeft = line + gap - Pen(group) / 2;
+        if (stack.ListsPast)
+        {
+            // Over text lists, a box whose list runs beside the line keeps the frame round it the near gap
+            // from the line; the frame's left line goes no nearer the line than that
+            // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            int inside = int.MaxValue;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                boxLeft = i < boxes.Count - 1 ? Math.Max(boxLeft, line + near - subtrees[i].ListInside) : boxLeft;
+                inside = Math.Min(inside, subtrees[i].ListInside);
+            }
+
+            span.Shift = Math.Min(boxLeft + inside, line + near) - (span.Left - span.MarginLeft);
+            span.BoxShift = boxLeft - (span.Left + span.ReachLeft) - span.Shift;
+            span.LeftWithBoxes = false;
+            return;
+        }
+
+        // A box over a text list running beside the line keeps that list's frame clear of it as it would in a
+        // stack of such boxes (docs/rendering/lists-and-stacks.md#a-text-list-below).
+        int clear = 0;
+        for (int i = 0; i < boxes.Count - 1; i++)
+        {
+            if (OverTextLists(boxes[i]) && BelowReachesPast(boxes[i]))
+            {
+                int list = _chart.Boxes[boxes[i]].ChildGroups[0];
+                bool nested = _chart.Groups[list].Boxes.Count > 1 && ListReachesPastItems(boxes[i]);
+                clear = Math.Max(clear, ListFrame(boxes[i], o).Extra + 1 - HairlineUnit(o) + (nested ? 2 : 0));
+            }
+        }
+
+        int moved = boxLeft + clear - (span.Left + span.ReachLeft);
+        // A box over a column running beside the line (any but the last) keeps that column's line the near gap
+        // and its border's whole width from the line: a narrow box moves the boxes out
+        // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+        int columnPush = 0;
+        for (int i = 0; i < boxes.Count - 1; i++)
+        {
+            int b = boxes[i];
+            if ((_traits[b] & BoxTraits.OverColumnLine) != 0)
+            {
+                int rect = span.Left + span.ReachLeft + moved; // the boxes' rectangles' left, lined up
+                columnPush = Math.Max(columnPush, line + gap + 1 + WholeWidth(b) - (rect + _width[b] / 8));
+            }
+        }
+
+        moved += columnPush;
+        if (_chart.Boxes[last].ChildGroups.Count == 0)
+        {
+            span.Shift = moved;
+            return;
+        }
+
+        span.BoxShift = moved - span.Shift;
+        if (stack.OverTextLists)
+        {
+            // Over text lists within their boxes, the frame's left line still goes as far in as the lists'
+            // own frames would let it, when that is further left; the boxes stay
+            // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            int inside = int.MaxValue;
+            foreach (int b in boxes)
+            {
+                inside = Math.Min(inside, o / 2 + Pen(group) / 2 - Math.Max(0, ListFrame(b, o).Extra + 1));
+            }
+
+            int listShift = Math.Min(line + gap - Pen(group) / 2 + inside, line + near) - (span.Left - span.MarginLeft);
+            if (listShift < span.Shift)
+            {
+                span.BoxShift += span.Shift - listShift;
+                span.Shift = listShift;
+            }
+        }
+    }
+
+    /// <summary>Whether a box has a column, text list (styles 2 and 5) or style 9 group below.</summary>
+    private bool OverColumnOrListedRight(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (IsPlainColumn(g) || _chart.Groups[g].Style == 9)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Adds a stack's frame, placed, to its contour: to the packing contour at its lines, with its first box's shadow's
+    /// room, and to the program's outline (docs/rendering/lists-and-stacks.md#exceptions, docs/rendering/page.md#centred).
+    /// </summary>
+    private void AddFrame(Contour shape, in StackRules stack, int parent, int first, int width)
+    {
+        int group = stack.Group, o = stack.Outer, hairline = HairlineUnit(o);
+        // The frame has its first box's shadow, whose room it reserves as a box's does.
+        var (sl, st, sr, sb) = ShadowRoom(_chart.Boxes[first].Shadow);
+        var frame = new Band(_frameTop[group] - st, _frameBottom[group] + sb, _frameLeft[group] - sl, _frameRight[group] + sr);
+        if (stack.Listed)
+        {
+            // Beside a line, the frame's outline is measured as a box's is: ⌊o/2⌋ − 1 beyond it. A hairline frame's
+            // outline reaches its right line, a unit further than a box's outline would
+            // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+            shape.AddBox(frame, OutlineBeyondReach(o));
+            if (hairline != 0)
+            {
+                shape.AddOutline(int.MaxValue, frame.Right);
+                if (parent >= 0)
+                {
+                    // Below a box, a hairline frame reaches a unit past its right line, though its outline doesn't
+                    // (docs/rendering/lists-and-stacks.md#exceptions).
+                    shape.Pack(new Band(frame.Top, frame.Bottom, frame.Right + 1, frame.Right + 1));
+                }
+            }
+
+            if (parent < 0)
+            {
+                shape.AddOutline(0, 0); // at the top, the stem the line would come down counts too
+            }
+
+            if (!stack.LeftOfLine)
+            {
+                // A style 9 frame keeps the near gap clear on its line's side, which counts once it reaches across the line.
+                // That gap is counted from where the frame would be with the default pen: a wider pen brings the boxes
+                // nearer the line, but not the chart's outline.
+                int penBack = Pen(group) / 2 - 1;
+                shape.AddOutline(_frameLeft[group] - ListNear(group) - penBack, int.MinValue);
+            }
+
+            return;
+        }
+
+        // Stacked assistants' frame (style 28) counts in packing where a stack's would be, a whole width inside its
+        // lines. A hairline frame's outline starts a unit further right, past its line, when the stack's width is even
+        // (docs/rendering/lists-and-stacks.md#exceptions).
+        int inset = _chart.Groups[group].Style == 28 ? WholeWidth(first) : 0;
+        int left = frame.Left + inset, right = frame.Right - inset;
+        var band = new Band(frame.Top, frame.Bottom, left + (width % 2 == 0 ? hairline : 0), right);
+        if (parent >= 0 && inset == 0 && o == 0)
+        {
+            // With no border the frame's outline falls a unit inside it, as a box's does, so it is added below.
+            shape.Pack(band);
+        }
+        else
+        {
+            shape.Add(band);
+        }
+
+        shape.AddFrameRight(right);
+        if (parent < 0)
+        {
+            return;
+        }
+
+        // Below a box, the frame packs from its left line whatever its width; and in a row or beside a column's line,
+        // a hairline frame reaches a unit past its right line, as a hairline box's reach does (docs/rendering/reach.md,
+        // docs/rendering/lists-and-stacks.md#exceptions).
+        shape.Pack(new Band(frame.Top, frame.Bottom, left, left));
+        if (hairline != 0)
+        {
+            shape.RowMarks.Add(new Band(frame.Top, frame.Bottom, right + 1, right + 1));
+            shape.LineMarks.Add(new Band(frame.Top, frame.Bottom, right + 1, right + 1));
+        }
+
+        if (inset == 0)
+        {
+            // Below a box, the program's outline of the frame reaches ⌊o/2⌋ − 1 beyond it, as a box's does
+            // (docs/rendering/page.md#centred).
+            shape.AddOutline(frame.Left - OutlineBeyondReach(o), frame.Right + OutlineBeyondReach(o));
+        }
+    }
+
+    /// <summary>The frames round the stacked groups.</summary>
+    private GroupFrame[] PlaceFrames()
+    {
+        List<GroupFrame>? frames = null;
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            if (_frameLeft[g] != int.MinValue && Outer(_chart.Groups[g].Boxes[0]) > 0)
+            {
+                (frames ??= new List<GroupFrame>()).Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
+            }
+        }
+
+        return frames?.ToArray() ?? Array.Empty<GroupFrame>();
+    }
+}

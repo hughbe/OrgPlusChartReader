@@ -280,10 +280,18 @@ public class LayoutTests
     [MemberData(nameof(DrawnCharts))]
     public void Picture_MatchesTheProgram(string path)
     {
-        var chart = Load(path);
+        var (expected, actual) = Pictures(Load(path), s_goldens.Value[path]);
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>
+    /// The picture the program printed (a golden from Harness/orgharness/goldens.py) and the one the layout draws, each
+    /// as a sorted list of primitives, for comparing.
+    /// </summary>
+    internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden)
+    {
         var layout = ChartLayout.Compute(chart, s_fonts);
         var drawing = ChartDrawing.Draw(chart, layout);
-        var golden = s_goldens.Value[path];
 
         string Line(int x1, int y1, int x2, int y2, int width, int colour, string clip)
         {
@@ -365,7 +373,7 @@ public class LayoutTests
         // The program draws some column lines twice, once each way: the same pixels, so lines are compared as a set.
         expected = expected.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
         actual = actual.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
-        Assert.Equal(expected, actual);
+        return (expected, actual);
     }
 
     [Theory]
