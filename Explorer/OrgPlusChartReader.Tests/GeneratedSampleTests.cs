@@ -1488,4 +1488,130 @@ public class GeneratedSampleTests
 
         Assert.Single(records.OfType<CopyrightRecord>());
     }
+
+    /// <summary>A box's first group's boxes, by the chart's structure.</summary>
+    private static List<int> Below(Chart chart, int box, int index = 0) => chart.Groups[chart.Boxes[box].ChildGroups[index]].Boxes;
+
+    private static int Root(Chart chart) => chart.Groups[chart.RootGroup].Boxes[0];
+
+    private static GroupFrame FrameOf(ChartLayout layout, int group) => layout.Frames.Single(f => f.Group == group);
+
+    [Fact]
+    public void ColumnLine_CountsItsParentsBorderTowardABoxOnItsLeft()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: under a border of outer width 8 the second box's line counts
+        // ⌊o/2⌋ − 1 = 3 further right toward the first box's column box, which stands 24 + 4 = 28 from it.
+        var (chart, layout) = Laid("Style", "LineBesideRowBoxBorder14");
+        var row = Below(chart, Root(chart));
+        int line = StemX(chart, layout, chart.Boxes[row[1]].ChildGroups[0]);
+        Assert.Equal(28, line - layout.Boxes[Below(chart, row[0])[0]].OutlineRight);
+    }
+
+    [Fact]
+    public void HairlineStackUnderAPairsBox_CountsAsABoxDownThePage()
+    {
+        // docs/rendering/lists-and-stacks.md#down-the-page: the pairs' next row stands 15 below the stack's frame line,
+        // as below a hairline box's rectangle.
+        var (chart, layout) = Laid("Style", "HairlineStackOverPairsOfStack");
+        var pairs = Below(chart, Root(chart));
+        var frame = FrameOf(layout, chart.Boxes[pairs[0]].ChildGroups[0]);
+        Assert.Equal(15, layout.Boxes[pairs[2]].OutlineTop - frame.Bottom);
+    }
+
+    [Fact]
+    public void HairlineStackedBoxSettingTheRight_CountsAtItsReachBesideGroupsFurtherLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the frame's right line is on the box's right edge, and the
+        // pairs' box, hanging left of it, a unit inside the frame's left line.
+        var (chart, layout) = Laid("Style", "HairlineStackOverPairsLeft");
+        int root = Root(chart);
+        var frame = FrameOf(layout, chart.RootGroup);
+        Assert.Equal((layout.Boxes[root].OutlineRight, layout.Boxes[Below(chart, root)[0]].OutlineLeft - 1), (frame.Right, frame.Left));
+    }
+
+    [Fact]
+    public void HairlineFrameRoundAFrameInARow_KeepsItsNeighbour23Away()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: in a row, a hairline frame whose right is set by a frame inside
+        // it counts a unit past its right line, as one round boxes does.
+        var (chart, layout) = Laid("Style", "HairlineStacksNestedInRow");
+        var row = Below(chart, Root(chart));
+        var first = FrameOf(layout, chart.Boxes[row[0]].ChildGroups[0]);
+        var second = FrameOf(layout, chart.Boxes[row[1]].ChildGroups[0]);
+        Assert.Equal(23, second.Left - first.Right);
+    }
+
+    [Fact]
+    public void HairlineFramesNestedThreeDeep_StandAUnitApart()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: each frame setting the right below a box it reaches past counts
+        // at its line.
+        var (_, layout) = Laid("Style", "HairlineStacksThreeDeep");
+        var frames = layout.Frames.OrderBy(f => f.Right - f.Left).ToList();
+        Assert.Equal(3, frames.Count);
+        Assert.Equal(new[] { 0, 1, 2 }, frames.Select(f => frames[0].Left - f.Left));
+        Assert.Equal(new[] { 0, 1, 2 }, frames.Select(f => f.Right - frames[0].Right));
+    }
+
+    [Fact]
+    public void WhatHangsBelowATextListBox_StandsItsOwnBordersGapFromTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#place: under a border of outer width 8 the row's box stands 22 + 4 = 26 from
+        // the list's line, rectangle to line.
+        var (chart, layout) = Laid("Style", "TextListBoxOverRowBorder14");
+        int list = chart.Boxes[Root(chart)].ChildGroups[0];
+        int line = StemX(chart, layout, list);
+        Assert.Equal(26, layout.Boxes[Below(chart, chart.Groups[list].Boxes[0])[0]].OutlineLeft - line);
+    }
+
+    [Fact]
+    public void HairlineFrameRoundAnEvenWidthBelowATextListBox_ClearsTheLineFromItsLeftLine()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the stack's frame is 52 wide, its outline a unit past its left
+        // line, but its left line stands 22 from the list's line.
+        var (chart, layout) = Laid("Style", "TextListBoxOverStackHairline");
+        int list = chart.Boxes[Root(chart)].ChildGroups[0];
+        var frame = FrameOf(layout, chart.Boxes[chart.Groups[list].Boxes[0]].ChildGroups[0]);
+        Assert.Equal((52, 22), (frame.Right - frame.Left, frame.Left - StemX(chart, layout, list)));
+    }
+
+    [Fact]
+    public void StackFrameBelowABox_CountsInTheOutlineAsABoxWould()
+    {
+        // docs/rendering/page.md#centred: the frame furthest right counts ⌊o/2⌋ − 1 = 3 beyond its reach in the outline
+        // the chart is centred on, which puts the root at 567.
+        var (chart, layout) = Laid("Style", "TextListBoxOverStackBorder14");
+        Assert.Equal(567, layout.Boxes[Root(chart)].OutlineLeft);
+    }
+
+    [Fact]
+    public void FrameRoundATextList_CountsWhatHangsBelowAtItsOutline()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: under a border of 8 the frame's right line is 5 outside
+        // the row's box below the list's first box.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverTextListOverRowBorder14");
+        int list = chart.Boxes[Root(chart)].ChildGroups[0];
+        int below = Below(chart, chart.Groups[list].Boxes[0])[0];
+        Assert.Equal(5, FrameOf(layout, chart.RootGroup).Right - layout.Boxes[below].OutlineRight);
+    }
+
+    [Fact]
+    public void HairlineStackedBoxWiderThanItsRow_IsNarrowedTheSmallerHalfLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: narrower by W = 1 in all, none of it on the left: the frame is
+        // a unit outside the box on its left and a unit inside it on its right.
+        var (chart, layout) = Laid("Style", "HairlineStackOverNarrowRow");
+        var box = layout.Boxes[Root(chart)];
+        var frame = FrameOf(layout, chart.RootGroup);
+        Assert.Equal((1, -1), (box.OutlineLeft - frame.Left, frame.Right - box.OutlineRight));
+    }
+
+    [Fact]
+    public void StackedBoxOverAColumnThroughARowOfOne_CountsAsOverAColumn()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the frame is ⌊W/2⌋ = 4 outside the column reaching past the box.
+        var (chart, layout) = Laid("Style", "StackOverColumnThroughRowBorder14");
+        var lowest = layout.Boxes.OrderBy(b => b.Bottom).Last();
+        Assert.Equal(4, FrameOf(layout, chart.RootGroup).Right - lowest.OutlineRight);
+    }
 }

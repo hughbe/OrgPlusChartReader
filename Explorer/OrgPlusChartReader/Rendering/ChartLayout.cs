@@ -360,12 +360,15 @@ public sealed partial class ChartLayout
         // Vertically first: the arrangements stack rows by their subtrees' heights, which packing then needs.
         PlaceVertically();
         _lineX = new int[_chart.Groups.Length];
+        _nearer = new bool[_chart.Groups.Length];
         _lineX2 = new int[_chart.Groups.Length];
         _frameLeft = new int[_chart.Groups.Length];
         _frameRight = new int[_chart.Groups.Length];
         _ownPush = new int[n];
         _belowLeft = new int[n];
         _belowRight = new int[n];
+        _belowOutlineLeft = new int[n];
+        _belowOutlineRight = new int[n];
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {

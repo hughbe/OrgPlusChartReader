@@ -21,6 +21,7 @@ With **centre horizontally** set (`0x0022` offset 10, as in every sample), the c
 What is centred is the chart's **outline**: how far the outline the program packs subtrees with reaches, at any height. In it:
 
 - a box counts as its rectangle ± its whole border (outer + gap + inner), with the room its shadow reserves;
+- a stack's frame below a box counts as a box's border would, ⌊*o*/2⌋ − 1 beyond its reach, with *o* its first box's outer width. A top-level stack's frame doesn't, and nor does a style 28 frame;
 - lines, and the space kept beyond them, count as [columns](columns.md#how-far-a-line-reaches) describes, one unit further than the reach these pages pack with.
 - a top-level text list (style 5) starts at its line, where a parent's stem would be. When nothing reaches left of the line's x, not even the line's own left half, the outline starts at the line whatever its pen and counts one unit further right;
 - a hairline frame round stacked boxes reaches one unit further right where a column, not a box, reaches furthest, and starts a unit past its left line when the stack's width is even ([stacks](lists-and-stacks.md#exceptions)).
