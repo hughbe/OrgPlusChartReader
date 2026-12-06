@@ -725,11 +725,11 @@ public sealed partial class ChartLayout
             {
                 // The frame stays clear of the column as far as the program counts it reaching: (W − o)/2 further
                 // than that inside its whole width. A box over a longer column is centred as if its subtree reached
-                // no further than o inside that, nor than its line's drawn edge or a unit outside the box's narrowed
-                // reach, whichever is further right (docs/rendering/lists-and-stacks.md#exceptions).
+                // no further than o inside that, nor than the column's reach, its line's drawn edge or a unit outside
+                // the box's narrowed reach, whichever is further right (docs/rendering/lists-and-stacks.md#exceptions).
                 subtree.Left = Math.Min(subtree.Left, line - (whole - o) / 2);
                 subtree.PlaceLeft = HasSingleColumn(box) ? subtree.PlaceLeft
-                    : Math.Min(outer.Left + narrower, Math.Min(line + o, Math.Max(ColumnLineEdge(box), outer.Left - 1)));
+                    : Math.Min(outer.Left + narrower, Math.Min(line + o, Math.Max(Math.Max(line, ColumnLineEdge(box)), outer.Left - 1)));
             }
 
             if (stack.Plain && stack.OverTextLists && BelowReachesPast(box))

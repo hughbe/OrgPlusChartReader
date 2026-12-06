@@ -46,7 +46,7 @@ Every sample and the whole corpus match the C# layout. These probe sets still fi
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Stacks of styles 6, 7, 9 and 19 over text lists and columns, three levels deep, with long or wide names (`v19`, `v20` and `v21` probe sets, about 350 charts) | [stacks](../rendering/lists-and-stacks.md) | Probably the same as the row above, for many of them; the rest need narrowing to one rule each |
+| ❓ Stacks of styles 6, 7, 9 and 19 over text lists and columns, three levels deep, with long or wide names (`v19`, `v20` and `v21` probe sets, about 230 charts) | [stacks](../rendering/lists-and-stacks.md) | A style 6 frame over text lists is as wide as the stacked box's reach right and left (`+0x14` + `+0x18`, set at `0x4244D3` from the text list's group rectangle) plus *W*: under border 13, a text list whose first item has a list of two below reaches 2 further left than one whose first item has a list of one, and its frame is a unit wider each side. The text list's right reach, and how it combines with the box's own, are still to be measured |
 | ❓ Top-level stacks over columns in the `tg` probe set (8 charts); connectors (56 charts); template markers (10 charts) | [stacks](../rendering/lists-and-stacks.md), [connectors](../rendering/connectors.md), [text](../rendering/text.md) | Narrowing each to the smallest chart that differs |
 
 ## The harness

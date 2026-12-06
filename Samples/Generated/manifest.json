@@ -10120,6 +10120,50 @@
     "file": "Style/PairsRightOverNearerColumn.opx"
   },
   {
+    "name": "Style/StackOverColumnOfColumns",
+    "base": null,
+    "note": "a stack over a column whose two boxes each have a column below, border 12: the column reaches half the pen inside its line, so the frame's left line is at the stacked box's left",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=6",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverColumnOfColumns.opx"
+  },
+  {
     "name": "Style/StackOverColumnThroughRowBorder14",
     "base": null,
     "note": "a stacked box over a row of one over columns, border 8: the frame is 4 outside the column reaching past the box",

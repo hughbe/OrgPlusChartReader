@@ -1202,6 +1202,18 @@ public class GeneratedSampleTests
         Assert.All(chart.Groups[column].Boxes, b => Assert.Equal(24, layout.Boxes[b].OutlineLeft - line));
     }
 
+    [Fact]
+    public void StackOverAColumnOfColumns_ClearsOnlyHalfThePenInsideItsLine()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: both boxes of the column have a column below that stays
+        // right of the line, so the column reaches only half the pen inside it, and the frame's left line comes to
+        // the stacked box's left; the box is centred as if its subtree reached no further.
+        var (chart, layout) = Laid("Style", "StackOverColumnOfColumns");
+        var frame = Assert.Single(layout.Frames);
+        int stacked = chart.Groups[frame.Group].Boxes[0];
+        Assert.Equal(0, layout.Boxes[stacked].OutlineLeft - frame.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

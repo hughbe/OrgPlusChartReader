@@ -296,10 +296,12 @@ public sealed partial class ChartLayout
         _reachLeft[group] = int.MinValue;
         if (!leftOfLine && !hung && parent >= 0)
         {
-            // The program's own measure of how far the column reaches left: its line's drawn edge, and each box's
-            // groups' reach (a childless box's outline) the gap and half the pen further left
-            // (docs/rendering/columns.md#how-far-a-column-reaches).
-            int far = line - pen / 2;
+            // The program's own measure of how far the column reaches left: each box's groups' reach (a childless
+            // box's outline) the gap and half the pen further left, and a floor half the pen inside the line where
+            // the line would stand without moving nearer; a column (style 2) of one box with groups below counts that
+            // line itself beside its box (docs/rendering/columns.md#how-far-a-column-reaches).
+            bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 2 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
+            int far = line - closer + (lone ? 0 : pen / 2);
             foreach (int b in boxes)
             {
                 int? entry = _chart.Boxes[b].ChildGroups.Count == 0 ? Base(b) : ColumnsReach(b);
