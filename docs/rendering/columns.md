@@ -86,6 +86,17 @@ A column or text list below always stays inside, its line being inside the box. 
 
 A column of one box always is nearer. With the default pen that makes the gap 22 instead of 23. A single box stands 23, 22, 21, 20 and 19 from a line of pen 1, 2, 4, 6 and 8.
 
+**Over a column, by how far it stays inside.** When what is below a box is a column (style 2, or columns that the program can [measure](#how-far-a-column-reaches)), the box lets the boxes come nearer only as far as that column's reach stays right of its outline: nearer by the least of ⌊*w*/2⌋ and that distance, over every box but the last. A box's column line stands ⌊*width*/8⌋ inside it and reaches its pen's half left of that, so a thick pen below lets the boxes come less near, and not at all once that line's drawn edge reaches the box's outline. Where that reach passes the outline, the boxes move out by as much, and nothing else below those boxes moves them. The outline is the rectangle less ⌈*o*/2⌉, a unit for a hairline.
+
+### How far a column reaches
+
+The program measures how far a column (style 2) reaches left, and uses that measure, not the contour it packs by, for how near the [boxes](#when-the-boxes-are-nearer) stand under it and for a [stack's frame](lists-and-stacks.md#exceptions) round it. The column reaches to the furthest left of:
+
+- its line's drawn edge, x − ⌊*w*/2⌋;
+- for each box, the gap and ⌊*w*/2⌋ left of where that box's groups reach, by this same measure, or of its outline when it has none.
+
+So a childless box in a column whose boxes are nearer the line counts beyond the line's edge by as much as they are nearer. A box whose column below reaches past its outline counts the gap further. Where a box has a group other than a column, the program's measure of it isn't known, and the column falls back to the [contour](#how-far-a-line-reaches).
+
 ### Overhang
 
 What a box's subtree reaches **left of the box**, beyond what moving the column out has cleared, the program keeps clear to the left of the line instead. It does so also when what is below a box reaches at least as far left as the box itself, and at least as far as moving the column out has cleared.
@@ -239,6 +250,8 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 **Which side the boxes hang.** For each box the routine keeps the space it needs on its left and on its right, and places the vertical line in the gap between column groups. A single-column style puts the gap (`0x0054` offset 14, plus half the line's thickness) on the box's left when a per-style flag is set, and on its right otherwise. The flag is set for internal styles 4, 6, 12 and 13, so file styles 2 and 5 hang their boxes to the right of the line. The Org Plus single-column styles without the flag, such as internal 16, are their mirror images.
 
 ## Evidence
+
+- **How far a column reaches, and the boxes nearer over it.** In the column routine, each box's left reach (`+0x18`) gets the gap (`+0x7c`) and ⌊pen/2⌋ (`+0xa8`) added at `0x41ed1e`/`0x41ed33`. The group's contour (`0x436bf7`, written at `0x437340`) takes the larger of that and its line's drawn edge, and its group rectangle (`+0x1c`) is the furthest. The box over the group gets the reach base − that at `0x4244ea`, with base the line less ⌊width/8⌋. A stack of one 34-wide box over a column of one over a column of three, under borders 1, 12 and 14 (outer widths 2, 4, 8) with pens 2 to 16: the column below the root stands nearer by min(⌊*w*/2⌋, ⌊*width*/8⌋ − ⌊*w*/2⌋), 2, 2 and 1 with pens 4, 6 and 8 under border 12. With the column's first box over a column of two and a second, childless box, the column is nearer by 2, 3, 2 under border 14 with pens 4, 6, 8, and by 2, 1, 0 under border 1. Over a column of one over a column of one, with the first's reach 4 past its outline, the boxes stand 4 further out than the near gap (`test_a_column_is_only_as_near_as_the_column_below_its_box_stays_inside_it`; sample `Generated/Style/ColumnNearerOverThickColumn`).
 
 - The column routine is at `0x41D011`, read and traced. The styles were measured on labelled trees built record by record, and checked on 34 random trees whose groups each have a random style (`Samples/Generated/StyledTrees`).
 - **Packing.** Pairs of two with a row of three under the left box: a childless right box stands the near gap from the line, above the row, but one with a row, column or text list below clears the row (`pp_` cases in the harness test). The same holds right of a fours line: in `StyledTrees/Styled25` a childless box beside a column stands 303 from its neighbour, not 335.

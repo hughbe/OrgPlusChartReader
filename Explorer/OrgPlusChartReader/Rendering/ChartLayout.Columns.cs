@@ -122,6 +122,30 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// How far left of a box's centre the program counts the groups below it as reaching, when they are all columns
+    /// right of their lines (docs/rendering/columns.md#how-far-a-column-reaches); otherwise null.
+    /// </summary>
+    private int? ColumnsReach(int box)
+    {
+        var below = _chart.Boxes[box].ChildGroups;
+        int reach = int.MaxValue;
+        foreach (int g in below)
+        {
+            if (_reachLeft[g] == int.MinValue)
+            {
+                return null;
+            }
+
+            reach = Math.Min(reach, _reachLeft[g]);
+        }
+
+        return below.Count > 0 ? reach : null;
+    }
+
+    /// <summary>Where the program measures a box's reach from: its outline's left, relative to its centre.</summary>
+    private int Base(int box) => OwnBand(box).Left - (Outer(box) + 1) / 2;
+
+    /// <summary>
     /// Whether something hangs below a box and stays right of its left edge, as a column or text list always does
     /// (docs/rendering/columns.md#when-the-boxes-are-nearer).
     /// </summary>
@@ -177,25 +201,47 @@ public sealed partial class ChartLayout
             }
         }
 
-        // The boxes are half the line's pen width nearer the line when every box but the last has something below it
-        // that stays right of its left edge, as a column or text list always does; so always for a column of one box.
-        // Boxes left of their line are nearer only then (docs/rendering/columns.md#when-the-boxes-are-nearer).
-        int pen = Pen(group);
-        bool nearer = true;
+        // The boxes stand nearer the line by half its pen width when every box but the last has something below it
+        // that stays right of its left edge, as a text list always does; so always for a column of one box. Over a
+        // column, a box lets them only as near as that column's reach stays right of its outline
+        // (docs/rendering/columns.md#when-the-boxes-are-nearer). Boxes left of their line are nearer only then.
+        int pen = Pen(group), closer = pen / 2, least = int.MaxValue;
+        bool nearer = true, known = !leftOfLine && !hung && boxes.Count > 1;
         for (int i = 0; i < boxes.Count - 1; i++)
         {
-            nearer &= !leftOfLine && BelowStaysRight(boxes[i], shapes[i]);
+            if (!leftOfLine && ColumnsReach(boxes[i]) is int columns)
+            {
+                int margin = columns - Base(boxes[i]);
+                nearer &= margin > 0;
+                closer = Math.Min(closer, margin);
+                least = Math.Min(least, margin);
+            }
+            else
+            {
+                known &= _chart.Boxes[boxes[i]].ChildGroups.Count == 0;
+                least = _chart.Boxes[boxes[i]].ChildGroups.Count == 0 ? Math.Min(least, 0) : least;
+                nearer &= !leftOfLine && BelowStaysRight(boxes[i], shapes[i]);
+            }
         }
+
+        closer = nearer ? closer : 0;
+        if (known && least != int.MaxValue)
+        {
+            // Where the program can measure what hangs below every box beside the line, that alone moves the column
+            // out: as far as it reaches behind a box's outline (docs/rendering/columns.md#how-far-a-column-reaches).
+            need = Math.Max(0, -least);
+        }
+
+        _nearer[group] = nearer ? 1 : 0;
 
         // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1, whatever their borders, rather
         // than by their near gap; under a stacked box, by the gap + 1 beyond their outlines, ⌊o/2⌋ − 1 further
         // (docs/rendering/columns.md#the-org-plus-columns).
-        _nearer[group] = nearer ? 1 : 0;
         int horizontalGap = _chart.DefaultLayout.HorizontalGap;
         int Distance(int box) => hung
-            ? Math.Max(Near(box) - (nearer ? pen / 2 : 0), need > 0 ? horizontalGap + 1 + need + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? Outer(box) / 2 - 1 : 0) : 0)
-            : TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, nearer ? pen / 2 : 0) is int listNear ? listNear
-            : Near(box) + need - (nearer ? pen / 2 : 0);
+            ? Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + need + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? Outer(box) / 2 - 1 : 0) : 0)
+            : TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, closer) is int listNear ? listNear
+            : Near(box) + need - closer;
         if (hung && BelowCoManagers(group))
         {
             // Below co-managers the boxes' near edges line up with the outer co-managers': the first one's left in
@@ -247,6 +293,28 @@ public sealed partial class ChartLayout
         }
 
         _lineX[group] = line;
+        _reachLeft[group] = int.MinValue;
+        if (!leftOfLine && !hung && parent >= 0)
+        {
+            // The program's own measure of how far the column reaches left: its line's drawn edge, and each box's
+            // groups' reach (a childless box's outline) the gap and half the pen further left
+            // (docs/rendering/columns.md#how-far-a-column-reaches).
+            int far = line - pen / 2;
+            foreach (int b in boxes)
+            {
+                int? entry = _chart.Boxes[b].ChildGroups.Count == 0 ? Base(b) : ColumnsReach(b);
+                if (entry is not int at)
+                {
+                    far = int.MinValue;
+                    break;
+                }
+
+                far = Math.Min(far, _centre[b] + at - horizontalGap - pen / 2);
+            }
+
+            _reachLeft[group] = far;
+        }
+
         if (parent < 0 && HangsFromStem(group))
         {
             // The stem of top-level boxes hung from one (styles 12 and 22) is the middle of the first box's reach, its
@@ -313,7 +381,7 @@ public sealed partial class ChartLayout
         {
             // What is below a pairs or fours box starts where the column's boxes are less the usual near gap, so a
             // nearer column starts half the pen further left than its line (docs/rendering/columns.md#the-right-side-can-stand-off-further).
-            shape.StartMarks.Add(new Band(top, Math.Max(top, bottom), line + need - pen / 2, line + need - pen / 2));
+            shape.StartMarks.Add(new Band(top, Math.Max(top, bottom), line + need - closer, line + need - closer));
         }
         if (hung)
         {

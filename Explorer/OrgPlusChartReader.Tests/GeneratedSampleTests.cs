@@ -1178,6 +1178,30 @@ public class GeneratedSampleTests
         Assert.Equal(3, layout.Boxes[root].Left - frame.Left);
     }
 
+    [Fact]
+    public void StackFrameOverAColumn_ClearsTheColumnsReachWithItsLinesPen()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: with a pen of 10 the column below reaches past its line's drawn
+        // edge, to the second column's line's edge less the gap and half the pen, and the frame clears that.
+        var (chart, layout) = Laid("Style", "OrgPlus6OverColumnThickPen");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int first = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.RootGroup);
+        Assert.Equal(31, layout.Boxes[first].OutlineLeft - frame.Left);
+    }
+
+    [Fact]
+    public void Column_IsOnlyAsNearAsTheColumnBelowItsBoxStaysInsideIt()
+    {
+        // docs/rendering/columns.md#when-the-boxes-are-nearer: the first box's column line, drawn with a pen of 8,
+        // reaches within 2 of its outline, so the column stands 2 nearer its line, not ⌊8/2⌋: 24 rather than 26.
+        var (chart, layout) = Laid("Style", "ColumnNearerOverThickColumn");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int column = chart.Boxes[root].ChildGroups[0];
+        int line = ColumnLineX(layout, column);
+        Assert.All(chart.Groups[column].Boxes, b => Assert.Equal(24, layout.Boxes[b].OutlineLeft - line));
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

@@ -49,13 +49,38 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// For a stacked box over a column (style 2), relative to the box's centre, where a frame round it keeps clear of
-    /// the column's line: 2 left of the line for a column of one childless box, 1 left of it otherwise
-    /// (docs/rendering/lists-and-stacks.md#exceptions).
+    /// the column: as far as the program counts the column reaching (docs/rendering/lists-and-stacks.md#exceptions).
     /// </summary>
-    private int? ColumnLineInside(int box) =>
-        (_traits[box] & BoxTraits.OverColumnLine) != 0
-            ? -(_width[box] / 2) + _width[box] / 8 - (HasSingleColumn(box) ? 2 : 1)
-            : null;
+    private int? ColumnLineInside(int box)
+    {
+        if ((_traits[box] & BoxTraits.OverColumnLine) == 0)
+        {
+            return null;
+        }
+
+        int inside = int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            inside = _chart.Groups[g].Style == 2 && _reachLeft[g] != int.MinValue ? Math.Min(inside, _reachLeft[g]) : inside;
+        }
+
+        return inside == int.MaxValue ? ColumnLineEdge(box) : inside;
+    }
+
+    /// <summary>
+    /// For a stacked box over a column (style 2), relative to the box's centre, the drawn left edge of the column's
+    /// line, or twice the pen's half further for a column of one childless box (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private int ColumnLineEdge(int box)
+    {
+        int column = -1;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            column = _chart.Groups[g].Style == 2 ? g : column;
+        }
+
+        return -(_width[box] / 2) + _width[box] / 8 - (HasSingleColumn(box) ? 2 : 1) * (Pen(column) / 2);
+    }
 
     /// <summary>Whether every group below a box is a text list (style 5).</summary>
     private bool OverTextLists(int box) => (_traits[box] & BoxTraits.OverTextLists) != 0;
@@ -698,11 +723,13 @@ public sealed partial class ChartLayout
             subtree.PlaceRight = Math.Max(outer.Right - narrower, _belowRight[box] - o / 2);
             if (stack.Plain && ColumnLineInside(box) is int line)
             {
-                // The frame stays clear of a column's line: (W − o)/2 further than that inside its whole width. And a
-                // box over a longer column is centred as if its subtree reached there, or a unit outside the box's
-                // narrowed reach where that is further right (docs/rendering/lists-and-stacks.md#exceptions).
+                // The frame stays clear of the column as far as the program counts it reaching: (W − o)/2 further
+                // than that inside its whole width. A box over a longer column is centred as if its subtree reached
+                // no further than o inside that, nor than its line's drawn edge or a unit outside the box's narrowed
+                // reach, whichever is further right (docs/rendering/lists-and-stacks.md#exceptions).
                 subtree.Left = Math.Min(subtree.Left, line - (whole - o) / 2);
-                subtree.PlaceLeft = HasSingleColumn(box) ? subtree.PlaceLeft : Math.Min(subtree.PlaceLeft, Math.Max(line, outer.Left - 1));
+                subtree.PlaceLeft = HasSingleColumn(box) ? subtree.PlaceLeft
+                    : Math.Min(outer.Left + narrower, Math.Min(line + o, Math.Max(ColumnLineEdge(box), outer.Left - 1)));
             }
 
             if (stack.Plain && stack.OverTextLists && BelowReachesPast(box))

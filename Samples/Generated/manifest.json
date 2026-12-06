@@ -4682,6 +4682,46 @@
     "file": "Style/ColumnNearerOverNarrowRow.opx"
   },
   {
+    "name": "Style/ColumnNearerOverThickColumn",
+    "base": null,
+    "note": "a top-level stack over a column whose first box has a column of two, border 8, pen 8: the column stands 2 nearer its line, not 4",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=6",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnNearerOverThickColumn.opx"
+  },
+  {
     "name": "Style/ColumnOverhangBesideFours",
     "base": null,
     "note": "a column under the second of fours of three, its box's row reaching past the line: the column beside packs against the line, not the overhang",
@@ -8404,6 +8444,46 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus6OverColumnThickInnerBorder.opx"
+  },
+  {
+    "name": "Style/OrgPlus6OverColumnThickPen",
+    "base": null,
+    "note": "a top-level stack of a narrow box over a column of one over a column of three, border 12, pen 10: the frame's left line is 31 left of the first column box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=6",
+      "set=0x0053#*:2:u16=12",
+      "set=0x0056#*:4:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6OverColumnThickPen.opx"
   },
   {
     "name": "Style/OrgPlus6OverHungColumn",

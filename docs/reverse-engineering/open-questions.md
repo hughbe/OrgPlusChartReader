@@ -46,7 +46,6 @@ Every sample and the whole corpus match the C# layout. These probe sets still fi
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ How a line's pen moves a stack's frame over a column. A style 6 stack of one narrow box over a column (style 2) of one box over a column of three is right with the default pen. With pens 4, 6 and 8 the program's frame is 1 to 5 wider, and the box sits further right in it. The same holds for a column of two whose boxes are [nearer](../rendering/columns.md#when-the-boxes-are-nearer) their line, under borders 4 or more wide, even with the default pen | [stacks](../rendering/lists-and-stacks.md#exceptions) | Reading the frame's band in the column routine (`0x41D011`, at `0x420715`): it holds each box's subtree reach (`+0x14`, `+0x18`) |
 | ❓ Stacks of styles 6, 7, 9 and 19 over text lists and columns, three levels deep, with long or wide names (`v19`, `v20` and `v21` probe sets, about 350 charts) | [stacks](../rendering/lists-and-stacks.md) | Probably the same as the row above, for many of them; the rest need narrowing to one rule each |
 | ❓ Top-level stacks over columns in the `tg` probe set (8 charts); connectors (56 charts); template markers (10 charts) | [stacks](../rendering/lists-and-stacks.md), [connectors](../rendering/connectors.md), [text](../rendering/text.md) | Narrowing each to the smallest chart that differs |
 

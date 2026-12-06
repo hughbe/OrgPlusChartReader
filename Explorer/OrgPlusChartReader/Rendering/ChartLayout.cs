@@ -410,6 +410,8 @@ public sealed partial class ChartLayout
         PlaceVertically();
         _lineX = _work.Ints(groups);
         _nearer = _work.Ints(groups);
+        _reachLeft = _work.Ints(groups);
+        _reachLeft.AsSpan().Fill(int.MinValue);
         _lineX2 = _work.Ints(groups);
         _frameLeft = _work.Ints(groups);
         _frameRight = _work.Ints(groups);
