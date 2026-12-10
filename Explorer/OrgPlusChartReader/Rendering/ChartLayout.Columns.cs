@@ -319,14 +319,15 @@ public sealed partial class ChartLayout
             }
 
             _reachLeft[group] = far;
-            if (_chart.Groups[group].Style == 5)
+            if (_chart.Groups[group].Style is 2 or 5)
             {
-                // A text list's right: each item's rectangle, as wide as a box's, or what is below it, if further
-                // (docs/rendering/lists-and-stacks.md#a-text-list-below).
-                int right = int.MinValue;
+                // How far right the program counts a column or text list reaching: each box's own, ⌊o/2⌋ past its
+                // rectangle (a text list's item ⌈o/2⌉, as wide as a box's), or what is below it, if further
+                // (docs/rendering/columns.md#how-far-a-column-reaches, docs/rendering/lists-and-stacks.md#a-text-list-below).
+                int right = int.MinValue, past = _chart.Groups[group].Style == 2 ? 0 : 1;
                 foreach (int b in boxes)
                 {
-                    int own = OwnBand(b).Right + (Outer(b) + 1) / 2;
+                    int own = OwnBand(b).Right + (Outer(b) + past) / 2;
                     foreach (int g in _chart.Boxes[b].ChildGroups)
                     {
                         own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);

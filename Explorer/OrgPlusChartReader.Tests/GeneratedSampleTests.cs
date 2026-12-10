@@ -1260,6 +1260,18 @@ public class GeneratedSampleTests
         Assert.Equal(1, layout.Boxes[1].Left - frame.Left);
     }
 
+    [Fact]
+    public void StackOverTextListsBorder14_IsFramedByTheProgramsMeasure()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the program's group is the measure of the boxes' subtrees, 107,
+        // and W = 8 each side, its middle under the parent; the frame's lines are ⌊o/2⌋ = 4 inside it, 115 apart, and
+        // the first box stands 3 inside the left line.
+        var (_, layout) = Laid("Style", "StackOverTextListsBorder14");
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(115, frame.Right - frame.Left);
+        Assert.Equal(3, layout.Boxes[1].Left - frame.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

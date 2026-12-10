@@ -96,6 +96,8 @@ The program measures how far a column (style 2) reaches left, and uses that meas
 - x′ + ⌊*w*/2⌋, half the pen inside the line;
 - x′ itself, when the column is one box with groups below: beside that box the line counts in full.
 
+It counts a column reaching right to the furthest right any box does: ⌊*o*/2⌋ past its rectangle, or what is below it, if further.
+
 So a childless box counts ⌊*w*/2⌋ left of x′, and decides the reach unless a box's groups reach further. A column whose every box has a column below staying right of the line reaches only ⌊*w*/2⌋ inside x′. A box whose column below reaches past its outline counts the gap further. Where a box has a group other than a column, the program's measure of it isn't known, and the column falls back to the [contour](#how-far-a-line-reaches).
 
 ### Overhang

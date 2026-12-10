@@ -10603,6 +10603,57 @@
     "file": "Style/StackOverStaggeredRowBorder14.opx"
   },
   {
+    "name": "Style/StackOverTextListsBorder14",
+    "base": null,
+    "note": "a stack under a box of a box over text lists three deep and one over a text list, border 14: the frame is the program's measure + 2W - o, 115, wide, the first box 3 inside its left line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverTextListsBorder14.opx"
+  },
+  {
     "name": "Style/Style2",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2",

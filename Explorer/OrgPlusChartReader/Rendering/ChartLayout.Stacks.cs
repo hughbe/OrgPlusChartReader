@@ -624,8 +624,8 @@ public sealed partial class ChartLayout
             furthest = Math.Max(furthest, Reach(boxes[i]).Left);
         }
 
-        // A plain stack whose boxes all have a column or a text list below is centred by the program's measure of
-        // each box's subtree, as an enclosed stack is, where that measure is known
+        // A plain stack whose boxes all have a column or a text list below is sized and centred by the program's
+        // measure of each box's subtree, as an enclosed stack is, where that measure is known
         // (docs/rendering/lists-and-stacks.md#exceptions).
         bool measured = stack.Plain && allColumns && !IsEnclosed(group);
         for (int i = 0; measured && i < boxes.Count; i++)
@@ -635,7 +635,12 @@ public sealed partial class ChartLayout
 
         if (measured)
         {
+            // The group is the measure and W each side, its middle under the parent, the odd unit right; the frame's
+            // lines are ⌊o/2⌋ inside it.
             (measuredLeft, measuredRight) = MeasuredStack(boxes, shapes, -(_width[boxes[0]] / 2) + whole);
+            int groupWidth = measuredRight - measuredLeft + 2 * whole;
+            span.Left = -(groupWidth / 2) + o / 2 + span.MarginLeft - span.Shift;
+            span.Width = groupWidth - o - span.MarginLeft - span.MarginRight - span.BoxShift;
         }
 
         var shape = _work.NewContour();
@@ -659,10 +664,10 @@ public sealed partial class ChartLayout
             }
             else if (measured)
             {
-                // The measure is centred in the stack's width, and each box in the measure by its subtree, halves
-                // rounded toward zero.
+                // The measure's middle is under the parent, the odd unit right, and each box is centred in it by its
+                // subtree, halves rounded toward zero.
                 var extent = EnclosedSubtree(b, shapes[i]);
-                centre = span.Left + (span.Width - (measuredRight - measuredLeft)) / 2
+                centre = -((measuredRight - measuredLeft) / 2) - span.Shift
                     + (measuredRight - measuredLeft - (extent.Right - extent.Left)) / 2 - extent.Left;
             }
             else
@@ -705,6 +710,19 @@ public sealed partial class ChartLayout
                     _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + inside - (whole - o / 2));
                 }
             }
+        }
+
+        if (parent >= 0 && stack.Plain)
+        {
+            // The program counts a stack below a box as reaching W beyond the furthest its boxes' subtrees reach right
+            // (docs/rendering/lists-and-stacks.md#exceptions).
+            int stackRight = int.MinValue;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                stackRight = Math.Max(stackRight, _centre[boxes[i]] + EnclosedSubtree(boxes[i], shapes[i]).Right);
+            }
+
+            _reachRight[group] = stackRight + whole;
         }
 
         AddFrame(shape, stack, parent, boxes[0]);
