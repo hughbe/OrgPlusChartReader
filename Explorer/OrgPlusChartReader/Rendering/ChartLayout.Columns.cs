@@ -131,6 +131,11 @@ public sealed partial class ChartLayout
         int reach = int.MaxValue;
         foreach (int g in below)
         {
+            if (IsEnclosed(g))
+            {
+                continue; // within the box
+            }
+
             if (_reachLeft[g] == int.MinValue)
             {
                 return null;
@@ -139,7 +144,21 @@ public sealed partial class ChartLayout
             reach = Math.Min(reach, _reachLeft[g]);
         }
 
-        return below.Count > 0 ? reach : null;
+        return reach != int.MaxValue ? reach : null;
+    }
+
+    /// <summary>Whether a box has groups below it that it doesn't enclose.</summary>
+    private bool HasGroupsOutside(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (!IsEnclosed(g))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -186,7 +205,17 @@ public sealed partial class ChartLayout
         {
             anyBelow |= _chart.Boxes[boxes[i]].ChildGroups.Count > 0;
             var own = OwnBand(boxes[i]);
-            need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom));
+            int outline = 0;
+            if (_chart.Groups[group].Style == 5 && parent < 0 && i < boxes.Count - 1 && OnlyGroup(boxes[i]) is >= 0 and var under
+                && _chart.Groups[under].Style is not (2 or 5 or 9 or 12 or 19))
+            {
+                // Beside a top-level text list's line, what hangs below a box other than the last counts at its outline,
+                // ⌊o/2⌋ − 1 beyond its reach, where it starts with boxes or a frame rather than a line
+                // (docs/rendering/lists-and-stacks.md#a-top-level-text-list).
+                outline = OutlineBeyondReach(Outer(_chart.Groups[under].Boxes[0]));
+            }
+
+            need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom) + outline);
             int raw = Clearance(shapes[i], own, !leftOfLine, top, bottom, belowOnly: true);
             if (raw > rawNeed)
             {
@@ -308,7 +337,7 @@ public sealed partial class ChartLayout
             int far = line - closer + (lone ? 0 : pen / 2);
             foreach (int b in boxes)
             {
-                int? entry = _chart.Boxes[b].ChildGroups.Count == 0 ? Base(b) : ColumnsReach(b);
+                int? entry = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b);
                 if (entry is not int at)
                 {
                     far = int.MinValue;
@@ -330,6 +359,11 @@ public sealed partial class ChartLayout
                     int own = OwnBand(b).Right + (Outer(b) + past) / 2;
                     foreach (int g in _chart.Boxes[b].ChildGroups)
                     {
+                        if (IsEnclosed(g))
+                        {
+                            continue; // within the box, which it widened
+                        }
+
                         own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);
                     }
 

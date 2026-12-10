@@ -23,7 +23,7 @@ What is centred is the chart's **outline**: how far the outline the program pack
 - a box counts as its rectangle ± its whole border (outer + gap + inner), with the room its shadow reserves;
 - a stack's frame below a box counts as a box's border would, ⌊*o*/2⌋ − 1 beyond its reach, with *o* its first box's outer width. A top-level stack's frame doesn't, and nor does a style 28 frame;
 - lines, and the space kept beyond them, count as [columns](columns.md#how-far-a-line-reaches) describes, one unit further than the reach these pages pack with.
-- a top-level text list (style 5) starts at its line, where a parent's stem would be. When nothing reaches left of the line's x, not even the line's own left half, the outline starts at the line whatever its pen and counts one unit further right;
+- a top-level text list (style 5) starts at its line, where a parent's stem would be. When nothing reaches left of the line's x, not even the line's own left half, the outline starts at the line whatever its pen and counts one unit further right. A list of more than one box counts its line's left half, ⌊pen/2⌋: when nothing reaches further left than that, the outline starts there and counts one unit further right;
 - a hairline frame round stacked boxes reaches one unit further right where a column, not a box, reaches furthest, and starts a unit past its left line when the stack's width is even ([stacks](lists-and-stacks.md#exceptions)).
 - a style 9 frame counts *near* clear of its left line, and a hairline listed frame a unit further right where a subtree reaches past its box ([listed stacks](lists-and-stacks.md#listed-stacks-styles-7-and-9)).
 
@@ -108,6 +108,7 @@ The program refuses a chart larger than about 20 × 15 inches ([maximum chart si
 
 ## Evidence
 
+- **A top-level text list of several boxes:** three top-level list boxes over hung columns (styles 12, 22, 2 and 16) and other styles under eight borders and three pens (`th2_` and `th3_` cases, 531 charts, of which 61 would be a unit off otherwise): the outline starts at the line's left half. `Generated/Style/TopTextListOverHungColumns` puts the line at 498.
 - **A top-level text list:** charts whose top-level group is a text list, with text lists, columns, mirrored text lists and staggered rows below (`cr_os_5_`, `s5_`, `s18_` and `v1_s5_` cases, 71 charts): the chart is centred a unit left of an outline starting at the line exactly when nothing reaches left of the line, as in `Generated/Style/TopTextListOverColumn`. A line 1 wide counts from a unit right of its x, but the chart is centred as with a line 2 wide: `Generated/Style/Style22` and `TopTextListThinLine` put the line at 489, as do the 27 `cr_tl_` charts, nine samples with lines 1, 4 and 8 wide. A line 4 wide reaches left of its x, and the chart is centred on its outline as it is.
 
 - The outline: pagination (`0x4D23C0`) centres at `0x4D2F8C`, halving the space left by the width at `[obj+0]` and adding `[obj+0x28]`, how far the outline reaches left of the chart's origin. `0x41A77F` fills those from a rectangle at offset `0x1C` of the chart's block, which `0x436BF7` sets (`SetRect` at `0x436D83`) from the root's left and right contours.

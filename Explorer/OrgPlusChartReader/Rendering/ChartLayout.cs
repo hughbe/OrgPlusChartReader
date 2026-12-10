@@ -428,6 +428,17 @@ public sealed partial class ChartLayout
             ResolveCentres(box);
         }
 
+        if (_levelFloor == null && EnclosedLevelFloors(levels) is int[] floors)
+        {
+            // The program measures its boxes again once an enclosed stack has widened a box that gives its width to
+            // the levels above, and lays the chart out again (docs/rendering/box-size.md#stacked-boxes).
+            _levelFloor = floors;
+            _work.Return();
+            _work = Workspace.Rent();
+            Place();
+            return;
+        }
+
         int shift = CentreOnPage(chartShape);
         _work.Release(chartShape);
         _rootStem += shift;
@@ -554,6 +565,81 @@ public sealed partial class ChartLayout
 
     private int GivesTo(int box) =>
         Encloses(box) ? Math.Max(0, _level[box] - 1) : _level[box];
+
+    /// <summary>
+    /// The widths enclosed stacks give the levels above, where they would widen a box that shares its level's width,
+    /// or null. A box enclosing a group that is itself a stack's box (styles 6, 7, 9, 19, 28 and 33) gives the width
+    /// its stack widened it to every level above it but the top; to the top as well when a box within its enclosure
+    /// is such a box too, enclosing a box with groups below it (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private int[]? EnclosedLevelFloors(int levels)
+    {
+        int[]? floor = null;
+        for (int e = 0; e < _chart.Boxes.Length; e++)
+        {
+            if (_level[e] < 1 || _level[e] >= levels || !GivesEnclosedWidth(e))
+            {
+                continue;
+            }
+
+            for (int level = EnclosesSuch(e) ? 0 : 1; level < _level[e]; level++)
+            {
+                floor ??= new int[levels];
+                floor[level] = Math.Max(floor[level], _width[e]);
+            }
+        }
+
+        for (int b = 0; floor != null && b < _chart.Boxes.Length; b++)
+        {
+            if (_chart.Boxes[b].Record.SharesWidth && !Encloses(b) && !IsTextList(b) && !IsSilent(b)
+                && _level[b] >= 0 && _level[b] < levels && _width[b] < floor[_level[b]])
+            {
+                return floor;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a box encloses a group and is itself a stack's box.</summary>
+    private bool GivesEnclosedWidth(int box) => Encloses(box) && IsStackStyle(_chart.Groups[_chart.Boxes[box].Group].Style);
+
+    /// <summary>
+    /// Whether any box within the groups a box encloses, at any depth, is a stack's box enclosing a group with a box
+    /// that has groups below it.
+    /// </summary>
+    private bool EnclosesSuch(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int c in _chart.Groups[g].Boxes)
+            {
+                if (GivesEnclosedWidth(c) && EnclosesParent(c) || EnclosesSuch(c))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a box encloses a group with a box that has groups below it.</summary>
+    private bool EnclosesParent(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int c in _chart.Groups[g].Boxes)
+            {
+                if (_chart.Boxes[c].ChildGroups.Count > 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private int AssignLevels(int group, int level)
     {
@@ -694,6 +780,10 @@ public sealed partial class ChartLayout
                 // A box enclosing a group (styles 19 and 33) doesn't take its level's width: it is widened to its stack
                 // instead (docs/rendering/box-size.md#stacked-boxes).
                 _width[b] = record.SharesWidth && !Encloses(b) ? widthBelow[_level[b]] : naturalWidth[b];
+                if (_levelFloor != null && record.SharesWidth && !Encloses(b))
+                {
+                    _width[b] = Math.Max(_width[b], _levelFloor[_level[b]]);
+                }
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
@@ -850,6 +940,7 @@ public sealed partial class ChartLayout
     private bool IsSilent(int box) => (_traits[box] & BoxTraits.Silent) != 0;
 
     private Workspace _work = null!; // while the layout runs
+    private int[]? _levelFloor; // the widths enclosed stacks gave each level, when the layout runs again
     private List<List<ChartField>> _lines => _work.TextLines;
     private int _lineCount;
 

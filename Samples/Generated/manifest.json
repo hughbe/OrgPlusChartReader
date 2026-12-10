@@ -4722,6 +4722,49 @@
     "file": "Style/ColumnNearerOverThickColumn.opx"
   },
   {
+    "name": "Style/ColumnOverEnclosingBox",
+    "base": null,
+    "note": "a column whose box encloses a stack, under a stacked box, border 12: the enclosing box counts as a box with nothing below",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnOverEnclosingBox.opx"
+  },
+  {
     "name": "Style/ColumnOverhangBesideFours",
     "base": null,
     "note": "a column under the second of fours of three, its box's row reaching past the line: the column beside packs against the line, not the overhang",
@@ -5164,6 +5207,50 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/EnclosedStackOverTextLists.opx"
+  },
+  {
+    "name": "Style/EnclosureWidensStackedBoxAbove",
+    "base": null,
+    "note": "a stacked box over a stacked box that encloses a stack: the upper stacked box takes the enclosing box's widened width, the root doesn't",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=6",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosureWidensStackedBoxAbove.opx"
   },
   {
     "name": "Style/FoursLastBoxClearsUnpushed",
@@ -6347,6 +6434,50 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/LineBesideRowBoxBorder14.opx"
+  },
+  {
+    "name": "Style/NestedEnclosuresWidenRoot",
+    "base": null,
+    "note": "a stacked box enclosing a stack whose box encloses another over a column: the root takes the stacked box's widened width",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/NestedEnclosuresWidenRoot.opx"
   },
   {
     "name": "Style/OrgPlus1",
@@ -8958,7 +9089,7 @@
   {
     "name": "Style/OrgPlus6OverTextListsThickBorder",
     "base": null,
-    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 \u2212 1 outside the lists on the right",
+    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 − 1 outside the lists on the right",
     "commands": [],
     "tree": [
       [
@@ -10603,6 +10734,48 @@
     "file": "Style/StackOverStaggeredRowBorder14.opx"
   },
   {
+    "name": "Style/StackOverStyle9Stack",
+    "base": null,
+    "note": "a stack under a box whose first box is over a style 9 stack, border 12: the stack is framed and centred by the program's measure",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverStyle9Stack.opx"
+  },
+  {
     "name": "Style/StackOverTextListsBorder14",
     "base": null,
     "note": "a stack under a box of a box over text lists three deep and one over a text list, border 14: the frame is the program's measure + 2W - o, 115, wide, the first box 3 inside its left line",
@@ -10805,6 +10978,47 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style9OverNestedTextList.opx"
+  },
+  {
+    "name": "Style/Style9StackOverColumnUnderBox",
+    "base": null,
+    "note": "a style 9 stack under a box, its first box over a column, border 12: the stack's reach and frame by the program's measure",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverColumnUnderBox.opx"
   },
   {
     "name": "Style/TextListBorder8",
@@ -11370,6 +11584,44 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TopTextListOverColumn.opx"
+  },
+  {
+    "name": "Style/TopTextListOverHungColumns",
+    "base": "Samples/Generated/Connector/TopToTop.opx",
+    "note": "a top-level text list of three boxes over hung columns: its outline starts at its line's left half and counts a unit further right",
+    "commands": [],
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0042#*:14:u16=12",
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#0:14:u16=5",
+      "delete=0x4012",
+      "set=0x0041#1:8:u16=1",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListOverHungColumns.opx"
+  },
+  {
+    "name": "Style/TopTextListOverRowBorder12",
+    "base": "Samples/Generated/Connector/TopToTop.opx",
+    "note": "a top-level text list whose first box has a row below, border 12: what hangs below it clears the line by its outline",
+    "commands": [],
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#*:14:u16=0",
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#0:14:u16=5",
+      "delete=0x4012",
+      "set=0x0041#1:8:u16=1",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListOverRowBorder12.opx"
   },
   {
     "name": "Style/TopTextListThinLine",

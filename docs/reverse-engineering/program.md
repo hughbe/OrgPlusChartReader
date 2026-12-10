@@ -62,7 +62,10 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x440CD6` | the corner allowance of a shaped box | box size |
-| `0x44050A` | the table of levels | box size |
+| `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
+| `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |
+| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`) | box size |
+| `0x4374AB` | whether any level in the table of levels changed | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
 | `0x42AA07` | builds the template that is actually laid out, without hidden rows | [`0x0023`](../format/records/0x0023-box-template.md) |

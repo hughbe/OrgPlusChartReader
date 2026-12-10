@@ -625,10 +625,17 @@ public sealed partial class ChartLayout
             furthest = Math.Max(furthest, Reach(boxes[i]).Left);
         }
 
-        // A plain stack whose boxes all have a column or a text list below is sized and centred by the program's
-        // measure of each box's subtree, as an enclosed stack is, where that measure is known
-        // (docs/rendering/lists-and-stacks.md#exceptions).
-        bool measured = stack.Plain && allColumns && !IsEnclosed(group);
+        // A plain stack whose boxes all have a column or a text list below, or any of whose boxes has a style 9 stack
+        // below, is sized and centred by the program's measure of each box's subtree, as an enclosed stack is, where that
+        // measure is known (docs/rendering/lists-and-stacks.md#exceptions).
+        bool overNine = false;
+        foreach (int b in boxes)
+        {
+            var below = _chart.Boxes[b].ChildGroups;
+            overNine |= below.Count == 1 && _chart.Groups[below[0]].Style == 9;
+        }
+
+        bool measured = stack.Plain && (allColumns || overNine) && !IsEnclosed(group);
         for (int i = 0; measured && i < boxes.Count; i++)
         {
             measured = !OverTextLists(boxes[i]) || TextListsSpan(boxes[i]) is int;
@@ -713,7 +720,8 @@ public sealed partial class ChartLayout
             }
         }
 
-        if (parent >= 0 && stack.Plain)
+        bool besideLine = parent >= 0 && stack.Listed && !stack.LeftOfLine;
+        if (parent >= 0 && (stack.Plain || besideLine))
         {
             // The program counts a stack below a box as reaching W beyond the furthest its boxes' subtrees reach right
             // (docs/rendering/lists-and-stacks.md#exceptions).
@@ -724,10 +732,62 @@ public sealed partial class ChartLayout
             }
 
             _reachRight[group] = stackRight + whole;
+            if (measured)
+            {
+                // A stack sized by the program's measure reaches to its frame's outer edge.
+                _reachRight[group] = _frameRight[group] + o / 2;
+            }
+        }
+
+        if (besideLine)
+        {
+            MeasureBesideLine(group, boxes, shapes, o, whole);
         }
 
         AddFrame(shape, stack, parent, boxes[0]);
         return shape;
+    }
+
+    /// <summary>
+    /// How far a style 9 stack below a box reaches left, as the program counts it, and where its frame's left line is
+    /// when its boxes have groups below (docs/rendering/lists-and-stacks.md#a-style-9-stack-below). The reach is the
+    /// boxes' rectangles' left less the gap and, when more, ⌊p/2⌋ + W + how far any box's subtree reaches left of its
+    /// rectangle (nothing for a box without groups below).
+    /// </summary>
+    private void MeasureBesideLine(int group, List<int> boxes, Contour[] shapes, int o, int whole)
+    {
+        int gap = _chart.DefaultLayout.HorizontalGap, halfPen = Pen(group) / 2, reach = int.MaxValue;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int b = boxes[i], rect = _centre[b] - _width[b] / 2;
+            int beyond = _chart.Boxes[b].ChildGroups.Count > 0 ? rect - (_centre[b] + EnclosedSubtree(b, shapes[i]).Reach) : 0;
+            reach = Math.Min(reach, rect - gap - Math.Max(0, halfPen + whole + beyond));
+        }
+
+        _reachLeft[group] = reach;
+        if (boxes.Count == 1)
+        {
+            // A single box with groups below has its frame's left line the gap, ⌊p/2⌋ and ⌊o/2⌋ right of that reach.
+            if (_chart.Boxes[boxes[0]].ChildGroups.Count > 0)
+            {
+                _frameLeft[group] = reach + gap + halfPen + o / 2;
+            }
+
+            return;
+        }
+
+        // With more boxes, the frame's left line is W − ⌊o/2⌋ left of the furthest the groups below any box reach left,
+        // where the program's count of that reach is known.
+        foreach (int b in boxes)
+        {
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (_reachLeft[g] != int.MinValue)
+                {
+                    _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + _reachLeft[g] - whole + o / 2);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -849,6 +909,22 @@ public sealed partial class ChartLayout
             // A text list reaching furthest right counts its boxes' own border there
             // (docs/rendering/lists-and-stacks.md#a-text-list-below).
             right -= TextListInset(_chart.Groups[below[0]].Boxes[0]);
+        }
+
+        if (stack.Listed && !stack.LeftOfLine && below.Count > 0)
+        {
+            // Over style 9 stacks, a style 9 stack's box counts the frames below at their lines, not the unit a hairline
+            // frame reaches past its right one (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+            int framed = OwnBand(box).Right;
+            foreach (int g in below)
+            {
+                framed = _chart.Groups[g].Style == 9 && framed != int.MaxValue ? Math.Max(framed, _frameRight[g]) : int.MaxValue;
+            }
+
+            if (framed != int.MaxValue)
+            {
+                right = framed;
+            }
         }
 
         var subtree = new StackedSubtree { Left = left, Right = right, PlaceLeft = left, PlaceRight = right };
@@ -1027,8 +1103,9 @@ public sealed partial class ChartLayout
         }
 
         int moved = boxLeft + clear - (span.Left + span.ReachLeft);
-        // A box over a column running beside the line (any but the last) keeps that column's line the near gap
-        // and its border's whole width from the line: a narrow box moves the boxes out
+        // A box over a column running beside the line (any but the last) keeps that column's line the gap, its
+        // border's whole width and half a pen from the line: the stack's line's under a parent, the column's at the
+        // top level, and the column's again for a column of one childless box. A narrow box moves the boxes out
         // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
         int columnPush = 0;
         for (int i = 0; i < boxes.Count - 1; i++)
@@ -1037,7 +1114,29 @@ public sealed partial class ChartLayout
             if ((_traits[b] & BoxTraits.OverColumnLine) != 0)
             {
                 int rect = span.Left + span.ReachLeft + moved; // the boxes' rectangles' left, lined up
-                columnPush = Math.Max(columnPush, line + gap + 1 + WholeWidth(b) - (rect + _width[b] / 8));
+                int pens = 0;
+                foreach (int g in _chart.Boxes[b].ChildGroups)
+                {
+                    var column = _chart.Groups[g];
+                    if (column.Style == 2)
+                    {
+                        bool leaf = column.Boxes.Count == 1 && _chart.Boxes[column.Boxes[0]].ChildGroups.Count == 0;
+                        pens = Math.Max(pens, (parent >= 0 ? Pen(group) / 2 : Pen(g) / 2) + (leaf ? Pen(g) / 2 : 0));
+                    }
+                }
+
+                columnPush = Math.Max(columnPush, line + gap + pens + WholeWidth(b) - (rect + _width[b] / 8));
+            }
+
+            // A box over a style 9 stack keeps that stack's reach the near gap and W from the line
+            // (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (_chart.Groups[g].Style == 9 && _reachLeft[g] != int.MinValue)
+                {
+                    int rect = span.Left + span.ReachLeft + moved;
+                    columnPush = Math.Max(columnPush, line + gap + WholeWidth(b) - (rect + _width[b] / 2 + _reachLeft[g]));
+                }
             }
         }
 
@@ -1122,6 +1221,12 @@ public sealed partial class ChartLayout
                 // nearer the line, but not the chart's outline.
                 int penBack = Pen(group) / 2 - 1;
                 shape.AddOutline(_frameLeft[group] - ListNear(group) - penBack, int.MinValue);
+                if (parent >= 0)
+                {
+                    // What is below a box starts, for a pairs or fours side, at a style 9 stack's line, as at a
+                    // column's (docs/rendering/columns.md#the-right-side-can-stand-off-further).
+                    shape.StartMarks.Add(new Band(frame.Top, frame.Bottom, _lineX[group], _lineX[group]));
+                }
             }
 
             return;

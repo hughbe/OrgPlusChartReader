@@ -1203,6 +1203,91 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
+    {
+        // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list
+        // boxes, border 12 (outer width 4), stands with its outline, not its reach, 24 from the list's line.
+        var (chart, layout) = Laid("Style", "TopTextListOverRowBorder12");
+        int first = chart.Groups[chart.RootGroup].Boxes[0];
+        int row = chart.Boxes[first].ChildGroups[0];
+        int line = ColumnLineX(layout, chart.RootGroup);
+        Assert.Equal(24, chart.Groups[row].Boxes.Min(b => layout.Boxes[b].OutlineLeft) - line);
+    }
+
+    [Fact]
+    public void TopTextListOfSeveralBoxes_CountsItsLinesLeftHalf()
+    {
+        // docs/rendering/page.md#centred: nothing reaches further left than the line's left half, so the outline
+        // starts there and counts a unit further right: the line is at 498, not 499.
+        var (chart, layout) = Laid("Style", "TopTextListOverHungColumns");
+        Assert.Equal(498, ColumnLineX(layout, chart.RootGroup));
+    }
+
+    [Fact]
+    public void Style9StackUnderABox_IsFramedByTheProgramsMeasure()
+    {
+        // docs/rendering/lists-and-stacks.md#a-style-9-stack-below: a single box over a column, border 12: the box
+        // stands g − ⌊pen/2⌋ = 21 right of the line, and the frame's left line is on its rectangle.
+        var (chart, layout) = Laid("Style", "Style9StackOverColumnUnderBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stack = chart.Boxes[root].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        int line = ColumnLineX(layout, stack);
+        Assert.Equal(21, layout.Boxes[box].Left - line);
+        Assert.Equal(layout.Boxes[box].Left, layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
+    public void Style9BoxOverAColumnOfOneChildlessBox_StandsOutByBothHalfPens()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: under a parent, the column's line is g + W + ⌊pen/2⌋ for the
+        // stack's line and again for the column of one childless box, 22 + 4 + 2 = 28, from the line; the box is 34
+        // wide, so its rectangle is 28 − 4 = 24 from the line.
+        var (chart, layout) = Laid("Style", "StackOverStyle9Stack");
+        int stacked = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        int nine = chart.Boxes[stacked].ChildGroups[0];
+        int first = chart.Groups[nine].Boxes[0];
+        Assert.Equal(24, layout.Boxes[first].Left - ColumnLineX(layout, nine));
+    }
+
+    [Fact]
+    public void ColumnOverAnEnclosingBox_CountsItAsChildless()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: the column's box encloses a stack, which doesn't count, so
+        // the stacked box's frame keeps the column's measure as for a childless box: its left line 5 left of the line.
+        var (chart, layout) = Laid("Style", "ColumnOverEnclosingBox");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int column = chart.Boxes[chart.Groups[stack].Boxes[0]].ChildGroups[0];
+        Assert.Equal(5, ColumnLineX(layout, column) - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
+    public void NestedEnclosures_WidenTheRoot()
+    {
+        // docs/rendering/box-size.md#stacked-boxes: the stacked box encloses a stack whose box encloses another, over a
+        // column; the stacked box gives the width its stack widened it to, 65, to the top level as well.
+        var (chart, layout) = Laid("Style", "NestedEnclosuresWidenRoot");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(65, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
+        Assert.Equal(65, layout.Boxes[root].Right - layout.Boxes[root].Left);
+    }
+
+    [Fact]
+    public void AnEnclosure_WidensTheStackedBoxAboveButNotTheRoot()
+    {
+        // docs/rendering/box-size.md#stacked-boxes: the lower stacked box encloses a stack and is widened to 61; it gives
+        // that to the level above, whose stacked box takes it, but not to the top level.
+        var (chart, layout) = Laid("Style", "EnclosureWidensStackedBoxAbove");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int upper = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        int lower = chart.Groups[chart.Boxes[upper].ChildGroups[0]].Boxes[0];
+        Assert.Equal(61, layout.Boxes[lower].Right - layout.Boxes[lower].Left);
+        Assert.Equal(61, layout.Boxes[upper].Right - layout.Boxes[upper].Left);
+        Assert.Equal(34, layout.Boxes[root].Right - layout.Boxes[root].Left);
+    }
+
+    [Fact]
     public void StackOverAColumnOfColumns_ClearsOnlyHalfThePenInsideItsLine()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: both boxes of the column have a column below that stays
