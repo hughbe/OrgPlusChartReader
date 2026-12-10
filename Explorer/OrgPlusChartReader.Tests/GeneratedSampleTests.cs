@@ -1214,6 +1214,52 @@ public class GeneratedSampleTests
         Assert.Equal(0, layout.Boxes[stacked].OutlineLeft - frame.Left);
     }
 
+    [Fact]
+    public void StackOverANestedTextList_IsAsWideAsTheProgramsMeasureOfTheList()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: the list reaches 2 inside the box on the left and its
+        // first box's list 51 past it on the right, 83 in all, so under border 13 (W = o = 6) the frame's lines are
+        // 83 + 2W − o = 89 apart.
+        var (_, layout) = Laid("Style", "StackOverNestedTextList");
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(89, frame.Right - frame.Left);
+    }
+
+    [Theory]
+    [InlineData("EnclosedStackOverColumns", 89)]
+    [InlineData("EnclosedStackOverTextLists", 85)]
+    public void EnclosedStack_IsCentredByEachBoxsSubtree(string name, int outline)
+    {
+        // docs/rendering/lists-and-stacks.md#enclosed-stack-style-19: the enclosure runs from the boxes' rectangles W
+        // inside it, or a column's or text list's reach if further left, to the furthest right; each box is centred in
+        // it by its own subtree, halves rounded toward zero. The first box's subtree is a unit narrower than the
+        // second's, so it stands a unit right of it.
+        var (_, layout) = Laid("Style", name);
+        Assert.Equal(outline, layout.Boxes[0].OutlineRight - layout.Boxes[0].OutlineLeft);
+        Assert.Equal(1, layout.Boxes[1].Left - layout.Boxes[2].Left);
+    }
+
+    [Fact]
+    public void HairlineStackOfWideBoxes_FramesOutlineStartsAUnitPastItsLine()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a hairline stack whose width is odd is centred on the page as
+        // its parent alone would be, its frame's outline starting a unit past its left line.
+        var (_, layout) = Laid("Style", "HairlineStackOfWideBoxes");
+        Assert.Equal((457, 765), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+    }
+
+    [Fact]
+    public void HairlineStackOverColumnsPen6_IsCentredByTheProgramsMeasure()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the program measures a childless box's reach ⌊o/2⌋ outside
+        // it, its rectangle under a hairline, and the frame stays a unit further clear of a column under a hairline.
+        // The frame is 90 wide and the stacked box stands a unit inside its left line.
+        var (_, layout) = Laid("Style", "HairlineStackOverColumnsPen6");
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(90, frame.Right - frame.Left);
+        Assert.Equal(1, layout.Boxes[1].Left - frame.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

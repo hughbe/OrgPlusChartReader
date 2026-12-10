@@ -5056,6 +5056,116 @@
     "file": "Style/EnclosedInStaggeredRow.opx"
   },
   {
+    "name": "Style/EnclosedStackOverColumns",
+    "base": null,
+    "note": "an enclosed stack of two boxes over columns, border 1: each box is centred by its own subtree, so the first, a unit narrower, stands a unit right of the second",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=19",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedStackOverColumns.opx"
+  },
+  {
+    "name": "Style/EnclosedStackOverTextLists",
+    "base": null,
+    "note": "an enclosed stack of two boxes over text lists, border 12: the enclosure runs from the lists' reach to their items' rectangles",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedStackOverTextLists.opx"
+  },
+  {
     "name": "Style/FoursLastBoxClearsUnpushed",
     "base": null,
     "note": "fours of six: the last box clears the style 22 line beside as if the first column weren't pushed by the first box's pairs",
@@ -5666,6 +5776,120 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/HairlineNestedStacks.opx"
+  },
+  {
+    "name": "Style/HairlineStackOfWideBoxes",
+    "base": null,
+    "note": "a hairline stack of two wide boxes over columns, an odd width: the frame's outline starts a unit past its left line, so the chart is centred as the parent alone",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x",
+        "VP"
+      ],
+      "2": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "3": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "4": [
+        "x",
+        "VP"
+      ],
+      "5": [
+        "x",
+        "VP"
+      ],
+      "6": [
+        "x",
+        "VP"
+      ],
+      "7": [
+        "x",
+        "VP"
+      ],
+      "8": [
+        "x",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineStackOfWideBoxes.opx"
+  },
+  {
+    "name": "Style/HairlineStackOverColumnsPen6",
+    "base": null,
+    "note": "a hairline stack under a box of a box over a column of one and one over a column of two, pens 6: the frame is 90 wide and the stacked boxes stand a unit inside its left line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=10",
+      "set=0x0056#*:4:u16=6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineStackOverColumnsPen6.opx"
   },
   {
     "name": "Style/HairlineStackOverNarrowRow",
@@ -10279,6 +10503,45 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/StackOverHungColumnRow.opx"
+  },
+  {
+    "name": "Style/StackOverNestedTextList",
+    "base": null,
+    "note": "a stack over a text list whose first box has a text list of two, border 13: the frame's lines are the program's measure of the list + 2W - o, 89, apart",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=6",
+      "set=0x0053#*:2:u16=13"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverNestedTextList.opx"
   },
   {
     "name": "Style/StackOverStaggeredRowBorder14",

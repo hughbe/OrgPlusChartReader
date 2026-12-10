@@ -142,8 +142,11 @@ public sealed partial class ChartLayout
         return below.Count > 0 ? reach : null;
     }
 
-    /// <summary>Where the program measures a box's reach from: its outline's left, relative to its centre.</summary>
-    private int Base(int box) => OwnBand(box).Left - (Outer(box) + 1) / 2;
+    /// <summary>
+    /// Where the program measures a childless box's reach from, relative to its centre: ⌊o/2⌋ outside its rectangle, at
+    /// its outline except under a hairline, where it is the rectangle (docs/rendering/columns.md#how-far-a-column-reaches).
+    /// </summary>
+    private int Base(int box) => OwnBand(box).Left - Outer(box) / 2;
 
     /// <summary>
     /// Whether something hangs below a box and stays right of its left edge, as a column or text list always does
@@ -294,6 +297,7 @@ public sealed partial class ChartLayout
 
         _lineX[group] = line;
         _reachLeft[group] = int.MinValue;
+        _reachRight[group] = int.MinValue;
         if (!leftOfLine && !hung && parent >= 0)
         {
             // The program's own measure of how far the column reaches left: each box's groups' reach (a childless
@@ -315,6 +319,24 @@ public sealed partial class ChartLayout
             }
 
             _reachLeft[group] = far;
+            if (_chart.Groups[group].Style == 5)
+            {
+                // A text list's right: each item's rectangle, as wide as a box's, or what is below it, if further
+                // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                int right = int.MinValue;
+                foreach (int b in boxes)
+                {
+                    int own = OwnBand(b).Right + (Outer(b) + 1) / 2;
+                    foreach (int g in _chart.Boxes[b].ChildGroups)
+                    {
+                        own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);
+                    }
+
+                    right = own == int.MaxValue ? int.MaxValue : Math.Max(right, _centre[b] + own);
+                }
+
+                _reachRight[group] = right == int.MaxValue ? int.MinValue : right;
+            }
         }
 
         if (parent < 0 && HangsFromStem(group))
