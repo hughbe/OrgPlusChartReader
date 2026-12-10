@@ -10760,6 +10760,53 @@
     "file": "Style/Style5.opx"
   },
   {
+    "name": "Style/Style9OverNestedTextList",
+    "base": null,
+    "note": "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ],
+      "4": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "5": [
+        "Box 5",
+        "VP"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=24"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9OverNestedTextList.opx"
+  },
+  {
     "name": "Style/TextListBorder8",
     "base": null,
     "note": "a text list of two under a box, every border 8 wide: the list's boxes stand 23 from the line, as with the default border",

@@ -46,7 +46,7 @@ Every sample and the whole corpus match the C# layout. These probe sets still fi
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Style 9 stacks over text lists, three levels deep (`v_9_5_*` probes, 4 charts), and a text list's measure when its items have stacks or rows below (`tj_`, `tn_` probes) | [stacks](../rendering/lists-and-stacks.md#exceptions) | Styles 6 and 19 over columns and text lists are settled. In four style 9 charts a box over a text list stands a unit off. A text list whose item has a stack or row below: counting the stack by its rectangles ± *W* gives the program's measure of the list at the top level, but its left side moves frames fitted without it, so such a box is still framed by the fitted rules. Why a style 9 stack of several boxes keeps the width from the list's line, not the program's measure of the list, is not known |
+| ❓ A text list's measure when its items have stacks or rows below (`tj_`, `tn_` probes) | [stacks](../rendering/lists-and-stacks.md#a-text-list-below) | Stacks of styles 6, 7, 9 and 19 over columns and text lists are settled. Counting a stack below a list item by its boxes' subtrees + *W* gives the program's right of the list, but its left (rectangles − *W*) moves frames that are fitted to that measure being unknown, so a box over such a list is still framed by the fitted rules |
 | ❓ Top-level stacks over columns in the `tg` probe set (8 charts); connectors (56 charts); template markers (10 charts) | [stacks](../rendering/lists-and-stacks.md), [connectors](../rendering/connectors.md), [text](../rendering/text.md) | Narrowing each to the smallest chart that differs |
 
 ## The harness

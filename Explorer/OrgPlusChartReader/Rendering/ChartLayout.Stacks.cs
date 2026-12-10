@@ -31,10 +31,11 @@ public sealed partial class ChartLayout
     /// <summary>
     /// The style 6 frame round a stacked box over a text list reaching past it, relative to the box's centre, and its
     /// width: the frame a column would have, (W − o)/2 outside the box and the list, widened, the larger half on the
-    /// left, to the list's width from its line, as if it stood no further than a single box, and W − ⌊o/2⌋ + 1 each
+    /// left, to the program's measure of the lists + 2W − o, less a unit under a hairline; where that measure isn't
+    /// known, to the list's width from its line, as if it stood no further than a single box, and W − ⌊o/2⌋ + 1 each
     /// side. A hairline frame stands a unit left (docs/rendering/lists-and-stacks.md#a-text-list-below).
     /// </summary>
-    private (int Left, int Right, int Width, int Extra) ListFrame(int box, int o, bool measured = false)
+    private (int Left, int Right, int Width, int Extra) ListFrame(int box, int o)
     {
         int whole = WholeWidth(box), rectLeft = -(_width[box] / 2), d = o == 1 ? 0 : (whole - o) / 2, r = whole - o / 2;
         // The list's boxes count at their reach, what is below them at its outline (docs/rendering/lists-and-stacks.md#a-text-list-below).
@@ -43,7 +44,7 @@ public sealed partial class ChartLayout
         // The width the list needs from its line counts 2 more, but not for text lists below its boxes.
         int widest = ListReachesPastItems(box) ? _belowOutlineRight[box] + 1 : Math.Max(TextListItemsRight(box), _belowOutlineRight[box]) + 3;
         int column = right + d - (left - d), needed = widest - further - line + 2 * r;
-        if (measured && TextListsSpan(box) is int span)
+        if (TextListsSpan(box) is int span)
         {
             needed = span - o + 2 * whole - HairlineUnit(o);
         }
@@ -881,7 +882,7 @@ public sealed partial class ChartLayout
                 // When every box has a text list below, one reaching past its box has its own frame, and each box
                 // is centred by it (docs/rendering/lists-and-stacks.md#a-text-list-below). A hairline's right is
                 // measured at its outline below.
-                var frame = ListFrame(box, o, measured: true);
+                var frame = ListFrame(box, o);
                 subtree.Left = subtree.PlaceLeft = frame.Left + whole;
                 subtree.Right = subtree.PlaceRight = frame.Right - whole + HairlineUnit(o);
             }
@@ -898,7 +899,7 @@ public sealed partial class ChartLayout
             // Styles 7 and 9 over text lists reaching past their boxes: the frame's right line is W outside the
             // lists. In style 7 its left is as far from that as in style 6; in style 9 it stays the near gap from
             // the line, less one more than the style 6 frame's widening (docs/rendering/lists-and-stacks.md#a-text-list-below).
-            var frame = ListFrame(box, o, measured: stack.LeftOfLine || _chart.Groups[stack.Group].Boxes.Count == 1);
+            var frame = ListFrame(box, o);
             int frameRight = _belowRight[box] + 1 + whole - o / 2 - HairlineUnit(o);
             subtree.ListInside = o / 2 + Pen(stack.Group) / 2 - Math.Max(0, frame.Extra + 1);
             subtree.Left = subtree.PlaceLeft = stack.LeftOfLine ? frameRight - frame.Width : rectLeft + subtree.ListInside + whole - o / 2;
@@ -1021,9 +1022,7 @@ public sealed partial class ChartLayout
         {
             if (OverTextLists(boxes[i]) && BelowReachesPast(boxes[i]))
             {
-                int list = _chart.Boxes[boxes[i]].ChildGroups[0];
-                bool nested = _chart.Groups[list].Boxes.Count > 1 && ListReachesPastItems(boxes[i]);
-                clear = Math.Max(clear, ListFrame(boxes[i], o).Extra + 1 - HairlineUnit(o) + (nested ? 2 : 0));
+                clear = Math.Max(clear, ListFrame(boxes[i], o).Extra + 1 - HairlineUnit(o));
             }
         }
 

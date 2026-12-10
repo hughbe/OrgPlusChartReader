@@ -1272,6 +1272,18 @@ public class GeneratedSampleTests
         Assert.Equal(3, layout.Boxes[1].Left - frame.Left);
     }
 
+    [Fact]
+    public void Style9OverNestedTextList_CountsTheListsByTheProgramsMeasure()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: a style 9 stack's lists count by the program's measure
+        // of them, for its frame and for how far it stands off the line: under border 24 the frame is 322 wide and
+        // the first box stands 8 inside its left line.
+        var (_, layout) = Laid("Style", "Style9OverNestedTextList");
+        var frame = Assert.Single(layout.Frames);
+        Assert.Equal(322, frame.Right - frame.Left);
+        Assert.Equal(8, layout.Boxes[1].Left - frame.Left);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
