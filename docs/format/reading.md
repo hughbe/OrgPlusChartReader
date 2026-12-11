@@ -31,6 +31,8 @@ Don't treat non-zero reserved bytes as errors, and don't assume strings are prin
 
 **Silent positions.** An assistant group's last box is an invisible one that is stored; a co-manager group has one that isn't ([silent positions](structure.md#silent-positions)).
 
+**An assistant style on an ordinary group** is never written, and the program lays it out wrongly or refuses it ([layout styles](layout-styles.md#an-assistant-style-on-an-ordinary-group)).
+
 **The picture chunk length is unsigned** in what the program writes, though the program reads it as signed ([`0x0085`](records/0x0085-picture-data.md#the-length-is-read-as-signed)).
 
 **Fields that don't round-trip.** A field marked "ignored on read", and the records the program writes but never reads ([the list](records/README.md#what-each-section-reader-handles)), can't be relied on to survive a trip through the program.
