@@ -98,8 +98,51 @@ public sealed partial class ChartLayout
             combined.AddOutlinePoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
         }
 
+        if (parent >= 0 && !IsStaggered(group))
+        {
+            MeasureRow(group);
+        }
+
         combined.Shift(-middle);
         return combined;
+    }
+
+    /// <summary>
+    /// The program's measure of how far a row reaches, relative to its parent's centre: from the furthest left any of
+    /// its boxes reaches, by its outline or its groups' measure, to the furthest right; unknown where a box's groups'
+    /// measure is (docs/rendering/columns.md#how-far-a-column-reaches).
+    /// </summary>
+    private void MeasureRow(int group)
+    {
+        int left = int.MaxValue, right = int.MinValue;
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            int? at = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b, rows: true);
+            if (at is not int l)
+            {
+                left = int.MinValue;
+                break;
+            }
+
+            left = Math.Min(left, _centre[b] + l);
+        }
+
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            int own = BaseRight(b);
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (!IsEnclosed(g))
+                {
+                    own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);
+                }
+            }
+
+            right = own == int.MaxValue || right == int.MaxValue ? int.MaxValue : Math.Max(right, _centre[b] + own);
+        }
+
+        _reachLeft[group] = left;
+        _reachRight[group] = right == int.MaxValue ? int.MinValue : right;
     }
 
     /// <summary>

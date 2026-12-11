@@ -31,23 +31,16 @@ public sealed partial class ChartLayout
     /// <summary>
     /// The style 6 frame round a stacked box over a text list reaching past it, relative to the box's centre, and its
     /// width: the frame a column would have, (W − o)/2 outside the box and the list, widened, the larger half on the
-    /// left, to the program's measure of the lists + 2W − o, less a unit under a hairline; where that measure isn't
-    /// known, to the list's width from its line, as if it stood no further than a single box, and W − ⌊o/2⌋ + 1 each
-    /// side. A hairline frame stands a unit left (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// left, to the program's measure of the lists + 2W − o, less a unit under a hairline. A hairline frame stands a
+    /// unit left (docs/rendering/lists-and-stacks.md#a-text-list-below).
     /// </summary>
     private (int Left, int Right, int Width, int Extra) ListFrame(int box, int o)
     {
-        int whole = WholeWidth(box), rectLeft = -(_width[box] / 2), d = o == 1 ? 0 : (whole - o) / 2, r = whole - o / 2;
+        int whole = WholeWidth(box), rectLeft = -(_width[box] / 2), d = o == 1 ? 0 : (whole - o) / 2;
         // The list's boxes count at their reach, what is below them at its outline (docs/rendering/lists-and-stacks.md#a-text-list-below).
         int right = Math.Max(TextListItemsRight(box), _belowOutlineRight[box]) + 1, left = Math.Min(rectLeft, _belowLeft[box]);
-        int line = rectLeft + _width[box] / 8, further = TextListFurther(_chart.Boxes[box].ChildGroups[0]);
-        // The width the list needs from its line counts 2 more, but not for text lists below its boxes.
-        int widest = ListReachesPastItems(box) ? _belowOutlineRight[box] + 1 : Math.Max(TextListItemsRight(box), _belowOutlineRight[box]) + 3;
-        int column = right + d - (left - d), needed = widest - further - line + 2 * r;
-        if (TextListsSpan(box) is int span)
-        {
-            needed = span - o + 2 * whole - HairlineUnit(o);
-        }
+        int column = right + d - (left - d);
+        int needed = TextListsSpan(box) is int span ? span - o + 2 * whole - HairlineUnit(o) : column;
 
         int width = Math.Max(column, needed), extra = width - column;
         int h = o == 1 ? 1 : 0;
@@ -113,30 +106,6 @@ public sealed partial class ChartLayout
     /// <summary>Whether every group below a box is a text list (style 5).</summary>
     private bool OverTextLists(int box) => (_traits[box] & BoxTraits.OverTextLists) != 0;
 
-    /// <summary>How far right of a box's centre its text lists' own boxes reach, not what is below them.</summary>
-    /// <summary>Whether text lists below a box's text list's boxes, and nothing else, reach further right than they do.</summary>
-    private bool ListReachesPastItems(int box) => _belowOutlineRight[box] > TextListItemsRight(box) && OnlyTextListsBelowItems(box);
-
-    /// <summary>Whether everything hanging below a box's text list's boxes is a text list.</summary>
-    private bool OnlyTextListsBelowItems(int box)
-    {
-        foreach (int g in _chart.Boxes[box].ChildGroups)
-        {
-            foreach (int item in _chart.Groups[g].Boxes)
-            {
-                foreach (int below in _chart.Boxes[item].ChildGroups)
-                {
-                    if (!IsTextListStyle(_chart.Groups[below].Style))
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
     /// <summary>
     /// Whether what reaches furthest right below a box, at <paramref name="right"/> relative to it, is a column's box
     /// below a text list's rather than a text list's box, at any depth (docs/rendering/lists-and-stacks.md#a-text-list-below).
@@ -196,6 +165,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int ListUnit(int group) => Pen(group) < 2 ? 0 : 1;
 
+    /// <summary>How far right of a box's centre its text lists' own boxes reach, not what is below them.</summary>
     private int TextListItemsRight(int box)
     {
         int right = int.MinValue;
@@ -242,15 +212,6 @@ public sealed partial class ChartLayout
     }
 
     private int TextListInset(int item) => OwnOuter(item) / 2 - 1;
-
-    /// <summary>
-    /// How much further from its line a text list's boxes stand than a single box would: half the line's pen, unless
-    /// every box but the last has a column or text list below (docs/rendering/columns.md).
-    /// </summary>
-    private int TextListFurther(int group)
-    {
-        return _nearer[group] != 0 ? 0 : Pen(group) / 2;
-    }
 
     /// <summary>
     /// Whether a stacked box's subtree ends in a box, whose reach is measured, rather than in a stack's frame or the
@@ -887,6 +848,24 @@ public sealed partial class ChartLayout
             }
 
             _reachRight[group] = stackRight + whole;
+            if (stack.Plain)
+            {
+                // And reaching left W beyond the furthest its boxes reach, each by its rectangle or the measure of what
+                // is below it (docs/rendering/columns.md#how-far-a-column-reaches).
+                int stackLeft = int.MaxValue;
+                foreach (int b in boxes)
+                {
+                    int left = _centre[b] - _width[b] / 2;
+                    foreach (int g in _chart.Boxes[b].ChildGroups)
+                    {
+                        left = !IsEnclosed(g) && _reachLeft[g] != int.MinValue ? Math.Min(left, _centre[b] + _reachLeft[g]) : left;
+                    }
+
+                    stackLeft = Math.Min(stackLeft, left);
+                }
+
+                _reachLeft[group] = stackLeft - whole;
+            }
             if (measured)
             {
                 // A stack sized by the program's measure reaches to its frame's outer edge.
@@ -1028,8 +1007,9 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            groupsLeft = Math.Min(groupsLeft, _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half);
-            groupsRight = Math.Max(groupsRight, _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half);
+            bool measured = ArrangementOf(g) != Arrangement.Row && !IsPlainStack(g);
+            groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half);
+            groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half);
         }
 
         if (shape.PointLeft != int.MaxValue)

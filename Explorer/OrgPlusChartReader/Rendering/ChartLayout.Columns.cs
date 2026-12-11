@@ -123,11 +123,30 @@ public sealed partial class ChartLayout
             : left + width - offset;
     }
 
+    /// <summary>Whether any box of a group has a plain stack (style 6) below it.</summary>
+    private bool OverStacks(int group)
+    {
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (IsPlainStack(g))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// How far left of a box's centre the program counts the groups below it as reaching, when they are all columns
-    /// right of their lines (docs/rendering/columns.md#how-far-a-column-reaches); otherwise null.
+    /// right of their lines, or with <paramref name="rows"/> rows and plain stacks too, which count toward a column's
+    /// own measure but not toward how near its boxes stand (docs/rendering/columns.md#how-far-a-column-reaches);
+    /// otherwise null.
     /// </summary>
-    private int? ColumnsReach(int box)
+    private int? ColumnsReach(int box, bool rows = false)
     {
         var below = _chart.Boxes[box].ChildGroups;
         int reach = int.MaxValue;
@@ -138,7 +157,7 @@ public sealed partial class ChartLayout
                 continue; // within the box
             }
 
-            if (_reachLeft[g] == int.MinValue)
+            if (_reachLeft[g] == int.MinValue || !rows && (ArrangementOf(g) == Arrangement.Row || IsPlainStack(g)))
             {
                 return null;
             }
@@ -196,7 +215,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int? TopGroupReach(int group)
     {
-        if (_reachLeft[group] != int.MinValue)
+        if (_reachLeft[group] != int.MinValue && ArrangementOf(group) != Arrangement.Row && !IsPlainStack(group))
         {
             return _reachLeft[group];
         }
@@ -498,7 +517,7 @@ public sealed partial class ChartLayout
             int far = line - closer + (lone ? 0 : pen / 2), byGroups = far;
             foreach (int b in boxes)
             {
-                int? entry = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b);
+                int? entry = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b, rows: true);
                 if (entry is not int at)
                 {
                     far = int.MinValue;
@@ -532,7 +551,10 @@ public sealed partial class ChartLayout
                             continue; // within the box, which it widened
                         }
 
-                        own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);
+                        // A stack whose boxes have stacks below counts at its frame's outline, a unit past its line
+                        // under a hairline (docs/rendering/columns.md#how-far-a-column-reaches).
+                        int outline = IsPlainStack(g) && OverStacks(g) ? HairlineUnit(Outer(_chart.Groups[g].Boxes[0])) : 0;
+                        own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g] + outline);
                     }
 
                     right = own == int.MaxValue ? int.MaxValue : Math.Max(right, _centre[b] + own);

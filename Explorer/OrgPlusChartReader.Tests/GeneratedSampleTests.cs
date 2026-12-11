@@ -1305,6 +1305,18 @@ public class GeneratedSampleTests
         Assert.Equal(-2, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
     }
 
+    [Theory]
+    [InlineData("StackOverColumnOverStacksHairline", 498, 724)]
+    [InlineData("StackOverTextListOverStackHairline", 579, 643)]
+    public void StacksBelowUnderAHairline_AreMeasuredAsTheProgramDoes(string name, int left, int right)
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: the top stack's frame is sized by the program's measure of
+        // the group below, which counts a stack whose boxes have stacks below at its frame's outline, a unit past its line.
+        var (chart, layout) = Laid("Style", name);
+        var frame = layout.Frames.Single(f => f.Group == chart.RootGroup);
+        Assert.Equal((left, right), (frame.Left, frame.Right));
+    }
+
     [Fact]
     public void Style9StackOverTextListOverColumn_CountsTheColumnsBoxAsAnyBox()
     {
