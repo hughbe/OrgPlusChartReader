@@ -17193,6 +17193,29 @@
     "file": "Text/AlignRight.opx"
   },
   {
+    "name": "Text/EmptyFieldKeepsItsShare",
+    "base": null,
+    "note": "three fields on a line, the middle one empty: it takes no height but keeps its share, so Note stays in the third",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101010206010306000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/EmptyFieldKeepsItsShare.opx"
+  },
+  {
     "name": "Text/FieldsSpread",
     "base": null,
     "note": "two short fields on a line of a box made wide by another line: their shares fill it",
@@ -17213,6 +17236,848 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/FieldsSpread.opx"
+  },
+  {
+    "name": "Text/LinesInsideGrid",
+    "base": null,
+    "note": "two rows of two fields, lines after the first of each and under the first row, to the border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100020003000101030006010202000103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideGrid.opx"
+  },
+  {
+    "name": "Text/LinesInsideGridInset",
+    "base": null,
+    "note": "two rows of two fields, lines after the first of each and under the first row, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100020103010101030106010202010103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideGridInset.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalAfterEmptyField",
+    "base": null,
+    "note": "a line after an empty field on the name's row, inside the insets: it lies along the row's top",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "",
+        "Note"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101030106010206000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalAfterEmptyField.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalEmptyRows",
+    "base": null,
+    "note": "lines under the name and two empty rows below it: each is drawn 4 below the last, the box measured for the first",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "",
+        "",
+        ""
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101030106010203010601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalEmptyRows.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalFull",
+    "base": null,
+    "note": "a line under the name, to the border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000300060101060102060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalFullOctagon",
+    "base": null,
+    "note": "a line under the name to the border of an octagonal box",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000300060101060102060000",
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalFullOctagon.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalFullRounded",
+    "base": null,
+    "note": "a line under the name to the border of a rounded box",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000300060101060102060000",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalFullRounded.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalFullThick",
+    "base": null,
+    "note": "a line under the name to the border of a box with a thick border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000300060101060102060000",
+      "set=0x0053#*:2:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalFullThick.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalInset",
+    "base": null,
+    "note": "a line under the name, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101060102060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalInset.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalInsetRounded",
+    "base": null,
+    "note": "a line under the name of a rounded box, inside the insets but not the shape's",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101060102060000",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalInsetRounded.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalLast",
+    "base": null,
+    "note": "a line under the last row, inside the insets: the program keeps its room but doesn't draw it, and saves the template without it",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000601010301060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalLast.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalLastFull",
+    "base": null,
+    "note": "a line under the last row, to the border: the program keeps its room but doesn't draw it, and saves the template without it",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000601010300060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalLastFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalMiddle",
+    "base": null,
+    "note": "a line under the second of three rows, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000601010301060102060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalMiddle.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalOneRow",
+    "base": null,
+    "note": "a line under the only row, inside the insets: drawn, the frame having one line",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010003010600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalOneRow.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalShadow",
+    "base": null,
+    "note": "a line under the name of a box with a drop shadow: its clip takes in the shadow",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101060102060000",
+      "set=0x0092#*:2:u16=1",
+      "set=0x0092#*:4:i16=6",
+      "set=0x0092#*:6:i16=6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalShadow.opx"
+  },
+  {
+    "name": "Text/LinesInsideHorizontalTwo",
+    "base": null,
+    "note": "lines under the first two of three rows, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100030106010103010601020600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideHorizontalTwo.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalOneRow",
+    "base": null,
+    "note": "a line between the name and the title on the only row, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002010101060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalOneRow.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalOneRowFull",
+    "base": null,
+    "note": "a line between the name and the title on the only row, to the border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002000101060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalOneRowFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTable",
+    "base": null,
+    "note": "two rows of two fields, a line after the first of each, inside the insets",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002010101060102020101030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTable.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableFirstRow",
+    "base": null,
+    "note": "two rows of two fields, a line after the first field of the first row only",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002010101060102010306000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableFirstRow.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableFull",
+    "base": null,
+    "note": "two rows of two fields, a line after the first of each, to the border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002000101060102020001030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableFullOctagon",
+    "base": null,
+    "note": "two rows of two fields, lines to the border of an octagonal box",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002000101060102020001030600",
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableFullOctagon.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableFullRounded",
+    "base": null,
+    "note": "two rows of two fields, lines to the border of a rounded box",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002000101060102020001030600",
+      "set=0x0053#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableFullRounded.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableFullThick",
+    "base": null,
+    "note": "two rows of two fields, lines to the border of a box with a thick border",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002000101060102020001030600",
+      "set=0x0053#*:2:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableFullThick.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableInsetOctagon",
+    "base": null,
+    "note": "two rows of two fields in an octagonal box, lines after the first of each inside the insets but not the shape's",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010002010101060102020101030600",
+      "set=0x0053#*:4:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableInsetOctagon.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalTableLastField",
+    "base": null,
+    "note": "two rows of two fields, a line after the last field of each",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010001010201060102010302010600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalTableLastField.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalUneven",
+    "base": null,
+    "note": "a line between the name and the title, a row of two over a row of one: the program ignores it, and saves the template without it",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        "x",
+        "Annex"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100020101010601020600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalUneven.opx"
   },
   {
     "name": "Text/MarkersFieldAboveFieldsInFrame",

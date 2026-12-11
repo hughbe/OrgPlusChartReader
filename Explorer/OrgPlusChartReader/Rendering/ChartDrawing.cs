@@ -357,6 +357,19 @@ public sealed class ChartDrawing
             }
         }
 
+        // The lines inside it between its fields, after its text (docs/rendering/drawing.md#lines-inside-boxes).
+        if (!bordered33)
+        {
+            foreach (var rule in _layout.Rules)
+            {
+                if (rule.Box == b)
+                {
+                    Edge(b, rule.X1, rule.Y1, rule.X2, rule.Y2, 1, borderColour, LineStyle.Solid,
+                        new ClipRectangle(rule.ClipLeft, rule.ClipTop, rule.ClipRight, rule.ClipBottom));
+                }
+            }
+        }
+
         if (bordered33 && outer == 0)
         {
             // Its border is drawn even when it has no width.

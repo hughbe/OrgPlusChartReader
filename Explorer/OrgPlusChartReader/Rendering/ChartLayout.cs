@@ -167,6 +167,39 @@ public readonly struct GroupFrame
 }
 
 /// <summary>
+/// A line inside a box between its fields (template opcodes 02 and 03), from (X1, Y1) to (X2, Y2), a pen of 1 in the box's
+/// border colour, clipped to the box's outline: (ClipLeft, ClipTop) to (ClipRight, ClipBottom), in page view units
+/// (docs/rendering/drawing.md#lines-inside-boxes).
+/// </summary>
+public readonly struct BoxRule
+{
+    public BoxRule(int box, int x1, int y1, int x2, int y2, int clipLeft, int clipTop, int clipRight, int clipBottom)
+    {
+        Box = box;
+        X1 = x1;
+        Y1 = y1;
+        X2 = x2;
+        Y2 = y2;
+        ClipLeft = clipLeft;
+        ClipTop = clipTop;
+        ClipRight = clipRight;
+        ClipBottom = clipBottom;
+    }
+
+    /// <summary>The index of the box in <see cref="Chart.Boxes"/>.</summary>
+    public int Box { get; }
+
+    public int X1 { get; }
+    public int Y1 { get; }
+    public int X2 { get; }
+    public int Y2 { get; }
+    public int ClipLeft { get; }
+    public int ClipTop { get; }
+    public int ClipRight { get; }
+    public int ClipBottom { get; }
+}
+
+/// <summary>
 /// A string the program draws, with the font it asks GDI for: at (X, Y), the left end of its baseline (text alignment
 /// <c>TA_BASELINE</c>), in page view units.
 /// </summary>
@@ -328,6 +361,9 @@ public sealed partial class ChartLayout
 
     /// <summary>Every string drawn: the chart title, then each box's lines in box order.</summary>
     public TextPlacement[] Texts { get; private set; } = Array.Empty<TextPlacement>();
+
+    /// <summary>The lines inside boxes, in box order (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    public BoxRule[] Rules { get; private set; } = Array.Empty<BoxRule>();
 
     private ChartLayout(Chart chart, FontCatalog fonts, int pageWidth, int pageHeight)
     {
@@ -1038,6 +1074,24 @@ public sealed partial class ChartLayout
     /// <summary>Each line's section of the template, between the markers or before or after them.</summary>
     private List<int> _lineSections => _work.TextLineSections;
 
+    /// <summary>The lines inside the box, and the room below each line for one (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    private List<(int Line, int Field, bool Full, int TemplateLine)> _rules => _work.TextRules;
+
+    /// <summary>
+    /// The template lines that start and end the frame: the first marker's, or the first; and the last with a field
+    /// before the second marker, or overall.
+    /// </summary>
+    private ref int _frameFirstTemplateLine => ref _work.FrameTemplateLines.First;
+
+    /// <inheritdoc cref="_frameFirstTemplateLine"/>
+    private ref int _frameLastTemplateLine => ref _work.FrameTemplateLines.Last;
+
+    /// <inheritdoc cref="_rules"/>
+    private List<int> _lineBelow => _work.TextLineBelow;
+
+    /// <summary>The room below line <paramref name="k"/> for a line inside the box under it: none in a box without one.</summary>
+    private int Below(int k) => k < _lineBelow.Count ? _lineBelow[k] : 0;
+
     /// <summary>
     /// For a box drawn with lines outside its template's markers, the line each marker (04, 05) is in or comes
     /// before, or −1 without it (docs/rendering/text.md#lines-outside-the-markers).
@@ -1087,6 +1141,13 @@ public sealed partial class ChartLayout
         bool shown = true;
         _firstMark = _secondMark = _secondTemplateLine = -1;
         _textBelowMarks = 0;
+        _rules.Clear();
+        var empty = _work.TextEmptyFields; // the line's empty fields not yet placed on it
+        empty.Clear();
+        _frameFirstTemplateLine = 0;
+        _frameLastTemplateLine = -1;
+        int firstMarkLine = -1;
+        bool placed = false; // whether the last field instruction placed a field
         int templateLine = 0;
         for (int i = 0; textList && i < instructions.Count; i++)
         {
@@ -1131,6 +1192,7 @@ public sealed partial class ChartLayout
                 {
                     shown = false;
                     line.Clear();
+                    empty.Clear();
                 }
                 else if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA && _firstMark < 0)
                 {
@@ -1142,10 +1204,47 @@ public sealed partial class ChartLayout
                     _secondTemplateLine = templateLine;
                 }
 
-                bool hidden = i + 1 < instructions.Count && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
-                if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
-                    && TryGetField(box, instruction.Operand, out var field) && (field.Text.Length > 0 || field.Style.Wrap))
+                if (shown && placed && (instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine
+                    || instruction.Opcode == BoxTemplateRecord.Opcode.HorizontalLine))
                 {
+                    // A line inside the box after the field just placed, or under its line
+                    // (docs/rendering/drawing.md#lines-inside-boxes).
+                    // One under a line lies under the field before it: under an empty one, along the line's top (−2).
+                    _rules.Add((_lineCount, instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine ? FieldsOn(line) + empty.Count - 1
+                        : empty.Count > 0 ? -2 : -1,
+                        instruction.Operand == 0, templateLine));
+                }
+
+                bool hidden = i + 1 < instructions.Count && instruction.Opcode == BoxTemplateRecord.Opcode.Field
+                    && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
+                if (instruction.Opcode == BoxTemplateRecord.Opcode.Field)
+                {
+                    placed = false;
+                    if (_secondTemplateLine < 0 || _secondTemplateLine < firstMarkLine)
+                    {
+                        _frameLastTemplateLine = templateLine;
+                    }
+                }
+
+                if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA && firstMarkLine < 0)
+                {
+                    firstMarkLine = _frameFirstTemplateLine = templateLine;
+                }
+
+                var field = default(ChartField);
+                bool has = shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
+                    && TryGetField(box, instruction.Operand, out field) && (field.Text.Length > 0 || field.Style.Wrap);
+                if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden && !has)
+                {
+                    // An empty field still takes its share of the line, but no height
+                    // (docs/rendering/text.md#several-fields-on-a-line): held back until the line turns out to need it.
+                    empty.Add(instruction.Operand);
+                    placed = true;
+                }
+                else if (has)
+                {
+                    placed = true;
+                    AddEmpty(line);
                     if (!field.Style.Wrap && field.Runs.Length > 0)
                     {
                         // A field with style runs is drawn piece by piece, each in its run's style (docs/rendering/text.md).
@@ -1217,11 +1316,16 @@ public sealed partial class ChartLayout
             }
 
             templateLine++;
-            if (line.Count > 0)
+            if (line.Count > 0 || empty.Count > 0 && RuledLine(_lineCount))
             {
+                // A line of empty fields takes no room, but keeps its place for a line inside the box
+                // (docs/rendering/drawing.md#lines-inside-boxes).
+                AddEmpty(line);
                 _lineCount++;
                 line = NextLine();
             }
+
+            empty.Clear();
         }
 
         // A line is before the markers, between them, or from the second on, whatever order they come in.
@@ -1231,6 +1335,16 @@ public sealed partial class ChartLayout
         }
 
         FieldGaps();
+
+        void AddEmpty(List<ChartField> to)
+        {
+            foreach (int index in empty)
+            {
+                to.Add(new ChartField(index, "", default));
+            }
+
+            empty.Clear();
+        }
 
         List<ChartField> NextLine()
         {
@@ -1287,6 +1401,104 @@ public sealed partial class ChartLayout
                 }
             }
         }
+
+        RuleRoom();
+    }
+
+    /// <summary>
+    /// The room the lines inside a box take (docs/rendering/drawing.md#lines-inside-boxes): a line after a field is
+    /// drawn only when the frame's lines all hold the same number of fields, more than one, and then that field's
+    /// column has a gap of 4 after it on every line in the frame; a line under a line of text leaves 4 below it, but
+    /// isn't drawn under the frame's last line. The rules that aren't drawn are dropped.
+    /// </summary>
+    private void RuleRoom()
+    {
+        _lineBelow.Clear();
+        if (_rules.Count == 0)
+        {
+            return; // no line has room below it
+        }
+
+        for (int k = 0; k < _lineCount; k++)
+        {
+            _lineBelow.Add(0);
+        }
+
+        int columns = 0;
+        for (int k = 0; k < _lineCount; k++)
+        {
+            if (_lineSections[k] == 1)
+            {
+                int fields = FieldsOn(_lines[k]);
+                columns = columns == 0 || columns == fields ? fields : -1;
+            }
+        }
+
+        int kept = 0;
+        for (int r = 0; r < _rules.Count; r++)
+        {
+            var (line, field, _, templateLine) = _rules[r];
+
+            if (field < 0)
+            {
+                // Its room is kept even under the frame's last template line, where it isn't drawn.
+                _lineBelow[line] = 4;
+                // It is dropped under the frame's last line, if the frame has more than one (0x42A9BD).
+                if (_lineSections[line] != 1 || templateLine != _frameLastTemplateLine || _frameLastTemplateLine == _frameFirstTemplateLine)
+                {
+                    _rules[kept++] = _rules[r];
+                }
+
+                continue;
+            }
+
+            if (columns <= 1 || _lineSections[line] != 1)
+            {
+                continue;
+            }
+
+            _rules[kept++] = _rules[r];
+
+            for (int k = 0; k < _lineCount; k++)
+            {
+                int at = _work.TextLineFirstFields[k] + field;
+                if (_lineSections[k] == 1 && at < _work.TextFieldGaps.Count)
+                {
+                    _work.TextFieldGaps[at] = 4;
+                }
+            }
+        }
+
+        _rules.RemoveRange(kept, _rules.Count - kept);
+    }
+
+    /// <summary>How many fields a line holds, a field's style-run pieces counting once.</summary>
+    private static int FieldsOn(List<ChartField> line)
+    {
+        int fields = 0;
+        for (int i = 0; i < line.Count; i++)
+        {
+            fields += i == 0 || line[i].Index != line[i - 1].Index ? 1 : 0;
+        }
+
+        return fields;
+    }
+
+    /// <summary>Whether a field on a line is an empty one, which takes its share but no height.</summary>
+    private static bool IsPlaceholder(in ChartField field) => field.Text.Length == 0 && !field.Style.Wrap;
+
+    /// <summary>Whether a line inside the box was asked for on line <paramref name="k"/>.</summary>
+    private bool RuledLine(int k)
+    {
+        foreach (var rule in _rules)
+        {
+            if (rule.Line == k)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether a line shows no text: it has no fields, or only empty wrapping ones.</summary>
@@ -1327,7 +1539,7 @@ public sealed partial class ChartLayout
                 fields++;
             }
 
-            width += FontFor(line[i].Style).TextWidth(line[i].Text);
+            width += IsPlaceholder(line[i]) ? 0 : FontFor(line[i].Style).TextWidth(line[i].Text);
         }
 
         share = Math.Max(share, width);
@@ -1367,11 +1579,17 @@ public sealed partial class ChartLayout
         int textWidth = 0, textHeight = 0, frameTextHeight = 0;
         var walk = new FrameWalk(_firstMark, _secondMark, top, bottom, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
         _firstLine[b] = 0;
+        bool shows = false; // whether any line shows text: a box without has its stored size
         for (int k = 0; k < _lineCount; k++)
         {
             int lineWidth = 0, lineHeight = 0, wider = 0;
             foreach (var field in _lines[k])
             {
+                if (IsPlaceholder(field))
+                {
+                    continue;
+                }
+
                 var size = FontFor(field.Style);
                 var (extraWidth, extraHeight, _) = ShadowRoom(field.Style);
                 lineWidth += size.TextWidth(field.Text);
@@ -1388,11 +1606,15 @@ public sealed partial class ChartLayout
 
             lineWidth += gaps + wider + _lineExtras[k];
 
-            if (k == 0)
+            if (_firstLine[b] == 0)
             {
                 _firstLine[b] = lineHeight;
             }
 
+            // The room under a line is placed under every line, but the box is only measured to hold it under one
+            // that shows text (docs/rendering/drawing.md#lines-inside-boxes).
+            shows |= lineHeight > 0;
+            lineHeight += lineHeight > 0 ? Below(k) : 0;
             int section = _lineSections[k];
             textWidth = Math.Max(textWidth, lineWidth);
             textHeight += lineHeight;
@@ -1403,7 +1625,7 @@ public sealed partial class ChartLayout
 
         _aboveFrame[b] = _belowFrame[b] = 0;
         _textBelow[b] = _textBelowMarks;
-        if (_lineCount > 0)
+        if (shows)
         {
             // A text list's box is two narrower, with or without text: its insets are one less on each side.
             width = Math.Max(textWidth, MinTextWidth) + left + right - (IsTextList(b) ? 2 : 0);
@@ -1444,7 +1666,7 @@ public sealed partial class ChartLayout
 
         _shapeInset[b] = extra;
         width += 2 * extra;
-        height = _lineCount > 0 ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);
+        height = shows ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);
     }
 
     /// <summary>

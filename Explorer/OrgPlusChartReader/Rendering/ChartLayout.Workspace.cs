@@ -16,6 +16,7 @@ public sealed partial class ChartLayout
 
         public List<TextPlacement> Texts = new();
         public List<ConnectingLine> Lines = new();
+        public List<BoxRule> Rules = new();
 
         /// <summary>A box's lines of text, as <see cref="TemplateLines"/> last gathered them.</summary>
         public List<List<ChartField>> TextLines = new();
@@ -34,6 +35,23 @@ public sealed partial class ChartLayout
         /// (docs/rendering/text.md#several-fields-on-a-line).
         /// </summary>
         public List<int> TextFieldGaps = new(), TextLineFirstFields = new();
+
+        /// <summary>
+        /// The lines inside the box those lines' template asks for (opcodes 02 and 03): each one's line; the field it
+        /// follows on it, or −1 for one under the line and −2 for one along its top (after an empty field); whether it
+        /// runs to the border; and its template line. And the room each line has below it for one
+        /// (docs/rendering/drawing.md#lines-inside-boxes).
+        /// </summary>
+        public List<(int Line, int Field, bool Full, int TemplateLine)> TextRules = new();
+
+        /// <inheritdoc cref="TextRules"/>
+        public List<int> TextLineBelow = new();
+
+        /// <summary>The template lines that start and end the box's frame, as <see cref="TemplateLines"/> found them.</summary>
+        public (int First, int Last) FrameTemplateLines;
+
+        /// <summary>The empty fields of the line <see cref="TemplateLines"/> is gathering, until it needs them.</summary>
+        public List<int> TextEmptyFields = new();
 
         /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
         public readonly List<(Contour Contour, int Centre)> Placed = new();
@@ -74,6 +92,7 @@ public sealed partial class ChartLayout
         {
             Texts = Emptied(Texts);
             Lines = Emptied(Lines);
+            Rules = Emptied(Rules);
             Placed.Clear();
             PlacedBeside.Clear();
             Subtree.Clear();
@@ -101,6 +120,9 @@ public sealed partial class ChartLayout
                 TextLineSections = new List<int>();
                 TextFieldGaps = new List<int>();
                 TextLineFirstFields = new List<int>();
+                TextRules = new List<(int, int, bool, int)>();
+                TextLineBelow = new List<int>();
+                TextEmptyFields = new List<int>();
             }
 
             foreach (var line in TextLines)

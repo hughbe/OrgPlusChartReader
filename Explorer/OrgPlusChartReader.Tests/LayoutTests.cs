@@ -96,6 +96,17 @@ public class LayoutTests
                 return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
             });
 
+    /// <summary>The lines inside boxes as they are drawn (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    private static IEnumerable<string> BoxRules(Chart chart, ChartLayout layout) =>
+        ChartDrawing.Draw(chart, layout).Primitives
+            .Where(p => p.Kind == PrimitiveKind.Line && p.Box >= 0
+                && layout.Rules.Any(r => r.Box == p.Box && (r.X1, r.Y1, r.X2, r.Y2) == (p.X1, p.Y1, p.X2, p.Y2)))
+            .Select(p =>
+            {
+                var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
+                return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
+            });
+
     /// <summary>The rectangles the program printed as rectangles: filled boxes and drop shadows.</summary>
     private static List<string> PrintedRectangles(string path) =>
         s_goldens.Value[path].GetProperty("boxes").EnumerateArray()
@@ -217,6 +228,7 @@ public class LayoutTests
 
         actual.AddRange(ShapeLines(chart, layout));
         actual.AddRange(Hairlines(chart, layout, rectangles));
+        actual.AddRange(BoxRules(chart, layout));
         actual.Sort(StringComparer.Ordinal);
         Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
     }

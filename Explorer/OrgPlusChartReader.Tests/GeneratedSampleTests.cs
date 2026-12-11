@@ -2108,6 +2108,113 @@ public class GeneratedSampleTests
         Assert.Equal(8, layout.Boxes[1].Left - frame.Left);
     }
 
+    [Theory]
+    [InlineData("HorizontalInset", 520, 128, 703, 128)]
+    [InlineData("HorizontalFull", 511, 130, 712, 130)]
+    [InlineData("HorizontalMiddle", 520, 161, 703, 161)]
+    [InlineData("VerticalOneRow", 611, 95, 611, 128)]
+    [InlineData("VerticalOneRowFull", 611, 85, 611, 138)]
+    [InlineData("VerticalTableLastField", 795, 95, 795, 161)]
+    [InlineData("VerticalTableFullThick", 611, 91, 611, 177)]
+    [InlineData("HorizontalAfterEmptyField", 428, 95, 795, 95)]
+    [InlineData("HorizontalOneRow", 538, 128, 685, 128)]
+    [InlineData("HorizontalInsetRounded", 510, 138, 713, 138)]
+    [InlineData("VerticalTableInsetOctagon", 611, 95, 611, 181)]
+    public void LinesInsideBoxes_AreWhereTheProgramDrawsThem(string name, int x1, int y1, int x2, int y2)
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: a line under a row at the bottom of the field before it (an
+        // empty one's being the row's top) between the insets, but not a shape's, or 2 lower to the border; a line
+        // after a field 2 right of its share, or 1 left of the box's middle just beyond it. A frame of one line keeps
+        // a line under it.
+        var (_, layout) = Laid("Text", $"LinesInside{name}");
+        var rule = layout.Rules.First(r => r.Box == 0);
+        Assert.Equal((x1, y1, x2, y2), (rule.X1, rule.Y1, rule.X2, rule.Y2));
+    }
+
+    [Fact]
+    public void AnEmptyFieldOnALineOfSeveral_KeepsItsShare()
+    {
+        // docs/rendering/text.md#which-lines-a-box-has: Anna Smith, an empty Title and Note on one line; Note is drawn
+        // in the third share, as the program draws it.
+        var (_, layout) = Laid("Text", "EmptyFieldKeepsItsShare");
+        Assert.Equal((381, 842), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+        Assert.Equal(729, layout.Texts.Single(t => t.Text == "Note").X);
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_UnderEmptyRows_AreDrawn4ApartInABoxMeasuredForTheFirst()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: the name and three empty rows, lines under all but the last;
+        // each line moves the next 4 down, but the box is measured for the room under rows that show text.
+        var (_, layout) = Laid("Text", "LinesInsideHorizontalEmptyRows");
+        Assert.Equal(new[] { 128, 132, 136 }, layout.Rules.Where(r => r.Box == 0).Select(r => r.Y1).ToArray());
+        Assert.Equal((86, 141), (layout.Boxes[0].OutlineTop, layout.Boxes[0].OutlineBottom));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_AreClippedToTheBoxAndItsShadow()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: a drop shadow 6 down and right widens the clip by as much.
+        var (_, layout) = Laid("Text", "LinesInsideHorizontalShadow");
+        var rule = layout.Rules.First(r => r.Box == 0);
+        Assert.Equal((507, 85, 716, 214), (rule.ClipLeft, rule.ClipTop, rule.ClipRight, rule.ClipBottom));
+    }
+
+    [Theory]
+    [InlineData("HorizontalLast")]
+    [InlineData("HorizontalLastFull")]
+    [InlineData("VerticalUneven")]
+    public void LinesInsideBoxes_TheProgramSavesWithoutThoseItDoesntDraw(string name)
+    {
+        // docs/format/records/0x0023-box-template.md#lines-inside-boxes: the recipe put a line under the last row, or
+        // after a field of uneven rows; the program saved the templates without them.
+        var (chart, layout) = Laid("Text", $"LinesInside{name}");
+        Assert.All(chart.Templates.Values, t => Assert.DoesNotContain(t.Instructions, i =>
+            i.Opcode is BoxTemplateRecord.Opcode.VerticalLine or BoxTemplateRecord.Opcode.HorizontalLine));
+        Assert.Empty(layout.Rules);
+    }
+
+    [Theory]
+    // A line under the last of three rows, in place of one under the first: its room is kept, the line not drawn.
+    [InlineData("HorizontalInset", "04010003010601010601020600", "04010006010106010203010600", 0, 201, 121)]
+    // Rows of two, one and one: the lines after fields are ignored, and take no room.
+    [InlineData("VerticalTable", "04010002010101060102020101030600", "04010002010101060102060103060000", 0, 385, 117)]
+    public void LinesInsideBoxes_ThatArentDrawn(string sample, string from, string to, int rules, int width, int height)
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: the program drops such lines when it saves, so the template is
+        // rewritten here as another edition would have left it.
+        var data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", $"LinesInside{sample}.opx"));
+        byte[] old = Convert.FromHexString(from), replacement = Convert.FromHexString(to);
+        int replaced = 0;
+        for (int i = 0; i + old.Length <= data.Length; i++)
+        {
+            if (data.AsSpan(i, old.Length).SequenceEqual(old))
+            {
+                replacement.CopyTo(data, i);
+                replaced++;
+            }
+        }
+
+        Assert.True(replaced > 0);
+        var chart = Chart.From(new OrganizationChart(data));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var p = layout.Boxes[0];
+        Assert.Equal((rules, width, height), (layout.Rules.Length, p.OutlineRight - p.OutlineLeft, p.OutlineBottom - p.OutlineTop));
+    }
+
+    [Theory]
+    [InlineData("HorizontalInset", 121)]
+    [InlineData("HorizontalTwo", 125)]
+    [InlineData("VerticalOneRow", 388)]
+    [InlineData("VerticalTableLastField", 389)]
+    public void LinesInsideBoxes_TakeRoom(string name, int size)
+    {
+        // docs/rendering/text.md#several-fields-on-a-line: 4 below a ruled row, a gap of 4 after a ruled column.
+        var (_, layout) = Laid("Text", $"LinesInside{name}");
+        var p = layout.Boxes[0];
+        Assert.Equal(size, name.StartsWith("Horizontal") ? p.OutlineBottom - p.OutlineTop : p.OutlineRight - p.OutlineLeft);
+    }
+
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));

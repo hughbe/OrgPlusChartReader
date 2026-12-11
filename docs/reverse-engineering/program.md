@@ -62,7 +62,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
-| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it; from `0x42A711`, which lines inside the box are drawn (`0x42A9BD`: a line under the frame's last line only in a frame of one) | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x42A8A6` | gives a field with a line after it a gap of 4 when the frame's rows all hold the same number of fields | [several fields on a line](../rendering/text.md#several-fields-on-a-line) |
 | `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x440CD6` | the corner allowance of a shaped box | box size |
 | `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
@@ -112,13 +113,14 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
 | `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
+| `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of the box's middle (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43170A` | the fill painter | drawing |
 | `0x42ECD2` | the outline painter | drawing |
 | `0x42D580` | the corner of a shaped box | drawing |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
 | `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
-| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, down to MoveToEx and LineTo | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
