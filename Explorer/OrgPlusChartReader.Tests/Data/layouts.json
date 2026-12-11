@@ -33658,6 +33658,52 @@
 [673,120,"Bee",["Arial",-28,400,0,0,0,24]]
   ]
 },
+"Generated/Text/MarkersFieldAboveFieldsInFrame.opx": {
+  "arcs": [],
+  "boxes": [
+[326,119,898,170,[5,0,0],[0,16777215]]
+  ],
+  "lines": [
+[[326,119],[898,119],[0,2,0]],
+[[326,170],[326,119],[0,2,0]],
+[[898,119],[898,170],[0,2,0]],
+[[898,170],[326,170],[0,2,0]]
+  ],
+  "polygon_brushes": [],
+  "polygon_pens": [],
+  "polygons": [],
+  "round_rects": [],
+  "texts": [
+[397,153,"abcx",["Arial",-28,400,0,0,0,24]],
+[462,29,"Organization Chart Title",["Arial",-28,400,0,0,0,24]],
+[520,153,"Comment1mm",["Arial",-28,400,0,0,0,24]],
+[603,110,"a",["Arial",-28,400,0,0,0,24]],
+[728,153,"Comment1",["Arial",-28,400,0,0,0,24]]
+  ]
+},
+"Generated/Text/MarkersFourFieldsOutside.opx": {
+  "arcs": [],
+  "boxes": [
+[322,86,902,113,[5,0,0],[0,16777215]]
+  ],
+  "lines": [
+[[322,113],[322,86],[0,2,0]],
+[[322,86],[902,86],[0,2,0]],
+[[902,113],[322,113],[0,2,0]],
+[[902,86],[902,113],[0,2,0]]
+  ],
+  "polygon_brushes": [],
+  "polygon_pens": [],
+  "polygons": [],
+  "round_rects": [],
+  "texts": [
+[337,139,"Widermm",["Arial",-28,400,0,0,0,24]],
+[462,29,"Organization Chart Title",["Arial",-28,400,0,0,0,24]],
+[472,139,"Narrowishx",["Arial",-28,400,0,0,0,24]],
+[613,139,"Comment1",["Arial",-28,400,0,0,0,24]],
+[792,139,"iiiimm",["Arial",-28,400,0,0,0,24]]
+  ]
+},
 "Generated/Text/MarkersFrame.opx": {
   "arcs": [],
   "boxes": [
@@ -33699,6 +33745,29 @@
 [633,273,"Other",["Arial",-28,400,0,0,0,24]],
 [650,316,"VP",["Arial",-28,400,0,0,0,24]],
 [659,359,"B",["Arial",-28,400,0,0,0,24]]
+  ]
+},
+"Generated/Text/MarkersThreeFieldsOutside.opx": {
+  "arcs": [],
+  "boxes": [
+[395,86,828,113,[5,0,0],[0,16777215]]
+  ],
+  "lines": [
+[[395,113],[395,86],[0,2,0]],
+[[395,86],[828,86],[0,2,0]],
+[[828,113],[395,113],[0,2,0]],
+[[828,86],[828,113],[0,2,0]]
+  ],
+  "polygon_brushes": [],
+  "polygon_pens": [],
+  "polygons": [],
+  "round_rects": [],
+  "texts": [
+[431,139,"Name",["Arial",-28,400,0,0,0,24]],
+[462,29,"Organization Chart Title",["Arial",-28,400,0,0,0,24]],
+[542,172,"Comment2",["Arial",-28,400,0,0,0,24]],
+[585,139,"Title",["Arial",-28,400,0,0,0,24]],
+[685,139,"Comment1",["Arial",-28,400,0,0,0,24]]
   ]
 },
 "Generated/Text/MarkersWrapOutside.opx": {

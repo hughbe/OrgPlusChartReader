@@ -61,6 +61,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x440DAD` | the box measure | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
+| `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x440CD6` | the corner allowance of a shaped box | box size |
 | `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
 | `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |

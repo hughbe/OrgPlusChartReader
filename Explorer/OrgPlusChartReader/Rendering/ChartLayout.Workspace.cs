@@ -29,6 +29,12 @@ public sealed partial class ChartLayout
         /// </summary>
         public List<int> TextLineSections = new();
 
+        /// <summary>
+        /// The gap after each field of those lines, in order, and the number of each line's first field
+        /// (docs/rendering/text.md#several-fields-on-a-line).
+        /// </summary>
+        public List<int> TextFieldGaps = new(), TextLineFirstFields = new();
+
         /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
         public readonly List<(Contour Contour, int Centre)> Placed = new();
 
@@ -93,6 +99,8 @@ public sealed partial class ChartLayout
                 TextLines = new List<List<ChartField>>();
                 TextLineExtras = new List<int>();
                 TextLineSections = new List<int>();
+                TextFieldGaps = new List<int>();
+                TextLineFirstFields = new List<int>();
             }
 
             foreach (var line in TextLines)

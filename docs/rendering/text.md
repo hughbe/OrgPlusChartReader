@@ -47,9 +47,11 @@ The box's [template](../format/records/0x0023-box-template.md) decides. Each `06
 
 ### Several fields on a line
 
-A line with *n* fields splits the text width into *n* equal shares, 1 apart: (width − (*n* − 1)) ÷ *n*. Each field is aligned within its own share.
+Each field on a line has a **gap** after it. In the frame it is 1 after a field with another after it on its line, and 0 after the last. On a line outside the frame ([below](#lines-outside-the-markers)) the gap is 1 after the first field, 0 after the second, and as in the frame after the rest. So four fields outside have gaps of 1, 0, 1 and 0.
 
-For the box's width, such a line counts as *n* × its widest field + *n* − 1.
+A line of *n* fields splits the text width, between the insets, less its gaps *g*, into *n* equal shares: (width − *g*) ÷ *n*. The fields follow one another from the left inset, each a share and then its gap wide, and each is aligned within its own share. Outside the frame the first share starts at the box's left edge and takes in the left inset, and the last share takes in the right inset.
+
+For the box's width, a line counts as *n* × its widest field + *g*. A line of one field counts as the field + its gap, which is 1 outside the frame.
 
 So "Name" and "Title" alone on a line make a box 151 + 16 wide, with "Title" centred in the right half. Two short fields in a box made wide by another line sit in its two halves.
 
@@ -61,7 +63,7 @@ A box's [template](../format/records/0x0023-box-template.md#the-two-markers) can
 
 **Heights.** The frame holds its lines between its top and bottom insets, and counts 9 tall when it has none. The lines above end, and those below start, a gap from the frame's rectangle: the border's whole width, plus the room the box's shadow reserves on that side. Boxes at a level share their frames' height, not their lines outside, which each box adds above and below its own frame.
 
-**Widths.** A line outside the frame is measured one wider than its text, and several fields on it as *n* × the widest, without the gaps between them. It lies across the box's rectangle, without the insets or a shape's corners, aligned as if one wider, and a wrapping field on it wraps at the rectangle's width less 1. A rounded or octagonal box's corner inset is worked out from its frame alone.
+**Widths.** A line outside the frame is measured with the gaps [above](#several-fields-on-a-line): one wider than its text for a single field. It lies across the box's rectangle, without the insets or a shape's corners, aligned as if one wider, and a wrapping field on it wraps at the rectangle's width less 1. A rounded or octagonal box's corner inset is worked out from its frame alone.
 
 **Lines between boxes** meet the frame:
 
@@ -74,8 +76,6 @@ A box's [template](../format/records/0x0023-box-template.md#the-two-markers) can
 - a chain of assistants is linked at the middle of each whole box, frame and outside lines, and the stem from its silent position leaves the parent's frame.
 
 **Other things follow the whole box.** An [anchored shape](shapes.md#anchored-shapes) is centred on it, frame and outside lines, and its height counts them. A box enclosing a group gives the levels above it the width it would have as an ordinary box, every line shown and framed so; it is drawn showing only its middle, and with none there as an empty box.
-
-❓ **Several fields on a line outside the frame** are spaced without gaps, but where the program puts each is still unknown: Name, Title and Comment1 below an empty frame 431 wide start at 431, 585 and 685 from the box's left edge at 396, not where equal shares would put them.
 
 **Nothing between the markers.** A text list's or stacked box whose two markers are on the same line shows no lines, and the program places it from values it never sets: its bottom comes out as an address, such as 10485987. The renderer draws such a box as an empty box.
 
@@ -149,6 +149,8 @@ A line of one field is drawn as one string, its style runs one after another.
 - Measured on all the row-style charts in the goldens.
 - Wrapping: 13 texts and 7 trees. The insets and lines from the master template: a two-line box drawn with insets of 4 when the master's were 4 and its own template's left was 8 (`s_m4` in the harness experiments).
 - Several fields on a line: `Samples/Generated/Text/TwoFieldsOnALine`, `ThreeFieldsOnALine`, `FieldsSpread`. Wrapping fields and multi-field lines are made by edit, since no menu sets them in Microsoft's edition.
+- Gaps: `0x42A5D6` sets each field's gap (offset 0 of its 20-byte entry): for each line above the frame and then each below, 1 after its first field and 0 after the next field, then for the frame's lines 1 after every field but the last. The placing loop in `0x440DAD` (`0x442F2B`) divides the width between the insets less the line's gaps by its fields, and moves on a share and a gap at a time, adding the left inset after an outside line's first field and to its share; the last share gets the right inset. The draw at `0x432886` sets the window origin to each field's place and aligns the text in its share. In `Generated/Text/MarkersFourFieldsOutside` (fields 119, 140, 138 and 70 wide) the gaps are 1, 0, 1, 0, the shares (562 − 2) ÷ 4 = 140, the box 322 to 902 and the texts at 337, 472, 613 and 792; in `MarkersFieldAboveFieldsInFrame` the field above the frame leaves the frame's three fields their gaps of 1, 1, 0. 232 probe charts with 2 to 4 fields on lines above, in and below the frame, 60 of them random templates, matched.
+- A gap of 4 goes after a field with a vertical line after it (`02`) when the frame's lines all hold the same number of fields, more than one (`0x42A8A6`); no sample has lines inside boxes.
 - Trailing spaces: boxes named "Box ", "Bo x  ", "Box  " over "VP ", "Box two  ", " A " and "   ", and text-list boxes "List  " and "B ": the program draws "Box" and "Bo x", and sizes each box as without its trailing spaces; "  Box", "Box\t" and "A  B" keep theirs (`test_a_fields_trailing_spaces_dont_count`; sample `Generated/Text/TrailingSpaces`).
 - Text shadows: measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box for size, and with (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind for drawing.
 - The missing-face substitution was measured on `Plus/Level2`, whose stored face name is garbage.

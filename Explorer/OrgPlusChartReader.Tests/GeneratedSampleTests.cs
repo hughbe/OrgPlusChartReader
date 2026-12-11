@@ -1659,6 +1659,18 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("MarkersFourFieldsOutside", 322, 902, new[] { "Widermm", "Narrowishx", "Comment1", "iiiimm" }, new[] { 337, 472, 613, 792 })]
+    [InlineData("MarkersThreeFieldsOutside", 395, 828, new[] { "Name", "Title", "Comment1" }, new[] { 431, 585, 685 })]
+    [InlineData("MarkersFieldAboveFieldsInFrame", 326, 898, new[] { "abcx", "Comment1mm", "Comment1" }, new[] { 397, 520, 728 })]
+    public void MarkersFieldsOnALine_TakeTheGapsTheProgramGives(string name, int left, int right, string[] fields, int[] xs)
+    {
+        // docs/rendering/text.md#several-fields-on-a-line: on a line outside the frame, a gap after the first field only.
+        var (_, layout) = Laid("Text", name);
+        Assert.Equal((left, right), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+        Assert.Equal(xs, fields.Select(f => layout.Texts.First(t => t.Text == f).X).ToArray());
+    }
+
+    [Theory]
     [InlineData("MarkersRowPackedFromJoiningLine", 443)]
     [InlineData("MarkersRowPackedToRunBottom", 476)]
     public void MarkersRowPacked_StandsTheRowClearOfTheBoxBeside(string name, int top)

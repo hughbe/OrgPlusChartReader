@@ -1230,6 +1230,8 @@ public sealed partial class ChartLayout
             _lineSections[k] = _secondMark >= 0 && k >= _secondMark ? 2 : k >= _firstMark ? 1 : 0;
         }
 
+        FieldGaps();
+
         List<ChartField> NextLine()
         {
             if (_lineCount == _lines.Count)
@@ -1242,6 +1244,48 @@ public sealed partial class ChartLayout
             _lines[_lineCount].Clear();
             _lineExtras[_lineCount] = 0;
             return _lines[_lineCount];
+        }
+    }
+
+    /// <summary>
+    /// The gap after each field of the lines <see cref="TemplateLines"/> gathered (the program's <c>0x42A5D6</c>): 1 after
+    /// a field with another after it on its line, else 0; but on a line outside the markers, 1 after its first field
+    /// and 0 after its second (docs/rendering/text.md#several-fields-on-a-line). A line continuing a wrapped field
+    /// shares that field.
+    /// </summary>
+    private void FieldGaps()
+    {
+        var gaps = _work.TextFieldGaps;
+        var firsts = _work.TextLineFirstFields;
+        gaps.Clear();
+        firsts.Clear();
+        for (int k = 0; k < _lineCount; k++)
+        {
+            var line = _lines[k];
+            bool continues = k > 0 && line[0].Index == _lines[k - 1][_lines[k - 1].Count - 1].Index;
+            firsts.Add(continues ? gaps.Count - 1 : gaps.Count);
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (i == 0 ? !continues : line[i].Index != line[i - 1].Index)
+                {
+                    if (i > 0)
+                    {
+                        gaps[gaps.Count - 1] = 1;
+                    }
+
+                    gaps.Add(0);
+                }
+            }
+
+            if (_lineSections[k] != 1 && !continues)
+            {
+                int first = firsts[k];
+                gaps[first] = 1;
+                if (first + 1 < gaps.Count)
+                {
+                    gaps[first + 1] = 0;
+                }
+            }
         }
     }
 
@@ -1263,10 +1307,12 @@ public sealed partial class ChartLayout
     /// How many fields a line holds (a field's style-run pieces count once), and the width of the widest: a line of
     /// several fields gives each an equal share that wide, 1 apart (docs/rendering/text.md).
     /// </summary>
-    private int FieldShares(List<ChartField> line, out int share, out int fields)
+    private int FieldShares(int k, out int share, out int fields, out int gaps)
     {
+        var line = _lines[k];
         share = 0;
         fields = 0;
+        gaps = 0;
         int width = 0;
         for (int i = 0; i < line.Count; i++)
         {
@@ -1285,6 +1331,11 @@ public sealed partial class ChartLayout
         }
 
         share = Math.Max(share, width);
+        for (int f = 0; f < fields; f++)
+        {
+            gaps += _work.TextFieldGaps[_work.TextLineFirstFields[k] + f];
+        }
+
         return fields;
     }
 
@@ -1328,23 +1379,22 @@ public sealed partial class ChartLayout
                 wider = Math.Max(wider, extraWidth);
             }
 
-            if (FieldShares(_lines[k], out int share, out int fields) > 1)
+            // Each field in an equal share as wide as the widest, with the gaps after them
+            // (docs/rendering/text.md#several-fields-on-a-line).
+            if (FieldShares(k, out int share, out int fields, out int gaps) > 1)
             {
-                // Each field in an equal share, 1 apart (docs/rendering/text.md); outside the markers the gaps don't
-                // count (docs/rendering/text.md#lines-outside-the-markers).
-                lineWidth = fields * share + (_lineSections[k] == 1 ? fields - 1 : 0);
+                lineWidth = fields * share;
             }
 
-            lineWidth += wider + _lineExtras[k];
+            lineWidth += gaps + wider + _lineExtras[k];
 
             if (k == 0)
             {
                 _firstLine[b] = lineHeight;
             }
 
-            // A line outside the markers counts one wider (docs/rendering/text.md#lines-outside-the-markers).
             int section = _lineSections[k];
-            textWidth = Math.Max(textWidth, lineWidth + (section != 1 ? 1 : 0));
+            textWidth = Math.Max(textWidth, lineWidth);
             textHeight += lineHeight;
             frameTextHeight += section == 1 ? lineHeight : 0;
             walk.Before(k);

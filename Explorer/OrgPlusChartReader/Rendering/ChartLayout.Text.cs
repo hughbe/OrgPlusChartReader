@@ -59,21 +59,23 @@ public sealed partial class ChartLayout
                 }
 
                 int space = p.Right - p.Left - lineLeft - lineRight;
-                // A line of several fields splits the whole text width into equal shares, 1 apart (docs/rendering/text.md).
-                bool shared = FieldShares(line, out int share, out int fields) > 1;
+                // A line of several fields splits the text width, less the gaps after its fields, into equal shares,
+                // one after another with those gaps between (docs/rendering/text.md#several-fields-on-a-line).
+                bool shared = FieldShares(k, out int share, out int fields, out int gaps) > 1;
                 if (shared)
                 {
-                    share = (space - (fields - 1)) / fields;
+                    share = (p.Right - p.Left - left - right - gaps) / fields;
                 }
 
-                int start = p.Left + lineLeft + (shared ? 0 : Align(line[0].Style.Alignment, space, width + (section != 1 ? 1 : 0)));
-                int x = start, field_ = -1;
+                int start = p.Left + lineLeft + (shared ? 0 : Align(line[0].Style.Alignment, space, width + gaps));
+                int x = start, field_ = -1, next = start;
                 for (int i = 0; i < line.Count; i++)
                 {
                     var field = line[i];
                     if (shared && (i == 0 || field.Index != line[i - 1].Index))
                     {
-                        // A line of several fields: each is aligned, as it says, within its own share of the line.
+                        // Each is aligned, as it says, within its own share; outside the frame the first share also
+                        // takes the left inset and the last the right.
                         field_++;
                         int fieldWidth = 0;
                         for (int j = i; j < line.Count && line[j].Index == field.Index; j++)
@@ -81,7 +83,14 @@ public sealed partial class ChartLayout
                             fieldWidth += FontFor(line[j].Style).TextWidth(line[j].Text);
                         }
 
-                        x = start + field_ * (share + 1) + Align(field.Style.Alignment, share, fieldWidth);
+                        int from = next, shareWidth = share;
+                        if (section != 1)
+                        {
+                            shareWidth += (field_ == 0 ? left : 0) + (field_ == fields - 1 ? right : 0);
+                        }
+
+                        x = from + Align(field.Style.Alignment, shareWidth, fieldWidth);
+                        next = from + share + _work.TextFieldGaps[_work.TextLineFirstFields[k] + field_] + (section != 1 && field_ == 0 ? left : 0);
                     }
 
                     if (field.Text.Length == 0)

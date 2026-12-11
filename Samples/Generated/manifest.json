@@ -16985,6 +16985,52 @@
     "file": "Text/FieldsSpread.opx"
   },
   {
+    "name": "Text/MarkersFieldAboveFieldsInFrame",
+    "base": null,
+    "note": "a field above the frame and three in it: the frame's line keeps its gaps",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "a",
+        "abcx",
+        "Comment1mm",
+        "Comment1"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:01000604010101020103060500"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersFieldAboveFieldsInFrame.opx"
+  },
+  {
+    "name": "Text/MarkersFourFieldsOutside",
+    "base": null,
+    "note": "four fields on a line below an empty frame: gaps of 1, 0, 1 after them, the outer shares take the insets",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Widermm",
+        "Narrowishx",
+        "Comment1",
+        "iiiimm"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0405010001010102010306000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersFourFieldsOutside.opx"
+  },
+  {
     "name": "Text/MarkersFrame",
     "base": null,
     "note": "Name above each box's frame, Title in it, the comments below: the stem leaves from the frame",
@@ -17018,6 +17064,29 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/MarkersFrame.opx"
+  },
+  {
+    "name": "Text/MarkersThreeFieldsOutside",
+    "base": null,
+    "note": "three fields on a line below an empty frame: a gap after the first only",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Name",
+        "Title",
+        "Comment1",
+        "Comment2"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0405010001010102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersThreeFieldsOutside.opx"
   },
   {
     "name": "Text/MarkersWrapOutside",
