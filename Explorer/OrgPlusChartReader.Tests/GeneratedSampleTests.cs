@@ -1419,6 +1419,15 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopColumnOverRowWidePen_MeasuresTheRowAsItsBox()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: below a top-level box, a row of one counts as its box,
+        // so the column's measure is known and the chart is centred on it.
+        var (chart, layout) = Laid("Style", "TopColumnOverRowWidePen");
+        Assert.Equal(597, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].Left);
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the

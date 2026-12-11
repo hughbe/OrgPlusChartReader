@@ -186,6 +186,51 @@ public sealed partial class ChartLayout
         return false;
     }
 
+    /// <summary>
+    /// For a group below a top-level box, how far the program counts it reaching left, relative to the box's centre:
+    /// its measure as a column, or, for a group of one box it doesn't measure so (a row of one), that box's edge,
+    /// ⌊o/2⌋ outside its rectangle, or where it counts that box's groups reaching if further; null where unknown
+    /// (docs/rendering/columns.md#how-far-a-column-reaches).
+    /// </summary>
+    private int? TopGroupReach(int group)
+    {
+        if (_reachLeft[group] != int.MinValue)
+        {
+            return _reachLeft[group];
+        }
+
+        if (_chart.Groups[group].Boxes.Count != 1)
+        {
+            return null;
+        }
+
+        int box = _chart.Groups[group].Boxes[0];
+        int? below = HasGroupsOutside(box) ? ColumnsReach(box) : Base(box);
+        return below is int at ? _centre[box] + Math.Min(at, Base(box)) : null;
+    }
+
+    /// <summary>For a top-level box, the furthest left <see cref="TopGroupReach"/> counts its groups reaching, or null.</summary>
+    private int? TopGroupsReach(int box)
+    {
+        int reach = int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (IsEnclosed(g))
+            {
+                continue; // within the box
+            }
+
+            if (TopGroupReach(g) is not int at)
+            {
+                return null;
+            }
+
+            reach = Math.Min(reach, at);
+        }
+
+        return reach != int.MaxValue ? reach : null;
+    }
+
     /// <summary>Whether a hung column (style 12 or 22) hangs below a box.</summary>
     private bool HangsBelow(int box)
     {
@@ -386,13 +431,13 @@ public sealed partial class ChartLayout
         if (!leftOfLine && parent < 0)
         {
             // At the top, the chart's outline reaches a unit inside the program's own measure of the column, as a column
-            // under a box is measured below; not where a hung column hangs below a box, which it measures otherwise
-            // (docs/rendering/columns.md#how-far-a-column-reaches).
+            // under a box is measured below, a row of one counting as its box; not where a hung column hangs below a
+            // box, which it measures otherwise (docs/rendering/columns.md#how-far-a-column-reaches).
             bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 2 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
             int far = line - closer + (lone ? 0 : pen / 2);
             foreach (int b in boxes)
             {
-                int? entry = !HasGroupsOutside(b) ? Base(b) : HangsBelow(b) ? null : ColumnsReach(b);
+                int? entry = !HasGroupsOutside(b) ? Base(b) : HangsBelow(b) ? null : TopGroupsReach(b);
                 if (entry is not int at)
                 {
                     far = int.MinValue;

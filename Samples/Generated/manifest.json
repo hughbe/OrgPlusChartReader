@@ -12277,6 +12277,39 @@
     "file": "Style/TextListUnderBoxThickBorder.opx"
   },
   {
+    "name": "Style/TopColumnOverRowWidePen",
+    "base": null,
+    "note": "a top-level column over a row of one over a column of one, border 14, 8-wide lines: the program measures the row as its box, so the chart is centred 2 further right",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverRowWidePen.opx"
+  },
+  {
     "name": "Style/TopColumnOverStyle9Stack",
     "base": null,
     "note": "a top-level column over a style 9 stack of one box, border 12: the chart is centred on the program's measure of the column, a unit inside it, which reaches 2 further left than the stack's frame",
