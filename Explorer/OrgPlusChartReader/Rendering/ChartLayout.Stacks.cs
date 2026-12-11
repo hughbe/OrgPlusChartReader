@@ -808,6 +808,19 @@ public sealed partial class ChartLayout
                     {
                         _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + _reachLeft[g] - whole + o / 2);
                     }
+                    else if (!IsEnclosed(g) && _chart.Groups[g].Boxes.Count == 1)
+                    {
+                        // A group of one box the program doesn't measure as a column, as a row of one, counts at that box's
+                        // edge, ⌊o/2⌋ outside its rectangle, or where the program counts its groups reaching if further
+                        // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                        int a = _chart.Groups[g].Boxes[0];
+                        int at = HasGroupsOutside(a) ? ColumnsReach(a) ?? int.MinValue : Base(a);
+                        if (at != int.MinValue)
+                        {
+                            at = Math.Min(at, Base(a));
+                            _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + _centre[a] + at - whole + o / 2);
+                        }
+                    }
                 }
             }
         }

@@ -1419,6 +1419,43 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopStyle9StackOverRowWidePen_FramesAtTheBoxBelow()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a row of one below a top-level style 9 box
+        // counts at its box's edge, so the frame's left line is there and the chart is centred on it.
+        var (chart, layout) = Laid("Style", "TopStyle9StackOverRowWidePen");
+        Assert.Equal(608, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].Left);
+    }
+
+    [Fact]
+    public void TopStyle9StackOverRowOverColumnOfTwo_CountsTheColumnsLineBelowItsLastBoxAsAboveIt()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: below its last box's middle a column's line counts toward a
+        // box packed against it as above it, ⌊o/2⌋ − 1 nearer, so the frame stays where the row's box puts it.
+        var (chart, layout) = Laid("Style", "TopStyle9StackOverRowOverColumnOfTwo");
+        int root = chart.Groups[chart.RootGroup].Boxes[0], row = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(12, layout.Boxes[row].Left - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
+    public void ColumnBelowNotBehindItsBox_KeepsNothingBeyondTheLine()
+    {
+        // docs/rendering/columns.md#overhang: a column's line below a box that reaches just to its rectangle isn't behind it.
+        var (chart, layout) = Laid("Style", "ColumnBelowNotBehindItsBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0], row = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(12, layout.Boxes[row].Left - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
+    public void ColumnBelowBehindItsBox_KeepsSpaceFromWhatIsBelow()
+    {
+        // docs/rendering/columns.md#overhang: the space kept beyond the line is counted from the line below, not the box's outline.
+        var (chart, layout) = Laid("Style", "ColumnBelowBehindItsBox");
+        int root = chart.Groups[chart.RootGroup].Boxes[0], row = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(16, layout.Boxes[row].Left - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
     public void StackOverTextListOfTwoWidePen_CountsTheListsLineWhereItPacks()
     {
         // docs/rendering/lists-and-stacks.md#a-text-list-below: beside a list of two, a 12-wide line counts toward the

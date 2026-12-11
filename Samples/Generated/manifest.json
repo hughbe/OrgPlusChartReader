@@ -4432,6 +4432,82 @@
     "file": "Style/Assistants33.opx"
   },
   {
+    "name": "Style/ColumnBelowBehindItsBox",
+    "base": null,
+    "note": "a column of one box whose own column's line reaches 2 behind its rectangle, border 14, 8-wide lines: the space kept beyond the line is counted from that line, not from the box's outline",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnBelowBehindItsBox.opx"
+  },
+  {
+    "name": "Style/ColumnBelowNotBehindItsBox",
+    "base": null,
+    "note": "a column of one box whose own column's line reaches exactly to its rectangle, border 14, 6-wide lines: it isn't behind the box, so nothing is kept clear beyond the line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnBelowNotBehindItsBox.opx"
+  },
+  {
     "name": "Style/ColumnBlockToSubtreeBottom",
     "base": null,
     "note": "a column box over one style 16 box, beside a style 16 box two levels down: it stays 24 past the column box",
@@ -12347,6 +12423,71 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TopStyle9StackOverEnclosure.opx"
+  },
+  {
+    "name": "Style/TopStyle9StackOverRowOverColumnOfTwo",
+    "base": null,
+    "note": "a top-level style 9 stack over a row of one over a column of two, border 14, 8-wide lines: the column's line below its last box counts toward a box packed against it as above it, so the frame stays 8 left of the row's box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle9StackOverRowOverColumnOfTwo.opx"
+  },
+  {
+    "name": "Style/TopStyle9StackOverRowWidePen",
+    "base": null,
+    "note": "a top-level style 9 stack of a box without a border over a row of one, 8-wide lines: the frame's left line is at the box below's edge, so the chart is centred as if it reached there",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0056#*:4:u16=8"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle9StackOverRowWidePen.opx"
   },
   {
     "name": "Style/TopStyle9StackOverStyle9Stack",

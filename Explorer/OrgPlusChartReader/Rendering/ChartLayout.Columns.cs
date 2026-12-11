@@ -489,8 +489,15 @@ public sealed partial class ChartLayout
             // Below the last box's middle, where the line ends, it counts once as far down as that box's bottom
             // (docs/rendering/columns.md#how-far-a-line-reaches).
             int width = Pen(group);
-            int at = leftOfLine ? line - 1 + width / 2 : line + 1 - width / 2;
-            shape.Pack(new Band(bottom + 1, lastBottom, at, at));
+            int at = leftOfLine ? line - 1 + width / 2 : line + 1 - width / 2, atLeft = at;
+            if (!leftOfLine && group != _chart.RootGroup && _chart.Groups[group].Style != 29 && !HangsFromStem(group))
+            {
+                // As above it, toward a box packed against it, ⌊o/2⌋ − 1 nearer its boxes (docs/rendering/columns.md#how-far-a-line-reaches).
+                int po = Outer(_chart.Groups[group].ParentBox);
+                atLeft = at + (po == 0 ? 0 : po / 2 - 1);
+            }
+
+            shape.Pack(new Band(bottom + 1, lastBottom, atLeft, at));
         }
         if (boxes.Count == 1 && !single && leftOfLine && !hung && group != _chart.RootGroup)
         {
@@ -528,8 +535,23 @@ public sealed partial class ChartLayout
         // When what is below a box reaches behind it at least as far as the box itself, and as far as moving the column
         // out has cleared, the program keeps that clear on the other side of the line instead, the gap and half the
         // line's pen further (docs/rendering/columns.md#overhang).
-        if (overhang > need || (below >= 0 && below >= need))
+        // Under a parent, what is below a plain column's box must reach strictly behind it (docs/rendering/columns.md#overhang).
+        bool plain = parent >= 0 && !hung && !leftOfLine;
+        if (overhang > need || (below >= (plain ? 1 : 0) && below >= need))
         {
+            if (plain)
+            {
+                // There the kept space is counted from the boxes' rectangles and the outline of what is below them,
+                // not from the boxes' own outlines (docs/rendering/columns.md#overhang).
+                int behind = int.MaxValue;
+                for (int i = 0; i < boxes.Count; i++)
+                {
+                    behind = Math.Min(behind, _centre[boxes[i]] + Math.Min(OwnBand(boxes[i]).Left, _belowOutlineLeft[boxes[i]]));
+                }
+
+                reach = behind;
+            }
+
             // It counts for centring, and is kept below the boxes, down to the bottom of their subtrees; at the line's
             // heights it waits for the group above (see PlaceGroup, docs/rendering/columns.md#overhang).
             var kept = leftOfLine ? new Band(top, Math.Max(top, bottom), line, reach + horizontalGap + pen / 2)
