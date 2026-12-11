@@ -596,7 +596,9 @@ public sealed partial class ChartLayout
             // levels above (docs/rendering/box-size.md#stacked-boxes).
             var (shadowLeft, _, _, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
             var (l, r) = MeasuredStack(boxes, shapes, -(_width[boxes[0]] / 2) + WholeWidth(parent) + shadowLeft);
-            _firstWidth[parent] = Math.Max(_width[parent], r - l);
+            _firstWidth[parent] = _chart.Groups[group].Style != 33 || _chart.Groups[group].IsAssistant ? Math.Max(_width[parent], r - l)
+                : _chart.Groups[_chart.Boxes[parent].Group].Style is 6 or 7 or 9 ? Math.Max(_width[parent], r - l - 2 * WholeWidth(parent))
+                : _width[parent];
         }
 
         ShareStackWidth(boxes, shapes);
@@ -604,7 +606,9 @@ public sealed partial class ChartLayout
         bool listed = IsListStack(group), allColumns = true, allTextLists = true, allListsPast = true, allHung = true;
         foreach (int b in boxes)
         {
-            allColumns &= OverColumn(b);
+            // Under a box, a box enclosing a group counts as one over a column: the program measures the stack
+            // (docs/rendering/lists-and-stacks.md#across).
+            allColumns &= OverColumn(b) || parent >= 0 && Encloses(b);
             allTextLists &= OverTextLists(b);
             allListsPast &= OverTextLists(b) && BelowReachesPast(b);
             allHung &= OverHungColumn(b);
@@ -1049,6 +1053,14 @@ public sealed partial class ChartLayout
                     // The program lays its group out again at the new width, and its divider's frame with it
                     // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
                     _dividerFrame[boxes[i]] = Math.Max(_dividerFrame[boxes[i]], shared + WholeWidth(boxes[i]));
+                }
+
+                if (!Encloses(boxes[i]) && _chart.Boxes[boxes[i]].ChildGroups.Count > 0)
+                {
+                    // The program lays the groups below a widened box out again at its new width, a column's line
+                    // ⌊w/8⌋ inside it (docs/rendering/lists-and-stacks.md#the-boxes).
+                    _work.Release(shapes[i]);
+                    shapes[i] = Subtree(boxes[i]);
                 }
 
                 shapes[i].AddBox(StackedBand(boxes[i]), OutlineBeyondReach(Outer(boxes[i])));

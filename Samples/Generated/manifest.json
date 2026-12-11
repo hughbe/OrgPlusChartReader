@@ -11656,6 +11656,72 @@
     "file": "Style/StackOverTextListsBorder14.opx"
   },
   {
+    "name": "Style/StackedEncloserBesideColumn",
+    "base": null,
+    "note": "a style 6 stack of a box enclosing an encloser and a box over a column, border 12: widened to 42 the box's column is laid out again, its line 5 inside it, and the frame is the program's measure",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackedEncloserBesideColumn.opx"
+  },
+  {
     "name": "Style/Style2",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2",

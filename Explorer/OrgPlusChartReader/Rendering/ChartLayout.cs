@@ -622,10 +622,12 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            for (int level = EnclosesSuch(e, _width[e]) ? 0 : 1; level < _level[e]; level++)
+            // It gives the width it was first measured at, before its boxes shared theirs (docs/rendering/box-size.md#stacked-boxes).
+            int given = _firstWidth[e] > 0 ? _firstWidth[e] : _width[e];
+            for (int level = EnclosesSuch(e, given) ? 0 : 1; level < _level[e]; level++)
             {
                 floor ??= new int[levels];
-                floor[level] = Math.Max(floor[level], _firstWidth[e] > 0 ? _firstWidth[e] : _width[e]);
+                floor[level] = Math.Max(floor[level], given);
             }
         }
 

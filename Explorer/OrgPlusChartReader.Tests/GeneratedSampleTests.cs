@@ -1570,6 +1570,20 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void StackedEncloserBesideColumn_LaysTheColumnOutAgainAtTheSharedWidth()
+    {
+        // docs/rendering/lists-and-stacks.md#the-boxes: the stacked box widened from 34 to 42 has its column's line
+        // ⌊42/8⌋ = 5 inside it, at 569.
+        var (chart, layout) = Laid("Style", "StackedEncloserBesideColumn");
+        var stack = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes;
+        int widened = stack[1];
+        Assert.Equal(564, layout.Boxes[widened].Left);
+        Assert.Equal(42, layout.Boxes[widened].Right - layout.Boxes[widened].Left);
+        int column = chart.Boxes[widened].ChildGroups[0];
+        Assert.Contains(layout.Lines, l => l.Group == column && l.X1 == 569 && l.X2 == 569);
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the
