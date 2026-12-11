@@ -13478,6 +13478,62 @@
     "file": "Style/TopStyle9StackOverStyle9Stack.opx"
   },
   {
+    "name": "Style/TopTextListOnANarrowPage",
+    "base": null,
+    "note": "a top-level text list of one box over a style 9 stack, no border, centred on a page 1,144 wide: its outline counts 78 towards the pages, a unit narrower each side than the one it is centred by, so it fits on one page, its title wrapped",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0022#0:12:u32=0",
+      "set=0x0022#0:16:u32=1144"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListOnANarrowPage.opx"
+  },
+  {
     "name": "Style/TopTextListOverColumn",
     "base": null,
     "note": "a top-level text list over columns: centred a unit left of its outline's middle",

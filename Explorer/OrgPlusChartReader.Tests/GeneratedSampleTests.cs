@@ -1569,6 +1569,17 @@ public class GeneratedSampleTests
         Assert.Equal(50, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
     }
 
+    [Fact]
+    public void TopTextListOnANarrowPage_CountsAUnitNarrowerEachSideTowardsThePages()
+    {
+        // docs/rendering/page.md#centred: a list of one box's outline starts a unit right of its line, so it counts 78
+        // towards the pages, not 80, and fits on a page 1,144 wide, its stacked box at 46.
+        var (chart, layout) = Laid("Style", "TopTextListOnANarrowPage");
+        Assert.Equal(1, layout.PagesAcross);
+        int stacked = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(46, layout.Boxes[stacked].Left);
+    }
+
     [Theory]
     [InlineData("TopColumnOverHungColumnOverColumnOfOne", 28)]
     [InlineData("TopColumnOverHungColumnOverColumn", 26)]
