@@ -689,7 +689,7 @@ public sealed partial class ChartLayout
             for (int i = 0; i < boxes.Count; i++)
             {
                 // A box enclosing a group of its own counts by its rectangle.
-                reach = Math.Min(reach, Encloses(boxes[i]) ? -(_width[boxes[i]] / 2) : EnclosedSubtree(boxes[i], shapes[i]).Reach);
+                reach = Math.Min(reach, Encloses(boxes[i]) ? -(Math.Max(_width[boxes[i]], _enclosureWidth[boxes[i]]) / 2) : EnclosedSubtree(boxes[i], shapes[i]).Reach);
             }
 
             int k = Math.Max(0, floor - shadowLeft - reach);
@@ -762,10 +762,19 @@ public sealed partial class ChartLayout
             }
             else if (IsEnclosed(group))
             {
-                // Each box is centred in the enclosure by its subtree, halves rounded toward zero
-                // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                // The program places each box's rectangle in the group from k left of the divider's frame to the
+                // frame's right, F: −k + x + (F + k − R − x)/2 from the frame's left, halves toward zero, with R how far
+                // the box's subtree reaches right of its rectangle's left and x the larger of how far it reaches left
+                // of it and the frame's margin, each + the box's W and its shadow's room; the group counts the parent's
+                // shadow's room on each side (docs/rendering/lists-and-stacks.md#across-1).
                 var extent = EnclosedSubtree(b, shapes[i]);
-                centre = measuredLeft + (measuredRight - measuredLeft - (extent.Right - extent.Left)) / 2 - extent.Left;
+                int k = _dividerReach[parent], frame = _dividerFrame[parent], half = _width[b] / 2, own = WholeWidth(b);
+                var (shadowLeft, _, shadowRight, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
+                var (boxShadowLeft, _, boxShadowRight, _) = ShadowRoom(_chart.Boxes[b].Shadow);
+                int right = extent.Right + half + own + boxShadowRight;
+                int left = Math.Max(-half - extent.Reach + own + boxShadowLeft, WholeWidth(parent) + shadowLeft);
+                int groupLeft = k + shadowLeft, groupRight = frame + shadowRight;
+                centre = -((frame - k) / 2) - groupLeft + left + (groupRight + groupLeft - right - left) / 2 + half - span.Shift;
             }
             else if (measured)
             {
@@ -932,6 +941,13 @@ public sealed partial class ChartLayout
     private (int Left, int Right, int Reach) EnclosedSubtree(int box, Contour shape)
     {
         int left = -(_width[box] / 2), right = left + _width[box], reach = int.MaxValue;
+        if (_enclosureWidth[box] > 0)
+        {
+            // A style 33 encloser counts by its enclosure, centred on it (docs/rendering/lists-and-stacks.md#style-33).
+            left = -(_enclosureWidth[box] / 2);
+            right = left + _enclosureWidth[box];
+        }
+
         if (Encloses(box))
         {
             var (shadowLeft, _, shadowRight, _) = ShadowRoom(_chart.Boxes[box].Shadow);

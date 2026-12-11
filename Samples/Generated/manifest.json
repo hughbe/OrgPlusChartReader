@@ -5168,6 +5168,130 @@
     "file": "Style/EnclosedHairlineFrame.opx"
   },
   {
+    "name": "Style/EnclosedInColumnNearer",
+    "base": null,
+    "note": "a wide box in a column enclosing a box over a column, border 1: its enclosure stays inside it, so the column's boxes stand 22 from their line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x",
+        "VP"
+      ],
+      "2": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "3": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "4": [
+        "x",
+        "VP"
+      ],
+      "5": [
+        "x",
+        "VP"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedInColumnNearer.opx"
+  },
+  {
+    "name": "Style/EnclosedInHungColumn",
+    "base": null,
+    "note": "a narrow box in a style 12 column enclosing a box over a column, no border: the enclosure reaches past the box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0042#2:12:u16=19"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedInHungColumn.opx"
+  },
+  {
     "name": "Style/EnclosedInRowBorder14",
     "base": null,
     "note": "a box enclosing a group in a row under a border of 8: its hairline is o/2 below the others' outlines, and it keeps its height",
@@ -5285,6 +5409,73 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/EnclosedInStaggeredRow.opx"
+  },
+  {
+    "name": "Style/EnclosedOddReach",
+    "base": null,
+    "note": "a wide box enclosing a box over a column of two, border 14: the group reaches 3 past the frame, so the enclosure stands a unit left of its middle",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x",
+        "VP"
+      ],
+      "2": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "3": [
+        "Wide Wide Wide Name",
+        "VP"
+      ],
+      "4": [
+        "x",
+        "VP"
+      ],
+      "5": [
+        "x",
+        "VP"
+      ],
+      "6": [
+        "x",
+        "VP"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedOddReach.opx"
   },
   {
     "name": "Style/EnclosedStackOverColumns",

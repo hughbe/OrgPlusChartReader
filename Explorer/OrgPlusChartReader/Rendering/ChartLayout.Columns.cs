@@ -35,18 +35,20 @@ public sealed partial class ChartLayout
     /// With <paramref name="belowOnly"/>, only what is below the box counts, and the result is negative when that
     /// stops short of the edge, or <see cref="int.MinValue"/> when nothing is beside the line; otherwise it is at least 0.
     /// </summary>
-    private static int Clearance(Contour shape, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly = false)
+    private static int Clearance(Contour shape, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly = false,
+        int skipTop = int.MaxValue)
     {
         int extra = belowOnly ? int.MinValue : 0;
-        extra = Math.Max(extra, Past(shape.Bands, own, rightOfLine, lineTop, lineBottom, belowOnly));
-        return Math.Max(extra, Past(shape.LineMarks, own, rightOfLine, lineTop, lineBottom, belowOnly));
+        extra = Math.Max(extra, Past(shape.Bands, own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
+        return Math.Max(extra, Past(shape.LineMarks, own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
 
-        static int Past(in BandList bands, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly)
+        // Bands from skipTop down to the box's own bottom, an enclosure and what it holds, aren't counted.
+        static int Past(in BandList bands, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop)
         {
             int extra = int.MinValue;
             foreach (var b in bands)
             {
-                if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom))
+                if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
                 {
                     extra = Math.Max(extra, rightOfLine ? own.Left - b.Left : b.Right - own.Right);
                 }
@@ -255,6 +257,21 @@ public sealed partial class ChartLayout
     private int BaseRight(int box) => OwnBand(box).Right + Outer(box) / 2;
 
     /// <summary>
+    /// Whether a box enclosing a group, with nothing hung below it, keeps its enclosure inside its own width, as what
+    /// is below a box stays right of its left edge (docs/rendering/columns.md#when-the-boxes-are-nearer).
+    /// </summary>
+    private bool EnclosureStaysInside(int box)
+    {
+        if (_divider[box] == int.MinValue || HasGroupsOutside(box))
+        {
+            return false;
+        }
+
+        int width = _enclosureWidth[box] > 0 ? _enclosureWidth[box] : _width[box];
+        return width > _enclosedWidth[box] && _dividerReach[box] < WholeWidth(box);
+    }
+
+    /// <summary>
     /// Whether something hangs below a box and stays right of its left edge, as a column or text list always does
     /// (docs/rendering/columns.md#when-the-boxes-are-nearer).
     /// </summary>
@@ -285,7 +302,7 @@ public sealed partial class ChartLayout
         int line = parent >= 0 && !hung ? ColumnLine(group, parent, leftOfLine) : 0;
 
         int top = hung ? _joining[group] : LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
-        int need = 0, measured = 0, overhang = 0, rawNeed = int.MinValue, belowOuter = 0;
+        int need = 0, measured = 0, overhang = 0, rawNeed = int.MinValue, belowOuter = 0, enclosure = int.MinValue;
         int below = int.MinValue; // how far what is below the boxes reaches behind them
         bool anyBelow = false;
         for (int i = 0; i < boxes.Count; i++)
@@ -302,7 +319,18 @@ public sealed partial class ChartLayout
                 outline = OutlineBeyondReach(Outer(_chart.Groups[under].Boxes[0]));
             }
 
-            need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom) + outline);
+            if (hung && _enclosureWidth[boxes[i]] > 0)
+            {
+                // A style 33 enclosure counts as its box's own reach: the group from k left of its frame to the frame's
+                // right, cleared by the gap (docs/rendering/lists-and-stacks.md#style-33).
+                int frame = _dividerFrame[boxes[i]], k = _dividerReach[boxes[i]], frameLeft = -((frame - k) / 2);
+                enclosure = Math.Max(enclosure, leftOfLine ? frameLeft + frame - own.Right : own.Left - (frameLeft - k));
+                need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom, skipTop: _divider[boxes[i]]) + outline);
+            }
+            else
+            {
+                need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom) + outline);
+            }
             if (hung && measured != int.MinValue && HasGroupsOutside(boxes[i]))
             {
                 // How far the program's measure of the groups below reaches past the box toward the line.
@@ -351,7 +379,7 @@ public sealed partial class ChartLayout
             {
                 known &= _chart.Boxes[boxes[i]].ChildGroups.Count == 0;
                 least = _chart.Boxes[boxes[i]].ChildGroups.Count == 0 ? Math.Min(least, 0) : least;
-                nearer &= !leftOfLine && BelowStaysRight(boxes[i], shapes[i]);
+                nearer &= !leftOfLine && (BelowStaysRight(boxes[i], shapes[i]) || EnclosureStaysInside(boxes[i]));
             }
         }
 
@@ -372,7 +400,8 @@ public sealed partial class ChartLayout
         // stands its boxes as a column does (docs/rendering/lists-and-stacks.md#a-text-list-below).
         int horizontalGap = _chart.DefaultLayout.HorizontalGap;
         int Distance(int box) => hung
-            ? Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? (measured > 0 ? measured - 1 : need + Outer(box) / 2 - 1) : need) : 0)
+            ? Math.Max(Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? (measured > 0 ? measured - 1 : need + Outer(box) / 2 - 1) : need) : 0),
+                enclosure == int.MinValue ? 0 : horizontalGap + enclosure)
             : !(known && least != int.MaxValue) && TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, closer) is int listNear ? listNear
             : Near(box) + need - closer;
         if (hung && BelowCoManagers(group))

@@ -1458,6 +1458,46 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void EnclosedInColumnNearer_StandsTheBoxes22FromTheLine()
+    {
+        // docs/rendering/columns.md#when-the-boxes-are-nearer: a wide box enclosing a box over a column keeps its
+        // enclosure inside it, k < W, so the column's boxes stand nearer their line by half its pen.
+        var (chart, layout) = Laid("Style", "EnclosedInColumnNearer");
+        int column = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        var encloser = layout.Boxes[chart.Groups[column].Boxes[0]];
+        Assert.Equal(487, encloser.OutlineLeft);
+        Assert.Contains(layout.Lines, l => l.Group == column && l.X1 == 465 && l.X2 == 465);
+    }
+
+    [Fact]
+    public void EnclosedOddReach_StandsTheEnclosureAUnitLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#across-1: F 315, k 3: the enclosed box's rectangle −3 + 8 + 102 = 107
+        // from the frame's left, a unit left of the enclosure's centring in its box.
+        var (chart, layout) = Laid("Style", "EnclosedOddReach");
+        var parent = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(593, layout.Boxes[chart.Groups[chart.Boxes[parent].ChildGroups[0]].Boxes[0]].Left);
+    }
+
+    [Fact]
+    public void Style33InAHungColumn_ClearsTheEnclosuresGroupByTheGap()
+    {
+        // docs/rendering/lists-and-stacks.md#style-33: the sample's style 19 group set to 33. In a style 12 column the
+        // line stands 22 left of the enclosure's group, k left of its frame: 36 from the encloser's outline.
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "EnclosedInHungColumn.opx")));
+        foreach (var group in Flatten(file.Records).OfType<GroupLayoutRecord>().Where(g => g.Style == 19))
+        {
+            group.Style = 33;
+        }
+
+        var chart = Chart.From(file);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int column = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        Assert.Equal(605, layout.Boxes[chart.Groups[column].Boxes[0]].OutlineLeft);
+        Assert.Contains(layout.Lines, l => l.Group == column && l.X1 == 569 && l.X2 == 569);
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the
