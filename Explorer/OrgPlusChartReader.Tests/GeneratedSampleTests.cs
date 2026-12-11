@@ -1379,6 +1379,46 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopStyle7StackOverStyle9Stack_IsFramedAsOverAColumn()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: in style 7 a style 9 stack below counts as a
+        // column does, so the frame's left line is at the boxes' reach: border 12, a unit inside the box.
+        var (chart, layout) = Laid("Style", "TopStyle7StackOverStyle9Stack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(1, layout.Frames.Single(f => f.Group == chart.RootGroup).Left - layout.Boxes[root].Left);
+    }
+
+    [Fact]
+    public void TopStyle7StackOverStyle9StackOfOne_DrawsItsFrameByTheStackBelow()
+    {
+        // docs/rendering/lists-and-stacks.md#a-style-9-stack-below: at the top a style 7 frame's left line is also as far
+        // as W − ⌊o/2⌋ left of the program's count of the stack below: border 12, 4 left of the box.
+        var (chart, layout) = Laid("Style", "TopStyle7StackOverStyle9StackOfOne");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(4, layout.Boxes[root].Left - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
+    public void TopStyle7StackOverStyle9StackHairline_CountsTheFrameBelowAtItsLine()
+    {
+        // docs/rendering/lists-and-stacks.md#a-style-9-stack-below: the hairline frame below counts at its right line,
+        // so the stack's frame's right line is W = 1 right of it, not 2.
+        var (chart, layout) = Laid("Style", "TopStyle7StackOverStyle9StackHairline");
+        int below = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        Assert.Equal(1, layout.Frames.Single(f => f.Group == chart.RootGroup).Right - layout.Frames.Single(f => f.Group == below).Right);
+    }
+
+    [Fact]
+    public void TopStyle7StackOverTextListOverColumnHairline_IsAUnitWiderOnTheLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: a hairline column box's outline is a unit short of its
+        // reach, so the style 7 frame is a unit wider on its left: at the box's rectangle.
+        var (chart, layout) = Laid("Style", "TopStyle7StackOverTextListOverColumnHairline");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(0, layout.Frames.Single(f => f.Group == chart.RootGroup).Left - layout.Boxes[root].Left);
+    }
+
+    [Fact]
     public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
     {
         // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list

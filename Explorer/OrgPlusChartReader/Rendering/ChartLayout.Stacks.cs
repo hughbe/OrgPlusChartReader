@@ -643,14 +643,15 @@ public sealed partial class ChartLayout
         // reach (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9). Stacked assistants (style 28) stand a
         // further whole width inside their frame (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
         int whole = WholeWidth(boxes[0]);
-        // Only a column or text list right below each box counts so, not one below a row of one box under it.
-        bool directly = allColumns;
+        // Only a column or text list right below each box counts so, not one below a row of one box under it; in style
+        // 7, so does a style 9 stack.
+        bool directly = true;
         foreach (int b in boxes)
         {
             bool over = false;
             foreach (int g in _chart.Boxes[b].ChildGroups)
             {
-                over |= IsPlainColumn(g);
+                over |= IsPlainColumn(g) || stack.LeftOfLine && _chart.Groups[g].Style == 9;
             }
 
             directly &= over;
@@ -795,9 +796,9 @@ public sealed partial class ChartLayout
             }
         }
 
-        if (parent < 0 && listed && !stack.LeftOfLine)
+        if (parent < 0 && listed)
         {
-            // At the top, a style 9 frame's left line is as far left as W − ⌊o/2⌋ left of the program's count of how
+            // At the top, a style 7 or 9 frame's left line is as far left as W − ⌊o/2⌋ left of the program's count of how
             // far the groups below its boxes reach, as with more boxes below a box (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
             foreach (int b in boxes)
             {
@@ -1002,9 +1003,9 @@ public sealed partial class ChartLayout
             right -= TextListInset(_chart.Groups[below[0]].Boxes[0]);
         }
 
-        if (stack.Listed && !stack.LeftOfLine && below.Count > 0)
+        if (stack.Listed && below.Count > 0)
         {
-            // Over style 9 stacks, a style 9 stack's box counts the frames below at their lines, not the unit a hairline
+            // Over style 9 stacks, a style 7 or 9 stack's box counts the frames below at their lines, not the unit a hairline
             // frame reaches past its right one (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
             int framed = OwnBand(box).Right;
             foreach (int g in below)
@@ -1070,8 +1071,9 @@ public sealed partial class ChartLayout
             int frameRight = _belowRight[box] + 1 + whole - o / 2 - HairlineUnit(o);
             subtree.ListInside = o / 2 + Pen(stack.Group) / 2 - Math.Max(0, frame.Extra + ListUnit(stack.Group));
             // Where a column's box below the list reaches furthest right, the list's width counted it at its outline,
-            // ⌊o/2⌋ − 1 beyond the reach the frame's right line stands from: that much narrower on the left.
-            int wider = ColumnBoxReaches(box, _belowRight[box]) ? Math.Max(0, _belowOutlineRight[box] - _belowRight[box]) : 0;
+            // ⌊o/2⌋ − 1 beyond the reach the frame's right line stands from: that much narrower on the left, or for a
+            // hairline a unit wider.
+            int wider = ColumnBoxReaches(box, _belowRight[box]) ? _belowOutlineRight[box] - _belowRight[box] : 0;
             subtree.Left = subtree.PlaceLeft = stack.LeftOfLine ? frameRight - frame.Width + wider : rectLeft + subtree.ListInside + whole - o / 2;
         }
         else if (OverHungColumn(box))

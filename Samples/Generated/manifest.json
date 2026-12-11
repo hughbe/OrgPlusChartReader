@@ -12086,6 +12086,127 @@
     "file": "Style/TextListUnderBoxThickBorder.opx"
   },
   {
+    "name": "Style/TopStyle7StackOverStyle9Stack",
+    "base": null,
+    "note": "a top-level style 7 stack over a style 9 stack of two, border 12: framed as over a column, its left line inside the box",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=7",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle7StackOverStyle9Stack.opx"
+  },
+  {
+    "name": "Style/TopStyle7StackOverStyle9StackHairline",
+    "base": null,
+    "note": "a top-level hairline style 7 stack over a hairline style 9 stack: the frame below counts at its right line, not a unit past it",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=7",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle7StackOverStyle9StackHairline.opx"
+  },
+  {
+    "name": "Style/TopStyle7StackOverStyle9StackOfOne",
+    "base": null,
+    "note": "a top-level style 7 stack over a style 9 stack of one childless box, border 12: the frame's left line W \u2212 \u230ao/2\u230b left of the program's count of the stack below",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=7",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle7StackOverStyle9StackOfOne.opx"
+  },
+  {
+    "name": "Style/TopStyle7StackOverTextListOverColumnHairline",
+    "base": null,
+    "note": "a top-level hairline style 7 stack over a text list over a column: the column's box at its outline makes the frame a unit wider on the left",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=7",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopStyle7StackOverTextListOverColumnHairline.opx"
+  },
+  {
     "name": "Style/TopStyle9StackOverEnclosure",
     "base": null,
     "note": "a top-level style 9 stack of one box enclosing a stack, border 1: the box has nothing below it, so its frame goes with it",
