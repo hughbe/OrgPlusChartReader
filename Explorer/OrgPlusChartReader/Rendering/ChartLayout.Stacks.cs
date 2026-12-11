@@ -330,6 +330,20 @@ public sealed partial class ChartLayout
         return (_traits[box] & BoxTraits.OverColumn) != 0;
     }
 
+    /// <summary>Whether a plain column is right below a box, not below a row of one box under it.</summary>
+    private bool OverPlainColumn(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (IsPlainColumn(g))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether a box's only group is a plain column of one childless box.</summary>
     private bool HasSingleColumn(int box) => (_traits[box] & BoxTraits.OverLoneLeaf) != 0;
 
@@ -364,7 +378,7 @@ public sealed partial class ChartLayout
         foreach (int b in boxes)
         {
             var band = OwnBand(b);
-            if (!HasGroupsOutside(b) || OverColumn(b) || _belowLeft[b] < band.Left || _belowRight[b] > band.Right)
+            if (!HasGroupsOutside(b) || OverPlainColumn(b) || _belowLeft[b] < band.Left || _belowRight[b] > band.Right)
             {
                 return 0;
             }

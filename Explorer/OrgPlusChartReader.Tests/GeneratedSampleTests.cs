@@ -1295,6 +1295,17 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void Style7WideBoxOverRowOverColumn_BringsTheFramesLeftLineNearer()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the stacked box is wider than the row and column below it, so
+        // the frame's left line comes W nearer, 2 inside the box; a column below a row isn't right below it.
+        var (chart, layout) = Laid("Style", "Style7WideBoxOverRowOverColumn");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(-2, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
     public void Style9StackOverTextListOverColumn_CountsTheColumnsBoxAsAnyBox()
     {
         // docs/rendering/lists-and-stacks.md#a-text-list-below: the column's box below the list sets the frame's

@@ -12726,6 +12726,46 @@
     "file": "Style/Style7StackOverTextListOverColumn.opx"
   },
   {
+    "name": "Style/Style7WideBoxOverRowOverColumn",
+    "base": null,
+    "note": "Style7StackOverRowOverColumn with each frame left empty by the name above it, so the stacked box is wider than its groups below: the frame's left line is W nearer, 2 inside the box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0042#2:12:u16=0",
+      "set=0x0053#*:2:u16=12",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7WideBoxOverRowOverColumn.opx"
+  },
+  {
     "name": "Style/Style9OverNestedTextList",
     "base": null,
     "note": "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it",
