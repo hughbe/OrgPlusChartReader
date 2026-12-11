@@ -291,13 +291,71 @@ public sealed partial class ChartLayout
             return _secondLine[_chart.Groups[group].ParentGroup];
         }
 
-        // A line down beside the parent's side starts below its lines under its frame if, of the template lines from
-        // the second marker's on, one an even number on shows text (a line on the left) or one an odd number on (a
-        // line on the right); a stem from its middle starts at the frame (docs/rendering/text.md#lines-outside-the-markers).
-        int parent = _chart.Groups[group].ParentBox;
-        bool besideSide = ArrangementOf(group) == Arrangement.Column && !HangsFromStem(group) || _chart.Groups[group].Style is 7 or 9;
-        bool passes = (_textBelow[parent] & (BoxesLeftOfLine(group) ? 2 : 1)) != 0;
-        return StemTop(parent) + (besideSide && passes ? _belowFrame[parent] : 0);
+        // A line starts below the parent's lines under its frame if, of the template lines from the second marker's
+        // on, one an even number on shows text (side 1) or one an odd number on (side 2), the side of the last line
+        // beside its parent's side among this group and those before it below the parent's group
+        // (docs/rendering/text.md#lines-outside-the-markers).
+        int parent = _chart.Groups[group].ParentBox, side = _stemSide[group];
+        return StemTop(parent) + (side != 0 && (_textBelow[parent] & side) != 0 ? _belowFrame[parent] : 0);
+    }
+
+    /// <summary>
+    /// For each group, the side whose lines below its parent's frame its line passes when they show text: 1 for a
+    /// line down the parent's left, 2 for its right, 0 for none. Set by a line beside its parent's side and kept for
+    /// the groups below the boxes after it in the same run of the parent's group, as the program's row routine
+    /// (0x421E72), handed the run, never clears it (docs/rendering/text.md#lines-outside-the-markers).
+    /// </summary>
+    private void FindStemSides()
+    {
+        _stemSide = _work.Ints(_chart.Groups.Length);
+        for (int g = 0; g < _chart.Groups.Length; g++)
+        {
+            var boxes = _chart.Groups[g].Boxes;
+            int side = 0;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                if (StartsRun(g, i, boxes.Count))
+                {
+                    side = 0;
+                }
+
+                var below = _chart.Boxes[boxes[i]].ChildGroups;
+                for (int k = 0; k < below.Count; k++)
+                {
+                    int h = below[k];
+                    if (ArrangementOf(h) == Arrangement.Column && !HangsFromStem(h) || _chart.Groups[h].Style is 7 or 9)
+                    {
+                        side = BoxesLeftOfLine(h) ? 2 : 1;
+                    }
+
+                    _stemSide[h] = side;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the program's column routine (0x41D011) hands the row routine a new run of a group's boxes at box
+    /// <paramref name="i"/>: a row is one run; a column or stack one per box; pairs and fours one per box before
+    /// their last row, which is one run; style 8 one per two boxes, its last row one run.
+    /// </summary>
+    private bool StartsRun(int group, int i, int count)
+    {
+        switch (ArrangementOf(group))
+        {
+            case Arrangement.Column:
+            case Arrangement.Stack:
+                return true;
+            case Arrangement.Pairs:
+                return IsOneSided(group) || i <= count - 2 + count % 2;
+            case Arrangement.Fours:
+                return i <= 4 * ((count - 1) / 4);
+            case Arrangement.SplitRows:
+                int units = (count + 1) / 2;
+                return i % 2 == 0 && i / 2 <= units - 2 + units % 2;
+            default:
+                return i == 0;
+        }
     }
 
     /// <summary>Whether a group hangs below co-managers, from their second joining line.</summary>

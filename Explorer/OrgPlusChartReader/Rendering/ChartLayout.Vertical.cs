@@ -155,17 +155,22 @@ public sealed partial class ChartLayout
 
             bool paired = arrangement is Arrangement.Pairs or Arrangement.Fours && end < boxes.Count;
 
-            // The boxes' groups hang from below the row's lowest box, which is lower than the others only when a box
-            // keeps a size of its own (docs/rendering/box-size.md#the-sharing-flags).
+            // The boxes' groups hang from below the lowest box of those the program lays out together, a run of the
+            // row, which is lower than the others only when a box keeps a size of its own
+            // (docs/rendering/box-size.md#the-sharing-flags) or has lines below its frame
+            // (docs/rendering/text.md#lines-outside-the-markers).
             int from = int.MinValue;
             for (int i = start; i < end; i++)
             {
-                int b = boxes[i];
-                from = Math.Max(from, _top[b] + _height[b] + Reach(b).Bottom);
-            }
+                if (i == start || StartsRun(group, i, boxes.Count))
+                {
+                    from = int.MinValue;
+                    for (int j = i; j < end && (j == i || !StartsRun(group, j, boxes.Count)); j++)
+                    {
+                        from = Math.Max(from, _top[boxes[j]] + _height[boxes[j]] + Reach(boxes[j]).Bottom);
+                    }
+                }
 
-            for (int i = start; i < end; i++)
-            {
                 bool pushed = !paired || arrangement == Arrangement.Fours && i - start is 1 or 2;
                 lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], from, pushed ? edge : int.MinValue));
             }

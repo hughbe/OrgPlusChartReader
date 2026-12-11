@@ -7348,6 +7348,65 @@
     "file": "Style/MarkersOrgPlus16StartsAtFrame.opx"
   },
   {
+    "name": "Style/MarkersPairsHangFromOwnBox",
+    "base": null,
+    "note": "pairs whose first box has a line below its frame: the second box's row hangs from that box's own frame",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [],
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1",
+        ""
+      ],
+      "2": [
+        "B2",
+        "T"
+      ],
+      "3": [
+        "B3",
+        ""
+      ],
+      "4": [
+        "B4",
+        ""
+      ],
+      "5": [
+        "B5",
+        ""
+      ],
+      "6": [
+        "B6",
+        ""
+      ],
+      "7": [
+        "B7",
+        ""
+      ],
+      "8": [
+        "B8",
+        ""
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060501010601020601030600",
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#1:14:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersPairsHangFromOwnBox.opx"
+  },
+  {
     "name": "Style/MarkersPairsMeetHighestMiddle",
     "base": null,
     "note": "pairs whose left box has a line above its frame and the right none: the line meets both at the higher middle",
@@ -7380,6 +7439,77 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/MarkersPairsMeetHighestMiddle.opx"
+  },
+  {
+    "name": "Style/MarkersStemAfterSideColumn",
+    "base": null,
+    "note": "a row whose first box has a column below it: the line below every box after it starts below that box's lines under its frame",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1",
+        "T"
+      ],
+      "2": [
+        "B2",
+        "T"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4",
+        "T"
+      ],
+      "5": [
+        "B5",
+        "T"
+      ],
+      "6": [
+        "B6",
+        "T"
+      ],
+      "7": [
+        "B7",
+        "T"
+      ],
+      "8": [
+        "B8",
+        "T"
+      ],
+      "9": [
+        "B9",
+        "T"
+      ],
+      "10": [
+        "B10",
+        "T"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060501010601020601030600",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0042#2:14:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersStemAfterSideColumn.opx"
   },
   {
     "name": "Style/MirroredColumnOverNestedHungColumns",

@@ -1641,6 +1641,24 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void MarkersStemAfterSideColumn_PassesTheLinesBelowForTheRestOfTheRun()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: after the first box's column, the third box's stem starts
+        // below its line under the frame; the second has no text there and starts at its frame.
+        var (_, layout) = Laid("Style", "MarkersStemAfterSideColumn");
+        Assert.True(HasLine(layout, 766, 300, 766, 323));
+        Assert.True(HasLine(layout, 580, 267, 580, 323));
+    }
+
+    [Fact]
+    public void MarkersPairsHangFromOwnBox_HangsTheGroupFromItsOwnFrame()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: before the last row each box of pairs is laid out alone.
+        var (_, layout) = Laid("Style", "MarkersPairsHangFromOwnBox");
+        Assert.True(HasLine(layout, 661, 234, 661, 257));
+    }
+
+    [Fact]
     public void MarkersEncloserGivesOrdinaryWidth_LeavesTheRootItsOwnWidth()
     {
         // docs/rendering/text.md#lines-outside-the-markers: the enclosing box shows nothing between its markers, so is
