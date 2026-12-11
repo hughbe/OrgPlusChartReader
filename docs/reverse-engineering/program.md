@@ -76,6 +76,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
 | `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x421343` | in the column routine: centres each box of a stack in its group by its reaches, halves toward zero | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x4203E7`–`0x420439` | in the column routine: an enclosed stack's hairline (style 19) or divider (33), a segment from *W* − *k* to *F* − *W* of the frame | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x436918` | sets one of a group's line segments: y1, y2, x1, x2 | stacks |
+| `0x4216EC` | in the row routine: looks up an item of kind `0x65` (`0x476B89`); error 11 when a style 33 encloser is shorter than its row, which refuses the chart | [stacks](../rendering/lists-and-stacks.md#style-33) |
 | `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
 | `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4244D3` | sets a box's subtree reach (`+0x14` right, `+0x18` left) from its group's rectangle | [columns](../rendering/columns.md#how-far-a-column-reaches) |
@@ -105,6 +108,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
 | `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
+| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, down to MoveToEx and LineTo | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |

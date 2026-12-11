@@ -460,7 +460,7 @@ public sealed partial class ChartLayout
     /// for segment 0 sets the thickness and colour of every segment, and an entry for any segment sets that segment's
     /// style; the last entry for a segment wins, and one numbered beyond the group's segment count is ignored.
     /// </summary>
-    private readonly struct GroupPens
+    internal readonly struct GroupPens
     {
         private readonly LineStyle _defaultStyle;
         private readonly List<LineRecord> _entries;

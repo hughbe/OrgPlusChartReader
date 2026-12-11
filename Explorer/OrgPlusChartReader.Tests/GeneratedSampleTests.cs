@@ -1428,6 +1428,36 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void EnclosedHairlineFrame_RunsAcrossTheFrame()
+    {
+        // docs/rendering/lists-and-stacks.md#enclosed-stack-style-19: the parent's own width wins, and the column below
+        // the enclosed box reaches 6 past W inside it, so the hairline runs 3 outside the parent's rectangle each side.
+        var (_, layout) = Laid("Style", "EnclosedHairlineFrame");
+        var parent = layout.Boxes.Single(b => b.Divider != int.MinValue);
+        Assert.Equal((-3, 3), (parent.DividerLeft - parent.Left, parent.DividerRight - parent.Right));
+    }
+
+    [Fact]
+    public void Style33OnAnOrdinaryGroup_EnclosesBelowItsParentsOwnBox()
+    {
+        // docs/rendering/lists-and-stacks.md#style-33: the program saves an ordinary group's style 33 as 0, so the
+        // sample's style 19 group is set to 33 here. The enclosing box keeps its own height, the row's, and the group
+        // stands below it inside the enclosure; the divider is drawn in the group's pen across the frame, as 19's.
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "EnclosedHairlineFrame.opx")));
+        foreach (var group in Flatten(file.Records).OfType<GroupLayoutRecord>().Where(g => g.Style == 19))
+        {
+            group.Style = 33;
+        }
+
+        var chart = Chart.From(file);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var row = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes.Select(b => layout.Boxes[b]).ToList();
+        Assert.Equal((231, 292), (row[0].OutlineTop, row[0].Divider));
+        Assert.Equal(row[1].Bottom, row[0].OwnBottom);
+        Assert.Equal((406, 596), (row[0].DividerLeft, row[0].DividerRight));
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the

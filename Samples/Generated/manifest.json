@@ -5107,6 +5107,67 @@
     "file": "Style/EnclosedBoxesShareHairline.opx"
   },
   {
+    "name": "Style/EnclosedHairlineFrame",
+    "base": null,
+    "note": "a wide box enclosing a narrow style 19 group over a column, border 14: the hairline runs across the frame, 3 outside the box's rectangle each side",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Bo",
+        "Manager"
+      ],
+      "2": [
+        "xxxxxxxxxxxx"
+      ],
+      "3": [
+        "xxxxxxxxxxxx"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedHairlineFrame.opx"
+  },
+  {
     "name": "Style/EnclosedInRowBorder14",
     "base": null,
     "note": "a box enclosing a group in a row under a border of 8: its hairline is o/2 below the others' outlines, and it keeps its height",

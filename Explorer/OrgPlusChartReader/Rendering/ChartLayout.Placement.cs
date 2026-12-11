@@ -141,6 +141,16 @@ public sealed partial class ChartLayout
         // The program's outline of a box is its rectangle ± its whole border (docs/rendering/page.md): ⌊o/2⌋ beyond its
         // own band, which reaches o − ⌊o/2⌋ + gap + inner.
         shape.AddBox(StackedBand(box), Outer(box) / 2 - 1);
+        if (_enclosureWidth[box] > 0)
+        {
+            // A style 33 enclosure counts below its parent's own part, as wide as it is
+            // (docs/rendering/lists-and-stacks.md#style-33).
+            var own = OwnBand(box);
+            var (el, _, er, _) = Reach(box);
+            int w = _enclosureWidth[box];
+            shape.AddBox(new Band(_divider[box], own.Bottom, -(w / 2) - el, w - w / 2 + er), Outer(box) / 2 - 1);
+        }
+
         return shape;
     }
 

@@ -4,9 +4,10 @@ namespace OrgPlusChartReader.Rendering;
 public readonly struct BoxPlacement
 {
     public BoxPlacement(int left, int top, int right, int bottom, int outlineLeft, int outlineTop, int outlineRight,
-        int outlineBottom, int divider = int.MinValue, int ownBottom = 0, int dividerInset = 0)
+        int outlineBottom, int divider = int.MinValue, int ownBottom = 0, int dividerLeft = 0, int dividerRight = 0)
     {
-        DividerInset = dividerInset;
+        DividerLeft = dividerLeft;
+        DividerRight = dividerRight;
         Divider = divider;
         OwnBottom = divider == int.MinValue ? bottom : ownBottom;
         Left = left;
@@ -35,8 +36,14 @@ public readonly struct BoxPlacement
     /// </summary>
     public int Divider { get; }
 
-    /// <summary>How far short of the box's outline, or of a double border's inner line, the hairline stops at each end.</summary>
-    public int DividerInset { get; }
+    /// <summary>
+    /// For a box that encloses a group, where the divider under its own part reaches left and right
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    public int DividerLeft { get; }
+
+    /// <inheritdoc cref="DividerLeft"/>
+    public int DividerRight { get; }
 
     /// <summary>Where the box's own rectangle ends: <see cref="Bottom"/>, unless it encloses a group below it.</summary>
     public int OwnBottom { get; }
@@ -243,9 +250,11 @@ public sealed partial class ChartLayout
     private int[] _textWrap = Array.Empty<int>(); // per wrapping box: the width its text was last wrapped to, as drawn
     private int[] _divider = Array.Empty<int>(); // per box enclosing a style 19 group: its hairline's y, or int.MinValue
     private int[] _ownBottom = Array.Empty<int>(); // per box enclosing a style 19 group: its own rectangle's bottom
-    private int[] _dividerInset = Array.Empty<int>(); // per box enclosing a style 19 group: how far its hairline stops short
+    private int[] _dividerReach = Array.Empty<int>(); // per box enclosing a group: how far the boxes' subtrees reach past the floor
+    private int[] _dividerFrame = Array.Empty<int>(); // per box enclosing a group: the enclosure's frame, for its divider
     private int[] _listTop = Array.Empty<int>(); // per text list's box enclosing a group: its top as a text list's box
     private int[] _enclosedWidth = Array.Empty<int>(); // per box enclosing a group: the width the group is centred as
+    private int[] _enclosureWidth = Array.Empty<int>(); // per box enclosing a style 33 group: the enclosure's width
     private int _pagesAcross = 1;
     private int _titleLineCount = -1; // the title's lines once wrapped, or -1 before the chart's pages are known
 
@@ -383,9 +392,11 @@ public sealed partial class ChartLayout
         _textWrap = _work.Ints(n);
         _divider = _work.Ints(n);
         _ownBottom = _work.Ints(n);
-        _dividerInset = _work.Ints(n);
+        _dividerReach = _work.Ints(n);
+        _dividerFrame = _work.Ints(n);
         _listTop = _work.Ints(n);
         _enclosedWidth = _work.Ints(n);
+        _enclosureWidth = _work.Ints(n);
         for (int b = 0; b < n; b++)
         {
             _divider[b] = int.MinValue;
@@ -447,8 +458,24 @@ public sealed partial class ChartLayout
         {
             int left = _centre[b] - _width[b] / 2;
             var (el, et, er, eb) = BoxExtent(b);
+            int dividerLeft = 0, dividerRight = 0;
+            if (_divider[b] != int.MinValue)
+            {
+                // The program's frame for the group is its own width and W, or the enclosure's, whichever is wider;
+                // the divider runs across it from W − k inside its left, k being how far the boxes' subtrees reach,
+                // to W inside its right, each end out to the middle of the border's innermost line
+                // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                var (outer, _, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+                int k = _dividerReach[b], whole = WholeWidth(b), line = inner > 0 ? inner : outer;
+                int frame = _dividerFrame[b];
+                int origin = _centre[b] - (frame - k) / 2;
+                dividerLeft = origin + whole - k - line / 2;
+                dividerRight = origin + frame - whole + line - line / 2;
+            }
+
             Boxes[b] = new BoxPlacement(left, _top[b], left + _width[b], _top[b] + _height[b],
-                left - el, _top[b] - et, left + _width[b] + er, _top[b] + _height[b] + eb, _divider[b], _ownBottom[b], _dividerInset[b]);
+                left - el, _top[b] - et, left + _width[b] + er, _top[b] + _height[b] + eb, _divider[b], _ownBottom[b],
+                dividerLeft, dividerRight);
         }
 
         Lines = ConnectLines();

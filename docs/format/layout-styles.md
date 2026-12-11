@@ -80,7 +80,7 @@ The assistant styles, drawn for four assistants:
 | 28 | stacked directly under the manager (as style 6) |
 | 33 | stacked under the manager inside its outline (as style 19) |
 
-An assistant style needs an assistant group. On an ordinary group the program refuses the file: "Unable to complete operation".
+On an ordinary group the program refuses the assistant styles 23, 25, 28 and 29: "Unable to complete operation". It lays out 24, 26, 32, 33 and 34 there; 33 as an [enclosed stack](../rendering/lists-and-stacks.md#style-33).
 
 The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 1, 7, 8, 9, 12, 15, 16, 18, 19 and 22 ([staggered rows](../rendering/rows.md#staggered-rows), [columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18), [listed stacks](../rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9), [enclosed stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19)). It lays out every assistant style ([other assistant styles](../rendering/assistants-and-co-managers.md#other-assistant-styles)).
 

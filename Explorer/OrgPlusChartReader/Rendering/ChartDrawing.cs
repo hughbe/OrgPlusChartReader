@@ -302,10 +302,29 @@ public sealed class ChartDrawing
         var p = _layout.Boxes[b];
         int style = _chart.Groups[box.Group].Style;
         bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
-        // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself.
-        bool stacked = ChartLayout.IsStackStyle(style) && p.Divider == int.MinValue;
+        // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a
+        // style 33 group is drawn with its border, ⌊o/2⌋ inside its rectangle (docs/rendering/lists-and-stacks.md#style-33).
+        bool bordered33 = style == 33 && !_chart.Groups[box.Group].IsAssistant && p.Divider == int.MinValue
+            && box.ChildGroups.Count > 0 && _chart.Groups[box.Group].Boxes.Count == 1;
+        bool stacked = ChartLayout.IsStackStyle(style) && p.Divider == int.MinValue && !bordered33;
         var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
-        _boxShape = textList || stacked || p.Divider != int.MinValue ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
+        bool encloses33 = p.Divider != int.MinValue && Encloses33(b);
+        _boxShape = textList || stacked || (p.Divider != int.MinValue && !encloses33) ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
+        if (bordered33)
+        {
+            // Its outline is its rectangle less half its outer width, the larger half on the right and bottom.
+            p = new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + outer / 2, p.OutlineTop + outer / 2,
+                p.OutlineRight - (outer - outer / 2), p.OutlineBottom - (outer - outer / 2));
+        }
+        else if (encloses33)
+        {
+            // A box enclosing a style 33 group is drawn as a box of its own width, centred, down to its own part; only
+            // the divider spans the enclosure (docs/rendering/lists-and-stacks.md#style-33).
+            DrawDivider33(b, p);
+            p = new BoxPlacement(p.Left, p.Top, p.Right, p.OwnBottom, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
+                p.Divider - (outer - outer / 2), p.Divider, p.OwnBottom);
+        }
+
         int borderColour = ToColorRef(box.Border.Color);
         if (!textList && !stacked)
         {
@@ -324,13 +343,20 @@ public sealed class ChartDrawing
             Fill(b, outer, p.OutlineLeft, p.OutlineTop, p.OutlineRight, fillBottom, ToColorRef(box.Record.FillColor));
         }
 
-        if (_textsByBox[b] != null)
+        // A box of a style 33 group shows no text (docs/rendering/lists-and-stacks.md#style-33).
+        if (_textsByBox[b] != null && !bordered33)
         {
             foreach (int t in _textsByBox[b])
             {
                 var text = _layout.Texts[t];
                 _primitives.Add(new Primitive(PrimitiveKind.Text, b, text.X, text.Y, 0, 0, 0, text.Colour, text: t));
             }
+        }
+
+        if (bordered33 && outer == 0)
+        {
+            // Its border is drawn even when it has no width.
+            Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, 0, borderColour, Pattern(box.Border));
         }
 
         if (outer > 0)
@@ -363,17 +389,46 @@ public sealed class ChartDrawing
             }
         }
 
-        if (p.Divider != int.MinValue)
+        if (p.Divider != int.MinValue && !encloses33)
         {
             // The hairline under its own part, across the innermost line of its border: one to the right for a
             // hairline border (docs/rendering/lists-and-stacks.md#enclosed-stacks).
-            int inset = (inner > 0 ? outer / 2 + gap + inner / 2 : 0) + p.DividerInset;
-            int nudge = (inner > 0 ? inner : outer) == 1 ? 1 : 0;
-            Edge(b, p.OutlineLeft + inset + nudge, p.Divider, p.OutlineRight - inset + nudge, p.Divider, 1, borderColour,
-                LineStyle.Solid);
+            Edge(b, p.DividerLeft, p.Divider, p.DividerRight, p.Divider, 1, borderColour, LineStyle.Solid);
         }
 
         _boxShape = BorderRecord.BoxShape.Rectangle;
+    }
+
+    /// <summary>
+    /// Under a box enclosing a style 33 group, the divider across the enclosure, in the group's line pen
+    /// (docs/rendering/lists-and-stacks.md#style-33).
+    /// </summary>
+    private void DrawDivider33(int box, in BoxPlacement p)
+    {
+        foreach (int group in _chart.Boxes[box].ChildGroups)
+        {
+            if (_chart.Groups[group].Style == 33 && !_chart.Groups[group].IsAssistant)
+            {
+                var pens = new ChartLayout.GroupPens(_chart, _chart.Groups[group]);
+                Edge(box, p.DividerLeft, p.Divider, p.DividerRight, p.Divider,
+                    pens.Thickness, pens.Colour, LineStyle.Solid);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Whether a box encloses a group of the Org Plus style 33 of boxes other than assistants.</summary>
+    private bool Encloses33(int box)
+    {
+        foreach (int group in _chart.Boxes[box].ChildGroups)
+        {
+            if (_chart.Groups[group].Style == 33 && !_chart.Groups[group].IsAssistant)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private const double RoundedCorner = 0.25, OctagonCorner = 0.2;

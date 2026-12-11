@@ -680,12 +680,33 @@ public sealed partial class ChartLayout
             // The parent's outline is where the frame would be, if that is wider than its own; the stack is centred in
             // it (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
             var (shadowLeft, _, _, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
-            var (l, r) = MeasuredStack(boxes, shapes, -(_width[boxes[0]] / 2) + WholeWidth(parent) + shadowLeft);
+            int floor = -(_width[boxes[0]] / 2) + WholeWidth(parent) + shadowLeft;
+            var (l, r) = MeasuredStack(boxes, shapes, floor);
             int width = Math.Max(_width[parent], r - l);
-            // Where its own width wins and every box has a column below, the hairline stops half the outer width short.
-            _dividerInset[parent] = width > r - l && allColumns ? o / 2 : 0;
+            // The divider's frame: the enclosure, W each side, less how far the boxes' subtrees reach past the floor,
+            // a box without groups by its rectangle (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+            int reach = int.MaxValue;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                // A box enclosing a group of its own counts by its rectangle.
+                reach = Math.Min(reach, Encloses(boxes[i]) ? -(_width[boxes[i]] / 2) : EnclosedSubtree(boxes[i], shapes[i]).Reach);
+            }
+
+            int k = Math.Max(0, floor - shadowLeft - reach);
+            _dividerReach[parent] = k;
+            _dividerFrame[parent] = Math.Max(_width[parent] + WholeWidth(parent), r - l + 2 * WholeWidth(parent) - k);
             span.Shift = -(width / 2) + (width - (r - l)) / 2 - l;
-            _width[parent] = width;
+            if (style == 33 && !_chart.Groups[group].IsAssistant)
+            {
+                // A style 33 enclosure of boxes other than assistants hangs round its parent's own rectangle, which alone is placed and spaced
+                // (docs/rendering/lists-and-stacks.md#style-33).
+                _enclosureWidth[parent] = width;
+            }
+            else
+            {
+                _width[parent] = width;
+            }
+
             _enclosedWidth[parent] = r - l;
             measuredLeft = l;
             measuredRight = r;
@@ -977,6 +998,13 @@ public sealed partial class ChartLayout
                 }
 
                 _width[boxes[i]] = shared;
+                if (_divider[boxes[i]] != int.MinValue || Encloses(boxes[i]))
+                {
+                    // The program lays its group out again at the new width, and its divider's frame with it
+                    // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                    _dividerFrame[boxes[i]] = Math.Max(_dividerFrame[boxes[i]], shared + WholeWidth(boxes[i]));
+                }
+
                 shapes[i].AddBox(StackedBand(boxes[i]), OutlineBeyondReach(Outer(boxes[i])));
             }
         }
