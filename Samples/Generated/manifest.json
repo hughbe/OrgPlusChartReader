@@ -4765,6 +4765,57 @@
     "file": "Style/ColumnOverEnclosingBox.opx"
   },
   {
+    "name": "Style/ColumnOverNestedHungColumns",
+    "base": null,
+    "note": "a column whose first box is over a hung column (style 12) whose last box is over another: the program counts the inner column's reach again beyond the outer one's line",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0042#*:14:u16=12",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0042#1:14:u16=2",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnOverNestedHungColumns.opx"
+  },
+  {
     "name": "Style/ColumnOverhangBesideFours",
     "base": null,
     "note": "a column under the second of fours of three, its box's row reaching past the line: the column beside packs against the line, not the overhang",
@@ -6434,6 +6485,57 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/LineBesideRowBoxBorder14.opx"
+  },
+  {
+    "name": "Style/MirroredColumnOverNestedHungColumns",
+    "base": null,
+    "note": "a style 16 column whose first box is over nested style 22 columns: the program's measure mirrored",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=22",
+      "set=0x0042#*:14:u16=22",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=16",
+      "set=0x0042#1:14:u16=16",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MirroredColumnOverNestedHungColumns.opx"
   },
   {
     "name": "Style/NestedEnclosuresWidenRoot",
@@ -9089,7 +9191,7 @@
   {
     "name": "Style/OrgPlus6OverTextListsThickBorder",
     "base": null,
-    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 − 1 outside the lists on the right",
+    "note": "stacked boxes over text lists of two, border 6: the frame m = 1 outside the box on the left, m + 1 \u2212 1 outside the lists on the right",
     "commands": [],
     "tree": [
       [
@@ -10475,6 +10577,57 @@
     "file": "Style/PairsRightOverNearerColumn.opx"
   },
   {
+    "name": "Style/RowOverNestedHungColumnsBorder14",
+    "base": null,
+    "note": "a top-level row whose first box is over nested hung columns, border 14: the root is centred across the program's outline",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0042#*:14:u16=12",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=0",
+      "set=0x0042#1:14:u16=0",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/RowOverNestedHungColumnsBorder14.opx"
+  },
+  {
     "name": "Style/StackOverColumnOfColumns",
     "base": null,
     "note": "a stack over a column whose two boxes each have a column below, border 12: the column reaches half the pen inside its line, so the frame's left line is at the stacked box's left",
@@ -10634,6 +10787,66 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/StackOverHungColumnRow.opx"
+  },
+  {
+    "name": "Style/StackOverHungColumnsOfHungColumns",
+    "base": null,
+    "note": "a stacked box over a hung column whose boxes are over hung columns, border 12: its line stands the gap from theirs",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ],
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0042#*:14:u16=12",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#1:14:u16=6",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverHungColumnsOfHungColumns.opx"
   },
   {
     "name": "Style/StackOverNestedTextList",
@@ -11362,6 +11575,57 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TextListOverHungColumn.opx"
+  },
+  {
+    "name": "Style/TextListOverNestedHungColumns",
+    "base": null,
+    "note": "a text list whose first box is over nested hung columns, border 12: the boxes stand the near gap and the program's measure of the columns from the line",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=12",
+      "set=0x0042#*:14:u16=12",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0042#1:14:u16=5",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverNestedHungColumns.opx"
   },
   {
     "name": "Style/TextListOverStyle16Border8",

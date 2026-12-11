@@ -147,6 +147,31 @@ public sealed partial class ChartLayout
         return reach != int.MaxValue ? reach : null;
     }
 
+    /// <summary>
+    /// How far right of a box's centre the program counts the groups below it as reaching, when they are all columns
+    /// left of their lines (styles 16 and 22), as <see cref="ColumnsReach"/> mirrored; otherwise null.
+    /// </summary>
+    private int? ColumnsReachRight(int box)
+    {
+        int reach = int.MinValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (IsEnclosed(g))
+            {
+                continue; // within the box
+            }
+
+            if (!BoxesLeftOfLine(g) || _reachRight[g] == int.MinValue)
+            {
+                return null;
+            }
+
+            reach = Math.Max(reach, _reachRight[g]);
+        }
+
+        return reach != int.MinValue ? reach : null;
+    }
+
     /// <summary>Whether a box has groups below it that it doesn't enclose.</summary>
     private bool HasGroupsOutside(int box)
     {
@@ -166,6 +191,9 @@ public sealed partial class ChartLayout
     /// its outline except under a hairline, where it is the rectangle (docs/rendering/columns.md#how-far-a-column-reaches).
     /// </summary>
     private int Base(int box) => OwnBand(box).Left - Outer(box) / 2;
+
+    /// <summary><see cref="Base"/> mirrored: ⌊o/2⌋ outside the box's rectangle on its right.</summary>
+    private int BaseRight(int box) => OwnBand(box).Right + Outer(box) / 2;
 
     /// <summary>
     /// Whether something hangs below a box and stays right of its left edge, as a column or text list always does
@@ -198,7 +226,7 @@ public sealed partial class ChartLayout
         int line = parent >= 0 && !hung ? ColumnLine(group, parent, leftOfLine) : 0;
 
         int top = hung ? _joining[group] : LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
-        int need = 0, overhang = 0, rawNeed = int.MinValue, belowOuter = 0;
+        int need = 0, measured = 0, overhang = 0, rawNeed = int.MinValue, belowOuter = 0;
         int below = int.MinValue; // how far what is below the boxes reaches behind them
         bool anyBelow = false;
         for (int i = 0; i < boxes.Count; i++)
@@ -216,6 +244,12 @@ public sealed partial class ChartLayout
             }
 
             need = Math.Max(need, Clearance(shapes[i], own, !leftOfLine, top, bottom) + outline);
+            if (hung && measured != int.MinValue && HasGroupsOutside(boxes[i]))
+            {
+                // How far the program's measure of the groups below reaches past the box toward the line.
+                int? groupsReach = leftOfLine ? ColumnsReachRight(boxes[i]) : ColumnsReach(boxes[i]);
+                measured = groupsReach is int at ? Math.Max(measured, leftOfLine ? at - own.Right : own.Left - at) : int.MinValue;
+            }
             int raw = Clearance(shapes[i], own, !leftOfLine, top, bottom, belowOnly: true);
             if (raw > rawNeed)
             {
@@ -238,7 +272,7 @@ public sealed partial class ChartLayout
         // column, a box lets them only as near as that column's reach stays right of its outline
         // (docs/rendering/columns.md#when-the-boxes-are-nearer). Boxes left of their line are nearer only then.
         int pen = Pen(group), closer = pen / 2, least = int.MaxValue;
-        bool nearer = true, known = !leftOfLine && !hung && boxes.Count > 1;
+        bool nearer = true, known = !hung && boxes.Count > 1;
         for (int i = 0; i < boxes.Count - 1; i++)
         {
             if (!leftOfLine && ColumnsReach(boxes[i]) is int columns)
@@ -247,6 +281,12 @@ public sealed partial class ChartLayout
                 nearer &= margin > 0;
                 closer = Math.Min(closer, margin);
                 least = Math.Min(least, margin);
+            }
+            else if (leftOfLine && ColumnsReachRight(boxes[i]) is int right)
+            {
+                // Mirrored: a box over columns left of their lines moves the boxes out by the program's measure.
+                least = Math.Min(least, BaseRight(boxes[i]) - right);
+                nearer = false;
             }
             else
             {
@@ -267,12 +307,14 @@ public sealed partial class ChartLayout
         _nearer[group] = nearer ? 1 : 0;
 
         // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1, whatever their borders, rather
-        // than by their near gap; under a stacked box, by the gap + 1 beyond their outlines, ⌊o/2⌋ − 1 further
-        // (docs/rendering/columns.md#the-org-plus-columns).
+        // than by their near gap; under a stacked box, by the gap + 1 beyond their outlines, ⌊o/2⌋ − 1 further, or,
+        // where the program measures every box's groups, by the gap from that measure
+        // (docs/rendering/columns.md#the-org-plus-columns). A text list whose boxes' groups the program measures
+        // stands its boxes as a column does (docs/rendering/lists-and-stacks.md#a-text-list-below).
         int horizontalGap = _chart.DefaultLayout.HorizontalGap;
         int Distance(int box) => hung
-            ? Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + need + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? Outer(box) / 2 - 1 : 0) : 0)
-            : TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, closer) is int listNear ? listNear
+            ? Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? (measured > 0 ? measured - 1 : need + Outer(box) / 2 - 1) : need) : 0)
+            : !(known && least != int.MaxValue) && TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, closer) is int listNear ? listNear
             : Near(box) + need - closer;
         if (hung && BelowCoManagers(group))
         {
@@ -327,12 +369,13 @@ public sealed partial class ChartLayout
         _lineX[group] = line;
         _reachLeft[group] = int.MinValue;
         _reachRight[group] = int.MinValue;
-        if (!leftOfLine && !hung && parent >= 0)
+        if (!leftOfLine && parent >= 0)
         {
             // The program's own measure of how far the column reaches left: each box's groups' reach (a childless
             // box's outline) the gap and half the pen further left, and a floor half the pen inside the line where
             // the line would stand without moving nearer; a column (style 2) of one box with groups below counts that
-            // line itself beside its box (docs/rendering/columns.md#how-far-a-column-reaches).
+            // line itself beside its box; a hung column's box counts at its own edge if that is further
+            // (docs/rendering/columns.md#how-far-a-column-reaches).
             bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 2 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
             int far = line - closer + (lone ? 0 : pen / 2);
             foreach (int b in boxes)
@@ -342,6 +385,11 @@ public sealed partial class ChartLayout
                 {
                     far = int.MinValue;
                     break;
+                }
+
+                if (hung)
+                {
+                    at = Math.Min(at, Base(b));
                 }
 
                 far = Math.Min(far, _centre[b] + at - horizontalGap - pen / 2);
@@ -372,6 +420,31 @@ public sealed partial class ChartLayout
 
                 _reachRight[group] = right == int.MaxValue ? int.MinValue : right;
             }
+        }
+
+        else if (leftOfLine && parent >= 0)
+        {
+            // The same measure mirrored, for a column left of its line: how far right it reaches.
+            bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 16 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
+            int far = line + closer - (lone ? 0 : pen / 2);
+            foreach (int b in boxes)
+            {
+                int? entry = !HasGroupsOutside(b) ? BaseRight(b) : ColumnsReachRight(b);
+                if (entry is not int at)
+                {
+                    far = int.MinValue;
+                    break;
+                }
+
+                if (hung)
+                {
+                    at = Math.Max(at, BaseRight(b));
+                }
+
+                far = Math.Max(far, _centre[b] + at + horizontalGap + pen / 2);
+            }
+
+            _reachRight[group] = far;
         }
 
         if (parent < 0 && HangsFromStem(group))

@@ -31,7 +31,7 @@ So a childless box sits right beside a neighbour whose children spread out below
 
 | Parent | Centred over |
 |---|---|
-| a **top-level box** | the full horizontal span of its children's subtrees: every level below it |
+| a **top-level box** | the full horizontal span of its children's subtrees: every level below it, as far as the program's [outline](page.md#centred) of them reaches |
 | **any other** parent | the span of its **children's row** only. Its grandchildren and below don't count, even when they spread further. |
 
 Then, for both:
@@ -39,6 +39,8 @@ Then, for both:
 - the parent is kept at least 10 inside the centres of its first and last child;
 - a group of one box is always under its parent's centre;
 - centring takes the floor of the midpoint.
+
+The outline counts a box to its rectangle ± its whole border, ⌊*o*/2⌋ − 1 beyond where it packs, and a line to its drawn edge. So where a line is at one end of the span and a box at the other, a thick border moves the parent: with a hung column's line at the left and a box at the right under border 14 (outer width 8), the parent stands 2 further right than midway across where they pack.
 
 ## Stem position
 
@@ -84,6 +86,7 @@ When the first box has groups below it, the chart's outline, which the page [cen
 
 ## Evidence
 
+- **A top-level parent over its row's outline:** a row whose first box is over hung columns one under another and whose last box is a leaf, the last box wide enough that the 10-unit limit doesn't hold the parent, under borders 0, 1, 10, 12, 14, 22 and 24 and pens 1 to 8 (`th13_` cases, 336 charts): the parent is at the floor of the middle of the outline. Under border 14 it stands 13 right of the first box's centre where the packing contour would put it at 11 (`Generated/Style/RowOverNestedHungColumnsBorder14`).
 - Measured with the default style on the program-written samples and 26 random trees.
 - The two centring cases show in the random trees. In `Trees/Tree27`, box 3's children run from 534 to 2055, but one child's own children reach out to 393. Box 3 is centred over 534..2055, while the top-level box above it is centred over 393..2055. In `Trees/Tree02` the line from box 2 comes down at 1434, the middle of its children's row (955..1914), not of their subtrees (533..1914).
 - Space before a box: `Samples/Generated/Layout/SpaceBefore`. `0x0051` offset 24 does nothing.

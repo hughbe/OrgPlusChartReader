@@ -159,8 +159,10 @@ public sealed partial class ChartLayout
         int min, max;
         if (wholeSpan)
         {
-            min = combined.Left;
-            max = combined.Right;
+            // Across the program's outline of the subtrees, which differs from the packing contour where a line is at
+            // one end and a box at the other (docs/rendering/rows.md).
+            min = combined.OutlineLeft;
+            max = combined.OutlineRight;
         }
         else
         {

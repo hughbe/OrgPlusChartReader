@@ -1203,6 +1203,65 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void ColumnOverNestedHungColumns_CountsTheInnerColumnAgain()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: the first box's hung column reaches 23 left of its box,
+        // and its last box's own hung column 23 again beyond that by the program's measure, though both lines are
+        // drawn at the same x: the column's boxes stand the near gap, 22, and 46 from its line.
+        var (chart, layout) = Laid("Style", "ColumnOverNestedHungColumns");
+        int column = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int first = chart.Groups[column].Boxes[0];
+        Assert.Equal(68, layout.Boxes[first].Left - ColumnLineX(layout, column));
+    }
+
+    [Fact]
+    public void TextListOverNestedHungColumns_StandsByTheProgramsMeasure()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: the list's boxes stand as a column's do, the near gap
+        // (23 for a list item) and the hung columns' measure, 46, from the line, whatever the hung boxes' border.
+        var (chart, layout) = Laid("Style", "TextListOverNestedHungColumns");
+        int list = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int first = chart.Groups[list].Boxes[0];
+        Assert.Equal(69, layout.Boxes[first].Left - ColumnLineX(layout, list));
+    }
+
+    [Fact]
+    public void HungLineUnderAStackedBox_ClearsTheHungLinesBelowByTheGap()
+    {
+        // docs/rendering/columns.md#the-org-plus-columns: under a stacked box, a hung line clears the hung columns below
+        // its boxes by the program's measure of them, standing 23 left of their lines under border 12, not 24.
+        var (chart, layout) = Laid("Style", "StackOverHungColumnsOfHungColumns");
+        int stacked = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        int hung = chart.Boxes[stacked].ChildGroups[0];
+        int below = chart.Boxes[chart.Groups[hung].Boxes[0]].ChildGroups[0];
+        Assert.Equal(23, ColumnLineX(layout, below) - ColumnLineX(layout, hung));
+    }
+
+    [Fact]
+    public void MirroredColumnOverNestedHungColumns_IsMeasuredOnItsRight()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: the mirror image of a column over nested hung columns:
+        // the style 16 line stands 68 right of its boxes.
+        var (chart, layout) = Laid("Style", "MirroredColumnOverNestedHungColumns");
+        int column = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int first = chart.Groups[column].Boxes[0];
+        int line = layout.Lines.Where(l => l.Group == column && l.X1 == l.X2).Max(l => l.X1);
+        Assert.Equal(68, line - layout.Boxes[first].Right);
+    }
+
+    [Fact]
+    public void TopLevelRow_CentresItsParentAcrossTheOutline()
+    {
+        // docs/rendering/rows.md: under border 14 a hung line at the row's left and a box at its right: the root is
+        // centred across the program's outline, 13 right of the first box's centre, not across the packing contour.
+        var (chart, layout) = Laid("Style", "RowOverNestedHungColumnsBorder14");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int first = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        static int Centre(BoxPlacement b) => (b.Left + b.Right) / 2;
+        Assert.Equal(13, Centre(layout.Boxes[root]) - Centre(layout.Boxes[first]));
+    }
+
+    [Fact]
     public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
     {
         // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list
