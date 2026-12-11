@@ -54,16 +54,15 @@ public sealed partial class ChartLayout
         {
             int min = chart.OutlineLeft, max = chart.OutlineRight;
             // When nothing, not even the line's own left half, reaches left of a top-level text list's line, the outline
-            // starts at the line, whatever its pen, and counts a unit wider on the right (docs/rendering/page.md#centred).
-            // A top-level text list's outline starts at its line. With more than one box, the program counts each box's
-            // reach, which takes in the line's left half; with one, the box's own rectangle, and the outline counts a
-            // unit further right instead (docs/rendering/page.md#centred).
+            // starts at the line, whatever its pen. With more than one box, the program counts each box's reach, which
+            // takes in the line's left half; with one, the box's own rectangle, and the outline counts a unit further
+            // right, unless that box encloses a group (docs/rendering/page.md#centred).
             var root = _chart.Groups[_chart.RootGroup];
             int half = root.Style == 5 && root.Boxes.Count > 1 ? Pen(_chart.RootGroup) / 2 : 0;
             if (root.Style == 5 && min >= -half)
             {
                 min = -half;
-                max++;
+                max += root.Boxes.Count == 1 && Encloses(root.Boxes[0]) ? 0 : 1;
             }
 
             // A chart wider than the space between the margins is centred across as many pages as it needs: between

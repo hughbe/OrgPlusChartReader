@@ -1349,6 +1349,36 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopStyle9StackOverEnclosure_TakesItsFrameAlong()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a box whose only group it encloses has nothing
+        // below it, so a style 9 frame goes with it: W = 2 outside its outline, border 1.
+        var (chart, layout) = Laid("Style", "TopStyle9StackOverEnclosure");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(2, layout.Boxes[root].OutlineLeft - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
+    public void TopTextListOverEnclosure_CountsNoFurtherUnitRight()
+    {
+        // docs/rendering/page.md#centred: a top-level text list of one box enclosing a group counts its outline at the
+        // box's own rectangle without the unit further right, so the chart is centred half a unit further left.
+        var (chart, layout) = Laid("Style", "TopTextListOverEnclosure");
+        int enclosed = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(606, layout.Boxes[enclosed].Left);
+    }
+
+    [Fact]
+    public void TopStyle9StackOverStyle9Stack_DrawsItsFrameByTheStackBelow()
+    {
+        // docs/rendering/lists-and-stacks.md#a-style-9-stack-below: at the top, the frame's left line is W − ⌊o/2⌋ left of
+        // the program's count of how far the stack below reaches: under the double border 4, 12 left of the box.
+        var (chart, layout) = Laid("Style", "TopStyle9StackOverStyle9Stack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(12, layout.Boxes[root].Left - layout.Frames.Single(f => f.Group == chart.RootGroup).Left);
+    }
+
+    [Fact]
     public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
     {
         // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list

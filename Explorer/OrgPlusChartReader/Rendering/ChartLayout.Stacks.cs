@@ -795,6 +795,22 @@ public sealed partial class ChartLayout
             }
         }
 
+        if (parent < 0 && listed && !stack.LeftOfLine)
+        {
+            // At the top, a style 9 frame's left line is as far left as W − ⌊o/2⌋ left of the program's count of how
+            // far the groups below its boxes reach, as with more boxes below a box (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+            foreach (int b in boxes)
+            {
+                foreach (int g in _chart.Boxes[b].ChildGroups)
+                {
+                    if (_reachLeft[g] != int.MinValue)
+                    {
+                        _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + _reachLeft[g] - whole + o / 2);
+                    }
+                }
+            }
+        }
+
         bool besideLine = parent >= 0 && stack.Listed && !stack.LeftOfLine;
         if (parent >= 0 && (stack.Plain || besideLine))
         {
@@ -1240,7 +1256,7 @@ public sealed partial class ChartLayout
         }
 
         moved += columnPush;
-        if (_chart.Boxes[last].ChildGroups.Count == 0)
+        if (!HasGroupsOutside(last))
         {
             span.Shift = moved;
             return;
