@@ -448,7 +448,7 @@ public sealed class ChartDrawing
         return false;
     }
 
-    private const double RoundedCorner = 0.25, OctagonCorner = 0.2;
+    internal const double RoundedCorner = 0.25, OctagonCorner = 0.2;
 
     /// <summary>
     /// The size of a shaped box's corner (the program's <c>0x42D580</c>): the shorter side × the factor (at most

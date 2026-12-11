@@ -53,6 +53,9 @@ public sealed partial class ChartLayout
         /// <summary>The empty fields of the line <see cref="TemplateLines"/> is gathering, until it needs them.</summary>
         public List<int> TextEmptyFields = new();
 
+        /// <summary>How many fields each of the box's template lines holds, empty ones included.</summary>
+        public List<int> TemplateLineFields = new();
+
         /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
         public readonly List<(Contour Contour, int Centre)> Placed = new();
 
@@ -123,6 +126,7 @@ public sealed partial class ChartLayout
                 TextRules = new List<(int, int, bool, int)>();
                 TextLineBelow = new List<int>();
                 TextEmptyFields = new List<int>();
+                TemplateLineFields = new List<int>();
             }
 
             foreach (var line in TextLines)

@@ -44,6 +44,10 @@ The harness's taint trace agrees: all four are saved but not used.
 
 Every sample, the whole corpus and every probe set match the C# layout. The only charts that don't are ones the program draws from values it never sets: a text list's or stacked box with both template markers on one line ([text](../rendering/text.md#lines-outside-the-markers)), and an assistant style on an ordinary group ([layout styles](../format/layout-styles.md#an-assistant-style-on-an-ordinary-group)).
 
+| Question | Where | What would settle it |
+|---|---|---|
+| ❓ Where a frame ends for the lines inside a box, when a marker stands in the middle of a template line | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) | `0x42A5D6` counts the frame's lines up to the box's `+0x28`, which differs between boxes with one template: 0 or 1 in `li_Generated_Style_MarkersEncloserGivesOrdinaryWidth_2`. It is set at `0x42AE93` by a pass from `0x42AA80` that compacts the box's lines, dropping those whose fields show nothing and taking one off the frame's end for each dropped before it; reading that pass's other cases (`0x42AD18`) and where `+0x28` starts (25 at `0x42A349`). 24 charts of the `li` probes, all with markers in mid-line and lines after fields. |
+
 ## The harness
 
 From its own list of next steps:

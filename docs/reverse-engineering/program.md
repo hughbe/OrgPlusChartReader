@@ -62,7 +62,7 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
-| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it; from `0x42A711`, which lines inside the box are drawn (`0x42A9BD`: a line under the frame's last line only in a frame of one) | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it; from `0x42A711`, which lines inside the box are drawn, counting the frame's lines from `+0x24` to the smaller of `+0x28` and `+0x30` (`0x42A7E6`: only the frame's lines lose their line-after flags or gain gaps of 4; `0x42A9BD`: a line under the frame's last line only in a frame of one) | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x42A8A6` | gives a field with a line after it a gap of 4 when the frame's rows all hold the same number of fields | [several fields on a line](../rendering/text.md#several-fields-on-a-line) |
 | `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x440CD6` | the corner allowance of a shaped box | box size |
@@ -113,7 +113,11 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
 | `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
-| `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of the box's middle (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of where the line below leaves the box (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x432DB4`, `0x432F0A` | in the box painter: a line under a field (`03`), between the insets and to the border, at the field's entry's top (`+4`) and own height (`+0x10`); entries of 44 bytes at the box's `+0x158` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x431B4F` | where a line across a box meets a rounded or octagonal shape at a height | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x43833A` | a box's room inside its border: the border's widths (`+0x70`, `+0x74`, `+0x78`) and the shadow's on each side (`+0x80` to `+0x8C`); kept by stacked and text-list boxes, which draw neither | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x423BBB`, `0x4236B0`, `0x4237E5` | in the row routine: where the line below leaves a box (`+0x60`), its middle, or a column's line for styles 2, 5, 9 and 7, 16, 18 | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43170A` | the fill painter | drawing |
 | `0x42ECD2` | the outline painter | drawing |
 | `0x42D580` | the corner of a shaped box | drawing |

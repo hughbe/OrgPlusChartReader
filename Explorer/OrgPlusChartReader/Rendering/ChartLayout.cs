@@ -1144,6 +1144,7 @@ public sealed partial class ChartLayout
         _rules.Clear();
         var empty = _work.TextEmptyFields; // the line's empty fields not yet placed on it
         empty.Clear();
+        _work.TemplateLineFields.Clear();
         _frameFirstTemplateLine = 0;
         _frameLastTemplateLine = -1;
         int firstMarkLine = -1;
@@ -1164,10 +1165,11 @@ public sealed partial class ChartLayout
 
         var insets = InsetTemplate(b);
         int outsideWrap = (insets != null ? Inset(insets, 1) + Inset(insets, 3) : 16) + 2 * _naturalShapeInset[b] - 1;
-        int lineWrap = _wrapWidth;
+        int lineWrap = _wrapWidth, lineFrom = 0;
         var line = NextLine();
         for (int i = 0; i <= instructions.Count; i++)
         {
+            lineFrom = lineStart ? i : lineFrom;
             if (lineStart && !textList && _wrapWidth >= 0)
             {
                 for (int j = i; j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
@@ -1209,9 +1211,10 @@ public sealed partial class ChartLayout
                 {
                     // A line inside the box after the field just placed, or under its line
                     // (docs/rendering/drawing.md#lines-inside-boxes).
-                    // One under a line lies under the field before it: under an empty one, along the line's top (−2).
+                    // One under a line lies under the field before it, kept as −1 − its place on the line: under an
+                    // empty one, along the line's top (int.MinValue).
                     _rules.Add((_lineCount, instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine ? FieldsOn(line) + empty.Count - 1
-                        : empty.Count > 0 ? -2 : -1,
+                        : empty.Count > 0 ? int.MinValue : -FieldsOn(line),
                         instruction.Operand == 0, templateLine));
                 }
 
@@ -1280,6 +1283,11 @@ public sealed partial class ChartLayout
                         line.Add(new ChartField(field.Index, word, field.Style));
                         _lineExtras[_lineCount] = Math.Max(_lineExtras[_lineCount], extra);
                     }
+                    else if (TemplateLineFields(instructions, lineFrom) > 1)
+                    {
+                        // On a line of several it is wrapped within its share, once the shares are known (WrapInShares).
+                        line.Add(field);
+                    }
                     else
                     {
                         // Broken between words to fit the box's text width; an empty field still takes a line.
@@ -1316,6 +1324,7 @@ public sealed partial class ChartLayout
             }
 
             templateLine++;
+            _work.TemplateLineFields.Add(FieldsOn(line) + empty.Count);
             if (line.Count > 0 || empty.Count > 0 && RuledLine(_lineCount))
             {
                 // A line of empty fields takes no room, but keeps its place for a line inside the box
@@ -1335,6 +1344,10 @@ public sealed partial class ChartLayout
         }
 
         FieldGaps();
+        if (_wrapWidth >= 0)
+        {
+            WrapInShares(outsideWrap);
+        }
 
         void AddEmpty(List<ChartField> to)
         {
@@ -1359,6 +1372,89 @@ public sealed partial class ChartLayout
             _lineExtras[_lineCount] = 0;
             return _lines[_lineCount];
         }
+    }
+
+    /// <summary>How many fields, not hidden, the template line from <paramref name="from"/> holds.</summary>
+    private static int TemplateLineFields(IReadOnlyList<BoxTemplateRecord.Instruction> instructions, int from)
+    {
+        int fields = 0;
+        for (int j = from; j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
+        {
+            fields += instructions[j].Opcode == BoxTemplateRecord.Opcode.Field
+                && !(j + 1 < instructions.Count && instructions[j + 1].Opcode == BoxTemplateRecord.Opcode.HideField) ? 1 : 0;
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Wraps each wrapping field on a line of several within its own share of the line, between words, its lines kept
+    /// in one field and separated by '\n' (docs/rendering/text.md#several-fields-on-a-line): the field is as tall as
+    /// its lines, and the others on its line stand at the line's top.
+    /// </summary>
+    private void WrapInShares(int outsideWrap)
+    {
+        for (int k = 0; k < _lineCount; k++)
+        {
+            var line = _lines[k];
+            for (int i = 0; i < line.Count; i++)
+            {
+                var field = line[i];
+                if (!field.Style.Wrap || field.Text.Length == 0 || FieldShares(k, out _, out int fields, out int gaps) < 2)
+                {
+                    continue;
+                }
+
+                int width = (_lineSections[k] == 1 ? _wrapWidth : _wrapWidth + outsideWrap) - gaps;
+                int share = width / fields;
+                var size = FontFor(field.Style);
+                string wrapped = "", current = "";
+                foreach (var word in field.Text.Split(' '))
+                {
+                    string tried = current.Length == 0 ? word : current + " " + word;
+                    if (current.Length > 0 && size.TextWidth(tried) > share)
+                    {
+                        wrapped += current + "\n";
+                        current = word;
+                    }
+                    else
+                    {
+                        current = tried;
+                    }
+                }
+
+                line[i] = new ChartField(field.Index, wrapped + current, field.Style);
+            }
+        }
+    }
+
+    /// <summary>The width of a field's text: of its widest line, when wrapped within its share.</summary>
+    private static int TextWidth(FontSize size, string text)
+    {
+        if (text.IndexOf('\n') < 0)
+        {
+            return size.TextWidth(text);
+        }
+
+        int widest = 0;
+        foreach (var part in text.Split('\n'))
+        {
+            widest = Math.Max(widest, size.TextWidth(part));
+        }
+
+        return widest;
+    }
+
+    /// <summary>How many lines a field's text takes: more than one when wrapped within its share.</summary>
+    private static int TextLines(string text)
+    {
+        int lines = 1;
+        for (int at = text.IndexOf('\n'); at >= 0; at = text.IndexOf('\n', at + 1))
+        {
+            lines++;
+        }
+
+        return lines;
     }
 
     /// <summary>
@@ -1424,14 +1520,13 @@ public sealed partial class ChartLayout
             _lineBelow.Add(0);
         }
 
+        // Lines after fields are drawn when every template line in the frame, empty ones too, holds as many fields
+        // (0x42A71F).
         int columns = 0;
-        for (int k = 0; k < _lineCount; k++)
+        for (int t = _frameFirstTemplateLine; t <= _frameLastTemplateLine && t < _work.TemplateLineFields.Count; t++)
         {
-            if (_lineSections[k] == 1)
-            {
-                int fields = FieldsOn(_lines[k]);
-                columns = columns == 0 || columns == fields ? fields : -1;
-            }
+            int fields = _work.TemplateLineFields[t];
+            columns = columns == 0 || columns == fields ? fields : -1;
         }
 
         int kept = 0;
@@ -1452,7 +1547,15 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            if (columns <= 1 || _lineSections[line] != 1)
+            // Outside the frame it is drawn whatever the frame holds, and takes no gap (0x42A7E6 looks only at the
+            // frame's lines).
+            if (_lineSections[line] != 1)
+            {
+                _rules[kept++] = _rules[r];
+                continue;
+            }
+
+            if (columns <= 1)
             {
                 continue;
             }
@@ -1539,7 +1642,7 @@ public sealed partial class ChartLayout
                 fields++;
             }
 
-            width += IsPlaceholder(line[i]) ? 0 : FontFor(line[i].Style).TextWidth(line[i].Text);
+            width += IsPlaceholder(line[i]) ? 0 : TextWidth(FontFor(line[i].Style), line[i].Text);
         }
 
         share = Math.Max(share, width);
@@ -1592,8 +1695,8 @@ public sealed partial class ChartLayout
 
                 var size = FontFor(field.Style);
                 var (extraWidth, extraHeight, _) = ShadowRoom(field.Style);
-                lineWidth += size.TextWidth(field.Text);
-                lineHeight = Math.Max(lineHeight, size.Height + 2 + extraHeight);
+                lineWidth += TextWidth(size, field.Text);
+                lineHeight = Math.Max(lineHeight, TextLines(field.Text) * (size.Height + 2) + extraHeight);
                 wider = Math.Max(wider, extraWidth);
             }
 

@@ -17238,6 +17238,48 @@
     "file": "Text/FieldsSpread.opx"
   },
   {
+    "name": "Text/LinesInsideEncloser",
+    "base": null,
+    "note": "lines after the name and comment in rows of two, in a box enclosing a style 19 group: clipped to the box's own part",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "3": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000201010106010202010103060000",
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#2:12:u16=19"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideEncloser.opx"
+  },
+  {
     "name": "Text/LinesInsideGrid",
     "base": null,
     "note": "two rows of two fields, lines after the first of each and under the first row, to the border",
@@ -17735,6 +17777,82 @@
     "file": "Text/LinesInsideHorizontalTwo.opx"
   },
   {
+    "name": "Text/LinesInsideStacked",
+    "base": null,
+    "note": "lines under the name, inside the insets, and the title, to the border, in style 9 stacked boxes with 8-wide borders: they lie inside the border though it isn't drawn",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101030006010206000000",
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=9",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideStacked.opx"
+  },
+  {
+    "name": "Text/LinesInsideTextList",
+    "base": null,
+    "note": "the same lines in a text list's boxes with 8-wide borders: placed from a rectangle 1 wider each side and 1 lower than the list box's",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "3": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000301060101030006010206000000",
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=5",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideTextList.opx"
+  },
+  {
     "name": "Text/LinesInsideVerticalOneRow",
     "base": null,
     "note": "a line between the name and the title on the only row, inside the insets",
@@ -17795,6 +17913,35 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/LinesInsideVerticalOneRowFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalOverEmptyRow",
+    "base": null,
+    "note": "a line after the title on a row of two over a row whose only field is empty: the rows hold different numbers of fields, so no line and no gap",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        ""
+      ],
+      "2": [
+        "Bo",
+        "Vice President",
+        ""
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010001010201060102060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalOverEmptyRow.opx"
   },
   {
     "name": "Text/LinesInsideVerticalTable",
@@ -18335,6 +18482,119 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/WrapEmpty.opx"
+  },
+  {
+    "name": "Text/WrapInRow",
+    "base": null,
+    "note": "a wrapping name beside a title on one line: it wraps within its half, the title at the line's top",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapInRow.opx"
+  },
+  {
+    "name": "Text/WrapInRowBoth",
+    "base": null,
+    "note": "two wrapping fields on one line, each within its half",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title is long one"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "set=0x0061#21:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapInRowBoth.opx"
+  },
+  {
+    "name": "Text/WrapInRowOfThree",
+    "base": null,
+    "note": "a wrapping name on a line of three",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title",
+        "Comm"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101010206010306000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapInRowOfThree.opx"
+  },
+  {
+    "name": "Text/WrapInRowOverRow",
+    "base": null,
+    "note": "a wrapping name beside a title, over a comment: the comment below the name's last line",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title",
+        "Comment here"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010001010601020600000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapInRowOverRow.opx"
+  },
+  {
+    "name": "Text/WrapInRowSecond",
+    "base": null,
+    "note": "the same with the wrapping field second",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "The quick brown fox jumps over",
+        "Title"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401010100060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/WrapInRowSecond.opx"
   },
   {
     "name": "Text/WrapOctagonRoot",

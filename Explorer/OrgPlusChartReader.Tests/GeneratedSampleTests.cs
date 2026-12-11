@@ -2131,6 +2131,59 @@ public class GeneratedSampleTests
         Assert.Equal((x1, y1, x2, y2), (rule.X1, rule.Y1, rule.X2, rule.Y2));
     }
 
+    [Theory]
+    [InlineData("Stacked", 1, 570, 285, 701, 285)]
+    [InlineData("Stacked", 1, 558, 324, 713, 324)]
+    [InlineData("TextList", 1, 568, 301, 699, 301)]
+    [InlineData("TextList", 1, 556, 340, 711, 340)]
+    public void LinesInsideBoxes_InFlatBoxes_KeepInsideTheBorderTheyWouldHave(string name, int box, int x1, int y1, int x2, int y2)
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: a stacked or text list box draws no border, but its lines lie
+        // inside the 8-wide border it would have, from its outline (a text list's 1 wider each side and 1 lower).
+        var (_, layout) = Laid("Text", $"LinesInside{name}");
+        Assert.Contains(layout.Rules, r => r.Box == box && (r.X1, r.Y1, r.X2, r.Y2) == (x1, y1, x2, y2));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_InAnEncloser_StayInItsOwnPartAndKeepClearOfTheColumnLine()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: the root's line after the name stands 2 right of its share,
+        // the column's line below leaving the box far to the left, not 1 left of its middle; the box enclosing a
+        // style 19 group clips its lines to its own part.
+        var (_, layout) = Laid("Text", "LinesInsideEncloser");
+        Assert.Contains(layout.Rules, r => r.Box == 0 && (r.X1, r.Y1, r.X2, r.Y2) == (582, 95, 582, 161));
+        var rule = layout.Rules.First(r => r.Box == 1);
+        Assert.Equal((483, 215, 801, 299), (rule.ClipLeft, rule.ClipTop, rule.ClipRight, rule.ClipBottom));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_AfterAFieldOverARowOfOneField_AreNotDrawn()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: a row of two over one whose only field is empty: the template
+        // lines hold different numbers of fields, so the line after the title isn't drawn and takes no gap.
+        var (_, layout) = Laid("Text", "LinesInsideVerticalOverEmptyRow");
+        Assert.DoesNotContain(layout.Rules, r => r.Box == 0);
+        Assert.Equal((419, 804), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+    }
+
+    [Theory]
+    [InlineData("WrapInRow", "The", 544, 120, 302)]
+    [InlineData("WrapInRow", "over", 541, 285, 302)]
+    [InlineData("WrapInRow", "Title", 628, 120, 302)]
+    [InlineData("WrapInRowSecond", "quick", 621, 153, 302)]
+    [InlineData("WrapInRowOverRow", "Comment here", 518, 318, 335)]
+    [InlineData("WrapInRowBoth", "long", 627, 153, 302)]
+    [InlineData("WrapInRowOfThree", "Comm", 656, 120, 302)]
+    public void AWrappingFieldOnALineOfSeveral_WrapsWithinItsShare(string name, string text, int x, int y, int bottom)
+    {
+        // docs/rendering/text.md#several-fields-on-a-line: it wraps within its own share, a word a line here, each
+        // line aligned in the share; the others stand at the line's top, and the next line comes below the field.
+        var (_, layout) = Laid("Text", name);
+        var placed = layout.Texts.Single(t => t.Text == text);
+        Assert.Equal((x, y), (placed.X, placed.Y));
+        Assert.Equal(bottom, layout.Boxes[0].OutlineBottom);
+    }
+
     [Fact]
     public void AnEmptyFieldOnALineOfSeveral_KeepsItsShare()
     {
