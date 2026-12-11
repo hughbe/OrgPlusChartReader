@@ -7709,6 +7709,52 @@
     "file": "Style/MirroredColumnOverNestedHungColumns.opx"
   },
   {
+    "name": "Style/NestedEnclosuresKeepRoot",
+    "base": null,
+    "note": "NestedEnclosuresWidenRoot with each frame left empty by the name above it: the inner encloser is already wider than its stack, so the root keeps its width",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/NestedEnclosuresKeepRoot.opx"
+  },
+  {
     "name": "Style/NestedEnclosuresNoBorder",
     "base": null,
     "note": "a stacked box enclosing a box that encloses a box over a column, no border: both enclosers 59 wide, so the root keeps its 34",
@@ -14399,6 +14445,51 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TrunkOuterColumnClearsTrunk.opx"
+  },
+  {
+    "name": "Style/WideEncloserInEnclosure",
+    "base": null,
+    "note": "a stacked box enclosing a box wider than the stack it encloses: that box counts half the difference less than W left of its rectangle",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=6",
+      "set=0x0042#3:12:u16=19",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/WideEncloserInEnclosure.opx"
   },
   {
     "name": "StyledTrees/Styled00",

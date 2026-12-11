@@ -671,7 +671,7 @@ public sealed partial class ChartLayout
         {
             foreach (int c in _chart.Groups[g].Boxes)
             {
-                if (GivesEnclosedWidth(c) && EnclosesParent(c) && _width[c] < width || EnclosesSuch(c, width))
+                if (GivesEnclosedWidth(c) && EnclosesParent(c) && _width[c] < width && _enclosedWidth[c] >= _width[c] || EnclosesSuch(c, width))
                 {
                     return true;
                 }

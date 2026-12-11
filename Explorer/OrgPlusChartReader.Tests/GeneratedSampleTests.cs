@@ -1965,6 +1965,31 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void NestedEnclosuresKeepRoot_LeaveTheRootItsWidth()
+    {
+        // docs/rendering/box-size.md#stacked-boxes: each frame is left empty by the name above it, so the inner encloser
+        // is wider than its stack measures and isn't widened; the stacked box is 183 wide, the root keeps 180.
+        var (chart, layout) = Laid("Style", "NestedEnclosuresKeepRoot");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal((520, 702), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineRight));
+        Assert.Equal((519, 704), (layout.Boxes[stacked].OutlineLeft, layout.Boxes[stacked].OutlineRight));
+    }
+
+    [Fact]
+    public void WideEncloserInEnclosure_CountsLessThanItsBorderLeftOfItsRectangle()
+    {
+        // docs/rendering/lists-and-stacks.md#across-1: the 180-wide encloser's frame is 182, so it counts 1 left of its
+        // rectangle, not its border's 2, and the stack stands under the root's middle.
+        var (chart, layout) = Laid("Style", "WideEncloserInEnclosure");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        int encloser = chart.Groups[chart.Boxes[stacked].ChildGroups[0]].Boxes[0];
+        Assert.Equal((520, 702), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineRight));
+        Assert.Equal((521, 703), (layout.Boxes[encloser].OutlineLeft, layout.Boxes[encloser].OutlineRight));
+    }
+
+    [Fact]
     public void AnEnclosure_WidensTheStackedBoxAboveButNotTheRoot()
     {
         // docs/rendering/box-size.md#stacked-boxes: the lower stacked box encloses a stack and is widened to 61; it gives

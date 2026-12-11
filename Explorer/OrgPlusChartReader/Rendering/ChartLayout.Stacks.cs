@@ -950,6 +950,9 @@ public sealed partial class ChartLayout
                 // past its right (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
                 var (shadowLeft, _, _, _) = ShadowRoom(_chart.Boxes[boxes[i]].Shadow);
                 shift += WholeWidth(boxes[i]) + shadowLeft;
+                left = Math.Min(left, extent.Reach + shift + EncloserFallsShort(boxes[i]));
+                right = Math.Max(right, extent.Right + shift);
+                continue;
             }
 
             left = Math.Min(left, extent.Reach + shift);
@@ -957,6 +960,18 @@ public sealed partial class ChartLayout
         }
 
         return (left, right);
+    }
+
+    /// <summary>
+    /// How much less than W a box enclosing a group counts as reaching left of its rectangle: the program counts its
+    /// subtree as its frame, from k left of it to F, with the box's middle ⌊(F − k)/2⌋ along, so the rectangle, W
+    /// outside the box each side, stands ⌊(w + 2W)/2⌋ − k − ⌊(F − k)/2⌋ outside it on the left
+    /// (docs/rendering/lists-and-stacks.md#across-1). A style 33 encloser counts by its enclosure already.
+    /// </summary>
+    private int EncloserFallsShort(int box)
+    {
+        int frame = _dividerFrame[box], k = _dividerReach[box];
+        return frame > 0 && _enclosureWidth[box] == 0 ? _width[box] / 2 + WholeWidth(box) - k - (frame - k) / 2 : 0;
     }
 
     /// <summary>

@@ -86,6 +86,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
 | `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4244D3` | sets a box's subtree reach (`+0x14` right, `+0x18` left) from its group's rectangle | [columns](../rendering/columns.md#how-far-a-column-reaches) |
+| `0x41F0FB` | adds the box's *W* to its subtree reaches (`+0x14`, `+0x18`); for an encloser the left reach set at `0x4244EA` is its frame's left less its rectangle's, *W* outside it | [stacks](../rendering/lists-and-stacks.md#across-1) |
+| `0x4407A1` | writes a level's width when an enclosing stack's box is widened by its enclosure; `0x44088E` passes it to the level above, and only then does `0x43F420` reach the top level | [box size](../rendering/box-size.md#stacked-boxes) |
 | `0x437340` | in `0x436EB0` (called at `0x421492`), which merges a group's contour lists of (height, reach) and sets its rectangle (`+0x1c`, `+0x24`): writes each reach, the larger of a box's left reach and a floor from the column routine (`0x41EF96`); the last box counts its rectangle beside it | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
