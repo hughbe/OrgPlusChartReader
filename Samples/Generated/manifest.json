@@ -11146,6 +11146,126 @@
     "file": "Style/Style5.opx"
   },
   {
+    "name": "Style/Style7StackOverNestedEnclosures",
+    "base": null,
+    "note": "a style 7 stack whose box encloses a stack whose box encloses another, border 12: a box whose only group is enclosed doesn't narrow the frame as one over groups within it",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7StackOverNestedEnclosures.opx"
+  },
+  {
+    "name": "Style/Style7StackOverRowOverColumn",
+    "base": null,
+    "note": "a style 7 stack whose box is over a row of one box over a column, border 12: the frame keeps its whole width on the left, as the column isn't right below the box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0042#2:12:u16=0",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7StackOverRowOverColumn.opx"
+  },
+  {
+    "name": "Style/Style7StackOverTextListOverColumn",
+    "base": null,
+    "note": "a style 7 stack whose box is over a text list whose box is over a column, border 12: the frame is no wider on the left for the column's box's outline",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7StackOverTextListOverColumn.opx"
+  },
+  {
     "name": "Style/Style9OverNestedTextList",
     "base": null,
     "note": "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it",
@@ -11232,6 +11352,192 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style9StackOverColumnUnderBox.opx"
+  },
+  {
+    "name": "Style/Style9StackOverEnclosingBox",
+    "base": null,
+    "note": "a style 9 stack of one box enclosing a stack, border 12: the box has a border, and stands by its outer edge, W further from the line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverEnclosingBox.opx"
+  },
+  {
+    "name": "Style/Style9StackOverTextListOfTwoWidePen",
+    "base": null,
+    "note": "a style 9 stack whose first box is over a text list of two, border 14, 6-wide lines: the frame stays W \u2212 \u230ao/2\u230b left of the boxes as the list's line reaches into them",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverTextListOfTwoWidePen.opx"
+  },
+  {
+    "name": "Style/Style9StackOverTextListOverColumn",
+    "base": null,
+    "note": "a style 9 stack whose box is over a text list whose box is over a column, border 12: the column's box sets the right, counted as any box, not with the list's border",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0042#2:12:u16=5",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverTextListOverColumn.opx"
+  },
+  {
+    "name": "Style/Style9StackOverTextListPen1",
+    "base": null,
+    "note": "the same with 1-wide lines: no unit is kept between the list's frame and the line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12",
+      "set=0x0056#*:4:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverTextListPen1.opx"
+  },
+  {
+    "name": "Style/Style9StackOverTextListWidePen",
+    "base": null,
+    "note": "a style 9 stack whose first box is over a text list of one, border 12, 4-wide lines: the list stays the gap, W and twice the half pen from the stack's line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12",
+      "set=0x0056#*:4:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style9StackOverTextListWidePen.opx"
   },
   {
     "name": "Style/TextListBorder8",

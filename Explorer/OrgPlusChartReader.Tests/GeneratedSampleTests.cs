@@ -1262,6 +1262,93 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void Style7StackOverNestedEnclosures_KeepsItsFrame()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: a box whose only group is enclosed counts as one with nothing
+        // below, so the style 7 frame isn't narrowed as over groups within the box: its left edge is W + ⌊o/2⌋ = 6 outside it.
+        var (chart, layout) = Laid("Style", "Style7StackOverNestedEnclosures");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(6, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
+    public void Style9BoxEnclosingAStack_StandsByItsOuterEdge()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a box enclosing a group has a border, so a
+        // style 9 stack of it stands its rectangle W further out than a stacked box: 21 + 4 = 25 from the line.
+        var (chart, layout) = Laid("Style", "Style9StackOverEnclosingBox");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(25, layout.Boxes[box].Left - ColumnLineX(layout, stack));
+    }
+
+    [Fact]
+    public void Style7StackOverRowOverColumn_KeepsItsWholeWidthOnTheLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a column below a row of one box under the
+        // stacked box doesn't bring the style 7 frame's left line in to the boxes' reach: its edge stays W + ⌊o/2⌋ = 6 out.
+        var (chart, layout) = Laid("Style", "Style7StackOverRowOverColumn");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(6, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
+    public void Style9StackOverTextListOverColumn_CountsTheColumnsBoxAsAnyBox()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: the column's box below the list sets the frame's
+        // right edge W + ⌊o/2⌋ = 6 outside its rectangle, not a unit nearer for the list's border.
+        var (chart, layout) = Laid("Style", "Style9StackOverTextListOverColumn");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int column = chart.Groups[chart.Boxes[chart.Groups[chart.Boxes[chart.Groups[stack].Boxes[0]].ChildGroups[0]].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(6, layout.Frames.Single(f => f.Group == stack).Right - layout.Boxes[column].Right);
+    }
+
+    [Fact]
+    public void Style7StackOverTextListOverColumn_IsNoWiderForTheOutline()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: in style 7 the frame's left edge stays ⌊o/2⌋ = 2 inside
+        // the box's rectangle when a column's box below the list reaches furthest right.
+        var (chart, layout) = Laid("Style", "Style7StackOverTextListOverColumn");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(2, layout.Frames.Single(f => f.Group == stack).Left - layout.Boxes[box].Left);
+    }
+
+    [Fact]
+    public void Style9BoxOverATextList_KeepsItTheGapAndWholeWidthFromTheLine()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: as over a column of one childless box, the
+        // list's line is g + W + 2⌊pen/2⌋ = 22 + 4 + 4 from the stack's line, so the 34-wide box's rectangle 26.
+        var (chart, layout) = Laid("Style", "Style9StackOverTextListWidePen");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(26, layout.Boxes[box].Left - ColumnLineX(layout, stack));
+    }
+
+    [Fact]
+    public void Style9BoxOverATextList_KeepsNoUnitUnderAPenOfOne()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: under a 1-wide pen the box stands g = 22 from the line.
+        var (chart, layout) = Laid("Style", "Style9StackOverTextListPen1");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(22, layout.Boxes[box].Left - ColumnLineX(layout, stack));
+    }
+
+    [Fact]
+    public void Style9StackOverTextListOfTwo_KeepsItsFrameByTheBoxes()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: the list's line reaching into the box under
+        // a 6-wide pen moves the boxes but the frame's left line stays W − ⌊o/2⌋ = 4 left of them.
+        var (chart, layout) = Laid("Style", "Style9StackOverTextListOfTwoWidePen");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(4, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
     public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
     {
         // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list
