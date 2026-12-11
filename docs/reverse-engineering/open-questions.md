@@ -47,7 +47,7 @@ Every sample and the whole corpus match the C# layout. These probe sets still fi
 | Question | Where | What would settle it |
 |---|---|---|
 | ❓ A text list's measure when its items have stacks or rows below (`tj_`, `tn_` probes) | [stacks](../rendering/lists-and-stacks.md#a-text-list-below) | Stacks of styles 6, 7, 9 and 19 over columns and text lists are settled. Counting a stack below a list item by its boxes' subtrees + *W* gives the program's right of the list, but its left (rectangles − *W*) moves frames that are fitted to that measure being unknown, so a box over such a list is still framed by the fitted rules |
-| ❓ Connectors (56 charts); template markers (10 charts) | [connectors](../rendering/connectors.md), [text](../rendering/text.md) | Narrowing them to the smallest chart that differs |
+| ❓ Template markers (10 charts) | [connectors](../rendering/connectors.md), [text](../rendering/text.md) | Narrowing them to the smallest chart that differs |
 
 ## The harness
 

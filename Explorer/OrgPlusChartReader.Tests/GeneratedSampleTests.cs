@@ -1570,6 +1570,40 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void EnclosedConnectors_LeaveAnEnclosingBoxFromItsOwnPart()
+    {
+        // docs/rendering/connectors.md#where-an-end-leaves-its-box: the enclosing box's own part runs 221 to 303; a
+        // left end leaves at its middle, 262, and a bottom end at 303.
+        var (_, layout) = Laid("Connector", "EnclosedLeftToLeft");
+        var points = layout.Connectors[0].Points;
+        Assert.Equal((483, 262), (points[points.Length - 2], points[points.Length - 1]));
+        (_, layout) = Laid("Connector", "EnclosedBottomToLeft");
+        points = layout.Connectors[0].Points;
+        Assert.Equal((611, 303), (points[0], points[1]));
+    }
+
+    [Fact]
+    public void EnclosedBottomToLeft_RunsTheSideStubBeyondTheStartBox()
+    {
+        // docs/rendering/connectors.md#a-top-or-bottom-with-a-side: the left end, 485, is within the box below, so the
+        // route runs the second offset beyond that box's left, at 465.
+        var (_, layout) = Laid("Connector", "EnclosedBottomToLeft");
+        var points = layout.Connectors[0].Points;
+        Assert.Equal(new[] { 611, 303, 611, 321, 465, 321, 465, 189, 485, 189 }, points);
+    }
+
+    [Fact]
+    public void FoursOuterColumnClearsSecondLine_StandsTheBoxOut()
+    {
+        // docs/rendering/columns.md#fours-style-4: the box right of the second line, in the first row, keeps its
+        // subtree clear of the line as far down as the first line runs, 887 right of the parent.
+        var (chart, layout) = Laid("Style", "FoursOuterColumnClearsSecondLine");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int outer = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[3];
+        Assert.Equal(887, layout.Boxes[outer].Left - layout.Boxes[root].Left);
+    }
+
+    [Fact]
     public void TopTextListOnANarrowPage_CountsAUnitNarrowerEachSideTowardsThePages()
     {
         // docs/rendering/page.md#centred: a list of one box's outline starts a unit right of its line, so it counts 78

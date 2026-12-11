@@ -10,7 +10,7 @@ A [connector](../format/records/0x0055-connector.md) is an elbow line the user d
 
 ## Where an end leaves its box
 
-A top or bottom end leaves from the middle of the outline's top or bottom. A left or right end leaves from the middle of its side.
+A top or bottom end leaves from the middle of the outline's top or bottom. A left or right end leaves from the middle of its side. A box that [encloses a group](lists-and-stacks.md#enclosed-stack-style-19) counts only its own part, down to its divider: a bottom end leaves from the bottom of its own part's outline, and a side end from the middle of that part.
 
 Each end runs out to a **stub**: the first offset for the start, the third for the end.
 
@@ -33,7 +33,7 @@ They cross at the start's x + the middle offset. So offsets of 18, 114, 18 betwe
 ### A top or bottom, with a side
 
 - When the side end is beyond the start's stub, and the start is beyond the side's stub: **one corner** joins them. From a bottom, straight down to the side's height, then across.
-- Otherwise the path runs **stub to stub**: out from the start, across to the side's stub, then to the side. The side's stub is the **second** offset out here, because the path has two movable segments.
+- Otherwise the path runs **stub to stub**: out from the start, across to the side's stub, then to the side. The side's stub is the **second** offset out here, because the path has two movable segments. When the side end itself is within the start's box across, and the route's heights meet that box, the stub is the second offset beyond the start box's side instead.
 
 ### Two sides
 
@@ -92,4 +92,5 @@ So between two boxes in a row, two tops both move inwards, and a bottom start mo
 - The program-written samples are two boxes side by side in a pairs group, and two boxes one above another in a column (`Column…`). The program refuses a drag to the lower box's top.
 - Boxes one above another: all 16 pairs of sides match, with equal and unequal offsets, from the upper box and from the lower.
 - The routine that marks a box's taken sides, by the group's internal style, is at `0x44EFF8`. It jumps through a table of the internal styles 0–34: an index byte per style at `0x44F119` into the cases at `0x44F0D1`. In `Connectors/Co7` a bottom start moves from 629 to 625.
-- The C# renderer matches the program on all of these.
+- Boxes in enclosed stacks (`Generated/Connector/EnclosedLeftToLeft` and `EnclosedBottomToLeft`, and every pair of sides, both ways, on the column sample with its groups made style 19, the `conn_ColumnTopToBottom_s19_` cases): the enclosing box's outline runs 221 to 390 and its own part to 303, so a left end leaves at 262 and a bottom end at 303. From that bottom to the left of the enclosed box above it, whose left end at 485 is within the box below (483 to 740), the route runs down at 465, the second offset, 18, beyond 483; the side's own stub would be 467.
+- The C# renderer matches the program on all of these (2,272 charts: the 16 pairs of sides both ways on both samples under every group style, and three sets of offsets).

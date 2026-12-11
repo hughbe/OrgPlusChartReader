@@ -207,7 +207,6 @@ public sealed partial class ChartLayout
                 points[n - 1] += dy;
                 points[n - 3] += dy;
             }
-
             paths[c] = new ConnectorPath(c, Simplify(points), reversed);
         }
 
@@ -221,12 +220,13 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Where a route from a top or bottom runs down or up to a side end: the side's stub, the second offset out; but
-    /// the second offset beyond the start's box when the stub would run through it.
+    /// the second offset beyond the start's box when the side end is within it across and the route's heights meet it
+    /// (docs/rendering/connectors.md#a-top-or-bottom-with-a-side).
     /// </summary>
     private static int SideStub(int x, int ux, int d2, int fromY, int toY, BoxPlacement start)
     {
         int sx = x + d2 * ux;
-        if (start.OutlineLeft < sx && sx < start.OutlineRight && Math.Min(fromY, toY) < start.OutlineBottom && start.OutlineTop < Math.Max(fromY, toY))
+        if (start.OutlineLeft < x && x < start.OutlineRight && Math.Min(fromY, toY) < start.OutlineBottom && start.OutlineTop < Math.Max(fromY, toY))
         {
             sx = (ux > 0 ? start.OutlineRight : start.OutlineLeft) + d2 * ux;
         }
@@ -310,17 +310,22 @@ public sealed partial class ChartLayout
         return IsTextList(box) ? new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft, p.OutlineTop + 2, p.OutlineRight, p.OutlineBottom) : p;
     }
 
-    /// <summary>Where a connector leaves a box: the middle of that edge of its outline.</summary>
+    /// <summary>
+    /// Where a connector leaves a box: the middle of that edge of its outline, for a box enclosing a group of the
+    /// outline of its own part.
+    /// </summary>
     private (int, int) Anchor(int box, ConnectorRecord.Anchor side)
     {
         var p = ConnectorEdges(box);
-        int middle = (p.OutlineTop + p.OutlineBottom) / 2;
+        // A box enclosing a group leaves from its own part, above its divider (docs/rendering/connectors.md#where-an-end-leaves-its-box).
+        int bottom = Boxes[box].Divider != int.MinValue ? Boxes[box].OwnBottom - 1 : p.OutlineBottom;
+        int middle = (p.OutlineTop + bottom) / 2;
         return side switch
         {
             ConnectorRecord.Anchor.Top => (_centre[box], p.OutlineTop),
             ConnectorRecord.Anchor.Left => (p.OutlineLeft, middle),
             ConnectorRecord.Anchor.Right => (p.OutlineRight, middle),
-            _ => (_centre[box], p.OutlineBottom),
+            _ => (_centre[box], bottom),
         };
     }
 

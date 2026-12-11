@@ -1239,7 +1239,9 @@ public sealed partial class ChartLayout
         {
             int slot = i % 4;
             var own = OwnBand(boxes[i]);
-            need[slot] = Math.Max(need[slot], Clearance(shapes[i], own, slot % 2 == 1, top, slot == 2 ? Math.Max(lineBottom[0], lineBottom[1]) : lineBottom[slot / 2]));
+            // Both columns of the second line keep clear of it as far down as either line runs
+            // (docs/rendering/columns.md#fours-style-4).
+            need[slot] = Math.Max(need[slot], Clearance(shapes[i], own, slot % 2 == 1, top, slot >= 2 ? Math.Max(lineBottom[0], lineBottom[1]) : lineBottom[slot / 2]));
             width[slot] = Math.Max(width[slot], own.Right - own.Left);
         }
 

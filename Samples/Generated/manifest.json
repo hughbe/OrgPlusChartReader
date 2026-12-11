@@ -2015,6 +2015,38 @@
     "file": "Connector/ColumnUpBottomToTop.opx"
   },
   {
+    "name": "Connector/EnclosedBottomToLeft",
+    "base": "Samples/Generated/Connector/ColumnTopToBottom.opx",
+    "note": "the column connector sample's groups made style 19, its connector from the bottom of a box enclosing a group to the left of an enclosed box above it",
+    "commands": [],
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#*:14:u16=19",
+      "set=0x0055#0:6:u16=1",
+      "set=0x0055#0:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/EnclosedBottomToLeft.opx"
+  },
+  {
+    "name": "Connector/EnclosedLeftToLeft",
+    "base": "Samples/Generated/Connector/ColumnTopToBottom.opx",
+    "note": "the column connector sample's groups made style 19, its connector from the left of an enclosed box to the left of one enclosing a group",
+    "commands": [],
+    "edits": [
+      "set=0x0042#*:12:u16=19",
+      "set=0x0042#*:14:u16=19",
+      "set=0x0055#0:6:u16=1",
+      "set=0x0055#0:12:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/EnclosedLeftToLeft.opx"
+  },
+  {
     "name": "Connector/LeftToBottom",
     "base": "Samples/Lots.opx",
     "note": "a connector, left side to bottom side",
@@ -6206,6 +6238,20 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
+  },
+  {
+    "name": "Style/FoursOuterColumnClearsSecondLine",
+    "base": "Samples/Generated/Connector/ColumnTopToBottom.opx",
+    "note": "the column connector sample's groups made fours: a box right of the second line in the first row, its subtree reaching left, stands clear of that line down to where the first line runs",
+    "commands": [],
+    "edits": [
+      "set=0x0042#*:12:u16=4",
+      "set=0x0042#*:14:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOuterColumnClearsSecondLine.opx"
   },
   {
     "name": "Style/FoursParentOverMiddleColumns",
