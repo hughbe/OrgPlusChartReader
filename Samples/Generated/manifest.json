@@ -6366,6 +6366,72 @@
     "file": "Style/FoursSecondLineThroughBox.opx"
   },
   {
+    "name": "Style/HairlineEncloserInStack",
+    "base": null,
+    "note": "a style 6 stack of a box enclosing an encloser and a box over a row, under a hairline border: the enclosure is measured at its outline, a unit short of its reach, so the two boxes' rectangles line up",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineEncloserInStack.opx"
+  },
+  {
     "name": "Style/HairlineNestedStacks",
     "base": null,
     "note": "hairline stacks in stacks: a frame round an even-width hairline frame is W outside its lines",
@@ -6427,6 +6493,68 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/HairlineNestedStacks.opx"
+  },
+  {
+    "name": "Style/HairlineStackInStack",
+    "base": null,
+    "note": "style 6 stacks nested three deep, the innermost over a column, under a hairline border: each frame 1 outside the frame within it, the innermost counted at its right line though its column's box reaches a unit past it",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=6",
+      "set=0x0042#3:12:u16=6",
+      "set=0x0053#*:2:u16=10"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HairlineStackInStack.opx"
   },
   {
     "name": "Style/HairlineStackOfWideBoxes",

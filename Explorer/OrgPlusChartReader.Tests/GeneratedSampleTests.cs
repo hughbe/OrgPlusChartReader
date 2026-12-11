@@ -1570,6 +1570,33 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void HairlineStackInStack_CountsTheInnerFrameAtItsRightLine()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under a hairline, the innermost stack's column box reaches a
+        // unit past its frame's right line, and the frame round it counts it at the line, so every frame stands 1
+        // outside the one within it on both sides.
+        var (_, layout) = Laid("Style", "HairlineStackInStack");
+        var frames = layout.Frames.OrderBy(f => f.Left).ToArray();
+        Assert.Equal(3, frames.Length);
+        for (int i = 1; i < frames.Length; i++)
+        {
+            Assert.Equal(frames[i - 1].Left + 1, frames[i].Left);
+            Assert.Equal(frames[i - 1].Right - 1, frames[i].Right);
+        }
+    }
+
+    [Fact]
+    public void HairlineEncloserInStack_LinesTheRectanglesUp()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: under a hairline an enclosing box's subtree is measured at its
+        // outline, as a box's is, so its rectangle lines up with its stack-mate's.
+        var (chart, layout) = Laid("Style", "HairlineEncloserInStack");
+        var stack = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes;
+        Assert.Equal(594, layout.Boxes[stack[0]].Left);
+        Assert.Equal(594, layout.Boxes[stack[1]].Left);
+    }
+
+    [Fact]
     public void StackedEncloserBesideColumn_LaysTheColumnOutAgainAtTheSharedWidth()
     {
         // docs/rendering/lists-and-stacks.md#the-boxes: the stacked box widened from 34 to 42 has its column's line

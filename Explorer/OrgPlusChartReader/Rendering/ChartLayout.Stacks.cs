@@ -805,11 +805,11 @@ public sealed partial class ChartLayout
             }
             else
             {
-                // A hairline's subtree ending in boxes is measured at its outline, and, when every box has a column
+                // A hairline's subtree ending in boxes, an enclosure's too, is measured at its outline, and, when every box has a column
                 // below, a column of one box (not a text list) a unit narrower than its reach under a border without a
                 // gap and inner line: either's odd half goes right, where others' go left
                 // (docs/rendering/lists-and-stacks.md#exceptions).
-                int width = subtrees[i].PlaceRight - subtrees[i].PlaceLeft - (EndsInBox(b) && !GroupsWithin(b) ? hairline : 0)
+                int width = subtrees[i].PlaceRight - subtrees[i].PlaceLeft - (EndsInBox(b) && (!GroupsWithin(b) || Encloses(b)) ? hairline : 0)
                     - (allColumns && HasSingleColumn(b) && !OverTextLists(b) && WholeWidth(b) == o ? 1 : 0);
                 centre = span.Left + (span.Width - width) / 2 - subtrees[i].PlaceLeft;
             }
@@ -1222,6 +1222,13 @@ public sealed partial class ChartLayout
         bool pastBox = right > _width[box] - _width[box] / 2;
         bool frameBelow = shape.FrameRight != int.MinValue && shape.FrameRight >= shape.Right;
         bool boxItself = right < own.Right || right == own.Right && _belowLeft[box] < own.Left;
+        if (HairlineUnit(Outer(box)) is int hairline && hairline > 0 && shape.FrameRight != int.MinValue && shape.FrameRight == right - hairline)
+        {
+            // A box reaching to a hairline frame's right line below, as a measured stack's boxes over columns do,
+            // counts at the line (docs/rendering/lists-and-stacks.md#exceptions).
+            return true;
+        }
+
         return EndsInBox(box) && (pastBox || !stack.Listed) && !(frameBelow && !OverTextLists(box)) && !boxItself;
     }
 
