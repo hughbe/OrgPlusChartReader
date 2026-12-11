@@ -10989,6 +10989,47 @@
     "file": "Style/StackOverStyle9Stack.opx"
   },
   {
+    "name": "Style/StackOverTextListOfTwoWidePen",
+    "base": null,
+    "note": "a stacked box over a text list of two, border 14, 12-wide lines: the list's line counts where it packs toward the box, so the frame is only a unit wider than with the default pen",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackOverTextListOfTwoWidePen.opx"
+  },
+  {
     "name": "Style/StackOverTextListsBorder14",
     "base": null,
     "note": "a stack under a box of a box over text lists three deep and one over a text list, border 14: the frame is the program's measure + 2W - o, 115, wide, the first box 3 inside its left line",
@@ -11146,6 +11187,47 @@
     "file": "Style/Style5.opx"
   },
   {
+    "name": "Style/Style7StackLineWidePen",
+    "base": null,
+    "note": "a style 7 stack under a box, 12-wide lines: the stack's line reaches past the parent's right and counts for centring",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=1",
+      "set=0x0056#*:4:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7StackLineWidePen.opx"
+  },
+  {
     "name": "Style/Style7StackOverNestedEnclosures",
     "base": null,
     "note": "a style 7 stack whose box encloses a stack whose box encloses another, border 12: a box whose only group is enclosed doesn't narrow the frame as one over groups within it",
@@ -11226,6 +11308,39 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Style7StackOverRowOverColumn.opx"
+  },
+  {
+    "name": "Style/Style7StackOverTextListNoBorderWidePen",
+    "base": null,
+    "note": "a style 7 stack of a box without a border over a text list of one, 6-wide lines: the list's line counts at its reach, not a unit further",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=5",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=7",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0056#*:4:u16=6"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/Style7StackOverTextListNoBorderWidePen.opx"
   },
   {
     "name": "Style/Style7StackOverTextListOverColumn",

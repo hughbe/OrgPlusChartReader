@@ -1265,8 +1265,10 @@ public sealed partial class ChartLayout
             if (halves >= 0 && group != _chart.RootGroup && _chart.Groups[group].Style != 29 && !HangsFromStem(group))
             {
                 // Toward a box packed against it on its left, a column's or text list's line counts ⌊o/2⌋ − 1 nearer
-                // its boxes, so that the box stands the gap + ⌊o/2⌋ + 1 from it, not its near gap (docs/rendering/columns.md#how-far-a-line-reaches).
-                left = right + Outer(_chart.Groups[group].ParentBox) / 2 - 1;
+                // its boxes, so that the box stands the gap + ⌊o/2⌋ + 1 from it, not its near gap; under a box without
+                // a border, at its reach (docs/rendering/columns.md#how-far-a-line-reaches).
+                int po = Outer(_chart.Groups[group].ParentBox);
+                left = right + (po == 0 ? 0 : po / 2 - 1);
             }
         }
 

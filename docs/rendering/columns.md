@@ -54,7 +54,7 @@ Lines count for packing too. With *w* the line's pen width:
 
 The last shows on the page: a top-level column or text list moves one unit left with a hairline and one right with an 8-wide pen, because the chart is centred on that reach.
 
-**The parent's border moves a line's left side.** On its left, toward a box packed against it, a column's or text list's line counts ⌊*o*/2⌋ − 1 further right than the table says, with *o* its parent's outer border width: a unit further left with no border or a hairline, where it is with the default border, and 3 further right with an outer width of 8. This holds for every row of the table that counts a column's or text list's line, but not for a top-level line, a hung line (styles 12 and 22) or style 29. So a box in a row, under a box over a column of one, stands 25, 25, 26, 27 and 28 from the next box's line, rectangle to line, when every border has an outer width of 1, 2, 4, 6 and 8.
+**The parent's border moves a line's left side.** On its left, toward a box packed against it, a column's or text list's line counts ⌊*o*/2⌋ − 1 further right than the table says, with *o* its parent's outer border width: a unit further left with a hairline, where it is with the default border, and 3 further right with an outer width of 8. With no border it counts where the table says, not a unit further left. This holds for every row of the table that counts a column's or text list's line, but not for a top-level line, a hung line (styles 12 and 22) or style 29. So a box in a row, under a box over a column of one, stands 25, 25, 26, 27 and 28 from the next box's line, rectangle to line, when every border has an outer width of 1, 2, 4, 6 and 8.
 
 ## Column (style 2)
 

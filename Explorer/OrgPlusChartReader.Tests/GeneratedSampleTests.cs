@@ -1419,6 +1419,36 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void StackOverTextListOfTwoWidePen_CountsTheListsLineWhereItPacks()
+    {
+        // docs/rendering/lists-and-stacks.md#a-text-list-below: beside a list of two, a 12-wide line counts toward the
+        // box at x + 1 − ⌊w/2⌋ + ⌊o/2⌋ − 1, so under border 14 the frame stands only W + 2 left of the box.
+        var (chart, layout) = Laid("Style", "StackOverTextListOfTwoWidePen");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        int box = chart.Groups[stack].Boxes[0];
+        Assert.Equal(6, layout.Boxes[box].Left - layout.Frames.Single(f => f.Group == stack).Left);
+    }
+
+    [Fact]
+    public void Style7StackOverTextListNoBorderWidePen_CountsTheListsLineAtItsReach()
+    {
+        // docs/rendering/columns.md#how-far-a-line-reaches: toward a box without a border, the list's line counts at its
+        // reach, not a unit further, so the chart is centred half a unit further right.
+        var (chart, layout) = Laid("Style", "Style7StackOverTextListNoBorderWidePen");
+        int stack = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        Assert.Equal(558, layout.Boxes[chart.Groups[stack].Boxes[0]].Left);
+    }
+
+    [Fact]
+    public void Style7StackLineWidePen_CountsForCentring()
+    {
+        // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a 12-wide style 7 line reaches 2 past its
+        // parent's right edge, and the chart is centred by it.
+        var (chart, layout) = Laid("Style", "Style7StackLineWidePen");
+        Assert.Equal(621, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].Left);
+    }
+
+    [Fact]
     public void TopTextList_ClearsItsLineByTheOutlineOfWhatHangsBelow()
     {
         // docs/rendering/lists-and-stacks.md#a-top-level-text-list: the row under the first of three top-level list

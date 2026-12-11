@@ -995,6 +995,18 @@ public sealed partial class ChartLayout
         // counts, as an outline: ⌊o/2⌋ − 1 beyond the reach it stands for (docs/rendering/lists-and-stacks.md#exceptions).
         int point = shape.PointLeft == int.MaxValue ? int.MaxValue : shape.PointLeft + OutlineBeyondReach(o);
         int left = point < shape.Left - 1 ? point : shape.Left;
+        foreach (int g in below)
+        {
+            // Beside a text list of several boxes, the list's line counts toward the box where it packs it,
+            // x + 1 − ⌊w/2⌋ + ⌊o/2⌋ − 1, and no further out than the box's own band, whatever its pen
+            // (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            if (_chart.Groups[g].Style == 5 && _chart.Groups[g].Boxes.Count > 1 && _lineX[g] != int.MinValue && left < _lineX[g]
+                && left >= _lineX[g] - 2 * (Pen(g) / 2 - 1))
+            {
+                left = Math.Min(OwnBand(box).Left, _lineX[g] + 1 - Pen(g) / 2 + o / 2 - 1);
+            }
+        }
+
         int right = shape.Right;
         if (OverTextLists(box) && right == _belowRight[box] && !ColumnBoxReaches(box, right))
         {
@@ -1329,6 +1341,12 @@ public sealed partial class ChartLayout
             if (parent < 0)
             {
                 shape.AddOutline(0, 0); // at the top, the stem the line would come down counts too
+            }
+            else if (stack.LeftOfLine)
+            {
+                // A style 7 stack's line counts, x − 1 + ⌊w/2⌋, where a wide pen takes it past its parent
+                // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                shape.AddOutline(int.MaxValue, _lineX[group] - 1 + Pen(group) / 2);
             }
 
             if (!stack.LeftOfLine)
