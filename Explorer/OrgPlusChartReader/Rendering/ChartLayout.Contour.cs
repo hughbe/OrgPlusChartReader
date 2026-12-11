@@ -237,7 +237,7 @@ public sealed partial class ChartLayout
             }
             else if (Bands.Count > LinearSearch)
             {
-                _byHeight = new Dictionary<long, int>(2 * Bands.Count);
+                _byHeight = new Dictionary<long, int>(2 * Bands.Count, HeightKey.Instance);
                 for (int k = 0; k < Bands.Count; k++)
                 {
                     _byHeight[((long)Bands[k].Top << 32) | (uint)Bands[k].Bottom] = k;
@@ -382,5 +382,18 @@ public sealed partial class ChartLayout
                 _frameRight = Math.Max(_frameRight, other._frameRight + dx);
             }
         }
+    }
+
+    /// <summary>
+    /// Hashes a band's top and bottom, packed into a long, by mixing all its bits: the default hash, top ^ bottom,
+    /// gives bands of one height few distinct values, and a deep chain's bands then share buckets.
+    /// </summary>
+    private sealed class HeightKey : IEqualityComparer<long>
+    {
+        public static readonly HeightKey Instance = new();
+
+        public bool Equals(long x, long y) => x == y;
+
+        public int GetHashCode(long key) => (int)((ulong)(key * -7046029254386353131L) >> 32);
     }
 }

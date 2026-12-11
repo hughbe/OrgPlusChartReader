@@ -245,6 +245,7 @@ public sealed partial class ChartLayout
     private int[] _aboveFrame = Array.Empty<int>(); // per box: how far its frame's top is below its top
     private int[] _belowFrame = Array.Empty<int>(); // per box: how far its frame's bottom is above its bottom
     private int[] _textBelow = Array.Empty<int>(); // per box: which lines from its second marker on show text, 1 even, 2 odd
+    private int[] _runBottom = Array.Empty<int>(); // per box: the lowest bottom of the boxes laid out with it, which it is packed down to
     private int[] _stemSide = Array.Empty<int>(); // per group: which of its parent's lines below the frame its line passes, 1 even, 2 odd
     private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
     private int[][] _rowLines = Array.Empty<int[]>(); // per group hung from a trunk (styles 8, 15): each row's joining line
@@ -398,6 +399,7 @@ public sealed partial class ChartLayout
         _aboveFrame = _work.Ints(n);
         _belowFrame = _work.Ints(n);
         _textBelow = _work.Ints(n);
+        _runBottom = _work.Ints(n);
         _shapeInset = _work.Ints(n);
         _naturalShapeInset = _work.Ints(n);
         _textWrap = _work.Ints(n);

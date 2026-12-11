@@ -171,6 +171,7 @@ public sealed partial class ChartLayout
                     }
                 }
 
+                _runBottom[boxes[i]] = from;
                 bool pushed = !paired || arrangement == Arrangement.Fours && i - start is 1 or 2;
                 lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], from, pushed ? edge : int.MinValue));
             }

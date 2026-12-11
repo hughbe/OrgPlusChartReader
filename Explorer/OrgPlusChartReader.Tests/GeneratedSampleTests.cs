@@ -1658,6 +1658,18 @@ public class GeneratedSampleTests
         Assert.True(HasLine(layout, 661, 234, 661, 257));
     }
 
+    [Theory]
+    [InlineData("MarkersRowPackedFromJoiningLine", 443)]
+    [InlineData("MarkersRowPackedToRunBottom", 476)]
+    public void MarkersRowPacked_StandsTheRowClearOfTheBoxBeside(string name, int top)
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: a row is packed from its joining line down, and a box down
+        // to the lowest of its run, so the row below N7 stands 24 right of N6.
+        var (_, layout) = Laid("Style", name);
+        int box = layout.Texts.First(t => t.Text == "N9").Box;
+        Assert.Equal((600, top), (layout.Boxes[box].OutlineLeft, layout.Boxes[box].OutlineTop));
+    }
+
     [Fact]
     public void MarkersEncloserGivesOrdinaryWidth_LeavesTheRootItsOwnWidth()
     {

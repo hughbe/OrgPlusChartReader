@@ -141,7 +141,16 @@ public sealed partial class ChartLayout
 
         // The program's outline of a box is its rectangle ± its whole border (docs/rendering/page.md): ⌊o/2⌋ beyond its
         // own band, which reaches o − ⌊o/2⌋ + gap + inner.
-        shape.AddBox(StackedBand(box), Outer(box) / 2 - 1);
+        // A box hung from a row's joining line is packed from that line down, and every box down to the lowest of the
+        // boxes laid out with it, which its groups hang below (docs/rendering/text.md#lines-outside-the-markers).
+        var boxBand = StackedBand(box);
+        int group = _chart.Boxes[box].Group, top = boxBand.Top;
+        if (ArrangementOf(group) == Arrangement.Row && !IsStaggered(group) && _chart.Groups[group].ParentBox >= 0)
+        {
+            top = Math.Min(top, _joining[group]);
+        }
+
+        shape.AddBox(new Band(top, Math.Max(boxBand.Bottom, _runBottom[box]), boxBand.Left, boxBand.Right), Outer(box) / 2 - 1);
         if (_enclosureWidth[box] > 0)
         {
             // A style 33 enclosure counts below its parent's own part, as wide as it is

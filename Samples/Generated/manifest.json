@@ -7441,6 +7441,152 @@
     "file": "Style/MarkersPairsMeetHighestMiddle.opx"
   },
   {
+    "name": "Style/MarkersRowPackedFromJoiningLine",
+    "base": null,
+    "note": "a row hung below its parent's lower sibling, its joining line above the bottom of a box beside it at the same level: packed clear of that box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "N1"
+      ],
+      "2": [
+        "N2"
+      ],
+      "3": [
+        "N3"
+      ],
+      "4": [
+        "N4"
+      ],
+      "5": [
+        "N5"
+      ],
+      "6": [
+        "N6"
+      ],
+      "7": [
+        "N7",
+        "T",
+        "C"
+      ],
+      "8": [
+        "N8"
+      ],
+      "9": [
+        "N9"
+      ],
+      "10": [
+        "N10"
+      ],
+      "11": [
+        "N11"
+      ],
+      "12": [
+        "N12"
+      ],
+      "13": [
+        "N13"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060501010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersRowPackedFromJoiningLine.opx"
+  },
+  {
+    "name": "Style/MarkersRowPackedToRunBottom",
+    "base": null,
+    "note": "a row whose joining line is below a box beside it, but above the bottom of that box's row: packed clear of the box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          [],
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "N1"
+      ],
+      "2": [
+        "N2"
+      ],
+      "3": [
+        "N3"
+      ],
+      "4": [
+        "N4"
+      ],
+      "5": [
+        "N5",
+        "T"
+      ],
+      "6": [
+        "N6"
+      ],
+      "7": [
+        "N7",
+        "T",
+        "C",
+        "D"
+      ],
+      "8": [
+        "N8"
+      ],
+      "9": [
+        "N9"
+      ],
+      "10": [
+        "N10"
+      ],
+      "11": [
+        "N11"
+      ],
+      "12": [
+        "N12"
+      ],
+      "13": [
+        "N13"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060501010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersRowPackedToRunBottom.opx"
+  },
+  {
     "name": "Style/MarkersStemAfterSideColumn",
     "base": null,
     "note": "a row whose first box has a column below it: the line below every box after it starts below that box's lines under its frame",
