@@ -284,8 +284,21 @@ public sealed partial class ChartLayout
     /// Where a group's line from its parent starts: the parent's <see cref="StemTop"/>, or for a group below
     /// co-managers their second joining line (docs/rendering/assistants-and-co-managers.md#the-groups-below).
     /// </summary>
-    private int GroupStemTop(int group) =>
-        BelowCoManagers(group) ? _secondLine[_chart.Groups[group].ParentGroup] : StemTop(_chart.Groups[group].ParentBox);
+    private int GroupStemTop(int group)
+    {
+        if (BelowCoManagers(group))
+        {
+            return _secondLine[_chart.Groups[group].ParentGroup];
+        }
+
+        // A line down beside the parent's side starts below its lines under its frame if, of the template lines from
+        // the second marker's on, one an even number on shows text (a line on the left) or one an odd number on (a
+        // line on the right); a stem from its middle starts at the frame (docs/rendering/text.md#lines-outside-the-markers).
+        int parent = _chart.Groups[group].ParentBox;
+        bool besideSide = ArrangementOf(group) == Arrangement.Column && !HangsFromStem(group) || _chart.Groups[group].Style is 7 or 9;
+        bool passes = (_textBelow[parent] & (BoxesLeftOfLine(group) ? 2 : 1)) != 0;
+        return StemTop(parent) + (besideSide && passes ? _belowFrame[parent] : 0);
+    }
 
     /// <summary>Whether a group hangs below co-managers, from their second joining line.</summary>
     private bool BelowCoManagers(int group) =>
@@ -295,7 +308,10 @@ public sealed partial class ChartLayout
     {
         if (IsSilent(box))
         {
-            return _top[box]; // it continues the line from the last box's middle
+            // It continues the line from the last box's middle; a chain's, the line from its parent's frame
+            // (docs/rendering/text.md#lines-outside-the-markers).
+            int group = _chart.Boxes[box].Group, parent = _chart.Groups[group].ParentBox;
+            return _top[box] - (ArrangementOf(group) == Arrangement.Chain && parent >= 0 ? _belowFrame[parent] : 0);
         }
 
         if (IsChained(box))
@@ -303,7 +319,7 @@ public sealed partial class ChartLayout
             // As from the silent position beside it, a chained assistant's lines start the larger half of its outer
             // width below its outline (docs/rendering/assistants-and-co-managers.md#chains).
             int o = Outer(box);
-            return _top[box] + _height[box] + BoxExtent(box).Bottom + LargerHalf(o);
+            return _top[box] + _height[box] - _belowFrame[box] + BoxExtent(box).Bottom + LargerHalf(o);
         }
 
         if (IsStacked(box))
@@ -320,15 +336,16 @@ public sealed partial class ChartLayout
             return _top[box] + _height[box] - LargerHalf(o) + 1;
         }
 
-        return _top[box] + _height[box] + BoxExtent(box).Bottom;
+        return _top[box] + _height[box] - _belowFrame[box] + BoxExtent(box).Bottom; // from the frame's bottom
     }
 
     /// <summary>
-    /// The height of a box's middle, where a column's line joins it: the middle of its outline; for a text list's box,
+    /// The height of a box's middle, where a column's line joins it: the middle of its outline (its frame's, or with
+    /// <paramref name="frame"/> false all its lines'); for a text list's box,
     /// the middle of its first line (halves down the page), or where its text would start when it has none; so too for
     /// one that encloses a group, though it is otherwise an ordinary box (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
-    private int Middle(int box)
+    private int Middle(int box, bool frame = true)
     {
         if (IsTextList(box))
         {
@@ -343,10 +360,12 @@ public sealed partial class ChartLayout
         // The middle of what the box reaches: the larger half of its border above and below (docs/rendering/reach.md).
         // A box enclosing a group: the middle of its own part, down to ⌊o/2⌋ above its own rectangle's bottom, its
         // fill's bottom but under a hairline, a unit below it (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+        // A box with lines outside its frame: the middle of its frame (docs/rendering/text.md#lines-outside-the-markers).
         var (_, et, _, _) = BoxExtent(box);
         int o = Outer(box);
-        int bottom = _divider[box] != int.MinValue ? _ownBottom[box] - o / 2 : _top[box] + _height[box] + et;
-        return FloorHalf(_top[box] - et + bottom);
+        int top = _top[box] + (frame ? _aboveFrame[box] : 0);
+        int bottom = _divider[box] != int.MinValue ? _ownBottom[box] - o / 2 : _top[box] + _height[box] - (frame ? _belowFrame[box] : 0) + et;
+        return FloorHalf(top - et + bottom);
     }
 
     private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);

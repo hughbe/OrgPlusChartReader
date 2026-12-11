@@ -652,7 +652,7 @@ public sealed class ChartDrawing
         // Arrowheads at the stored start (end 0) and end (end 1): the line stops a pen width short of a headed end.
         foreach (var end in connector.Arrows)
         {
-            bool first = (end == ArrowRecord.ArrowEnd.Start) != path.Reversed;
+            bool first = (end == ArrowRecord.ArrowEnd.Start) != (path.Reversed != path.HeadsSwapped);
             int k = first ? 0 : p.Length - 2, j = first ? 2 : p.Length - 4;
             int tx = p[k], ty = p[k + 1];
             int dx = Math.Sign(p[j] - tx), dy = Math.Sign(p[j + 1] - ty);

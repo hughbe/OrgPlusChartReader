@@ -6,7 +6,7 @@ A [connector](../format/records/0x0055-connector.md) is an elbow line the user d
 
 **The ends are ordered.** The program swaps the two ends so the higher-priority side comes first: top, then bottom, left, right, any. "Start" and "end" below mean the ends after that swap.
 
-**Two ends on the same kind of side aren't swapped.** But the outer of them takes the first offset and the other the third. The outer is the higher top, the lower bottom, or the further left or right side.
+**Two ends on the same kind of side aren't swapped.** But the outer of them takes the first offset and the other the third. The outer is the higher top, the lower bottom, or the further left or right side. When the start is the outer, the arrowheads change ends: a head stored at the start is drawn at the end's box.
 
 ## Where an end leaves its box
 
@@ -43,7 +43,7 @@ They cross at the start's x + the middle offset. So offsets of 18, 114, 18 betwe
 | facing each other at different heights | they turn the first offset out from the end |
 | the outer end's stub is beyond the other end's edge (outwards from it), and the other end's height is clear of the outer box | the path turns at that stub and runs in |
 | the boxes are one above another | they cross between the boxes, the middle offset from the start towards the other end |
-| otherwise | round below both boxes, the middle offset below the lower outline |
+| otherwise | round below both boxes, the middle offset below the lower outline; or, when the end is higher than the start, round above them, the middle offset above the higher |
 
 ### Boxes one above another
 
@@ -74,7 +74,7 @@ A box with groups below also has its bottom taken.
 - **A top or bottom end on a taken side** moves 4 along it, towards the other end. When the two boxes are one above the other, it moves to the right, the way the route goes round.
 - **The start** moves so too when its box's **top** is taken, whichever side it leaves from.
 - **A side end on a taken side** moves 4 towards the route's next turn, down or up.
-- **A route round below** from a taken start to the other kind of side (left to right) is 4 lower.
+- **A route round** from a taken start to the other kind of side (left to right) is 4 further out: lower below the boxes, higher above them.
 - **A straight line to a taken side** is 4 lower at both ends.
 
 So between two boxes in a row, two tops both move inwards, and a bottom start moves 4 towards the other box. A connector drawn **from** a column box's taken bottom stays at the middle, but one drawn **to** it moves.

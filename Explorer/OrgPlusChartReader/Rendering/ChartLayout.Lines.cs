@@ -206,7 +206,7 @@ public sealed partial class ChartLayout
             // At the parent, the link stands off its outline by the half of its outer width on that side.
             int o = parent >= 0 ? Outer(parent) : 0;
             int x1 = Boxes[a].OutlineRight + (a == parent ? o - o / 2 : 0), x2 = Boxes[b].OutlineLeft - (b == parent ? o / 2 : 0);
-            int y = Middle(a == parent ? b : a); // the assistant's middle
+            int y = Middle(a == parent ? b : a, frame: false); // the middle of the assistant and the lines outside its frame
             Add(lines, pens, g, index++, ConnectingLinePart.Link, x1, y, x2, y);
         }
     }
@@ -318,8 +318,10 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// Where a column's or pair's line meets a box: its middle, except that a row of pairs or fours with a box
-    /// enclosing a group is met all at the highest middle of the row's boxes (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// Where a column's or pair's line meets a box: its middle, except that a row of pairs or fours is met all at the
+    /// highest middle of the row's boxes, as when one of them encloses a group
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19) or frames fewer lines than the others
+    /// (docs/rendering/text.md#lines-outside-the-markers).
     /// </summary>
     private int LineY(int box)
     {
@@ -330,14 +332,12 @@ public sealed partial class ChartLayout
             var placed = Placed(g);
             int at = placed.IndexOf(box), per = arrangement == Arrangement.Fours ? 4 : 2;
             int first = at - at % per, end = Math.Min(placed.Count, first + per), y = int.MaxValue;
-            bool encloses = false;
             for (int i = first; at >= 0 && i < end; i++)
             {
-                encloses |= _divider[placed[i]] != int.MinValue;
                 y = Math.Min(y, Middle(placed[i]));
             }
 
-            if (encloses)
+            if (at >= 0)
             {
                 return y;
             }

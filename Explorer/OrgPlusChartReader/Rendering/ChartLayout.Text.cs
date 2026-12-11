@@ -27,9 +27,23 @@ public sealed partial class ChartLayout
             _wrapWidth = HasWrapping(b) ? _textWrap[b] : -1; // drawn as the measure last wrapped it
             TemplateLines(b);
             _wrapWidth = -1;
+            // With markers, the lines are placed by the walk that placed the frame; those outside it lie across the
+            // box's rectangle, aligned as one wider (docs/rendering/text.md#lines-outside-the-markers).
+            var walk = new FrameWalk(_firstMark, _secondMark, top, Inset(template, 2), _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
+            bool walked = _firstMark > 0 || _secondMark >= 0, swapped = _secondMark >= 0 && _firstMark > _secondMark;
+            int boxTop = p.Top - _aboveFrame[b];
             for (int k = 0; k < _lineCount; k++)
             {
                 var line = _lines[k];
+                int section = _lineSections[k];
+                if (walked)
+                {
+                    // Lines after the frame follow its bottom, which a shared height may have moved down.
+                    walk.Before(k);
+                    y = section == 2 && !swapped ? p.Bottom + walk.Y - walk.Bottom : boxTop + walk.Y;
+                }
+
+                int lineLeft = section == 1 ? left : 0, lineRight = section == 1 ? right : 0;
 
                 // The line's height and baseline come from its tallest font; it is aligned as its first field says.
                 int width = 0, ascent = 0, height = 0, down = 0, wider = 0;
@@ -44,7 +58,7 @@ public sealed partial class ChartLayout
                     wider = Math.Max(wider, extraWidth);
                 }
 
-                int space = p.Right - p.Left - left - right;
+                int space = p.Right - p.Left - lineLeft - lineRight;
                 // A line of several fields splits the whole text width into equal shares, 1 apart (docs/rendering/text.md).
                 bool shared = FieldShares(line, out int share, out int fields) > 1;
                 if (shared)
@@ -52,7 +66,7 @@ public sealed partial class ChartLayout
                     share = (space - (fields - 1)) / fields;
                 }
 
-                int start = p.Left + left + (shared ? 0 : Align(line[0].Style.Alignment, space, width));
+                int start = p.Left + lineLeft + (shared ? 0 : Align(line[0].Style.Alignment, space, width + (section != 1 ? 1 : 0)));
                 int x = start, field_ = -1;
                 for (int i = 0; i < line.Count; i++)
                 {
@@ -82,6 +96,10 @@ public sealed partial class ChartLayout
                 }
 
                 y += height;
+                if (walked)
+                {
+                    walk.Line(height, section);
+                }
             }
         }
 
@@ -309,8 +327,10 @@ public sealed partial class ChartLayout
         var (rl, rt, rr, rb) = ShadowRoom(shadow);
         int x = rl + Along((p.Left + p.Right) / 2, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth,
             p.OutlineRight - p.OutlineLeft + Outer(box));
-        int y = rt + Along((p.Top + p.Bottom) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
-            p.OutlineBottom - p.OutlineTop + Outer(box));
+        // Down, the box counts its lines outside its frame (docs/rendering/text.md#lines-outside-the-markers).
+        int above = _aboveFrame[box], below = _belowFrame[box];
+        int y = rt + Along((p.Top - above + p.Bottom + below) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
+            p.OutlineBottom - p.OutlineTop + Outer(box) + above + below);
         (right, bottom) = (x + right - left, y + bottom - top);
         (left, top) = (x, y);
 

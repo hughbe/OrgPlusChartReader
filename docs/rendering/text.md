@@ -53,6 +53,29 @@ For the box's width, such a line counts as *n* × its widest field + *n* − 1.
 
 So "Name" and "Title" alone on a line make a box 151 + 16 wide, with "Title" centred in the right half. Two short fields in a box made wide by another line sit in its two halves.
 
+## Lines outside the markers
+
+A box's [template](../format/records/0x0023-box-template.md#the-two-markers) can hold the two markers `04` and `05`. Text lists, stacked boxes and boxes enclosing a group show only the lines between them ([lists and stacks](lists-and-stacks.md)). Every other box draws its border, fill and shape round those lines only, its **frame**, and stands the other lines outside it: those before `04` above, those from `05` on below.
+
+**Which lines.** A marker anywhere in a line takes the whole line, and only a marker's first occurrence counts. The markers act by line, `04` first, whatever order they are written in. So a line is below the frame from `05`'s line on, otherwise in the frame from `04`'s line on (or from the first line when there is no `04`), otherwise above it.
+
+**Heights.** The frame holds its lines between its top and bottom insets, and counts 9 tall when it has none. The lines above end, and those below start, a gap from the frame's rectangle: the border's whole width, plus the room the box's shadow reserves on that side. Boxes at a level share their frames' height, not their lines outside, which each box adds above and below its own frame.
+
+**Widths.** A line outside the frame is measured one wider than its text, and several fields on it as *n* × the widest, without the gaps between them. It lies across the box's rectangle, without the insets or a shape's corners, aligned as if one wider, and a wrapping field on it wraps at the rectangle's width less 1. A rounded or octagonal box's corner inset is worked out from its frame alone.
+
+**Lines between boxes** meet the frame:
+
+- a column's line meets a box at its frame's middle, and the stem down from a box leaves its frame's bottom;
+- a row of pairs or fours is met all at the highest middle of the row's boxes;
+- a line down beside the parent's side (styles 2, 5 and 9 on its left, 7, 16 and 18 on its right) starts below the parent's lines under its frame when one of them shows text: counting template lines from `05`'s as 0, one an even number on for a line on the left, an odd number on for one on the right. Otherwise it starts at the frame, as a stem from the middle always does;
+- a chain of assistants is linked at the middle of each whole box, frame and outside lines, and the stem from its silent position leaves the parent's frame.
+
+**Other things follow the whole box.** An [anchored shape](shapes.md#anchored-shapes) is centred on it, frame and outside lines, and its height counts them. A box enclosing a group gives the levels above it the width it would have as an ordinary box, every line shown and framed so; it is drawn showing only its middle, and with none there as an empty box.
+
+❓ **Several fields on a line outside the frame** are spaced without gaps, but where the program puts each is still unknown: Name, Title and Comment1 below an empty frame 431 wide start at 431, 585 and 685 from the box's left edge at 396, not where equal shares would put them.
+
+**Nothing between the markers.** A text list's or stacked box whose two markers are on the same line shows no lines, and the program places it from values it never sets: its bottom comes out as an address, such as 10485987. The renderer draws such a box as an empty box.
+
 ## Name formats
 
 A Name field's text is passed through its [name format](../format/name-formats.md) before it is measured. The program measures and draws the formatted name, not the stored one.
@@ -126,3 +149,9 @@ A line of one field is drawn as one string, its style runs one after another.
 - Trailing spaces: boxes named "Box ", "Bo x  ", "Box  " over "VP ", "Box two  ", " A " and "   ", and text-list boxes "List  " and "B ": the program draws "Box" and "Bo x", and sizes each box as without its trailing spaces; "  Box", "Box\t" and "A  B" keep theirs (`test_a_fields_trailing_spaces_dont_count`; sample `Generated/Text/TrailingSpaces`).
 - Text shadows: measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box for size, and with (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind for drawing.
 - The missing-face substitution was measured on `Plus/Level2`, whose stored face name is garbage.
+- Lines outside the markers: every sample with `04` and `05` put before the lines holding two of its fields, two placings each of eight (1,318 charts, the harness's `tm` set), match. Samples `Generated/Text/MarkersFrame`, `MarkersWrapOutside`, `Generated/Style/MarkersPairsMeetHighestMiddle`, `MarkersColumnPassesLinesBelow`, `MarkersOrgPlus16StartsAtFrame`, `MarkersEncloserGivesOrdinaryWidth`, `MarkersChainLinksWholeMiddle` and `Generated/Draw/MarkersAnchoredLine`; tests `test_lines_outside_the_template_markers_stand_above_and_below_the_frame` and those after it.
+  - In `MarkersFrame` the root's frame is 119 to 170 (rectangle 120 to 169): "Boss" above it on a baseline of 110, so its line ends at 118, 2 above the rectangle; "Notes" below on 196, its line starting at 171.
+  - A line beside the parent: at `0x424003` the column routine adds the box's height below its frame (`+0x3C` − `+0x34` − `+0xF0`) when `0x421C7C` says so. That routine walks the box's line records (`+0x158`, 44 bytes each, one per template line, `+0x114` of them; `+4` the line's top, `+0x20` set when it shows no text) from the first at or below the frame's bottom (`+0xF0`), and finds one with text at an even offset when its second argument is 1 (styles 2, 5 and 9) or an odd one when it is 0 (7, 16 and 18). With a 4-line template and markers on line 1, style 2 starts at 212 for texts N, T, H, "" and N, T, "", C alike; style 16 at 212 for the first and at the frame, 146, for the second.
+  - Chains: with `04 05` on the first and second lines of `Style/Assistants24` the links are at 128, the middle of the whole 86-to-170 box, not 111.
+  - A box enclosing a group: with markers round an empty Title, an enclosing box named "B2" is drawn 182 wide, but its root stays 92 (`em2` probes); without markers, an empty enclosing box widens it to 182.
+  - Nothing between the markers: `Generated/Style/StackOverNestedTextList` with `05 04` on its second line draws its stacked box's fill down to 10485987 (`test_a_stacked_box_with_nothing_between_its_markers_is_placed_from_values_never_set`). Such charts are left out of the `tm` set.

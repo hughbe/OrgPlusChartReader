@@ -3,11 +3,12 @@ namespace OrgPlusChartReader.Rendering;
 /// <summary>A connector's path (docs/rendering/connectors.md): its corners in order, from the end drawn first to the other.</summary>
 public readonly struct ConnectorPath
 {
-    public ConnectorPath(int connector, int[] points, bool reversed)
+    public ConnectorPath(int connector, int[] points, bool reversed, bool headsSwapped = false)
     {
         Connector = connector;
         Points = points;
         Reversed = reversed;
+        HeadsSwapped = headsSwapped;
     }
 
     /// <summary>The index of the connector in <see cref="Chart.Connectors"/>.</summary>
@@ -18,6 +19,12 @@ public readonly struct ConnectorPath
 
     /// <summary>Whether the path starts at the connector's stored end box rather than its start box.</summary>
     public bool Reversed { get; }
+
+    /// <summary>
+    /// Whether the arrowheads stand at each other's ends: when both ends are on the same kind of side and the start is
+    /// the outer (docs/rendering/connectors.md#before-routing).
+    /// </summary>
+    public bool HeadsSwapped { get; }
 }
 
 public sealed partial class ChartLayout
@@ -40,7 +47,8 @@ public sealed partial class ChartLayout
     /// between the stubs, the side's the second offset out;</item>
     /// <item>two sides at one height facing each other are joined straight, and at different heights turn the
     /// first offset out from the end; the outer side's stub beyond the other end's edge turns down or up to it;
-    /// otherwise the path goes round below both boxes, the middle offset below the lower;</item>
+    /// otherwise the path goes round below both boxes, the middle offset below the lower, or above both, the middle
+    /// offset above the higher, when the end is higher than the start;</item>
     /// <item>on boxes one above another, a top or bottom and another that don't face each other go round the right
     /// of both, the middle offset beyond the further right edge; two sides cross between the boxes, the middle offset
     /// from the start towards the other end.</item>
@@ -178,19 +186,23 @@ public sealed partial class ChartLayout
             }
             else
             {
+                // Round the boxes: below both, or above both when the end is higher than the start.
                 round = true;
-                int y = Math.Max(ConnectorEdges(a).OutlineBottom, ConnectorEdges(b).OutlineBottom) + d2;
+                int y = y2 < y1
+                    ? Math.Min(ConnectorEdges(a).OutlineTop, ConnectorEdges(b).OutlineTop) - d2
+                    : Math.Max(ConnectorEdges(a).OutlineBottom, ConnectorEdges(b).OutlineBottom) + d2;
                 points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
             }
 
             // A side end on a side taken by the box's lines is left 4 nearer the route's next turn, and a route round
-            // below from such a start to the other kind of side is 4 lower.
+            // from such a start to the other kind of side is 4 further out.
             bool straight = points.Count == 4;
             bool outerA = !v1 && !straight && Taken(a, sa), outerB = !v2 && !straight && Taken(b, sb);
             if (round && outerA && sa != sb)
             {
-                points[5] += TakenOffset;
-                points[7] += TakenOffset;
+                int dy = Math.Sign(points[5] - points[1]) * TakenOffset;
+                points[5] += dy;
+                points[7] += dy;
             }
 
             if (outerA && points.Count >= 6)
@@ -207,7 +219,7 @@ public sealed partial class ChartLayout
                 points[n - 1] += dy;
                 points[n - 3] += dy;
             }
-            paths[c] = new ConnectorPath(c, Simplify(points), reversed);
+            paths[c] = new ConnectorPath(c, Simplify(points), reversed, sa == sb && Outward(a, sa) > Outward(b, sb));
         }
 
         return paths;

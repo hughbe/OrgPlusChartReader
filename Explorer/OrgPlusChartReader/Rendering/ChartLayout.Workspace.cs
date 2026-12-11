@@ -23,6 +23,12 @@ public sealed partial class ChartLayout
         /// <summary>Each of those lines' extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
         public List<int> TextLineExtras = new();
 
+        /// <summary>
+        /// Each of those lines' section of the template: 0 before the first marker, 1 between the markers, 2 from the
+        /// second on (docs/format/records/0x0023-box-template.md#the-two-markers).
+        /// </summary>
+        public List<int> TextLineSections = new();
+
         /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
         public readonly List<(Contour Contour, int Centre)> Placed = new();
 
@@ -86,6 +92,7 @@ public sealed partial class ChartLayout
             {
                 TextLines = new List<List<ChartField>>();
                 TextLineExtras = new List<int>();
+                TextLineSections = new List<int>();
             }
 
             foreach (var line in TextLines)

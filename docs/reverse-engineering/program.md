@@ -86,6 +86,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x437340` | in `0x436EB0` (called at `0x421492`), which merges a group's contour lists of (height, reach) and sets its rectangle (`+0x1c`, `+0x24`): writes each reach, the larger of a box's left reach and a floor from the column routine (`0x41EF96`); the last box counts its rectangle beside it | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
+| `0x421C7C` | whether a box shows text on a line below its frame on one side: walks its line records from the first at or below the frame's bottom, the even ones for side 1, the odd for side 0; no when the box's `+0xF4` has bit 4 | [lines outside the markers](../rendering/text.md#lines-outside-the-markers) |
+| `0x424003` | in the column routine: starts a line beside the parent's side below the parent's lines under its frame, when `0x421C7C` says so | lines outside the markers |
+| `0x423612`, `0x42373C` | in the column routine: set the side passed to `0x421C7C`, 1 (left: styles 2, 5, 9) and 0 (right: 7, 16, 18), from the style switch at `0x423C4B` | lines outside the markers |
 | `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
 | `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
 | `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |

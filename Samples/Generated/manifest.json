@@ -2109,6 +2109,34 @@
     "file": "Connector/LeftToTop.opx"
   },
   {
+    "name": "Connector/MarkersHeadsSwapped",
+    "base": "Samples/Generated/Arrow/ConnectorStart.opx",
+    "note": "the arrowhead sample with markers that leave its start box's bottom the lower: the head goes to the other box",
+    "commands": [],
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010006040101060501020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/MarkersHeadsSwapped.opx"
+  },
+  {
+    "name": "Connector/MarkersRoundAbove",
+    "base": "Samples/Generated/Connector/LeftToRight.opx",
+    "note": "the left-to-right connector sample with markers that leave its end box the higher: the route goes round above",
+    "commands": [],
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Connector/MarkersRoundAbove.opx"
+  },
+  {
     "name": "Connector/RightToBottom",
     "base": "Samples/Lots.opx",
     "note": "a connector, right side to bottom side",
@@ -2305,6 +2333,20 @@
     "messages": [],
     "dialogs": [],
     "file": "Draw/LineThin.opx"
+  },
+  {
+    "name": "Draw/MarkersAnchoredLine",
+    "base": "Samples/Generated/Draw/AnchoredLine.opx",
+    "note": "the anchored line sample with lines below its box's frame: the line follows the whole box",
+    "commands": [],
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100060501010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Draw/MarkersAnchoredLine.opx"
   },
   {
     "name": "Draw/Rectangle",
@@ -7172,6 +7214,172 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/LineBesideRowBoxBorder14.opx"
+  },
+  {
+    "name": "Style/MarkersChainLinksWholeMiddle",
+    "base": "Samples/Generated/Style/Assistants24.opx",
+    "note": "a chain of assistants with lines below their frames: the links meet each box's whole middle",
+    "commands": [],
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:040100060501010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersChainLinksWholeMiddle.opx"
+  },
+  {
+    "name": "Style/MarkersColumnPassesLinesBelow",
+    "base": null,
+    "note": "a column under a box with two lines below its frame: its line starts below them",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "VP",
+        "Note",
+        "More"
+      ],
+      "2": [
+        "Kid",
+        "T"
+      ],
+      "3": [
+        "Other",
+        "T"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010006040101060501020601030600",
+      "set=0x0042#1:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersColumnPassesLinesBelow.opx"
+  },
+  {
+    "name": "Style/MarkersEncloserGivesOrdinaryWidth",
+    "base": null,
+    "note": "a box enclosing a group, nothing between its markers: drawn as an empty box, it widens the root only as an ordinary box",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Box 1",
+        "VP",
+        "C"
+      ],
+      "2": [
+        "B2",
+        ""
+      ],
+      "3": [
+        "Box 3",
+        "VP",
+        "C"
+      ],
+      "4": [
+        "Box 4",
+        "VP",
+        "C"
+      ],
+      "5": [
+        "Box 5",
+        "VP",
+        "C"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010006040101060501020600",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#2:14:u16=19"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersEncloserGivesOrdinaryWidth.opx"
+  },
+  {
+    "name": "Style/MarkersOrgPlus16StartsAtFrame",
+    "base": null,
+    "note": "style 16 under a box whose second line below its frame is empty: its line starts at the frame",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "VP",
+        "Note"
+      ],
+      "2": [
+        "Kid",
+        "T"
+      ],
+      "3": [
+        "Other",
+        "T"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010006040101060501020601030600",
+      "set=0x0042#1:12:u16=16"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersOrgPlus16StartsAtFrame.opx"
+  },
+  {
+    "name": "Style/MarkersPairsMeetHighestMiddle",
+    "base": null,
+    "note": "pairs whose left box has a line above its frame and the right none: the line meets both at the higher middle",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "VP"
+      ],
+      "2": [
+        "Left",
+        "VP"
+      ],
+      "3": [
+        "",
+        "VP"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600",
+      "set=0x0042#1:12:u16=3",
+      "set=0x0042#1:14:u16=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersPairsMeetHighestMiddle.opx"
   },
   {
     "name": "Style/MirroredColumnOverNestedHungColumns",
@@ -16499,6 +16707,55 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/FieldsSpread.opx"
+  },
+  {
+    "name": "Text/MarkersFrame",
+    "base": null,
+    "note": "Name above each box's frame, Title in it, the comments below: the stem leaves from the frame",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "Chief",
+        "Notes"
+      ],
+      "2": [
+        "Kid",
+        "VP",
+        "A"
+      ],
+      "3": [
+        "Other",
+        "VP",
+        "B"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010006040101060501020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersFrame.opx"
+  },
+  {
+    "name": "Text/MarkersWrapOutside",
+    "base": "Samples/Generated/Text/WrapOctagonRoot.opx",
+    "note": "the wrapping octagon sample with its name above the frame: it wraps across the box, the octagon fits the frame",
+    "commands": [],
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersWrapOutside.opx"
   },
   {
     "name": "Text/NarrowText",

@@ -47,7 +47,8 @@ A marker, field 0, end of line, field 1, end of line, field 2, end of line, fiel
 
 The markers split the lines into three sections: the lines before `04`, the lines between the markers, and the lines from `05` on.
 
-- [Layout style 5](../layout-styles.md), the text list, draws only the middle section.
+- Text lists, stacked boxes and boxes enclosing a group draw only the middle section ([lists and stacks](../../rendering/lists-and-stacks.md)).
+- Every other box draws its border round the middle section only, and stands the first section above it and the last below ([lines outside the markers](../../rendering/text.md#lines-outside-the-markers)).
 - The program's text export uses the first and last sections to find which fields hold a box's name and title. If they are empty, as in every sample (`04` is on line 0 and there is no `05`), it matches the field labels "Name" and "Title" instead.
 
 ## Lines inside boxes

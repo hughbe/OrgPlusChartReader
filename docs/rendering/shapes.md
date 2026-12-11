@@ -91,7 +91,7 @@ No menu makes a shape with an edge below 0, but a file can hold one.
 
 A shape with an [`0x0097` Anchor](../format/records/0x0097-anchor.md) follows its box. This applies to every shape type.
 
-1. **Centre it on the box.** The shape, with the room its shadow reserves, is centred on its box's rectangle's centre plus the anchor's two offsets, whatever its stored position. A text box is sized first.
+1. **Centre it on the box.** The shape, with the room its shadow reserves, is centred on its box's rectangle's centre plus the anchor's two offsets, whatever its stored position. A text box is sized first. A box with [lines outside its frame](text.md#lines-outside-the-markers) counts them: the centre and the size below are the whole box's.
 2. **Keep its distance if the box has grown.** Take the box as big as it was when anchored (the anchor's stored width and height, centred the same way). Along each axis on which the shape lies **wholly clear** of that box, it moves out by half what the box has grown since, truncated. Touching counts as overlapping. The box's size here is its outline's plus its outer border width.
 3. **Keep it on the page**, as an unanchored shape is.
 

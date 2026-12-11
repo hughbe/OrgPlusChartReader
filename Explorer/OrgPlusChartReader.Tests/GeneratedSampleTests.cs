@@ -1603,6 +1603,95 @@ public class GeneratedSampleTests
         Assert.Equal(887, layout.Boxes[outer].Left - layout.Boxes[root].Left);
     }
 
+    private static bool HasLine(ChartLayout layout, int x1, int y1, int x2, int y2) =>
+        layout.Lines.Any(l => (l.X1, l.Y1, l.X2, l.Y2) == (x1, y1, x2, y2) || (l.X2, l.Y2, l.X1, l.Y1) == (x1, y1, x2, y2));
+
+    [Fact]
+    public void MarkersFrame_StandsTheLinesOutsideTheMarkersAboveAndBelowTheFrame()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: Name above the root's frame (outline 119 to 170), Title in
+        // it, Comment1 below; the stem leaves the frame.
+        var (chart, layout) = Laid("Text", "MarkersFrame");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal((119, 170), (layout.Boxes[root].OutlineTop, layout.Boxes[root].OutlineBottom));
+        Assert.Equal(new[] { ("Boss", 110), ("Chief", 153), ("Notes", 196) },
+            layout.Texts.Where(t => t.Box == root).OrderBy(t => t.Y).Select(t => (t.Text, t.Y)));
+        Assert.True(HasLine(layout, 612, 170, 612, 226));
+    }
+
+    [Fact]
+    public void MarkersPairsMeetHighestMiddle_MeetsBothBoxesAtTheHigherMiddle()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the left frame is lower; the line meets both at 241.
+        var (_, layout) = Laid("Style", "MarkersPairsMeetHighestMiddle");
+        Assert.True(HasLine(layout, 589, 241, 612, 241));
+        Assert.True(HasLine(layout, 612, 241, 635, 241));
+    }
+
+    [Theory]
+    [InlineData("MarkersColumnPassesLinesBelow", 560, 236)]
+    [InlineData("MarkersOrgPlus16StartsAtFrame", 663, 170)]
+    public void MarkersColumn_StartsBelowTheLinesUnderTheFrameWhenOneOnItsSideShowsText(string name, int x, int top)
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: on the left, an even line from 05's has text ("Note"), so
+        // the line passes the lines below; on the right (style 16) only an odd one counts, and it is empty.
+        var (chart, layout) = Laid("Style", name);
+        int group = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        Assert.Equal(top, layout.Lines.Where(l => l.Group == group && l.X1 == x && l.X2 == x).Min(l => Math.Min(l.Y1, l.Y2)));
+    }
+
+    [Fact]
+    public void MarkersEncloserGivesOrdinaryWidth_LeavesTheRootItsOwnWidth()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the enclosing box shows nothing between its markers, so is
+        // drawn the stored width, but as an ordinary box it would be no wider than the root, which keeps 92.
+        var (chart, layout) = Laid("Style", "MarkersEncloserGivesOrdinaryWidth");
+        int root = chart.Groups[chart.RootGroup].Boxes[0], encloser = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(92, layout.Boxes[root].OutlineRight - layout.Boxes[root].OutlineLeft);
+        Assert.Equal(182, layout.Boxes[encloser].OutlineRight - layout.Boxes[encloser].OutlineLeft);
+    }
+
+    [Fact]
+    public void MarkersConnectors_SwapHeadsAndGoRoundAbove()
+    {
+        // docs/rendering/connectors.md#before-routing: two bottoms, the start's the lower: the heads change ends.
+        var (_, layout) = Laid("Connector", "MarkersHeadsSwapped");
+        Assert.True(layout.Connectors[0].HeadsSwapped);
+        // docs/rendering/connectors.md#two-sides: the end higher than the start: round above, at 148.
+        (_, layout) = Laid("Connector", "MarkersRoundAbove");
+        var points = layout.Connectors[0].Points;
+        Assert.Contains(148, Enumerable.Range(0, points.Length / 2).Select(i => points[2 * i + 1]));
+    }
+
+    [Fact]
+    public void MarkersAnchoredLine_FollowsTheWholeBox()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: centred on the whole box, its lines below the frame too.
+        var (_, layout) = Laid("Draw", "MarkersAnchoredLine");
+        var line = layout.Shapes[0];
+        Assert.Equal((201, 117, 501, 267), (line.Left, line.Top, line.Right, line.Bottom));
+    }
+
+    [Fact]
+    public void MarkersWrapOutside_WrapsAcrossTheBoxAndFitsTheOctagonToTheFrame()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the name above the frame wraps at the box's width less 1.
+        var (chart, layout) = Laid("Text", "MarkersWrapOutside");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(new[] { "The quick", "brown fox", "jumps", "over", "Boss" },
+            layout.Texts.Where(t => t.Box == root).OrderBy(t => t.Y).Select(t => t.Text));
+        Assert.Equal((542, 218, 682, 281), (layout.Boxes[root].OutlineLeft, layout.Boxes[root].OutlineTop,
+            layout.Boxes[root].OutlineRight, layout.Boxes[root].OutlineBottom));
+    }
+
+    [Fact]
+    public void MarkersChainLinksWholeMiddle_LinksAtTheWholeBoxesMiddle()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the frames are 86 to 137, a line below each; links at 128.
+        var (_, layout) = Laid("Style", "MarkersChainLinksWholeMiddle");
+        Assert.True(HasLine(layout, 799, 128, 823, 128));
+    }
+
     [Fact]
     public void TopTextListOnANarrowPage_CountsAUnitNarrowerEachSideTowardsThePages()
     {
