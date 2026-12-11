@@ -5107,6 +5107,68 @@
     "file": "Style/EnclosedBoxesShareHairline.opx"
   },
   {
+    "name": "Style/EnclosedEncloserBesideSubtree",
+    "base": null,
+    "note": "a stacked box enclosing a box that encloses another and a box over a box, border 12: the encloser counts from its rectangle's left, its margins past its right",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedEncloserBesideSubtree.opx"
+  },
+  {
     "name": "Style/EnclosedHairlineFrame",
     "base": null,
     "note": "a wide box enclosing a narrow style 19 group over a column, border 14: the hairline runs across the frame, 3 outside the box's rectangle each side",
@@ -5645,6 +5707,70 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/EnclosedStackOverTextLists.opx"
+  },
+  {
+    "name": "Style/EnclosureFirstMeasureWidensRoot",
+    "base": null,
+    "note": "a stacked box enclosing a wide encloser and a narrower box over a box, border 12: measured before the two share their width, the stacked box is 54 wide, which the root keeps; laid out again, 50",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosureFirstMeasureWidensRoot.opx"
   },
   {
     "name": "Style/EnclosureWidensStackedBoxAbove",

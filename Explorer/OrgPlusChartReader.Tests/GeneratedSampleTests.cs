@@ -1547,6 +1547,29 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void EnclosedEncloserBesideSubtree_CountsTheEncloserFromItsRectanglesLeft()
+    {
+        // docs/rendering/lists-and-stacks.md#enclosed-stack-style-19: the enclosed box enclosing a group of its own
+        // counts from its rectangle's left to 2W past its right, so beside a box whose subtree reaches 4 past the
+        // floor the stacked box is 46 wide, not 42.
+        var (chart, layout) = Laid("Style", "EnclosedEncloserBesideSubtree");
+        int stacked = chart.Groups[chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0]].Boxes[0];
+        Assert.Equal(46, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
+    }
+
+    [Fact]
+    public void EnclosureFirstMeasureWidensRoot_GivesTheRootTheFirstMeasure()
+    {
+        // docs/rendering/box-size.md#stacked-boxes: measured before the enclosed boxes share their width, lined up on
+        // the left, the stacked box is 54 wide, which the root keeps; laid out again, the stacked box is 50.
+        var (chart, layout) = Laid("Style", "EnclosureFirstMeasureWidensRoot");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(54, layout.Boxes[root].Right - layout.Boxes[root].Left);
+        Assert.Equal(50, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the

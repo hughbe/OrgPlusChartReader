@@ -254,6 +254,10 @@ public sealed partial class ChartLayout
     private int[] _dividerFrame = Array.Empty<int>(); // per box enclosing a group: the enclosure's frame, for its divider
     private int[] _listTop = Array.Empty<int>(); // per text list's box enclosing a group: its top as a text list's box
     private int[] _enclosedWidth = Array.Empty<int>(); // per box enclosing a group: the width the group is centred as
+    private int[] _firstWidth = Array.Empty<int>(); // per box enclosing a group: its width before its boxes shared theirs
+    private int[] _firstShared = Array.Empty<int>(); // per stacked box: the width its stack gave it in the first pass
+    private int[]? _keptShared; // the first pass's stack widths, which the second keeps below the levels it measures again
+    private int _floorLevels; // how many levels from the top the second pass measures again
     private int[] _enclosureWidth = Array.Empty<int>(); // per box enclosing a style 33 group: the enclosure's width
     private int _pagesAcross = 1;
     private int _titleLineCount = -1; // the title's lines once wrapped, or -1 before the chart's pages are known
@@ -396,6 +400,8 @@ public sealed partial class ChartLayout
         _dividerFrame = _work.Ints(n);
         _listTop = _work.Ints(n);
         _enclosedWidth = _work.Ints(n);
+        _firstWidth = _work.Ints(n);
+        _firstShared = _work.Ints(n);
         _enclosureWidth = _work.Ints(n);
         for (int b = 0; b < n; b++)
         {
@@ -444,6 +450,13 @@ public sealed partial class ChartLayout
             // The program measures its boxes again once an enclosed stack has widened a box that gives its width to
             // the levels above, and lays the chart out again (docs/rendering/box-size.md#stacked-boxes).
             _levelFloor = floors;
+            _keptShared = (int[])_firstShared.Clone();
+            _floorLevels = 0;
+            for (int level = 0; level < floors.Length; level++)
+            {
+                _floorLevels = floors[level] > 0 ? level + 1 : _floorLevels;
+            }
+
             _work.Return();
             _work = Workspace.Rent();
             Place();
@@ -612,7 +625,7 @@ public sealed partial class ChartLayout
             for (int level = EnclosesSuch(e, _width[e]) ? 0 : 1; level < _level[e]; level++)
             {
                 floor ??= new int[levels];
-                floor[level] = Math.Max(floor[level], _width[e]);
+                floor[level] = Math.Max(floor[level], _firstWidth[e] > 0 ? _firstWidth[e] : _width[e]);
             }
         }
 
@@ -810,6 +823,13 @@ public sealed partial class ChartLayout
                 if (_levelFloor != null && record.SharesWidth && !Encloses(b))
                 {
                     _width[b] = Math.Max(_width[b], _levelFloor[_level[b]]);
+                }
+
+                if (_keptShared != null && _level[b] >= _floorLevels)
+                {
+                    // Below the levels it measures again, a box keeps the width its stack gave it in the first pass
+                    // (docs/rendering/box-size.md#stacked-boxes).
+                    _width[b] = Math.Max(_width[b], _keptShared[b]);
                 }
                 if (!record.SharesWidth && !record.SharesHeight)
                 {

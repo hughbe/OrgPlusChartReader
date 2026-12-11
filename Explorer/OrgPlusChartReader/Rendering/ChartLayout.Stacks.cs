@@ -590,6 +590,15 @@ public sealed partial class ChartLayout
     private Contour PlaceStack(int group, int parent, Contour[] shapes)
     {
         var boxes = Placed(group); // a silent position comes last, so the shapes line up
+        if (_levelFloor == null && parent >= 0 && IsEnclosed(group))
+        {
+            // The program first measures an enclosure before its boxes share their width, and gives that width to the
+            // levels above (docs/rendering/box-size.md#stacked-boxes).
+            var (shadowLeft, _, _, _) = ShadowRoom(_chart.Boxes[parent].Shadow);
+            var (l, r) = MeasuredStack(boxes, shapes, -(_width[boxes[0]] / 2) + WholeWidth(parent) + shadowLeft);
+            _firstWidth[parent] = Math.Max(_width[parent], r - l);
+        }
+
         ShareStackWidth(boxes, shapes);
 
         bool listed = IsListStack(group), allColumns = true, allTextLists = true, allListsPast = true, allHung = true;
@@ -689,7 +698,8 @@ public sealed partial class ChartLayout
             for (int i = 0; i < boxes.Count; i++)
             {
                 // A box enclosing a group of its own counts by its rectangle.
-                reach = Math.Min(reach, Encloses(boxes[i]) ? -(Math.Max(_width[boxes[i]], _enclosureWidth[boxes[i]]) / 2) : EnclosedSubtree(boxes[i], shapes[i]).Reach);
+                int move = _width[boxes[i]] / 2 - _width[boxes[0]] / 2;
+                reach = Math.Min(reach, move + (Encloses(boxes[i]) ? -(Math.Max(_width[boxes[i]], _enclosureWidth[boxes[i]]) / 2) : EnclosedSubtree(boxes[i], shapes[i]).Reach));
             }
 
             int k = Math.Max(0, floor - shadowLeft - reach);
@@ -927,9 +937,19 @@ public sealed partial class ChartLayout
         int left = floor, right = int.MinValue;
         for (int i = 0; i < boxes.Count; i++)
         {
+            // The boxes' rectangles line up on the left (docs/rendering/lists-and-stacks.md#across-1).
             var extent = EnclosedSubtree(boxes[i], shapes[i]);
-            left = Math.Min(left, extent.Reach);
-            right = Math.Max(right, extent.Right);
+            int shift = _width[boxes[i]] / 2 - _width[boxes[0]] / 2;
+            if (Encloses(boxes[i]))
+            {
+                // A box enclosing a group of its own counts from its rectangle's left, its enclosure's margins both
+                // past its right (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                var (shadowLeft, _, _, _) = ShadowRoom(_chart.Boxes[boxes[i]].Shadow);
+                shift += WholeWidth(boxes[i]) + shadowLeft;
+            }
+
+            left = Math.Min(left, extent.Reach + shift);
+            right = Math.Max(right, extent.Right + shift);
         }
 
         return (left, right);
@@ -1019,6 +1039,11 @@ public sealed partial class ChartLayout
                 }
 
                 _width[boxes[i]] = shared;
+                if (_levelFloor == null)
+                {
+                    _firstShared[boxes[i]] = shared;
+                }
+
                 if (_divider[boxes[i]] != int.MinValue || Encloses(boxes[i]))
                 {
                     // The program lays its group out again at the new width, and its divider's frame with it
