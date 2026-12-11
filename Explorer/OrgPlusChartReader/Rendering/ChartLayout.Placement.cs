@@ -98,6 +98,7 @@ public sealed partial class ChartLayout
     private int[] _belowOutlineRight = Array.Empty<int>(); // and right
     private int[] _nearer = Array.Empty<int>(); // per column: 1 when its boxes stand half the line's pen nearer it
     private int[] _reachLeft = Array.Empty<int>(); // per column right of its line: how far left the program counts it reaching
+    private int[] _hungReach = Array.Empty<int>(); // per hung column: that measure with each box over groups counted by them alone
     private int[] _reachRight = Array.Empty<int>(); // per column, text list or stack below a box: how far right the program counts it reaching
 
     /// <summary>A box's own band: its reach, relative to its centre.</summary>

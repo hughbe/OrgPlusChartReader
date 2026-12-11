@@ -495,7 +495,7 @@ public sealed partial class ChartLayout
             // line itself beside its box; a hung column's box counts at its own edge if that is further
             // (docs/rendering/columns.md#how-far-a-column-reaches).
             bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 2 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
-            int far = line - closer + (lone ? 0 : pen / 2);
+            int far = line - closer + (lone ? 0 : pen / 2), byGroups = far;
             foreach (int b in boxes)
             {
                 int? entry = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b);
@@ -505,6 +505,7 @@ public sealed partial class ChartLayout
                     break;
                 }
 
+                byGroups = Math.Min(byGroups, _centre[b] + at - horizontalGap - pen / 2);
                 if (hung)
                 {
                     at = Math.Min(at, Base(b));
@@ -514,6 +515,7 @@ public sealed partial class ChartLayout
             }
 
             _reachLeft[group] = far;
+            _hungReach[group] = far == int.MinValue ? int.MinValue : byGroups;
             if (_chart.Groups[group].Style is 2 or 5)
             {
                 // How far right the program counts a column or text list reaching: each box's own, ⌊o/2⌋ past its
@@ -677,6 +679,33 @@ public sealed partial class ChartLayout
                 }
 
                 reach = behind;
+            }
+
+            if (parent < 0 && !leftOfLine)
+            {
+                // At the top, a box over a hung column keeps clear to a unit inside the program's measure of it: in
+                // style 12, with each box over groups counted by where they reach alone, not its own edge; in style 22,
+                // where the groups below its boxes reach (docs/rendering/columns.md#overhang).
+                foreach (int b in boxes)
+                {
+                    foreach (int g in _chart.Boxes[b].ChildGroups)
+                    {
+                        if (_chart.Groups[g].Style == 12 && _hungReach[g] != int.MinValue)
+                        {
+                            reach = Math.Min(reach, _centre[b] + _hungReach[g] + 1);
+                        }
+                        else if (_chart.Groups[g].Style == 22)
+                        {
+                            foreach (int x in _chart.Groups[g].Boxes)
+                            {
+                                if (HasGroupsOutside(x) && ColumnsReach(x) is int r)
+                                {
+                                    reach = Math.Min(reach, _centre[b] + _centre[x] + r + 1);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // It counts for centring, and is kept below the boxes, down to the bottom of their subtrees; at the line's

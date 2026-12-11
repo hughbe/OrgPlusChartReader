@@ -1569,6 +1569,19 @@ public class GeneratedSampleTests
         Assert.Equal(50, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
     }
 
+    [Theory]
+    [InlineData("TopColumnOverHungColumnOverColumnOfOne", 28)]
+    [InlineData("TopColumnOverHungColumnOverColumn", 26)]
+    [InlineData("TopColumnOverMirroredHungColumnOverColumn", 96)]
+    public void TopColumnOverHungColumn_KeepsClearToAUnitInsideItsMeasure(string name, int line)
+    {
+        // docs/rendering/columns.md#overhang: on a page anchored left, the chart keeps clear to a unit inside the
+        // program's measure of the hung column below the top box, so its line stands where the program draws it.
+        var (chart, layout) = Laid("Style", name);
+        int hung = chart.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].ChildGroups[0];
+        Assert.Contains(layout.Lines, l => l.Group == hung && l.X1 == line && l.X2 == line && l.Y1 != l.Y2);
+    }
+
     [Fact]
     public void HairlineStackInStack_CountsTheInnerFrameAtItsRightLine()
     {

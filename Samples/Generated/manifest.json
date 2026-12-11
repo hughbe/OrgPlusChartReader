@@ -12970,6 +12970,184 @@
     "file": "Style/TextListUnderBoxThickBorder.opx"
   },
   {
+    "name": "Style/TopColumnOverHungColumnOverColumn",
+    "base": null,
+    "note": "a top-level column over a hung column (style 12) whose box is over a column of two, no border, 4-wide pens, on a page anchored left: the chart keeps clear to a unit inside the hung column's measure, its box counted where its column reaches, 2 right of its own edge",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0056#*:4:u16=4",
+      "set=0x0022#0:10:u16=0",
+      "set=0x0022#0:36:i32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverHungColumnOverColumn.opx"
+  },
+  {
+    "name": "Style/TopColumnOverHungColumnOverColumnOfOne",
+    "base": null,
+    "note": "a top-level column over a hung column (style 12) whose box is over a column of one, no border, 4-wide pens, on a page anchored left: the chart keeps clear to a unit inside the hung column's measure, 27 left of the hung line",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=12",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0056#*:4:u16=4",
+      "set=0x0022#0:10:u16=0",
+      "set=0x0022#0:36:i32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverHungColumnOverColumnOfOne.opx"
+  },
+  {
+    "name": "Style/TopColumnOverMirroredHungColumnOverColumn",
+    "base": null,
+    "note": "a top-level column over a mirrored hung column (style 22) whose box is over a column, border 14, 8-wide pens, on a page anchored left: the chart keeps clear to a unit inside where the column below the hung box reaches",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=22",
+      "set=0x0053#*:2:u16=14",
+      "set=0x0056#*:4:u16=8",
+      "set=0x0022#0:10:u16=0",
+      "set=0x0022#0:36:i32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverMirroredHungColumnOverColumn.opx"
+  },
+  {
     "name": "Style/TopColumnOverRowWidePen",
     "base": null,
     "note": "a top-level column over a row of one over a column of one, border 14, 8-wide lines: the program measures the row as its box, so the chart is centred 2 further right",

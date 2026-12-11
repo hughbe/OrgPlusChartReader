@@ -428,6 +428,7 @@ public sealed partial class ChartLayout
         _lineX = _work.Ints(groups);
         _nearer = _work.Ints(groups);
         _reachLeft = _work.Ints(groups);
+        _hungReach = _work.Ints(groups);
         _reachLeft.AsSpan().Fill(int.MinValue);
         _reachRight = _work.Ints(groups);
         _reachRight.AsSpan().Fill(int.MinValue);
