@@ -1419,6 +1419,33 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the
+        // program's measure of it, here further left than the stack's frame.
+        var (chart, layout) = Laid("Style", "TopColumnOverStyle9Stack");
+        Assert.Equal(596, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].Left);
+    }
+
+    [Fact]
+    public void TopTextListOverStyle9Stack_IsCentredOnTheProgramsMeasure()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: so too a top-level text list's.
+        var (chart, layout) = Laid("Style", "TopTextListOverStyle9Stack");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        Assert.Equal(618, layout.Boxes[chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0]].Left);
+    }
+
+    [Fact]
+    public void TopColumnOverStyle9StackWidePen_StartsAtTheProgramsMeasure()
+    {
+        // docs/rendering/columns.md#how-far-a-column-reaches: on a page anchored at its left, with 8-wide lines, the
+        // chart starts at the program's measure of the column, 8 further left than its line reaches.
+        var (chart, layout) = Laid("Style", "TopColumnOverStyle9StackWidePen");
+        Assert.Equal(30, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].Left);
+    }
+
+    [Fact]
     public void TopStyle9StackOverRowWidePen_FramesAtTheBoxBelow()
     {
         // docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9: a row of one below a top-level style 9 box

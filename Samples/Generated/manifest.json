@@ -12277,6 +12277,63 @@
     "file": "Style/TextListUnderBoxThickBorder.opx"
   },
   {
+    "name": "Style/TopColumnOverStyle9Stack",
+    "base": null,
+    "note": "a top-level column over a style 9 stack of one box, border 12: the chart is centred on the program's measure of the column, a unit inside it, which reaches 2 further left than the stack's frame",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=12"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverStyle9Stack.opx"
+  },
+  {
+    "name": "Style/TopColumnOverStyle9StackWidePen",
+    "base": null,
+    "note": "a top-level column over a style 9 stack of one box, 8-wide lines, the page not centred and anchored at its left: the chart starts at the program's measure of the column, 8 further left than its line's reach",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=2",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=0",
+      "set=0x0056#*:4:u16=8",
+      "set=0x0022#0:10:u16=0",
+      "set=0x0022#0:36:i32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopColumnOverStyle9StackWidePen.opx"
+  },
+  {
     "name": "Style/TopStyle7StackOverStyle9Stack",
     "base": null,
     "note": "a top-level style 7 stack over a style 9 stack of two, border 12: framed as over a column, its left line inside the box",
@@ -12650,6 +12707,33 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TopTextListOverRowBorder12.opx"
+  },
+  {
+    "name": "Style/TopTextListOverStyle9Stack",
+    "base": null,
+    "note": "a top-level text list over a style 9 stack of one box, border 1: centred on the program's measure of the list",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=5",
+      "set=0x0042#1:12:u16=9",
+      "set=0x0053#*:2:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TopTextListOverStyle9Stack.opx"
   },
   {
     "name": "Style/TopTextListThinLine",

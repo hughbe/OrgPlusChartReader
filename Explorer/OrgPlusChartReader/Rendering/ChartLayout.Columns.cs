@@ -186,6 +186,20 @@ public sealed partial class ChartLayout
         return false;
     }
 
+    /// <summary>Whether a hung column (style 12 or 22) hangs below a box.</summary>
+    private bool HangsBelow(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (HangsFromStem(g))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Where the program measures a childless box's reach from, relative to its centre: ⌊o/2⌋ outside its rectangle, at
     /// its outline except under a hairline, where it is the rectangle (docs/rendering/columns.md#how-far-a-column-reaches).
@@ -369,6 +383,36 @@ public sealed partial class ChartLayout
         _lineX[group] = line;
         _reachLeft[group] = int.MinValue;
         _reachRight[group] = int.MinValue;
+        if (!leftOfLine && parent < 0)
+        {
+            // At the top, the chart's outline reaches a unit inside the program's own measure of the column, as a column
+            // under a box is measured below; not where a hung column hangs below a box, which it measures otherwise
+            // (docs/rendering/columns.md#how-far-a-column-reaches).
+            bool lone = boxes.Count == 1 && _chart.Groups[group].Style == 2 && _chart.Boxes[boxes[0]].ChildGroups.Count > 0;
+            int far = line - closer + (lone ? 0 : pen / 2);
+            foreach (int b in boxes)
+            {
+                int? entry = !HasGroupsOutside(b) ? Base(b) : HangsBelow(b) ? null : ColumnsReach(b);
+                if (entry is not int at)
+                {
+                    far = int.MinValue;
+                    break;
+                }
+
+                if (hung)
+                {
+                    at = Math.Min(at, Base(b));
+                }
+
+                far = Math.Min(far, _centre[b] + at - horizontalGap - pen / 2);
+            }
+
+            if (far != int.MinValue)
+            {
+                shape.AddOutline(far + 1, int.MinValue);
+            }
+        }
+
         if (!leftOfLine && parent >= 0)
         {
             // The program's own measure of how far the column reaches left: each box's groups' reach (a childless
