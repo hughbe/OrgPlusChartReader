@@ -698,9 +698,14 @@ public sealed partial class ChartLayout
             span.Shift = -(width / 2) + (width - (r - l)) / 2 - l;
             if (style == 33 && !_chart.Groups[group].IsAssistant)
             {
-                // A style 33 enclosure of boxes other than assistants hangs round its parent's own rectangle, which alone is placed and spaced
+                // A style 33 enclosure of boxes other than assistants hangs round its parent's own rectangle, which alone
+                // is placed and spaced; a box of a style 6, 7 or 9 stack is widened to the boxes it encloses, not their margins
                 // (docs/rendering/lists-and-stacks.md#style-33).
                 _enclosureWidth[parent] = width;
+                if (_chart.Groups[_chart.Boxes[parent].Group].Style is 6 or 7 or 9)
+                {
+                    _width[parent] = Math.Max(_width[parent], r - l - 2 * WholeWidth(parent));
+                }
             }
             else
             {

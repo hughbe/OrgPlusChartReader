@@ -1498,6 +1498,55 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void NestedEnclosuresNoBorder_LeaveTheRootItsWidth()
+    {
+        // docs/rendering/box-size.md#stacked-boxes: with no border both enclosing boxes are 59 wide, neither narrower,
+        // so the root keeps its own 34.
+        var (chart, layout) = Laid("Style", "NestedEnclosuresNoBorder");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        Assert.Equal(34, layout.Boxes[root].Right - layout.Boxes[root].Left);
+        Assert.Equal(59, layout.Boxes[stacked].Right - layout.Boxes[stacked].Left);
+    }
+
+    [Fact]
+    public void Style33UnderAStackedBox_WidensItToTheBoxesItEncloses()
+    {
+        // docs/rendering/lists-and-stacks.md#style-33: the sample's stacked box's style 19 group set to 33. The stacked
+        // box is 61 wide, as the box it encloses, against an enclosure of 65; the root keeps its 34; and the enclosed
+        // box, enclosing by style 19, is drawn round its own part at its outline, without its text.
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "NestedEnclosuresWidenRoot.opx")));
+        Flatten(file.Records).OfType<GroupLayoutRecord>().ElementAt(2).Style = 33;
+        var chart = Chart.From(file);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
+        int enclosed = chart.Groups[chart.Boxes[stacked].ChildGroups[0]].Boxes[0];
+        Assert.Equal(33, chart.Groups[chart.Boxes[stacked].ChildGroups[0]].Style);
+        Assert.Equal(34, layout.Boxes[root].Right - layout.Boxes[root].Left);
+        Assert.Equal((580, 643), (layout.Boxes[stacked].OutlineLeft, layout.Boxes[stacked].OutlineRight));
+        var drawing = ChartDrawing.Draw(chart, layout);
+        Assert.DoesNotContain(drawing.Primitives, p => p.Box == enclosed && p.Kind == PrimitiveKind.Text);
+        Assert.Contains(drawing.Primitives, p => p.Box == enclosed && p.Kind == PrimitiveKind.Line && p.X1 == 580 && p.X2 == 580);
+    }
+
+    [Fact]
+    public void Style33AloneInAColumn_KeepsClearFromItsGroup()
+    {
+        // docs/rendering/lists-and-stacks.md#style-33: the sample's style 19 group set to 33. The chart is centred on
+        // an outline 7 further left than the enclosed box's, a unit inside the group's left.
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "EnclosedLeafInColumn.opx")));
+        foreach (var group in Flatten(file.Records).OfType<GroupLayoutRecord>().Where(g => g.Style == 19))
+        {
+            group.Style = 33;
+        }
+
+        var chart = Chart.From(file);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal(575, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].OutlineLeft);
+    }
+
+    [Fact]
     public void TopColumnOverStyle9Stack_IsCentredOnTheProgramsMeasure()
     {
         // docs/rendering/columns.md#how-far-a-column-reaches: a top-level column's outline reaches a unit inside the

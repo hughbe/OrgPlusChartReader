@@ -86,9 +86,10 @@ public class LayoutTests
     /// The hairlines our drawing puts under the own part of a box that encloses its children (style 19,
     /// docs/rendering/lists-and-stacks.md#enclosed-stack-style-19): lines, not edges of a rectangle.
     /// </summary>
-    private static IEnumerable<string> Hairlines(Chart chart, ChartLayout layout) =>
+    private static IEnumerable<string> Hairlines(Chart chart, ChartLayout layout, List<(int L, int T, int R, int B)> rectangles) =>
         ChartDrawing.Draw(chart, layout).Primitives
             .Where(p => p.Kind == PrimitiveKind.Line && p.Box >= 0 && p.Y1 == p.Y2 && p.Y1 == layout.Boxes[p.Box].Divider)
+            .Where(p => !OnRectangle(Segment(p.X1, p.Y1, p.X2, p.Y2), rectangles)) // removed from the printed lines too
             .Select(p =>
             {
                 var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
@@ -215,7 +216,7 @@ public class LayoutTests
         }
 
         actual.AddRange(ShapeLines(chart, layout));
-        actual.AddRange(Hairlines(chart, layout));
+        actual.AddRange(Hairlines(chart, layout, rectangles));
         actual.Sort(StringComparer.Ordinal);
         Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
     }
@@ -419,6 +420,11 @@ public class LayoutTests
             }
 
             string outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OutlineBottom}";
+            if (p.Divider != int.MinValue && ChartLayout.BorderWidths(chart.Boxes[b].Border.Style).Outer == 0)
+            {
+                outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OwnBottom}"; // no border: only its own part's fill
+            }
+
             if (!printed.Remove(outline) && !outlines.Contains(outline))
             {
                 missing.Add(outline);

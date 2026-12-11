@@ -664,7 +664,16 @@ public sealed partial class ChartLayout
                 int behind = int.MaxValue;
                 for (int i = 0; i < boxes.Count; i++)
                 {
-                    behind = Math.Min(behind, _centre[boxes[i]] + Math.Min(OwnBand(boxes[i]).Left, _belowOutlineLeft[boxes[i]]));
+                    int under = _belowOutlineLeft[boxes[i]];
+                    if (_enclosureWidth[boxes[i]] > 0)
+                    {
+                        // A style 33 enclosure counts from a unit inside its group, k left of its frame
+                        // (docs/rendering/lists-and-stacks.md#style-33).
+                        int frame = _dividerFrame[boxes[i]], k = _dividerReach[boxes[i]];
+                        under = -((frame - k) / 2) - k + 1;
+                    }
+
+                    behind = Math.Min(behind, _centre[boxes[i]] + Math.Min(OwnBand(boxes[i]).Left, under));
                 }
 
                 reach = behind;

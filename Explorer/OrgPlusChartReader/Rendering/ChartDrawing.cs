@@ -304,7 +304,7 @@ public sealed class ChartDrawing
         bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
         // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a
         // style 33 group is drawn with its border, ⌊o/2⌋ inside its rectangle (docs/rendering/lists-and-stacks.md#style-33).
-        bool bordered33 = style == 33 && !_chart.Groups[box.Group].IsAssistant && p.Divider == int.MinValue
+        bool bordered33 = style == 33 && !_chart.Groups[box.Group].IsAssistant && (p.Divider == int.MinValue || !Encloses33(b))
             && box.ChildGroups.Count > 0 && _chart.Groups[box.Group].Boxes.Count == 1;
         bool stacked = ChartLayout.IsStackStyle(style) && p.Divider == int.MinValue && !bordered33;
         var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
@@ -313,8 +313,12 @@ public sealed class ChartDrawing
         if (bordered33)
         {
             // Its outline is its rectangle less half its outer width, the larger half on the right and bottom.
-            p = new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + outer / 2, p.OutlineTop + outer / 2,
-                p.OutlineRight - (outer - outer / 2), p.OutlineBottom - (outer - outer / 2));
+            // One enclosing a style 19 group keeps its outline, down to its own part.
+            p = p.Divider != int.MinValue
+                ? new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
+                    p.OwnBottom - (outer - outer / 2), p.Divider, p.OwnBottom, p.DividerLeft, p.DividerRight)
+                : new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + outer / 2, p.OutlineTop + outer / 2,
+                    p.OutlineRight - (outer - outer / 2), p.OutlineBottom - (outer - outer / 2));
         }
         else if (encloses33)
         {

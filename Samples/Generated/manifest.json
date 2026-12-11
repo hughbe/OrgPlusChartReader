@@ -5411,6 +5411,65 @@
     "file": "Style/EnclosedInStaggeredRow.opx"
   },
   {
+    "name": "Style/EnclosedLeafInColumn",
+    "base": null,
+    "note": "a box alone in a column enclosing a childless box, border 14",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=2",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedLeafInColumn.opx"
+  },
+  {
     "name": "Style/EnclosedOddReach",
     "base": null,
     "note": "a wide box enclosing a box over a column of two, border 14: the group reaches 3 past the frame, so the enclosure stands a unit left of its middle",
@@ -6864,6 +6923,68 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/MirroredColumnOverNestedHungColumns.opx"
+  },
+  {
+    "name": "Style/NestedEnclosuresNoBorder",
+    "base": null,
+    "note": "a stacked box enclosing a box that encloses a box over a column, no border: both enclosers 59 wide, so the root keeps its 34",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [
+            []
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "x"
+      ],
+      "2": [
+        "x"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=2",
+      "set=0x0042#0:12:u16=0",
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=19",
+      "set=0x0042#3:12:u16=19",
+      "set=0x0053#*:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/NestedEnclosuresNoBorder.opx"
   },
   {
     "name": "Style/NestedEnclosuresWidenRoot",

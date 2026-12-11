@@ -609,7 +609,7 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            for (int level = EnclosesSuch(e) ? 0 : 1; level < _level[e]; level++)
+            for (int level = EnclosesSuch(e, _width[e]) ? 0 : 1; level < _level[e]; level++)
             {
                 floor ??= new int[levels];
                 floor[level] = Math.Max(floor[level], _width[e]);
@@ -633,15 +633,15 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Whether any box within the groups a box encloses, at any depth, is a stack's box enclosing a group with a box
-    /// that has groups below it.
+    /// that has groups below it, and narrower than the given width.
     /// </summary>
-    private bool EnclosesSuch(int box)
+    private bool EnclosesSuch(int box, int width)
     {
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
             foreach (int c in _chart.Groups[g].Boxes)
             {
-                if (GivesEnclosedWidth(c) && EnclosesParent(c) || EnclosesSuch(c))
+                if (GivesEnclosedWidth(c) && EnclosesParent(c) && _width[c] < width || EnclosesSuch(c, width))
                 {
                     return true;
                 }
