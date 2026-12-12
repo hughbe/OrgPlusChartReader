@@ -40,9 +40,10 @@ public sealed partial class ChartLayout
                 int section = _lineSections[k];
                 if (walked)
                 {
-                    // Lines after the frame follow its bottom, which a shared height may have moved down.
+                    // Lines after the frame follow its bottom, which a shared height may have moved down, as the
+                    // program draws it (docs/rendering/drawing.md#lines-inside-boxes).
                     walk.Before(k);
-                    y = section == 2 && !swapped ? p.Bottom + walk.Y - walk.Bottom : boxTop + walk.Y;
+                    y = section == 2 && !swapped ? p.Bottom + _drawnBottom[b] + walk.Y - walk.Bottom : boxTop + walk.Y;
                 }
 
                 int lineLeft = section == 1 ? left : 0, lineRight = section == 1 ? right : 0;
@@ -137,9 +138,11 @@ public sealed partial class ChartLayout
                     PlaceRules(b, k, p, template, y, p.Left + left, p.Right - right, shared ? share : 0);
                     if (height > 0)
                     {
-                        // Only the lines that show text count, each with its room below.
-                        rulesTop = Math.Min(rulesTop, y);
-                        rulesBottom = Math.Max(rulesBottom, y + height + Below(k));
+                        // Only the lines that show text count, each with its room below, where the box is laid out
+                        // rather than drawn (docs/rendering/drawing.md#lines-inside-boxes).
+                        int laid = y - (section == 2 && walked && !swapped ? _drawnBottom[b] : 0);
+                        rulesTop = Math.Min(rulesTop, laid);
+                        rulesBottom = Math.Max(rulesBottom, laid + height + Below(k));
                     }
                 }
 
@@ -154,7 +157,8 @@ public sealed partial class ChartLayout
             {
                 // A line after a field between the insets spans the frame's inside, less them but not a shape's.
                 int below = textList || IsStacked(b) ? 0 : Inset(template, 2);
-                RuleColumns(b, firstRule, p.Top + top - _shapeInset[b], p.OwnBottom - below, walked ? rulesTop : int.MaxValue,
+                var drawn = DrawnBox(b);
+                RuleColumns(b, firstRule, drawn.Top + top - _shapeInset[b], drawn.OwnBottom - below, walked ? rulesTop : int.MaxValue,
                     walked ? rulesBottom : int.MinValue);
             }
         }
@@ -195,7 +199,8 @@ public sealed partial class ChartLayout
                     var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
                     int inset = inner > 0 ? outer / 2 + gap + inner / 2 : 0;
                     (x1, x2) = full
-                        ? ShapeSpan(ShapeOf(b), p.OutlineLeft + inset, p.OutlineTop + inset, p.OutlineRight - inset, p.OutlineBottom - inset, bottom + 2)
+                        ? ShapeSpan(ShapeOf(b), p.OutlineLeft + inset, p.OutlineTop + inset + _drawnTop[b], p.OutlineRight - inset,
+                        p.OutlineBottom - inset + _drawnBottom[b], bottom + 2)
                         : (left - _shapeInset[b], right + _shapeInset[b]);
                 }
                 else
@@ -220,7 +225,16 @@ public sealed partial class ChartLayout
 
             // 2 right of the field's share, or 1 left of where the line below leaves the box when that is less than 4
             // beyond the share (0x432FC5). Outside the frame the last share takes in the right inset.
-            x += share + (_lineSections[k] != 1 && field == FieldsOn(_lines[k]) - 1 ? p.Right - right : 0);
+            if (share > 0)
+            {
+                x += share + (_lineSections[k] != 1 && field == FieldsOn(_lines[k]) - 1 ? p.Right - right : 0);
+            }
+            else
+            {
+                // A field alone on its line has the whole of it, less its gap, as its share.
+                x = (_lineSections[k] == 1 ? right : p.Right) - _work.TextFieldGaps[_work.TextLineFirstFields[k]];
+            }
+
             int leaves = LeavesAt(b, p);
             x = x < leaves && leaves < x + 4 ? leaves - 1 : x + 2;
             _work.Rules.Add(new BoxRule(b, x, full ? 1 : 0, x, int.MinValue, frame.ClipLeft, frame.ClipTop, frame.ClipRight, frame.ClipBottom));
@@ -299,7 +313,8 @@ public sealed partial class ChartLayout
     /// </summary>
     private void RuleColumns(int b, int first, int top, int bottom, int textTop, int textBottom)
     {
-        var p = Boxes[b];
+        // Placed in the frame as the program draws it, clipped as it lays it out (docs/rendering/drawing.md#lines-inside-boxes).
+        var p = DrawnBox(b);
         var frame = RuleFrame(b, p);
         var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
         int inset = inner > 0 ? outer / 2 + gap + inner / 2 : 0, pen = inner > 0 ? inner : outer;

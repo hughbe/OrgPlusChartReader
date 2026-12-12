@@ -425,7 +425,7 @@ public class LayoutTests
         var missing = new List<string>();
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
-            var p = layout.Boxes[b];
+            var p = layout.DrawnBox(b); // as the program draws it (docs/rendering/drawing.md#lines-inside-boxes)
             if (chart.Groups[chart.Boxes[b].Group].Style is 5 or 18 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition)
             {
                 continue; // a text list's box has no outline, and a silent position isn't drawn

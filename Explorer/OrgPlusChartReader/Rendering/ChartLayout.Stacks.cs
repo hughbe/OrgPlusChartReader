@@ -321,11 +321,19 @@ public sealed partial class ChartLayout
     /// <summary>Whether a box's only group is a column hung under its centre (styles 12 and 22).</summary>
     private bool OverHungColumn(int box) => OnlyGroup(box) is >= 0 and var g && HangsFromStem(g);
 
+    /// <summary>
+    /// How far left a stacked box's groups below count as reaching when it is narrowed as wider than them: a staggered
+    /// row's outline point among them counts as an outline, ⌊o/2⌋ − 1 beyond the reach it stands for, as it does for the
+    /// frame (docs/rendering/lists-and-stacks.md#exceptions).
+    /// </summary>
+    private int StackedBelowLeft(int box) =>
+        _belowPoint[box] == int.MaxValue ? _belowLeft[box] : Math.Min(_belowLeft[box], _belowPoint[box] + OutlineBeyondReach(Outer(box)));
+
     /// <summary>Whether a box has groups below that lie within its own band (docs/rendering/lists-and-stacks.md#exceptions).</summary>
     private bool GroupsWithin(int box)
     {
         var band = OwnBand(box);
-        return _chart.Boxes[box].ChildGroups.Count > 0 && _belowLeft[box] >= band.Left && _belowRight[box] <= band.Right;
+        return _chart.Boxes[box].ChildGroups.Count > 0 && StackedBelowLeft(box) >= band.Left && _belowRight[box] <= band.Right;
     }
 
     /// <summary>
@@ -339,12 +347,13 @@ public sealed partial class ChartLayout
         foreach (int b in boxes)
         {
             var band = OwnBand(b);
-            if (!HasGroupsOutside(b) || OverPlainColumn(b) || _belowLeft[b] < band.Left || _belowRight[b] > band.Right)
+            int belowLeft = StackedBelowLeft(b);
+            if (!HasGroupsOutside(b) || OverPlainColumn(b) || belowLeft < band.Left || _belowRight[b] > band.Right)
             {
                 return 0;
             }
 
-            narrower = Math.Min(narrower, Math.Min(WholeWidth(b), Math.Min(_belowLeft[b] - band.Left, band.Right - _belowRight[b])));
+            narrower = Math.Min(narrower, Math.Min(WholeWidth(b), Math.Min(belowLeft - band.Left, band.Right - _belowRight[b])));
         }
 
         return narrower;
@@ -369,12 +378,12 @@ public sealed partial class ChartLayout
         int left = narrowing, right = narrowing;
         if (narrowing < 0)
         {
-            if (_belowLeft[box] < band.Left || _belowRight[box] > band.Right)
+            if (StackedBelowLeft(box) < band.Left || _belowRight[box] > band.Right)
             {
                 return band; // its groups below reach past it
             }
 
-            int narrower = Math.Min(WholeWidth(box), Math.Min(_belowLeft[box] - band.Left, band.Right - _belowRight[box]));
+            int narrower = Math.Min(WholeWidth(box), Math.Min(StackedBelowLeft(box) - band.Left, band.Right - _belowRight[box]));
             left = narrower / 2;
             right = narrower - narrower / 2;
         }
@@ -595,7 +604,7 @@ public sealed partial class ChartLayout
         // The width, and what sets its right side.
         var subtrees = _work.StackedSubtrees(boxes.Count);
         var span = new StackSpan { ReachLeft = int.MinValue, ReachRight = int.MinValue };
-        bool rightAtOutline = false;
+        bool rightAtOutline = false, rightIsBox = false;
         int placedRight = int.MinValue;
         for (int i = 0; i < boxes.Count; i++)
         {
@@ -607,6 +616,7 @@ public sealed partial class ChartLayout
             {
                 span.ReachRight = subtree.Right - rectLeft;
                 rightAtOutline = RightMeasuredAtOutline(stack, boxes[i], shapes[i], subtree.Right);
+                rightIsBox = subtree.Right <= OwnBand(boxes[i]).Right;
             }
         }
 
@@ -622,7 +632,7 @@ public sealed partial class ChartLayout
             // a subtree's outline, as a text list's is (docs/rendering/lists-and-stacks.md#exceptions). A listed stack
             // stands by its line instead.
             var (shadowLeft, _, shadowRight, _) = IsEnclosed(group) ? (0, 0, 0, 0) : ShadowRoom(_chart.Boxes[boxes[0]].Shadow);
-            bool noHairlineHalf = allColumns || allHung || rightAtOutline;
+            bool noHairlineHalf = allColumns || allHung && !rightIsBox || rightAtOutline;
             span.Left = -((span.ReachLeft + span.ReachRight + (noHairlineHalf ? 0 : hairline) + shadowRight - shadowLeft) / 2);
         }
 

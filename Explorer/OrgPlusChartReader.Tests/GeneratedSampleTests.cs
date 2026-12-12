@@ -1758,6 +1758,40 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void AStackedBoxWiderThanAStaggeredRow_IsNarrowedByTheRoomItsPointLeaves()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the row's outline point, 99 left of the box's centre, leaves a
+        // box 430 wide more than W on the left, so the frame is narrowed to the box's rectangle, 397 to 827.
+        var (chart, layout) = Laid("Style", "StackWideOverStaggeredRowBorder14");
+        var root = layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]];
+        Assert.Equal((397, 827), (root.Left, root.Right));
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.RootGroup);
+        Assert.Equal((397, 89, 827, 477), (frame.Left, frame.Top, frame.Right, frame.Bottom));
+    }
+
+    [Fact]
+    public void AHairlineBoxReachingPastItsHungColumn_HasItsParentOverTheMiddleRoundedUp()
+    {
+        // docs/rendering/lists-and-stacks.md#exceptions: the frame 329 to 894 round a box reaching furthest right itself
+        // over a style 12 column: the parent's stem at 612, the middle as if a unit wider.
+        var (chart, layout) = Laid("Style", "OrgPlus6WideOverHungColumn12HairlineOdd");
+        var frame = Assert.Single(layout.Frames, f => f.Group == chart.Boxes[1].Group);
+        Assert.Equal((329, 894), (frame.Left, frame.Right));
+        Assert.Equal((342, 883), (layout.Boxes[0].Left, layout.Boxes[0].Right));
+        Assert.True(HasLine(layout, 612, 135, 612, 180));
+    }
+
+    [Fact]
+    public void MarginsTwoPagesWide_TakesAsManyPagesAsHoldTheChartAndBothMargins()
+    {
+        // docs/rendering/page.md#centred: a row 2,062 wide, more than twice the 924 between margins of 200 and 100, but
+        // with them within two pages: centred across two, its first box at 244.
+        var (_, layout) = Laid("Layout", "MarginsTwoPagesWide");
+        Assert.Equal(2, layout.PagesAcross);
+        Assert.Equal(244, layout.Boxes.Min(b => b.OutlineLeft));
+    }
+
+    [Fact]
     public void TopTextListOnANarrowPage_CountsAUnitNarrowerEachSideTowardsThePages()
     {
         // docs/rendering/page.md#centred: a list of one box's outline starts a unit right of its line, so it counts 78
@@ -2164,6 +2198,73 @@ public class GeneratedSampleTests
         var (_, layout) = Laid("Text", "LinesInsideVerticalOverEmptyRow");
         Assert.DoesNotContain(layout.Rules, r => r.Box == 0);
         Assert.Equal((419, 804), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_TheRoomTheProgramOverwrites_IsNotLeft()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: the last field, alone on a line below the frame, has its field
+        // after past the last, so the program writes 0 over line 0's room: the line under the name is drawn at 120, but
+        // the frame starts at 119, not 4 lower.
+        var (_, layout) = Laid("Text", "LinesInsideOverwrittenRoom");
+        Assert.Contains(layout.Rules, r => (r.X1, r.Y1, r.X2, r.Y2) == (571, 120, 653, 120));
+        Assert.Equal((119, 170), (layout.Boxes[0].OutlineTop, layout.Boxes[0].OutlineBottom));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_AfterFieldsOutsideTheFrame_KeepTheirGaps()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: four fields on a line outside the frame, each with a line after:
+        // the first two have gaps of 1 and 0, the last two keep 4.
+        var (_, layout) = Laid("Text", "LinesInsideVerticalOutsideGaps");
+        Assert.Equal((400, 823), (layout.Boxes[0].OutlineLeft, layout.Boxes[0].OutlineRight));
+        Assert.Equal(new[] { 510, 610, 709, 820 }, layout.Rules.Select(r => r.X1).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_AfterAFieldAloneOutsideTheFrame_StandAtItsRight()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: the name alone on its line above the frame: its line after it
+        // stands at the row's width less its gap of 1, + 2.
+        var (_, layout) = Laid("Text", "LinesInsideVerticalAloneOutside");
+        Assert.Contains(layout.Rules, r => (r.X1, r.Y1, r.X2, r.Y2) == (695, 118, 695, 204));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_UnderEmptyRowsOfTheFrame_LeaveItNineTall()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the frame's rows are all empty, kept only for their lines:
+        // the frame counts 9 tall between its insets, as with no rows.
+        var (_, layout) = Laid("Text", "LinesInsideEmptyFrame");
+        Assert.Equal((123, 150), (layout.Boxes[0].OutlineTop, layout.Boxes[0].OutlineBottom));
+        Assert.Equal((233, 260), (layout.Boxes[1].OutlineTop, layout.Boxes[1].OutlineBottom));
+    }
+
+    [Fact]
+    public void LinesInsideBoxes_TheFrameIsDrawnWhereThePlacedLinesPutIt()
+    {
+        // docs/rendering/drawing.md#lines-inside-boxes: an empty row with a line under it starts the frame. The box is
+        // laid out 49 tall, 87 to 136, but drawn 4 lower, to 140, where the placed lines put the frame; the line below
+        // it and the stem follow, but the lines inside are clipped at the layout's 171.
+        var (chart, layout) = Laid("Text", "LinesInsideDrawnFrameBelowEmptyRow");
+        int root = chart.Groups[chart.RootGroup].Boxes[0];
+        var box = layout.Boxes[root];
+        Assert.Equal((87, 136), (box.Top, box.Bottom));
+        Assert.Equal((87, 140), (layout.DrawnBox(root).Top, layout.DrawnBox(root).Bottom));
+        Assert.Contains(layout.Texts, t => (t.Text, t.X, t.Y) == ("Note", 539, 167));
+        Assert.True(HasLine(layout, 611, 141, 611, 216));
+        Assert.Contains(layout.Rules, r => r.Box == root && (r.Y1, r.ClipBottom) == (95, 171));
+    }
+
+    [Fact]
+    public void ATextListWithItsMarkerMidLine_ShowsTheWholeLine()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: the name before the first marker on its line shows, and the
+        // frame ends at the second marker's line, so its one line holds two fields and both lines after them are drawn.
+        var (_, layout) = Laid("Text", "LinesInsideTextListMarkerMidLine");
+        Assert.Equal(2, layout.Texts.Count(t => t.Text == "Anna Smith" && t.X == 492));
+        Assert.Contains(layout.Rules, r => (r.X1, r.Y1, r.X2, r.Y2) == (641, 215, 641, 248));
+        Assert.Contains(layout.Rules, r => (r.X1, r.Y1, r.X2, r.Y2) == (792, 262, 792, 295));
     }
 
     [Theory]

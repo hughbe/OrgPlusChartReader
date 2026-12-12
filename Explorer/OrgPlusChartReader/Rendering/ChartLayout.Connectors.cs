@@ -309,11 +309,12 @@ public sealed partial class ChartLayout
     };
 
     /// <summary>
-    /// The edges a connector is routed by: a box's outline, but 1 inside it for a stacked box and 2 below the top for a text list's (docs/rendering/connectors.md).
+    /// The edges a connector is routed by: a box's outline as the program draws it, but 1 inside it for a stacked box
+    /// and 2 below the top for a text list's (docs/rendering/connectors.md).
     /// </summary>
     private BoxPlacement ConnectorEdges(int box)
     {
-        var p = Boxes[box];
+        var p = DrawnBox(box);
         if (IsStacked(box))
         {
             return new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + 1, p.OutlineTop + 1, p.OutlineRight - 1, p.OutlineBottom - 1);
@@ -330,7 +331,7 @@ public sealed partial class ChartLayout
     {
         var p = ConnectorEdges(box);
         // A box enclosing a group leaves from its own part, above its divider (docs/rendering/connectors.md#where-an-end-leaves-its-box).
-        int bottom = Boxes[box].Divider != int.MinValue ? Boxes[box].OwnBottom - 1 : p.OutlineBottom;
+        int bottom = p.Divider != int.MinValue ? p.OwnBottom - 1 : p.OutlineBottom;
         int middle = (p.OutlineTop + bottom) / 2;
         return side switch
         {

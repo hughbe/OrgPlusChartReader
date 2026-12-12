@@ -2704,6 +2704,43 @@
     "file": "Layout/MarginsTwoPages.opx"
   },
   {
+    "name": "Layout/MarginsTwoPagesWide",
+    "base": null,
+    "note": "a row more than twice the space between margins of 200 and 100, but narrower than two pages less them: centred across two pages",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance and Planning East"
+      ],
+      "2": [
+        "Director of Finance and Planning East"
+      ],
+      "3": [
+        "Director of Finance and Planning East"
+      ],
+      "4": [
+        "Director of Finance and Planning East"
+      ],
+      "5": [
+        "Director of Finance and Planning East"
+      ]
+    },
+    "edits": [
+      "set=0x0022#0:12:u32=200",
+      "set=0x0022#0:16:u32=100"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/MarginsTwoPagesWide.opx"
+  },
+  {
     "name": "Layout/SpaceBefore",
     "base": null,
     "note": "50 view units of space before the second child (0x0051 offset 20); a tree built by orgharness.trees",
@@ -10653,6 +10690,43 @@
     "file": "Style/OrgPlus6WideOverHungColumn12Hairline.opx"
   },
   {
+    "name": "Style/OrgPlus6WideOverHungColumn12HairlineOdd",
+    "base": null,
+    "note": "a hairline stacked box over a style 12 column, two fields to a line: the box reaches furthest right itself, so the parent stands over the odd frame's middle rounded up",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A much longer name"
+      ],
+      "3": [
+        "Q"
+      ],
+      "4": [
+        "Quentin"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=6",
+      "set=0x0042#2:12:u16=12",
+      "set=0x0053#*:2:u16=10",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:04010001010600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus6WideOverHungColumn12HairlineOdd.opx"
+  },
+  {
     "name": "Style/OrgPlus6WideOverHungColumn22Hairline",
     "base": null,
     "note": "a stacked box over a style 22 column under a hairline",
@@ -12457,6 +12531,64 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/StackOverTextListsBorder14.opx"
+  },
+  {
+    "name": "Style/StackWideOverStaggeredRowBorder14",
+    "base": null,
+    "note": "a stacked box wider than the staggered row below it, under a border of 8: the row's outline point keeps the frame W outside the box on its right",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Director of Finance and Planning"
+      ],
+      "2": [
+        "x",
+        "N"
+      ],
+      "3": [
+        "x"
+      ],
+      "4": [
+        "x"
+      ],
+      "5": [
+        "x"
+      ],
+      "6": [
+        "x"
+      ],
+      "7": [
+        "x"
+      ],
+      "8": [
+        "x"
+      ],
+      "9": [
+        "x"
+      ],
+      "10": [
+        "x"
+      ],
+      "11": [
+        "x"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=6",
+      "set=0x0042#1:12:u16=1",
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackWideOverStaggeredRowBorder14.opx"
   },
   {
     "name": "Style/StackedEncloserBesideColumn",
@@ -17238,6 +17370,68 @@
     "file": "Text/FieldsSpread.opx"
   },
   {
+    "name": "Text/LinesInsideDrawnFrameBelowEmptyRow",
+    "base": null,
+    "note": "a line under an empty row in the frame, the second marker on a later line: the program draws the frame, the line below it and the stem 4 lower than it lays the box out",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "",
+        "Note",
+        "Room"
+      ],
+      "2": [
+        "Kid",
+        "",
+        "Note",
+        "Room"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401010301060100060501020103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideDrawnFrameBelowEmptyRow.opx"
+  },
+  {
+    "name": "Text/LinesInsideEmptyFrame",
+    "base": null,
+    "note": "lines under the frame's rows, all empty: the frame counts 9 tall, as with no rows",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "Boss",
+        "",
+        "",
+        ""
+      ],
+      "2": [
+        "Kid",
+        "",
+        "",
+        ""
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010003000604010103010601020300060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideEmptyFrame.opx"
+  },
+  {
     "name": "Text/LinesInsideEncloser",
     "base": null,
     "note": "lines after the name and comment in rows of two, in a box enclosing a style 19 group: clipped to the box's own part",
@@ -17777,6 +17971,29 @@
     "file": "Text/LinesInsideHorizontalTwo.opx"
   },
   {
+    "name": "Text/LinesInsideOverwrittenRoom",
+    "base": null,
+    "note": "a line under the name, above the frame, and the last field on a line below it: the program overwrites the name's room with 0, so the frame isn't moved down",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Boss",
+        "VP",
+        "Note",
+        ""
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010003000604010106050102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideOverwrittenRoom.opx"
+  },
+  {
     "name": "Text/LinesInsideStacked",
     "base": null,
     "note": "lines under the name, inside the insets, and the title, to the border, in style 9 stacked boxes with 8-wide borders: they lie inside the border though it isn't drawn",
@@ -17853,6 +18070,68 @@
     "file": "Text/LinesInsideTextList.opx"
   },
   {
+    "name": "Text/LinesInsideTextListMarkerMidLine",
+    "base": null,
+    "note": "a text list whose first marker follows the name on its line: the whole line shows, and both its lines after fields are drawn with their gaps",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "2": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ],
+      "3": [
+        "Anna Smith",
+        "Chief",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0100020004010102000605010206000000",
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideTextListMarkerMidLine.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalAloneOutside",
+    "base": null,
+    "note": "a line after the name, alone on its line above the frame: 1 right of the box's rectangle",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Anna Smith",
+        "Chief",
+        "Note"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:010002000604010106010206000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalAloneOutside.opx"
+  },
+  {
     "name": "Text/LinesInsideVerticalOneRow",
     "base": null,
     "note": "a line between the name and the title on the only row, inside the insets",
@@ -17913,6 +18192,29 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/LinesInsideVerticalOneRowFull.opx"
+  },
+  {
+    "name": "Text/LinesInsideVerticalOutsideGaps",
+    "base": null,
+    "note": "lines after four fields on a line outside the frame: the first two have gaps of 1 and 0, the last two keep their gaps of 4",
+    "commands": [],
+    "tree": [],
+    "texts": {
+      "1": [
+        "Anna",
+        "Chief",
+        "Note",
+        "Room 4"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0405010002000101020001020200010302000600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/LinesInsideVerticalOutsideGaps.opx"
   },
   {
     "name": "Text/LinesInsideVerticalOverEmptyRow",

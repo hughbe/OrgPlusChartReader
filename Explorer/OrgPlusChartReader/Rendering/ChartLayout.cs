@@ -48,6 +48,11 @@ public readonly struct BoxPlacement
     /// <summary>Where the box's own rectangle ends: <see cref="Bottom"/>, unless it encloses a group below it.</summary>
     public int OwnBottom { get; }
 
+    /// <summary>The box with its frame's top and bottom moved down by <paramref name="top"/> and <paramref name="bottom"/>.</summary>
+    internal BoxPlacement Lowered(int top, int bottom) => top == 0 && bottom == 0 ? this
+        : new BoxPlacement(Left, Top + top, Right, Bottom + bottom, OutlineLeft, OutlineTop + top, OutlineRight, OutlineBottom + bottom,
+            Divider, OwnBottom + bottom, DividerLeft, DividerRight);
+
     public int CentreX => (Left + Right) / 2;
 }
 
@@ -277,6 +282,8 @@ public sealed partial class ChartLayout
     private int[] _firstLine = Array.Empty<int>(); // per box: the height of its first line of text, or 0
     private int[] _aboveFrame = Array.Empty<int>(); // per box: how far its frame's top is below its top
     private int[] _belowFrame = Array.Empty<int>(); // per box: how far its frame's bottom is above its bottom
+    private int[] _drawnTop = Array.Empty<int>(); // per box: how far below its frame's top the program draws it
+    private int[] _drawnBottom = Array.Empty<int>(); // and its bottom
     private int[] _textBelow = Array.Empty<int>(); // per box: which lines from its second marker on show text, 1 even, 2 odd
     private int[] _runBottom = Array.Empty<int>(); // per box: the lowest bottom of the boxes laid out with it, which it is packed down to
     private int[] _stemSide = Array.Empty<int>(); // per group: which of its parent's lines below the frame its line passes, 1 even, 2 odd
@@ -343,6 +350,17 @@ public sealed partial class ChartLayout
     public int RootStem => _rootStem;
 
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
+
+    // Per box, how far below its laid-out frame the program draws it; null when no box's is (most charts).
+    private (int Top, int Bottom)[]? _drawn;
+
+    /// <summary>
+    /// A box as the program draws it: its frame lower than <see cref="Boxes"/> lays it out by the room under rows of
+    /// empty fields, which the program's placing of the lines counts and its measure doesn't. Its fill, border, lines
+    /// inside, the lines below its frame, the stem from it and a connector's end follow this frame
+    /// (docs/rendering/drawing.md#lines-inside-boxes).
+    /// </summary>
+    public BoxPlacement DrawnBox(int box) => _drawn is { } drawn ? Boxes[box].Lowered(drawn[box].Top, drawn[box].Bottom) : Boxes[box];
 
     /// <summary>The connecting lines of every group, in group order.</summary>
     public ConnectingLine[] Lines { get; private set; } = Array.Empty<ConnectingLine>();
@@ -434,6 +452,8 @@ public sealed partial class ChartLayout
         _firstLine = _work.Ints(n);
         _aboveFrame = _work.Ints(n);
         _belowFrame = _work.Ints(n);
+        _drawnTop = _work.Ints(n);
+        _drawnBottom = _work.Ints(n);
         _textBelow = _work.Ints(n);
         _runBottom = _work.Ints(n);
         _shapeInset = _work.Ints(n);
@@ -485,6 +505,7 @@ public sealed partial class ChartLayout
         _belowRight = _work.Ints(n);
         _belowOutlineLeft = _work.Ints(n);
         _belowOutlineRight = _work.Ints(n);
+        _belowPoint = _work.Ints(n);
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {
@@ -513,6 +534,7 @@ public sealed partial class ChartLayout
         _work.Release(chartShape);
         _rootStem += shift;
 
+        _drawn = null;
         for (int b = 0; b < n; b++)
         {
             int left = _centre[b] - _width[b] / 2;
@@ -538,6 +560,11 @@ public sealed partial class ChartLayout
             Boxes[b] = new BoxPlacement(left, top, left + _width[b], bottom,
                 left - el, top - et, left + _width[b] + er, bottom + eb, _divider[b], _ownBottom[b],
                 dividerLeft, dividerRight);
+            if (_drawnTop[b] != 0 || _drawnBottom[b] != 0)
+            {
+                _drawn ??= new (int, int)[n];
+                _drawn[b] = (_drawnTop[b], _drawnBottom[b]);
+            }
         }
 
         Lines = ConnectLines();
@@ -1145,9 +1172,10 @@ public sealed partial class ChartLayout
         var empty = _work.TextEmptyFields; // the line's empty fields not yet placed on it
         empty.Clear();
         _work.TemplateLineFields.Clear();
+        _work.TemplateLineTexts.Clear();
         _frameFirstTemplateLine = 0;
         _frameLastTemplateLine = -1;
-        int firstMarkLine = -1;
+        int firstMarkLine = -1, secondMarkLine = -1; // the template lines the markers are on
         bool placed = false; // whether the last field instruction placed a field
         int templateLine = 0;
         for (int i = 0; textList && i < instructions.Count; i++)
@@ -1170,6 +1198,13 @@ public sealed partial class ChartLayout
         for (int i = 0; i <= instructions.Count; i++)
         {
             lineFrom = lineStart ? i : lineFrom;
+            for (int j = i; textList && lineStart && j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
+            {
+                // A text list shows the whole template line the first marker is in, fields before it too (0x42A5D6's
+                // frame starts at the marker's line).
+                shown |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerA;
+            }
+
             if (lineStart && !textList && _wrapWidth >= 0)
             {
                 for (int j = i; j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
@@ -1188,13 +1223,19 @@ public sealed partial class ChartLayout
                 var instruction = instructions[i];
                 if (textList && instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA)
                 {
-                    shown = true;
+                    // Shown from the start of its template line (below).
                 }
                 else if (textList && instruction.Opcode == BoxTemplateRecord.Opcode.MarkerB)
                 {
+                    secondMarkLine = secondMarkLine < 0 ? templateLine : secondMarkLine;
+                    _frameLastTemplateLine = Math.Min(_frameLastTemplateLine, templateLine - 1);
                     shown = false;
                     line.Clear();
                     empty.Clear();
+                    for (int r = _rules.Count - 1; r >= 0 && _rules[r].Line == _lineCount; r--)
+                    {
+                        _rules.RemoveAt(r); // the line's lines inside the box go with it
+                    }
                 }
                 else if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA && _firstMark < 0)
                 {
@@ -1203,7 +1244,13 @@ public sealed partial class ChartLayout
                 else if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerB && _secondMark < 0)
                 {
                     _secondMark = _lineCount;
-                    _secondTemplateLine = templateLine;
+                    _secondTemplateLine = secondMarkLine = templateLine;
+                    if (firstMarkLine >= 0)
+                    {
+                        // The frame ends before the second marker's template line, even when a field stands before it
+                        // on that line (the template walk at 0x49470F).
+                        _frameLastTemplateLine = Math.Min(_frameLastTemplateLine, templateLine - 1);
+                    }
                 }
 
                 if (shown && placed && (instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine
@@ -1223,7 +1270,7 @@ public sealed partial class ChartLayout
                 if (instruction.Opcode == BoxTemplateRecord.Opcode.Field)
                 {
                     placed = false;
-                    if (_secondTemplateLine < 0 || _secondTemplateLine < firstMarkLine)
+                    if (secondMarkLine < 0 || secondMarkLine < firstMarkLine)
                     {
                         _frameLastTemplateLine = templateLine;
                     }
@@ -1325,6 +1372,7 @@ public sealed partial class ChartLayout
 
             templateLine++;
             _work.TemplateLineFields.Add(FieldsOn(line) + empty.Count);
+            int texts = _lineCount;
             if (line.Count > 0 || empty.Count > 0 && RuledLine(_lineCount))
             {
                 // A line of empty fields takes no room, but keeps its place for a line inside the box
@@ -1334,8 +1382,12 @@ public sealed partial class ChartLayout
                 line = NextLine();
             }
 
+            _work.TemplateLineTexts.Add(_lineCount > texts ? _lineCount - 1 : -1);
+
             empty.Clear();
         }
+
+        RoomOverwrites(instructions);
 
         // A line is before the markers, between them, or from the second on, whatever order they come in.
         for (int k = 0; k < _lineCount; k++)
@@ -1371,6 +1423,68 @@ public sealed partial class ChartLayout
             _lines[_lineCount].Clear();
             _lineExtras[_lineCount] = 0;
             return _lines[_lineCount];
+        }
+    }
+
+    /// <summary>
+    /// The rooms under template lines that the program overwrites (docs/rendering/drawing.md#lines-inside-boxes). For
+    /// each template line outside the frame, before the first marker's line or from the second's on, <c>0x42A5D6</c>
+    /// sets a word of the line's first field to 1 and of the field after it to 0. Its 20-byte fields are followed by
+    /// its 24-byte lines, so where the field after is past the last, the 0 (or for a line holding no field, the 1)
+    /// lands in the lines; on a line's first word, its room.
+    /// </summary>
+    private void RoomOverwrites(IReadOnlyList<BoxTemplateRecord.Instruction> instructions)
+    {
+        var rooms = _work.TemplateLineRooms;
+        rooms.Clear();
+        int fields = 0, lines = 0, first = 0, second = -1;
+        var firsts = _work.TextEmptyFields; // free here: each template line's first field
+        firsts.Clear();
+        firsts.Add(0);
+        for (int i = 0; i < instructions.Count; i++) // indexed: a foreach would box the list's enumerator
+        {
+            switch (instructions[i].Opcode)
+            {
+                case BoxTemplateRecord.Opcode.Field:
+                    fields++;
+                    break;
+                case BoxTemplateRecord.Opcode.MarkerA:
+                    first = lines; // the last of each marker counts (0x4946FE, 0x49470C)
+                    break;
+                case BoxTemplateRecord.Opcode.MarkerB:
+                    second = lines;
+                    break;
+                case BoxTemplateRecord.Opcode.EndOfLine:
+                    lines++;
+                    firsts.Add(fields);
+                    break;
+            }
+        }
+
+        for (int t = 0; t < lines; t++)
+        {
+            rooms.Add(-1);
+        }
+
+        int end = second >= 0 ? Math.Min(second, lines) : lines;
+        for (int t = 0; t < lines; t++)
+        {
+            if (t < first || t >= end)
+            {
+                Overwrite(firsts[t], 1);
+                Overwrite(firsts[t] + 1, 0);
+            }
+        }
+
+        firsts.Clear();
+
+        void Overwrite(int field, int value)
+        {
+            int at = (field - fields) * 20; // into the lines, from their start
+            if (at >= 0 && at % 24 == 0 && at / 24 < lines)
+            {
+                rooms[at / 24] = value;
+            }
         }
     }
 
@@ -1510,7 +1624,13 @@ public sealed partial class ChartLayout
     private void RuleRoom()
     {
         _lineBelow.Clear();
-        if (_rules.Count == 0)
+        bool overwritten = false;
+        foreach (int room in _work.TemplateLineRooms)
+        {
+            overwritten |= room > 0;
+        }
+
+        if (_rules.Count == 0 && !overwritten)
         {
             return; // no line has room below it
         }
@@ -1547,11 +1667,18 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            // Outside the frame it is drawn whatever the frame holds, and takes no gap (0x42A7E6 looks only at the
-            // frame's lines).
+            // Outside the frame it is drawn whatever the frame holds (0x42A7E6 looks only at the frame's lines), and
+            // keeps the gap of 4 the template walk gave its field, but for the line's first two fields, whose gaps
+            // 0x42A5D6 overwrites with 1 and 0.
             if (_lineSections[line] != 1)
             {
                 _rules[kept++] = _rules[r];
+                int at = _work.TextLineFirstFields[line] + field;
+                if (field >= 2 && at < _work.TextFieldGaps.Count)
+                {
+                    _work.TextFieldGaps[at] = 4;
+                }
+
                 continue;
             }
 
@@ -1573,6 +1700,16 @@ public sealed partial class ChartLayout
         }
 
         _rules.RemoveRange(kept, _rules.Count - kept);
+
+        // Where the program overwrote a template line's room, the room is what it wrote.
+        for (int t = 0; t < _work.TemplateLineRooms.Count && t < _work.TemplateLineTexts.Count; t++)
+        {
+            int k = _work.TemplateLineTexts[t];
+            if (_work.TemplateLineRooms[t] >= 0 && k >= 0)
+            {
+                _lineBelow[k] = _work.TemplateLineRooms[t];
+            }
+        }
     }
 
     /// <summary>How many fields a line holds, a field's style-run pieces counting once.</summary>
@@ -1683,6 +1820,7 @@ public sealed partial class ChartLayout
         var walk = new FrameWalk(_firstMark, _secondMark, top, bottom, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
         _firstLine[b] = 0;
         bool shows = false; // whether any line shows text: a box without has its stored size
+        int emptyAbove = 0, emptyInFrame = 0; // the room under rows of empty fields, above the frame and in it
         for (int k = 0; k < _lineCount; k++)
         {
             int lineWidth = 0, lineHeight = 0, wider = 0;
@@ -1717,8 +1855,10 @@ public sealed partial class ChartLayout
             // The room under a line is placed under every line, but the box is only measured to hold it under one
             // that shows text (docs/rendering/drawing.md#lines-inside-boxes).
             shows |= lineHeight > 0;
-            lineHeight += lineHeight > 0 ? Below(k) : 0;
             int section = _lineSections[k];
+            emptyAbove += lineHeight == 0 && section == 0 ? Below(k) : 0;
+            emptyInFrame += lineHeight == 0 && section == 1 ? Below(k) : 0;
+            lineHeight += lineHeight > 0 ? Below(k) : 0;
             textWidth = Math.Max(textWidth, lineWidth);
             textHeight += lineHeight;
             frameTextHeight += section == 1 ? lineHeight : 0;
@@ -1728,6 +1868,12 @@ public sealed partial class ChartLayout
 
         _aboveFrame[b] = _belowFrame[b] = 0;
         _textBelow[b] = _textBelowMarks;
+        // The program places the lines with the room under rows of empty fields, which it doesn't measure, and draws
+        // the frame from where the markers' lines fall in that placing: lower by the room above the frame, and at the
+        // bottom by that in the frame too, when the second marker stands on one of the template's lines
+        // (docs/rendering/drawing.md#lines-inside-boxes).
+        _drawnTop[b] = emptyAbove;
+        _drawnBottom[b] = _secondTemplateLine >= 0 && _secondTemplateLine < _work.TemplateLineFields.Count ? emptyAbove + emptyInFrame : 0;
         if (shows)
         {
             // A text list's box is two narrower, with or without text: its insets are one less on each side.
@@ -2052,7 +2198,7 @@ public sealed partial class ChartLayout
         public void Line(int height, int section)
         {
             Y += height;
-            _middle |= section == 1;
+            _middle |= section == 1 && height > 0; // an empty line kept for a line inside the box doesn't count
         }
 
         /// <summary>The box's height: to the frame's bottom, or to the last line after the second marker.</summary>

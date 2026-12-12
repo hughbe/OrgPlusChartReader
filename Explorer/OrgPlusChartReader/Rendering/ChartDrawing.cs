@@ -299,7 +299,7 @@ public sealed class ChartDrawing
             return; // a silent position isn't drawn
         }
 
-        var p = _layout.Boxes[b];
+        var p = _layout.DrawnBox(b);
         int style = _chart.Groups[box.Group].Style;
         bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
         // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a

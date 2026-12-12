@@ -66,7 +66,8 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 
 | `ChartLayout` property | Holds |
 |---|---|
-| `Boxes` | each box's rectangle and drawn outline |
+| `Boxes` | each box's rectangle and drawn outline, as laid out |
+| `DrawnBox(b)` | a box as the program draws it: its frame lower than laid out where rows of empty fields leave room the measure doesn't count ([lines inside boxes](rendering/drawing.md#lines-inside-boxes)) |
 | `Lines` | each connecting-line segment, with its number and pen |
 | `Frames` | each stack's frame |
 | `Shapes` | each drawing shape's rectangle and outline |

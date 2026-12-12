@@ -56,6 +56,15 @@ public sealed partial class ChartLayout
         /// <summary>How many fields each of the box's template lines holds, empty ones included.</summary>
         public List<int> TemplateLineFields = new();
 
+        /// <summary>The last text line each template line ends on, or −1 when it shows none.</summary>
+        public List<int> TemplateLineTexts = new();
+
+        /// <summary>
+        /// The room the program leaves under template lines whose room it overwrites (0 or 1), by template line; −1
+        /// where it leaves the room alone.
+        /// </summary>
+        public List<int> TemplateLineRooms = new();
+
         /// <summary>Subtrees already placed in a group and where, while the rest are packed against them.</summary>
         public readonly List<(Contour Contour, int Centre)> Placed = new();
 
@@ -127,6 +136,8 @@ public sealed partial class ChartLayout
                 TextLineBelow = new List<int>();
                 TextEmptyFields = new List<int>();
                 TemplateLineFields = new List<int>();
+                TemplateLineTexts = new List<int>();
+                TemplateLineRooms = new List<int>();
             }
 
             foreach (var line in TextLines)

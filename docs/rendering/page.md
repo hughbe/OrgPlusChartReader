@@ -29,7 +29,7 @@ What is centred is the chart's **outline**: how far the outline the program pack
 
 With the usual borders the outline is the [reach](reach.md) and one unit more each side. That centres the chart in the same place. It differs where one side of the chart is a box whose outer width *o* isn't 2 or 3 and the other side isn't: a box then counts ⌊*o*/2⌋ − 1 beyond its reach, one unit less without a border and one more with a 4-wide line.
 
-**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the width of the chart's outline and *n* = ⌈*E* / (*W* − *L* − *R*)⌉ pages:
+**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the width of the chart's outline and *n* = ⌈(*L* + *E* + *R*) / *W*⌉ pages, as many as hold the chart and both margins:
 
 > outline's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
 
@@ -115,7 +115,7 @@ The program refuses a chart larger than about 20 × 15 inches ([maximum chart si
 
 - The outline: pagination (`0x4D23C0`) centres at `0x4D2F8C`, halving the space left by the width at `[obj+0]` and adding `[obj+0x28]`, how far the outline reaches left of the chart's origin. `0x41A77F` fills those from a rectangle at offset `0x1C` of the chart's block, which `0x436BF7` sets (`SetRect` at `0x436D83`) from the root's left and right contours.
 - The outline's reach was compared, side by side, with the layout's on 2,685 charts: chains of styles 2, 12, 16 and 22 with pens of 1 to 8, random trees, and borders and shapes. A single box under borders 0, 1, `0x0A`, `0x0C`, `0x0E`, `0x16` and `0x1F` reaches its rectangle ± 0, 2, 1, 4, 8, 8 and 8.
-- The page count: a box with a 56-wide outline between margins leaving 56, 57, 58 and 59 is centred across two, two, one and one pages.
+- The page count: a box with a 56-wide outline between margins leaving 56, 57, 58 and 59 is centred across two, two, one and one pages. Dividing by the space between the margins gives the same there, but not for charts several times wider than that space: in `li_Generated_Layout_MarginsTwoPages_3` a row 2060 wide with margins of 200 and 100 is centred across two pages (its first box at 244), and in `li_Generated_Layout_TitleWrappedInWords_2` a box 134 wide with margins of 583 across two (at 1157); the 1943-wide row in the table is placed for two pages too.
 - Centring across pages: `Samples/Generated/Layout/MarginsTwoPages` is the 1943-wide row.
 - Not centred: measured with a single top box and with `Connectors/Co6` (three top boxes over a subordinate with assistants), with margins of 0 to 400 and anchors of 200 to 900.
 - The saved anchor holds for every program-written chart the layout covers (`GeneratedSampleTests`). The top-level stack: 38 charts of stacks of one to three boxes with shadows of each direction and depth, saved through the program, and `Generated/Style/OrgPlus19Shadow`. The hung top-level stem: `Generated/Style/OrgPlus12` and `OrgPlus22` save 646 and 579, their single top box's centre. With a drop shadow on that box, `OrgPlus12UnderDropShadowRight` and `OrgPlus22UnderDropShadowRight` (8 right) save 4 right of its centre, and the `Left` samples (12 left) 6 left of it.

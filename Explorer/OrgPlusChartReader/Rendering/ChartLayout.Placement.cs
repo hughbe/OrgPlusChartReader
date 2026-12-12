@@ -96,6 +96,7 @@ public sealed partial class ChartLayout
     private int[] _belowRight = Array.Empty<int>(); // and right
     private int[] _belowOutlineLeft = Array.Empty<int>(); // where the program's outline of them reaches left
     private int[] _belowOutlineRight = Array.Empty<int>(); // and right
+    private int[] _belowPoint = Array.Empty<int>(); // a staggered row's outline point among them, or int.MaxValue
     private int[] _nearer = Array.Empty<int>(); // per column: 1 when its boxes stand half the line's pen nearer it
     private int[] _reachLeft = Array.Empty<int>(); // per column right of its line: how far left the program counts it reaching
     private int[] _hungReach = Array.Empty<int>(); // per hung column: that measure with each box over groups counted by them alone
@@ -134,6 +135,7 @@ public sealed partial class ChartLayout
         _belowRight[box] = shape.Right;
         _belowOutlineLeft[box] = shape.OutlineLeft;
         _belowOutlineRight[box] = shape.OutlineRight;
+        _belowPoint[box] = shape.PointLeft;
         if (IsSilent(box))
         {
             return shape; // it isn't drawn, and only the line through it counts (docs/rendering/assistants-and-co-managers.md)
@@ -403,7 +405,8 @@ public sealed partial class ChartLayout
             return _top[box] + _height[box] - LargerHalf(o) + 1;
         }
 
-        return _top[box] + _height[box] - _belowFrame[box] + BoxExtent(box).Bottom; // from the frame's bottom
+        // From the frame's bottom, as the program draws it (docs/rendering/drawing.md#lines-inside-boxes).
+        return _top[box] + _height[box] - _belowFrame[box] + _drawnBottom[box] + BoxExtent(box).Bottom;
     }
 
     /// <summary>

@@ -76,9 +76,8 @@ public sealed partial class ChartLayout
             // A chart wider than the space between the margins is centred across as many pages as it needs: between
             // the left margin and that many pages less the right margin. The outline is one wider each side than min
             // and max, which centres the same but counts towards the pages.
-            int usable = Math.Max(1, _pageWidth - (int)page.LeftMargin - (int)page.RightMargin);
             int extent = max - min;
-            int pages = Math.Max(1, (extent + 2 + usable - 1) / usable);
+            int pages = Math.Max(1, (extent + 2 + (int)page.LeftMargin + (int)page.RightMargin + _pageWidth - 1) / _pageWidth);
             _pagesAcross = pages;
             offset = FloorHalf((int)page.LeftMargin + pages * _pageWidth - (int)page.RightMargin - extent) - min;
         }
