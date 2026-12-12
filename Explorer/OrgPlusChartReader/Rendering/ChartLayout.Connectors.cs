@@ -351,12 +351,12 @@ public sealed partial class ChartLayout
     /// </summary>
     private bool Taken(int box, ConnectorRecord.Anchor side)
     {
-        if (side == ConnectorRecord.Anchor.Bottom && _chart.Boxes[box].ChildGroups.Count > 0)
+        if (side == ConnectorRecord.Anchor.Bottom && HasGroups(box))
         {
             return true;
         }
 
-        var group = _chart.Groups[_chart.Boxes[box].Group];
+        var group = _chart.Groups[GroupOf(box)];
         // By the table at 0x44F119 (docs/rendering/connectors.md#which-sides-are-taken).
         switch (group.Style)
         {

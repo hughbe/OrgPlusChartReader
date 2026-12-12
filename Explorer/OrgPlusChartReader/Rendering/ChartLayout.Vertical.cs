@@ -17,7 +17,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private void PlaceVertically()
     {
-        _subtreeBottom = new int[_chart.Boxes.Length];
+        _subtreeBottom = _work.Ints(_chart.Boxes.Length);
         var spacing = _chart.DefaultLayout;
         var root = _chart.Groups[_chart.RootGroup];
         int drop = (int)(root.Layout?.ExtraDrop ?? 0);
@@ -40,7 +40,7 @@ public sealed partial class ChartLayout
     private void CentreVertically(int bottom, int above)
     {
         int top = int.MaxValue;
-        foreach (int b in _chart.Groups[_chart.RootGroup].Boxes)
+        foreach (int b in BoxesOf(_chart.RootGroup))
         {
             top = Math.Min(top, _top[b] - BoxExtent(b).Top);
         }
@@ -76,7 +76,7 @@ public sealed partial class ChartLayout
     {
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
-            foreach (int c in _chart.Groups[g].Boxes)
+            foreach (int c in BoxesOf(g))
             {
                 if (!IsTextList(c) || HasBorderedBelow(c))
                 {
@@ -111,7 +111,7 @@ public sealed partial class ChartLayout
         int perRow = PerRow(group, arrangement, boxes.Count);
         int bottom = int.MinValue, rowBottom = 0;
         bool trunk = HangsFromTrunk(group);
-        var rowLines = new List<int>();
+        var rowLines = trunk ? new List<int>() : null;
         for (int start = 0; start < boxes.Count; start += perRow)
         {
             int lowest = int.MinValue;
@@ -120,7 +120,7 @@ public sealed partial class ChartLayout
                 // Each row hangs from a joining line of its own, the vertical gap + half the outer width of the row
                 // above's boxes below their subtrees (docs/rendering/columns.md#trunks).
                 line = start == 0 ? line : rowBottom + spacing.VerticalGap + Outer(boxes[start - perRow]) / 2;
-                rowLines.Add(line);
+                rowLines!.Add(line);
             }
 
             int end = Math.Min(boxes.Count, start + perRow);
@@ -136,7 +136,7 @@ public sealed partial class ChartLayout
                     ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap + BorderedBelowShift(boxes[start - perRow], b))
                     : start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et
                     : rowBottom + spacing.VerticalGap + (IsTextList(boxes[start - perRow]) ? DefaultOuter / 2 + SmallerHalf(Outer(b)) : EvenOuter(b)) + et;
-                if (Encloses(b) && IsTextListStyle(_chart.Groups[group].Style))
+                if (Encloses(b) && IsTextListStyle(StyleOf(group)))
                 {
                     // A text list's box enclosing a group is placed as an ordinary box, but its line meets it where
                     // it would be as a text list's (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
@@ -182,7 +182,7 @@ public sealed partial class ChartLayout
 
         if (trunk)
         {
-            _rowLines[group] = rowLines.ToArray();
+            _rowLines[group] = rowLines!.ToArray();
         }
 
         // Below co-managers, a second joining line; the groups below them hang from it (docs/rendering/assistants-and-co-managers.md).
@@ -206,7 +206,7 @@ public sealed partial class ChartLayout
 
         // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
         // subtrees; the parent's other groups hang from it (docs/rendering/assistants-and-co-managers.md).
-        foreach (int b in _chart.Groups[group].Boxes)
+        foreach (int b in BoxesOf(group))
         {
             if (IsSilent(b))
             {
@@ -226,7 +226,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int PlaceChainVertically(int group)
     {
-        int parent = _chart.Groups[group].ParentBox, bottom = int.MinValue;
+        int parent = ParentOf(group), bottom = int.MinValue;
         foreach (int b in Placed(group))
         {
             _top[b] = parent >= 0 ? _top[parent] : 0;
@@ -243,7 +243,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>Whether a box is one of a chain of assistants (styles 24, 26 and 32).</summary>
-    private bool IsChained(int box) => ArrangementOf(_chart.Boxes[box].Group) == Arrangement.Chain && !IsSilent(box);
+    private bool IsChained(int box) => ArrangementOf(GroupOf(box)) == Arrangement.Chain && !IsSilent(box);
 
     /// <summary>
     /// Places a stacked group's silent position, with no height, at <paramref name="top"/>: the parent's other groups hang
@@ -252,7 +252,7 @@ public sealed partial class ChartLayout
     private int PlaceSilent(int group, int top)
     {
         int bottom = int.MinValue;
-        foreach (int b in _chart.Groups[group].Boxes)
+        foreach (int b in BoxesOf(group))
         {
             if (IsSilent(b))
             {
@@ -355,7 +355,7 @@ public sealed partial class ChartLayout
             int gap = GapAbove(g);
             // A stacked box's groups hang from its rectangle's bottom.
             // So do a chain's silent position's, placed where its lines start.
-            int line = IsStacked(box) || IsSilent(box) && ArrangementOf(_chart.Boxes[box].Group) == Arrangement.Chain
+            int line = IsStacked(box) || IsSilent(box) && ArrangementOf(GroupOf(box)) == Arrangement.Chain
                 ? _top[box] + _height[box] + gap + drop
                 : bottom + gap + drop + Outer(box) / 2;
             _joining[g] = line;
@@ -373,7 +373,7 @@ public sealed partial class ChartLayout
     private int TitleBottom()
     {
         int height = 0;
-        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        int at = TitlePartOne();
         if (at >= 0)
         {
             height = TitleLineCount() * (FontFor(_chart.TitleParts[at].Style).Height + 2);
@@ -392,7 +392,7 @@ public sealed partial class ChartLayout
             return _titleLineCount;
         }
 
-        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        int at = TitlePartOne();
         if (at < 0)
         {
             return 0;

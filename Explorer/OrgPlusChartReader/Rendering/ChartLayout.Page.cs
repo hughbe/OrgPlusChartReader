@@ -20,23 +20,8 @@ public sealed partial class ChartLayout
 
     private void ResolveGroup(int g, int dx)
     {
-        if (_lineX[g] != int.MinValue)
-        {
-            _lineX[g] += dx;
-        }
-
-        if (_lineX2[g] != int.MinValue)
-        {
-            _lineX2[g] += dx;
-        }
-
-        if (_frameLeft[g] != int.MinValue)
-        {
-            _frameLeft[g] += dx;
-            _frameRight[g] += dx;
-        }
-
-        foreach (int child in _chart.Groups[g].Boxes)
+        MoveGroupAcross(g, dx);
+        foreach (int child in BoxesOf(g))
         {
             _centre[child] += dx;
             ResolveCentres(child);
@@ -105,23 +90,29 @@ public sealed partial class ChartLayout
 
         for (int g = 0; g < _chart.Groups.Length; g++)
         {
-            if (_lineX[g] != int.MinValue)
-            {
-                _lineX[g] += offset;
-            }
-
-            if (_lineX2[g] != int.MinValue)
-            {
-                _lineX2[g] += offset;
-            }
-
-            if (_frameLeft[g] != int.MinValue)
-            {
-                _frameLeft[g] += offset;
-                _frameRight[g] += offset;
-            }
+            MoveGroupAcross(g, offset);
         }
 
         return offset;
+    }
+
+    /// <summary>Moves a group's lines and frame across by dx, those it has.</summary>
+    private void MoveGroupAcross(int g, int dx)
+    {
+        if (_lineX[g] != int.MinValue)
+        {
+            _lineX[g] += dx;
+        }
+
+        if (_lineX2[g] != int.MinValue)
+        {
+            _lineX2[g] += dx;
+        }
+
+        if (_frameLeft[g] != int.MinValue)
+        {
+            _frameLeft[g] += dx;
+            _frameRight[g] += dx;
+        }
     }
 }

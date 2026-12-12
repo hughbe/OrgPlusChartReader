@@ -116,6 +116,20 @@ public sealed partial class ChartLayout
         }
 
         int index = 1 + boxes.Count;
+        JoiningPieces(lines, pens, g, stem, y, boxes, ref index);
+        if (_chart.Groups[g].IsCoManager)
+        {
+            ConnectCoManagers(lines, pens, g, stem, boxes, ref index);
+        }
+    }
+
+    /// <summary>
+    /// A joining line at <paramref name="y"/> across the boxes' centres, in pieces between neighbours, the piece the
+    /// stem meets split in two at it.
+    /// </summary>
+    private void JoiningPieces(List<ConnectingLine> lines, in GroupPens pens, int g, int stem, int y, List<int> boxes,
+        ref int index)
+    {
         bool split = false;
         for (int i = 0; i + 1 < boxes.Count; i++)
         {
@@ -130,11 +144,6 @@ public sealed partial class ChartLayout
             {
                 Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
             }
-        }
-
-        if (_chart.Groups[g].IsCoManager)
-        {
-            ConnectCoManagers(lines, pens, g, stem, boxes, ref index);
         }
     }
 
@@ -161,20 +170,29 @@ public sealed partial class ChartLayout
             Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b) + Math.Max(0, OutlineBeyondReach(Outer(b))), _centre[b], y);
         }
 
-        bool split = false;
-        for (int i = 0; i + 1 < boxes.Count; i++)
+        JoiningPieces(lines, pens, g, stem, y, boxes, ref index);
+    }
+
+    /// <summary>
+    /// A chain of assistants' links (styles 24, 26 and 32): a horizontal at the assistants' middle between each two
+    /// neighbours, from one's outline to the next's, starting or ending a unit off the parent's
+    /// (docs/rendering/assistants-and-co-managers.md#chains).
+    /// </summary>
+    private void ConnectChain(List<ConnectingLine> lines, in GroupPens pens, int g, int parent)
+    {
+        // From left to right: the assistants left of the parent, the parent, the rest.
+        var boxes = Placed(g);
+        int leftCount = ChainLeftCount(g), count = boxes.Count + (parent >= 0 ? 1 : 0);
+        int At(int i) => i < leftCount || parent < 0 ? boxes[i] : i == leftCount ? parent : boxes[i - 1];
+
+        // At the parent, the link stands off its outline by the half of its outer width on that side.
+        int o = parent >= 0 ? Outer(parent) : 0, index = 0;
+        for (int i = 0; i + 1 < count; i++)
         {
-            int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
-            if (!split && left <= stem && stem <= right)
-            {
-                split = true;
-                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, stem, y);
-                Add(lines, pens, g, index++, ConnectingLinePart.Joining, stem, y, right, y);
-            }
-            else
-            {
-                Add(lines, pens, g, index++, ConnectingLinePart.Joining, left, y, right, y);
-            }
+            int a = At(i), b = At(i + 1);
+            int x1 = Boxes[a].OutlineRight + (a == parent ? o - o / 2 : 0), x2 = Boxes[b].OutlineLeft - (b == parent ? o / 2 : 0);
+            int y = Middle(a == parent ? b : a, frame: false); // the middle of the assistant and the lines outside its frame
+            Add(lines, pens, g, index++, ConnectingLinePart.Link, x1, y, x2, y);
         }
     }
 
@@ -183,34 +201,6 @@ public sealed partial class ChartLayout
     /// (none for the root group, whose line starts at its first box), a branch from the line to each box's side, and
     /// the line's pieces from one box middle to the next. The segment numbers follow the program's drawing order.
     /// </summary>
-    /// <summary>
-    /// A chain of assistants' links (styles 24, 26 and 32): a horizontal at the assistants' middle between each two
-    /// neighbours, from one's outline to the next's, starting or ending a unit off the parent's
-    /// (docs/rendering/assistants-and-co-managers.md#chains).
-    /// </summary>
-    private void ConnectChain(List<ConnectingLine> lines, in GroupPens pens, int g, int parent)
-    {
-        var boxes = Placed(g);
-        int leftCount = ChainLeftCount(g);
-        var order = new List<int>(boxes.GetRange(0, leftCount));
-        if (parent >= 0)
-        {
-            order.Add(parent);
-        }
-
-        order.AddRange(boxes.GetRange(leftCount, boxes.Count - leftCount));
-        int index = 0;
-        for (int i = 0; i + 1 < order.Count; i++)
-        {
-            int a = order[i], b = order[i + 1];
-            // At the parent, the link stands off its outline by the half of its outer width on that side.
-            int o = parent >= 0 ? Outer(parent) : 0;
-            int x1 = Boxes[a].OutlineRight + (a == parent ? o - o / 2 : 0), x2 = Boxes[b].OutlineLeft - (b == parent ? o / 2 : 0);
-            int y = Middle(a == parent ? b : a, frame: false); // the middle of the assistant and the lines outside its frame
-            Add(lines, pens, g, index++, ConnectingLinePart.Link, x1, y, x2, y);
-        }
-    }
-
     private void ConnectColumn(List<ConnectingLine> lines, in GroupPens pens, int g, int parent, int x, List<int> boxes)
     {
         int index = 0;
@@ -259,27 +249,47 @@ public sealed partial class ChartLayout
             y = row;
         }
 
+        // Each row's line runs between its drops and the trunk, from left to right.
+        Span<int> xs = stackalloc int[perRow + 1];
         for (int r = 0; r < rows.Length; r++)
         {
-            var xs = new SortedSet<int> { stem };
+            xs[0] = stem;
+            int count = 1;
             for (int i = r * perRow; i < Math.Min(boxes.Count, (r + 1) * perRow); i++)
             {
                 int x = _centre[boxes[i]];
-                xs.Add(x);
+                count = InsertSorted(xs, count, x);
                 Add(lines, pens, g, index++, ConnectingLinePart.Drop, x, rows[r], x, DrawnOutlineTop(boxes[i]));
             }
 
-            int previous = int.MinValue;
-            foreach (int x in xs)
+            for (int k = 1; k < count; k++)
             {
-                if (previous != int.MinValue)
-                {
-                    Add(lines, pens, g, index++, ConnectingLinePart.Joining, previous, rows[r], x, rows[r]);
-                }
-
-                previous = x;
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, xs[k - 1], rows[r], xs[k], rows[r]);
             }
         }
+    }
+
+    /// <summary>Puts x into the first <paramref name="count"/> values, kept in order without repeats; returns how many there are.</summary>
+    private static int InsertSorted(Span<int> values, int count, int x)
+    {
+        int at = 0;
+        while (at < count && values[at] < x)
+        {
+            at++;
+        }
+
+        if (at < count && values[at] == x)
+        {
+            return count;
+        }
+
+        for (int k = count; k > at; k--)
+        {
+            values[k] = values[k - 1];
+        }
+
+        values[at] = x;
+        return count + 1;
     }
 
     /// <summary>
@@ -325,7 +335,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int LineY(int box)
     {
-        int g = _chart.Boxes[box].Group;
+        int g = GroupOf(box);
         var arrangement = ArrangementOf(g);
         if (arrangement == Arrangement.Pairs && !IsOneSided(g) || arrangement == Arrangement.Fours)
         {
@@ -399,7 +409,6 @@ public sealed partial class ChartLayout
 
         for (int i = 0; i < boxes.Count; i++)
         {
-
             int y = LineY(boxes[i]);
             if (y != previous)
             {
@@ -471,7 +480,7 @@ public sealed partial class ChartLayout
             var line = chart.DefaultLine;
             _defaultStyle = Normalise(line?.Style ?? LineStyle.Solid);
             Thickness = line?.Thickness ?? 2;
-            int colour = line != null ? ToColorRef(line.Color) : 0;
+            int colour = line != null ? ChartDrawing.ToColorRef(line.Color) : 0;
             _entries = group.LineEntries;
             Shadow = group.LineShadow;
             _count = group.Layout?.LineSegmentCount ?? int.MaxValue;
@@ -480,7 +489,7 @@ public sealed partial class ChartLayout
                 if (entry.ItemIndex == 0 && entry.ItemIndex < _count)
                 {
                     Thickness = entry.Thickness;
-                    colour = ToColorRef(entry.Color);
+                    colour = ChartDrawing.ToColorRef(entry.Color);
                 }
             }
 
@@ -517,6 +526,5 @@ public sealed partial class ChartLayout
             _ => LineStyle.Solid,
         };
 
-        private static int ToColorRef(System.Drawing.Color colour) => colour.R | colour.G << 8 | colour.B << 16;
     }
 }

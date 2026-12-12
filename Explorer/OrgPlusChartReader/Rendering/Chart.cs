@@ -470,7 +470,6 @@ public sealed class Chart
     }
 }
 
-/// <summary>A group of boxes that share a parent box and a layout style.</summary>
 /// <summary>A connector (<c>0x0055</c>) and the records after it.</summary>
 public sealed class ChartConnector
 {
@@ -542,6 +541,7 @@ public sealed class ChartShape
     public int AnchorBox { get; internal set; } = -1;
 }
 
+/// <summary>A group of boxes that share a parent box and a layout style.</summary>
 public sealed class ChartGroup
 {
     internal ChartGroup(GroupRecord record)
@@ -717,10 +717,6 @@ public readonly struct TextStyle
     /// <summary>The text shadow's second colour (property <c>0x0B</c>), for the 3D kinds, as a COLORREF.</summary>
     public int ShadowColour2 { get; }
 
-    /// <summary>
-    /// The style after a text-style section's properties. Only the properties at the start of the text
-    /// (character position 0) apply; later runs are for formatting part-way through.
-    /// </summary>
     /// <summary>The style runs a style section sets after the first character, each building on the one before.</summary>
     internal static (int Start, TextStyle Style)[]? Runs(TextStyle style, IEnumerable<OrganizationChartRecord> records)
     {
@@ -741,6 +737,10 @@ public readonly struct TextStyle
         return runs;
     }
 
+    /// <summary>
+    /// The style after a text-style section's properties. Only the properties at the start of the text
+    /// (character position 0) apply; later runs are for formatting part-way through.
+    /// </summary>
     internal static TextStyle Apply(TextStyle style, IEnumerable<OrganizationChartRecord> records, int position = 0)
     {
         int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment, colour = style.Colour;
