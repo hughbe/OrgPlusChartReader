@@ -6,7 +6,7 @@ public sealed partial class ChartLayout
     private Contour PlaceRow(int group, int parent, Contour[] shapes)
     {
         var boxes = _chart.Groups[group].Boxes;
-        var centres = new int[boxes.Count];
+        var centres = _work.CentreArrays.Rent(boxes.Count);
         var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
         int gap = _chart.DefaultLayout.HorizontalGap;
         if (IsStaggered(group))
@@ -43,12 +43,7 @@ public sealed partial class ChartLayout
             if (i > 0)
             {
                 int spacing = gap + EvenOuter(boxes[i]);
-                centre = int.MinValue;
-                centre = Math.Max(centre, RowClear(combined.Bands, shapes[i].Bands, spacing));
-                centre = Math.Max(centre, RowClear(combined.Bands, shapes[i].RowMarks, spacing));
-                centre = Math.Max(centre, RowClear(combined.RowMarks, shapes[i].Bands, spacing));
-                centre = Math.Max(centre, RowClear(combined.RowMarks, shapes[i].RowMarks, spacing));
-
+                centre = combined.ClearInRow(shapes[i], spacing);
                 if (centre == int.MinValue)
                 {
                     centre = combined.Right - shapes[i].Left + spacing; // nothing at the same heights
@@ -104,6 +99,7 @@ public sealed partial class ChartLayout
         }
 
         combined.Shift(-middle);
+        _work.CentreArrays.Return(centres);
         return combined;
     }
 
@@ -237,7 +233,7 @@ public sealed partial class ChartLayout
         var shape = _work.NewContour();
         if (parent >= 0)
         {
-            shape.AddBox(OwnBand(parent), Outer(parent) / 2 - 1);
+            shape.AddBox(OwnBand(parent), Outer(parent));
         }
 
         for (int i = 0; i < all.Count; i++)

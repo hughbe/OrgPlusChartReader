@@ -671,16 +671,16 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the one above
-    /// it, so that it widens the levels above but not its own (docs/rendering/box-size.md#stacked-boxes).
-    /// </summary>
-    /// <summary>
     /// Whether a box gives its width to the levels it shares with: one that shares widths, unless it encloses a group
     /// in a text list, which keeps its width to itself as the list's other boxes do (docs/rendering/box-size.md#stacked-boxes).
     /// </summary>
     private bool GivesWidth(int box) =>
         _chart.Boxes[box].Record.SharesWidth && !(Encloses(box) && IsTextListStyle(_chart.Groups[_chart.Boxes[box].Group].Style));
 
+    /// <summary>
+    /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the one above
+    /// it, so that it widens the levels above but not its own (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
     private int GivesTo(int box) =>
         Encloses(box) ? Math.Max(0, _level[box] - 1) : _level[box];
 
@@ -842,8 +842,9 @@ public sealed partial class ChartLayout
         int OtherWidth(int b)
         {
             int widest = 0;
-            foreach (int c in deep ? Enumerable.Range(0, n) : subtree)
+            for (int k = 0, count = deep ? n : subtree.Count; k < count; k++)
             {
+                int c = deep ? k : subtree[k];
                 if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels && GivesWidth(c))
                 {
                     widest = Math.Max(widest, given[c]);
@@ -1073,10 +1074,6 @@ public sealed partial class ChartLayout
     private bool SharesLevelHeight(int box) =>
         (_traits[box] & (BoxTraits.Stacked | BoxTraits.Encloses)) == 0 && _chart.Boxes[box].Record.SharesHeight;
 
-    /// <summary>
-    /// Whether a group is enclosed in its parent's box: the Org Plus style 19 (or 33) under a box
-    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
-    /// </summary>
     /// <summary>
     /// Whether a group is enclosed by its parent's box (styles 19 and 33): not at the top, nor below co-managers, which
     /// have no box of their own to enclose it, so it is a plain stack (docs/rendering/assistants-and-co-managers.md#the-groups-below).

@@ -188,10 +188,6 @@ public sealed partial class ChartLayout
         return items[items.Count - 1];
     }
 
-    /// <summary>
-    /// How much nearer than the default border a text list's box counts at its right and bottom in a stack: the
-    /// smaller half of its own border's outer width, less one (docs/rendering/lists-and-stacks.md#a-text-list-below).
-    /// </summary>
     /// <summary>The box in a box's subtree whose rectangle reaches lowest; the first of those that reach as low.</summary>
     private int LowestBox(int box)
     {
@@ -211,6 +207,10 @@ public sealed partial class ChartLayout
         return lowest;
     }
 
+    /// <summary>
+    /// How much nearer than the default border a text list's box counts at its right and bottom in a stack: the
+    /// smaller half of its own border's outer width, less one (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// </summary>
     private int TextListInset(int item) => OwnOuter(item) / 2 - 1;
 
     /// <summary>
@@ -1082,7 +1082,7 @@ public sealed partial class ChartLayout
                     shapes[i] = Subtree(boxes[i]);
                 }
 
-                shapes[i].AddBox(StackedBand(boxes[i]), OutlineBeyondReach(Outer(boxes[i])));
+                shapes[i].AddBox(StackedBand(boxes[i]), Outer(boxes[i]));
             }
         }
     }
@@ -1438,7 +1438,7 @@ public sealed partial class ChartLayout
             // Beside a line, the frame's outline is measured as a box's is: ⌊o/2⌋ − 1 beyond it. A hairline frame's
             // outline reaches its right line, a unit further than a box's outline would
             // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
-            shape.AddBox(frame, OutlineBeyondReach(o));
+            shape.AddBox(frame, o);
             if (hairline != 0)
             {
                 shape.AddOutline(int.MaxValue, frame.Right);
@@ -1472,7 +1472,7 @@ public sealed partial class ChartLayout
                 {
                     // What is below a box starts, for a pairs or fours side, at a style 9 stack's line, as at a
                     // column's (docs/rendering/columns.md#the-right-side-can-stand-off-further).
-                    shape.StartMarks.Add(new Band(frame.Top, frame.Bottom, _lineX[group], _lineX[group]));
+                    shape.AddMark(Mark.Start, new Band(frame.Top, frame.Bottom, _lineX[group], _lineX[group]));
                 }
             }
 
@@ -1507,8 +1507,8 @@ public sealed partial class ChartLayout
         shape.Pack(new Band(frame.Top, frame.Bottom, left, left));
         if (hairline != 0)
         {
-            shape.RowMarks.Add(new Band(frame.Top, frame.Bottom, right + 1, right + 1));
-            shape.LineMarks.Add(new Band(frame.Top, frame.Bottom, right + 1, right + 1));
+            shape.AddMark(Mark.Row, new Band(frame.Top, frame.Bottom, right + 1, right + 1));
+            shape.AddMark(Mark.Line, new Band(frame.Top, frame.Bottom, right + 1, right + 1));
         }
 
         if (inset == 0)

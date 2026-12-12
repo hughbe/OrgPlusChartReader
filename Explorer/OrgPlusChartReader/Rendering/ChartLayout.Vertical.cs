@@ -17,7 +17,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private void PlaceVertically()
     {
-        _subtreeBottom = new int[_chart.Boxes.Length];
+        _subtreeBottom = _work.Ints(_chart.Boxes.Length);
         var spacing = _chart.DefaultLayout;
         var root = _chart.Groups[_chart.RootGroup];
         int drop = (int)(root.Layout?.ExtraDrop ?? 0);
@@ -111,7 +111,7 @@ public sealed partial class ChartLayout
         int perRow = PerRow(group, arrangement, boxes.Count);
         int bottom = int.MinValue, rowBottom = 0;
         bool trunk = HangsFromTrunk(group);
-        var rowLines = new List<int>();
+        var rowLines = trunk ? new List<int>() : null;
         for (int start = 0; start < boxes.Count; start += perRow)
         {
             int lowest = int.MinValue;
@@ -120,7 +120,7 @@ public sealed partial class ChartLayout
                 // Each row hangs from a joining line of its own, the vertical gap + half the outer width of the row
                 // above's boxes below their subtrees (docs/rendering/columns.md#trunks).
                 line = start == 0 ? line : rowBottom + spacing.VerticalGap + Outer(boxes[start - perRow]) / 2;
-                rowLines.Add(line);
+                rowLines!.Add(line);
             }
 
             int end = Math.Min(boxes.Count, start + perRow);
@@ -182,7 +182,7 @@ public sealed partial class ChartLayout
 
         if (trunk)
         {
-            _rowLines[group] = rowLines.ToArray();
+            _rowLines[group] = rowLines!.ToArray();
         }
 
         // Below co-managers, a second joining line; the groups below them hang from it (docs/rendering/assistants-and-co-managers.md).

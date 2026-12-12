@@ -152,7 +152,7 @@ public sealed partial class ChartLayout
             top = Math.Min(top, _joining[group]);
         }
 
-        shape.AddBox(new Band(top, Math.Max(boxBand.Bottom, _runBottom[box]), boxBand.Left, boxBand.Right), Outer(box) / 2 - 1);
+        shape.AddBox(new Band(top, Math.Max(boxBand.Bottom, _runBottom[box]), boxBand.Left, boxBand.Right), Outer(box));
         if (_enclosureWidth[box] > 0)
         {
             // A style 33 enclosure counts below its parent's own part, as wide as it is
@@ -160,7 +160,7 @@ public sealed partial class ChartLayout
             var own = OwnBand(box);
             var (el, _, er, _) = Reach(box);
             int w = _enclosureWidth[box];
-            shape.AddBox(new Band(_divider[box], own.Bottom, -(w / 2) - el, w - w / 2 + er), Outer(box) / 2 - 1);
+            shape.AddBox(new Band(_divider[box], own.Bottom, -(w / 2) - el, w - w / 2 + er), Outer(box));
         }
 
         return shape;
@@ -173,7 +173,7 @@ public sealed partial class ChartLayout
     private Contour PlaceGroup(int group, int parent)
     {
         var boxes = _chart.Groups[group].Boxes;
-        var shapes = new Contour[boxes.Count];
+        var shapes = _work.ShapeArrays.Rent(boxes.Count);
         for (int i = 0; i < boxes.Count; i++)
         {
             shapes[i] = Subtree(boxes[i]);
@@ -192,6 +192,7 @@ public sealed partial class ChartLayout
             }
 
             ReleaseOthers(shapes, row);
+            _work.ShapeArrays.Return(shapes);
             return row;
         }
 
@@ -207,22 +208,10 @@ public sealed partial class ChartLayout
             _ => PlaceRow(group, parent, shapes),
         };
 
-        if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
-            || arrangement == Arrangement.Column)
-        {
-            // A style 16 column's overhang at its line's heights isn't kept by what is packed beside its parent box,
-            // nor through rows, but it is by everything packed beside the column-routine group that holds that box
-            // (docs/rendering/columns.md#overhang).
-            foreach (var b in placed.OverhangMarks)
-            {
-                placed.Pack(b);
-            }
-
-            placed.OverhangMarks.Clear();
-        }
-
-        placed.OverhangMarks.AddMoved(placed.OwnOverhang, 0);
-        placed.OwnOverhang.Clear();
+        // A style 16 column's overhang at its line's heights isn't kept by what is packed beside its parent box,
+        // nor through rows, but it is by everything packed beside the column-routine group that holds that box
+        // (docs/rendering/columns.md#overhang).
+        placed.SettleOverhang(arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows or Arrangement.Column);
 
         if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
             && AnyHasGroups(boxes))
@@ -234,12 +223,13 @@ public sealed partial class ChartLayout
                 if (!IsSilent(b))
                 {
                     var own = OwnBand(b);
-                    placed.ParentBands.Add(new Band(own.Top, own.Bottom, own.Left + _centre[b], own.Right + _centre[b]));
+                    placed.AddMark(Mark.Parent, new Band(own.Top, own.Bottom, own.Left + _centre[b], own.Right + _centre[b]));
                 }
             }
         }
 
         ReleaseOthers(shapes, placed);
+        _work.ShapeArrays.Return(shapes);
         return placed;
     }
 
@@ -287,10 +277,6 @@ public sealed partial class ChartLayout
     /// <summary>A group's lines' pen width, at least 1.</summary>
     private int Pen(int group) => _pen[group];
 
-    /// <summary>
-    /// Where the lines down from a box start: its outline's bottom; for a stacked box, its rectangle's bottom less the
-    /// larger half of its border's outer width.
-    /// </summary>
     /// <summary>
     /// Where a group's line from its parent starts: the parent's <see cref="StemTop"/>, or for a group below
     /// co-managers their second joining line (docs/rendering/assistants-and-co-managers.md#the-groups-below).
@@ -373,6 +359,10 @@ public sealed partial class ChartLayout
     private bool BelowCoManagers(int group) =>
         _chart.Groups[group].ParentGroup is >= 0 and var above && _chart.Groups[above].IsCoManager;
 
+    /// <summary>
+    /// Where the lines down from a box start: its outline's bottom; for a stacked box, its rectangle's bottom less the
+    /// larger half of its border's outer width.
+    /// </summary>
     private int StemTop(int box)
     {
         if (IsSilent(box))

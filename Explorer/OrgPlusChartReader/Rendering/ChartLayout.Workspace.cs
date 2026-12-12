@@ -91,6 +91,12 @@ public sealed partial class ChartLayout
         private Contour[] _contours = new Contour[16];
         private int _contourCount;
 
+        /// <summary>The subtrees' contours of the groups being placed, each array as long as its group.</summary>
+        public readonly ExactPool<Contour> ShapeArrays = new();
+
+        /// <summary>The centres of the boxes of the group being placed.</summary>
+        public readonly ExactPool<int> CentreArrays = new();
+
         /// <summary>The thread's spare workspace, or a new one.</summary>
         public static Workspace Rent()
         {
@@ -210,6 +216,30 @@ public sealed partial class ChartLayout
             }
 
             return buffer;
+        }
+
+        /// <summary>
+        /// Arrays of exactly the length asked for, lent while a group is placed and given back when it is: groups are
+        /// placed within each other, so several are out at once. A short one is kept for the next group that long.
+        /// </summary>
+        public sealed class ExactPool<T>
+        {
+            private const int MostKeptLength = 64;
+            private readonly Stack<T[]>?[] _free = new Stack<T[]>?[MostKeptLength];
+
+            /// <summary>An array of <paramref name="length"/> default values.</summary>
+            public T[] Rent(int length) =>
+                length < MostKeptLength && _free[length] is { Count: > 0 } free ? free.Pop() : new T[length];
+
+            /// <summary>Takes back an array nothing holds any more.</summary>
+            public void Return(T[] array)
+            {
+                if (array.Length < MostKeptLength)
+                {
+                    Array.Clear(array, 0, array.Length);
+                    (_free[array.Length] ??= new Stack<T[]>()).Push(array);
+                }
+            }
         }
 
         /// <summary>An empty contour: a spare one when there is one.</summary>

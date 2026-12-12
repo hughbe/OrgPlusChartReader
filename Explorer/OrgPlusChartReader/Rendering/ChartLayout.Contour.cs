@@ -95,12 +95,50 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// Bands of a packing contour that only some neighbours pack against, each kept for the rule that reads it
+    /// (see <see cref="Contour"/>).
+    /// </summary>
+    private enum Mark
+    {
+        /// <summary>Lines that a line above keeps clear of but packing beside doesn't count: a fours group of three's
+        /// second line, when its boxes have groups below (docs/rendering/columns.md#fours-beside-a-neighbour), and a
+        /// hairline frame's unit past its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+        Line,
+
+        /// <summary>Bands that only a row packs against, not a frame round the contour: a hairline frame's unit past
+        /// its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+        Row,
+
+        /// <summary>How far a style 16 line to one box with groups below reaches for the <see cref="Parent"/> bands
+        /// packed against it: twice as far as for others (docs/rendering/columns.md#how-far-a-line-reaches).</summary>
+        Far,
+
+        /// <summary>The bands of the boxes of pairs, fours and trunks one of whose boxes has a group below, which a
+        /// style 16 line's <see cref="Far"/> marks keep clear.</summary>
+        Parent,
+
+        /// <summary>Where a nearer column starts, for a pairs or fours side that stands off as far as what is below its
+        /// box starts: its boxes' left less the usual near gap (docs/rendering/columns.md#the-right-side-can-stand-off-further).</summary>
+        Start,
+
+        /// <summary>A style 16 column's overhang at its line's heights, which what is packed beside its parent box
+        /// doesn't keep clear of, but everything further up does (docs/rendering/columns.md#overhang).</summary>
+        Overhang,
+
+        /// <summary>The column's own overhang at its line's heights, which joins the <see cref="Overhang"/> marks
+        /// once the column's own group is placed.</summary>
+        OwnOverhang,
+    }
+
+    /// <summary>
     /// The space a subtree occupies, relative to its root. It holds the program's two contours:
     /// <list type="bullet">
     /// <item>the <b>packing contour</b>: <see cref="Bands"/> at the heights the subtree's boxes, lines and blocks are,
     /// counted at their reach (docs/rendering/reach.md). Subtrees are packed against each other band by band, so a
     /// column's boxes count at the heights they are, and a row's subtrees, whose levels line up, are packed level by
-    /// level (docs/rendering/rows.md#packing). The marks are bands that only some neighbours pack against;</item>
+    /// level (docs/rendering/rows.md#packing). Its <see cref="Mark"/>s are bands that only some neighbours pack
+    /// against, and only its packing rules read them: <see cref="ClearInRow"/>, <see cref="ClearBeside"/>,
+    /// <see cref="PastLine"/>, <see cref="StartBelow"/> and <see cref="SettleOverhang"/>;</item>
     /// <item>the <b>outline</b>: how far the program's own outline of the subtree reaches at any height
     /// (<see cref="OutlineLeft"/>, <see cref="OutlineRight"/>), which the chart is centred on the page by and stacks
     /// measure some things against. A box counts in it to its rectangle ± its whole border, ⌊o/2⌋ − 1 beyond its
@@ -116,32 +154,8 @@ public sealed partial class ChartLayout
         /// <summary>The bands neighbours are packed against, one for each top and bottom.</summary>
         public BandList Bands;
 
-        /// <summary>Lines that a line above keeps clear of but packing beside doesn't count: a fours group of three's
-        /// second line, when its boxes have groups below (docs/rendering/columns.md#fours-beside-a-neighbour).</summary>
-        public BandList LineMarks;
-
-        /// <summary>Bands that only a row packs against, not a frame round the contour.</summary>
-        public BandList RowMarks;
-
-        /// <summary>How far a style 16 line to one box with groups below reaches for the <see cref="ParentBands"/>
-        /// packed against it: twice as far as for others (docs/rendering/columns.md#how-far-a-line-reaches).</summary>
-        public BandList FarMarks;
-
-        /// <summary>The bands of the boxes of pairs, fours and trunks one of whose boxes has a group below, which a
-        /// style 16 line's <see cref="FarMarks"/> keep clear.</summary>
-        public BandList ParentBands;
-
-        /// <summary>Where a nearer column starts, for a pairs or fours side that stands off as far as what is below its
-        /// box starts: its boxes' left less the usual near gap (docs/rendering/columns.md#the-right-side-can-stand-off-further).</summary>
-        public BandList StartMarks;
-
-        /// <summary>A style 16 column's overhang at its line's heights, which what is packed beside its parent box
-        /// doesn't keep clear of, but everything further up does (docs/rendering/columns.md#overhang).</summary>
-        public BandList OverhangMarks;
-
-        /// <summary>The column's own overhang at its line's heights, which joins <see cref="OverhangMarks"/> once the
-        /// column's own group is placed.</summary>
-        public BandList OwnOverhang;
+        private readonly BandList[] _marks = new BandList[MarkKinds]; // by Mark
+        private const int MarkKinds = (int)Mark.OwnOverhang + 1;
 
         private Dictionary<long, int>? _byHeight; // a band's index by its top and bottom, once there are many
         private int _bandsLeft = int.MaxValue, _bandsRight = int.MinValue; // how far the bands reach
@@ -175,15 +189,22 @@ public sealed partial class ChartLayout
             GrowOutline(band.Left, band.Right, 0);
         }
 
-        /// <summary>A box's own band: its outline reaches <paramref name="beyond"/> further each side.</summary>
-        public void AddBox(in Band band, int beyond)
+        /// <summary>
+        /// A box's or frame's own band, drawn with a border of outer width <paramref name="o"/>: the program's outline
+        /// of it reaches ⌊o/2⌋ − 1 further each side (docs/rendering/page.md#centred).
+        /// </summary>
+        public void AddBox(in Band band, int o)
         {
             Merge(band, 0);
+            int beyond = OutlineBeyondReach(o);
             GrowOutline(band.Left - beyond, band.Right + beyond, 0);
         }
 
         /// <summary>A band that is only packed against: the outline doesn't count it.</summary>
         public void Pack(in Band band) => Merge(band, 0);
+
+        /// <summary>A band that only some neighbours pack against, and the outline doesn't count.</summary>
+        public void AddMark(Mark kind, in Band band) => _marks[(int)kind].Add(band);
 
         /// <summary>Something drawn from <paramref name="left"/> to <paramref name="right"/> that counts in how far the
         /// contour reaches (<see cref="Left"/> and <see cref="Right"/>) and in the outline, but isn't packed against.</summary>
@@ -296,19 +317,116 @@ public sealed partial class ChartLayout
             }
         }
 
+        // ----- the packing rules -----
+
+        /// <summary>
+        /// The least centre at which <paramref name="next"/>, the next subtree in a row, stands
+        /// <paramref name="spacing"/> right of this contour, band by band, the <see cref="Mark.Row"/> marks on either
+        /// side counting; <see cref="int.MinValue"/> when nothing is at the same heights (docs/rendering/rows.md#packing).
+        /// </summary>
+        public int ClearInRow(Contour next, int spacing)
+        {
+            ref var rows = ref _marks[(int)Mark.Row];
+            ref var nextRows = ref next._marks[(int)Mark.Row];
+            int centre = RowClear(Bands, next.Bands, spacing);
+            centre = Math.Max(centre, RowClear(Bands, nextRows, spacing));
+            centre = Math.Max(centre, RowClear(rows, next.Bands, spacing));
+            return Math.Max(centre, RowClear(rows, nextRows, spacing));
+        }
+
+        /// <summary>
+        /// The least centre at which <paramref name="next"/> stands <paramref name="spacing"/> right of this contour,
+        /// band by band, as subtrees beside a column's line are packed; with <paramref name="far"/>, a style 16 line's
+        /// <see cref="Mark.Far"/> marks keep <paramref name="next"/>'s <see cref="Mark.Parent"/> bands clear too
+        /// (docs/rendering/columns.md#how-far-a-line-reaches). <see cref="int.MinValue"/> when nothing is at the same
+        /// heights.
+        /// </summary>
+        public int ClearBeside(Contour next, int spacing, bool far)
+        {
+            int centre = RowClear(Bands, next.Bands, spacing);
+            return far ? Math.Max(centre, RowClear(_marks[(int)Mark.Far], next._marks[(int)Mark.Parent], spacing)) : centre;
+        }
+
+        /// <summary>
+        /// How far the contour, at the heights from <paramref name="lineTop"/> to <paramref name="lineBottom"/>, reaches
+        /// past <paramref name="own"/>'s edge toward a line on its left (<paramref name="rightOfLine"/>) or right, the
+        /// <see cref="Mark.Line"/> marks counting; with <paramref name="belowOnly"/> only what starts below
+        /// <paramref name="own"/>; not the bands from <paramref name="skipTop"/> down to its bottom. <see cref="int.MinValue"/>
+        /// when nothing is beside the line (docs/rendering/columns.md#subtrees-and-the-line).
+        /// </summary>
+        public int PastLine(in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop) =>
+            Math.Max(Past(Bands, own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
+                Past(_marks[(int)Mark.Line], own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
+
+        private static int Past(in BandList bands, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop)
+        {
+            int extra = int.MinValue;
+            foreach (var b in bands)
+            {
+                if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
+                {
+                    extra = Math.Max(extra, rightOfLine ? own.Left - b.Left : b.Right - own.Right);
+                }
+            }
+
+            return extra;
+        }
+
+        /// <summary>
+        /// Where what is below <paramref name="bottom"/> starts on the left, a nearer column's <see cref="Mark.Start"/>
+        /// marks counting, for a side that stands off that far
+        /// (docs/rendering/columns.md#the-right-side-can-stand-off-further); <see cref="int.MaxValue"/> when nothing is.
+        /// </summary>
+        public int StartBelow(int bottom)
+        {
+            int below = int.MaxValue;
+            foreach (var band in Bands)
+            {
+                below = band.Top >= bottom ? Math.Min(below, band.Left) : below;
+            }
+
+            foreach (var band in _marks[(int)Mark.Start])
+            {
+                below = band.Top >= bottom ? Math.Min(below, band.Left) : below;
+            }
+
+            return below;
+        }
+
+        /// <summary>
+        /// Settles the <see cref="Mark.Overhang"/> marks once the contour's group is placed: a group the program's
+        /// column routine places (<paramref name="byColumnRoutine"/>) keeps them as bands; any other passes them up. The
+        /// group's own column's overhang then joins them, for what is placed beside the group
+        /// (docs/rendering/columns.md#overhang).
+        /// </summary>
+        public void SettleOverhang(bool byColumnRoutine)
+        {
+            ref var overhang = ref _marks[(int)Mark.Overhang];
+            if (byColumnRoutine)
+            {
+                foreach (var b in overhang)
+                {
+                    Merge(b, 0);
+                }
+
+                overhang.Clear();
+            }
+
+            overhang.AddMoved(_marks[(int)Mark.OwnOverhang], 0);
+            _marks[(int)Mark.OwnOverhang].Clear();
+        }
+
         // ----- both -----
 
         /// <summary>Empties the contour, keeping its storage, so that it can be used again.</summary>
         public void Reset()
         {
             Bands.Clear();
-            LineMarks.Clear();
-            RowMarks.Clear();
-            FarMarks.Clear();
-            ParentBands.Clear();
-            StartMarks.Clear();
-            OverhangMarks.Clear();
-            OwnOverhang.Clear();
+            for (int m = 0; m < MarkKinds; m++)
+            {
+                _marks[m].Clear();
+            }
+
             _byHeight = null;
             _bandsLeft = _unpackedLeft = _outlineLeft = _pointLeft = int.MaxValue;
             _bandsRight = _unpackedRight = _outlineRight = _frameRight = int.MinValue;
@@ -323,12 +441,11 @@ public sealed partial class ChartLayout
             }
 
             Bands.Shift(dx);
-            LineMarks.Shift(dx);
-            RowMarks.Shift(dx);
-            FarMarks.Shift(dx);
-            ParentBands.Shift(dx);
-            StartMarks.Shift(dx);
-            OverhangMarks.Shift(dx);
+            for (int m = 0; m < (int)Mark.OwnOverhang; m++) // a column's own overhang is shifted with it once settled
+            {
+                _marks[m].Shift(dx);
+            }
+
             if (Bands.Count > 0)
             {
                 _bandsLeft += dx;
@@ -359,12 +476,11 @@ public sealed partial class ChartLayout
                 Merge(band, dx);
             }
 
-            LineMarks.AddMoved(other.LineMarks, dx);
-            RowMarks.AddMoved(other.RowMarks, dx);
-            FarMarks.AddMoved(other.FarMarks, dx);
-            ParentBands.AddMoved(other.ParentBands, dx);
-            StartMarks.AddMoved(other.StartMarks, dx);
-            OverhangMarks.AddMoved(other.OverhangMarks, dx);
+            for (int m = 0; m < (int)Mark.OwnOverhang; m++) // a column's own overhang stays with its column's contour
+            {
+                _marks[m].AddMoved(other._marks[m], dx);
+            }
+
             if (other._unpackedLeft <= other._unpackedRight)
             {
                 _unpackedLeft = Math.Min(_unpackedLeft, other._unpackedLeft + dx);

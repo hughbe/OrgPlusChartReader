@@ -777,10 +777,10 @@ public sealed partial class ChartLayout
 
     private const int TitleInset = 4;
 
-    /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
     /// <summary>
-    /// Where a line starts in its space: centred (halves to the left) or right-aligned, but never before the space's
-    /// start, so a line wider than its space starts at the inset (as a shaped box's text can be, docs/rendering/text.md).
+    /// Where a line of the given width starts in its space, by alignment property 7: centred (1, halves to the left)
+    /// or right-aligned (2), else left; but never before the space's start, so a line wider than its space starts at
+    /// the inset (as a shaped box's text can be, docs/rendering/text.md).
     /// </summary>
     private static int Align(int alignment, int space, int width) => Math.Max(0, alignment switch
     {
