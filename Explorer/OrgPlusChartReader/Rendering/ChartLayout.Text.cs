@@ -29,7 +29,7 @@ public sealed partial class ChartLayout
             _wrapWidth = -1;
             // With markers, the lines are placed by the walk that placed the frame; those outside it lie across the
             // box's rectangle, aligned as one wider (docs/rendering/text.md#lines-outside-the-markers).
-            var walk = new FrameWalk(_firstMark, _secondMark, top, Inset(template, 2), _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
+            var walk = WalkFrame(b, top, Inset(template, 2));
             bool walked = _firstMark > 0 || _secondMark >= 0, swapped = _secondMark >= 0 && _firstMark > _secondMark;
             int boxTop = p.Top - _aboveFrame[b];
             int firstRule = _work.Rules.Count;
@@ -296,7 +296,7 @@ public sealed partial class ChartLayout
     {
         foreach (int g in _chart.Boxes[b].ChildGroups)
         {
-            if (_chart.Groups[g].Style is 2 or 5 or 7 or 9 or 16 or 18 && !IsEnclosed(g))
+            if (StyleOf(g) is 2 or 5 or 7 or 9 or 16 or 18 && !IsEnclosed(g))
             {
                 return _centre[b] + ColumnLine(g, b, BoxesLeftOfLine(g));
             }
@@ -362,12 +362,12 @@ public sealed partial class ChartLayout
             int lower = IsTextList(b) ? 1 : 0;
             int l = p.OutlineLeft - lower, t = p.OutlineTop + lower, r = p.OutlineRight + lower, bt = outlineBottom + lower;
             // The lines keep inside the room the shadow it would have takes too, though it isn't drawn (0x43833A).
-            var room = ShadowRoom(_chart.Boxes[b].Shadow);
+            var room = ShadowOf(b);
             return (true, l + room.Left, t + room.Top, r - room.Right, bt - room.Bottom, outer + gap + inner, inner > 0 ? inner : outer,
                 l, t, r, bt);
         }
 
-        var shadow = ShadowRoom(_chart.Boxes[b].Shadow);
+        var shadow = ShadowOf(b);
         return (false, p.OutlineLeft, p.OutlineTop, p.OutlineRight, outlineBottom, 0, 0,
             p.OutlineLeft - outer / 2 - shadow.Left, p.OutlineTop - outer / 2 - shadow.Top,
             p.OutlineRight + (outer + 1) / 2 + shadow.Right, outlineBottom + (outer + 1) / 2 + shadow.Bottom);
@@ -465,9 +465,7 @@ public sealed partial class ChartLayout
                 if (text.Length > 0)
                 {
                     int x = left + ShapeInset + Align(shape.TextStyle.Alignment, space, size.TextWidth(text));
-                    var t = Text(-1, x, y + size.Ascent, text, shape.TextStyle);
-                    texts.Add(new TextPlacement(-1, t.X, t.Y, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline,
-                        t.Colour, s));
+                    texts.Add(Text(-1, x, y + size.Ascent, text, shape.TextStyle, shape: s));
                 }
 
                 y += size.Height + 2;
@@ -697,11 +695,7 @@ public sealed partial class ChartLayout
                 break;
         }
 
-        TextPlacement Copy(int cx, int cy, int colour)
-        {
-            var t = Text(box, cx, cy, field.Text, style);
-            return new TextPlacement(box, cx, cy, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline, colour);
-        }
+        TextPlacement Copy(int cx, int cy, int colour) => Text(box, cx, cy, field.Text, style, colour);
     }
 
     /// <summary>
@@ -710,7 +704,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private void PlaceTitle(List<TextPlacement> texts)
     {
-        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        int at = TitlePartOne();
         if (at < 0 || _chart.TitleParts[at].Text.Length == 0)
         {
             return;
@@ -750,7 +744,7 @@ public sealed partial class ChartLayout
         }
 
         var lines = _titleLines = new List<string>(1);
-        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        int at = TitlePartOne();
         if (at < 0)
         {
             return lines;
@@ -789,7 +783,11 @@ public sealed partial class ChartLayout
         _ => 0,
     });
 
-    private TextPlacement Text(int box, int x, int y, string text, TextStyle style) =>
+    /// <summary>A string drawn in a text style: in its own colour, or a shadow's.</summary>
+    private TextPlacement Text(int box, int x, int y, string text, TextStyle style, int? colour = null, int shape = -1) =>
         new(box, x, y, text, FaceName(style), -2 * style.PointSize, style.Bold, style.Italic, style.Underline,
-            style.Colour);
+            colour ?? style.Colour, shape);
+
+    /// <summary>Where title part 1, the title drawn, is in the chart's title parts, or −1.</summary>
+    private int TitlePartOne() => Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
 }

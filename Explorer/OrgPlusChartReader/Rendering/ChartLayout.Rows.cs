@@ -5,10 +5,10 @@ public sealed partial class ChartLayout
     // A row (style 0): each subtree packed band by band against its left neighbours, the parent centred over them.
     private Contour PlaceRow(int group, int parent, Contour[] shapes)
     {
-        var boxes = _chart.Groups[group].Boxes;
+        var boxes = BoxesOf(group);
         var centres = _work.CentreArrays.Rent(boxes.Count);
         var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
-        int gap = _chart.DefaultLayout.HorizontalGap;
+        int gap = Gap;
         if (IsStaggered(group))
         {
             // A lower box's drop counts where it runs beside the upper boxes, so that they stand its near gap from
@@ -64,12 +64,12 @@ public sealed partial class ChartLayout
         bool belowCoManagers = parentGroup >= 0 && _chart.Groups[parentGroup].IsCoManager;
         // Under a silent position, the box its assistants hang from counts (docs/rendering/assistants-and-co-managers.md).
         int over = parent;
-        while (over >= 0 && IsSilent(over) && _chart.Groups[_chart.Boxes[over].Group].ParentBox >= 0)
+        while (over >= 0 && IsSilent(over) && ParentOf(GroupOf(over)) >= 0)
         {
-            over = _chart.Groups[_chart.Boxes[over].Group].ParentBox;
+            over = ParentOf(GroupOf(over));
         }
 
-        bool wholeSpan = !belowCoManagers && over >= 0 && _chart.Boxes[over].Group == _chart.RootGroup;
+        bool wholeSpan = !belowCoManagers && over >= 0 && GroupOf(over) == _chart.RootGroup;
         int middle = RowParentCentre(group, centres, combined, wholeSpan);
         if (parent < 0)
         {
@@ -81,7 +81,7 @@ public sealed partial class ChartLayout
             _centre[boxes[i]] = centres[i] - middle;
         }
 
-        if (IsStaggered(group) && _chart.Boxes[boxes[0]].ChildGroups.Count > 0)
+        if (IsStaggered(group) && HasGroups(boxes[0]))
         {
             // When a staggered row's first box has groups below it, the program's outline reaches a box's width left of
             // the stem's mirror image about its centre: the width of its reach, less 2 and plus twice the larger half of
@@ -111,7 +111,7 @@ public sealed partial class ChartLayout
     private void MeasureRow(int group)
     {
         int left = int.MaxValue, right = int.MinValue;
-        foreach (int b in _chart.Groups[group].Boxes)
+        foreach (int b in BoxesOf(group))
         {
             int? at = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b, rows: true);
             if (at is not int l)
@@ -123,7 +123,7 @@ public sealed partial class ChartLayout
             left = Math.Min(left, _centre[b] + l);
         }
 
-        foreach (int b in _chart.Groups[group].Boxes)
+        foreach (int b in BoxesOf(group))
         {
             int own = BaseRight(b);
             foreach (int g in _chart.Boxes[b].ChildGroups)
@@ -190,7 +190,7 @@ public sealed partial class ChartLayout
         if (stem == 0xFFFF)
         {
             // The stored position isn't used: the stem comes down 21 left of the last box's outline (docs/rendering/rows.md#stem-position).
-            var boxes = _chart.Groups[group].Boxes;
+            var boxes = BoxesOf(group);
             int lastBox = boxes[boxes.Count - 1];
             return last - _width[lastBox] / 2 - BoxExtent(lastBox).Left - StoredStemInset;
         }
@@ -207,7 +207,7 @@ public sealed partial class ChartLayout
         {
             min = int.MaxValue;
             max = int.MinValue;
-            var boxes = _chart.Groups[group].Boxes;
+            var boxes = BoxesOf(group);
             for (int i = 0; i < boxes.Count; i++)
             {
                 var own = OwnBand(boxes[i]);
@@ -228,7 +228,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private Contour PlaceChain(int group, int parent, Contour[] shapes)
     {
-        var all = _chart.Groups[group].Boxes;
+        var all = BoxesOf(group);
         var boxes = Placed(group);
         var shape = _work.NewContour();
         if (parent >= 0)
@@ -272,6 +272,6 @@ public sealed partial class ChartLayout
     private int ChainLeftCount(int group)
     {
         int count = Placed(group).Count;
-        return _chart.Groups[group].Style switch { 24 => count, 32 => 0, _ => (count + 1) / 2 };
+        return StyleOf(group) switch { 24 => count, 32 => 0, _ => (count + 1) / 2 };
     }
 }

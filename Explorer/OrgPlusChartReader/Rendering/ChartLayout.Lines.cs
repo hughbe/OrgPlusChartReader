@@ -335,7 +335,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int LineY(int box)
     {
-        int g = _chart.Boxes[box].Group;
+        int g = GroupOf(box);
         var arrangement = ArrangementOf(g);
         if (arrangement == Arrangement.Pairs && !IsOneSided(g) || arrangement == Arrangement.Fours)
         {
@@ -409,7 +409,6 @@ public sealed partial class ChartLayout
 
         for (int i = 0; i < boxes.Count; i++)
         {
-
             int y = LineY(boxes[i]);
             if (y != previous)
             {
