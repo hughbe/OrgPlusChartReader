@@ -206,19 +206,66 @@ public class OrgPlusChartTests
     }
 
     [Theory]
-    [InlineData("0", "", OrgPlusGroupStyle.Unset, OrgPlusGroupStyle.Unset)]
-    [InlineData("4", "", OrgPlusGroupStyle.Unset, OrgPlusGroupStyle.Column)]
-    [InlineData("7", "", OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column)]
-    [InlineData("8", "", OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList)]
-    [InlineData("12", "", OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Stack)]
-    [InlineData("13", "", OrgPlusGroupStyle.Fours, OrgPlusGroupStyle.Column)]
-    [InlineData("2", "5", OrgPlusGroupStyle.Unset, OrgPlusGroupStyle.Pairs)]
-    public void LowestLevelStyle_IsItem74OrElseItemF(string itemF, string item74, OrgPlusGroupStyle above, OrgPlusGroupStyle lowest)
+    [InlineData("0", "", new OrgPlusGroupStyle[0])]
+    [InlineData("4", "", new[] { OrgPlusGroupStyle.Column })]
+    [InlineData("7", "", new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column })]
+    [InlineData("8", "", new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList })]
+    [InlineData("12", "", new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Stack })]
+    [InlineData("13", "", new[] { OrgPlusGroupStyle.Fours, OrgPlusGroupStyle.Column })]
+    [InlineData("14", "", new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack })]
+    [InlineData("15", "", new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack })]
+    [InlineData("16", "", new OrgPlusGroupStyle[0])]
+    [InlineData("2", "5", new[] { OrgPlusGroupStyle.Pairs })]
+    public void LowestLevelStyle_IsItem74OrElseItemF(string itemF, string item74, OrgPlusGroupStyle[] styles)
     {
         var chart = new OrgPlusChart(Build(new() { [0x0F] = itemF, [0x74] = item74 }));
-        chart.GetLowestLevelStyles(out var gotAbove, out var gotLowest);
-        Assert.Equal(above, gotAbove);
-        Assert.Equal(lowest, gotLowest);
+        Assert.Equal(styles, chart.LowestLevelStyles);
+    }
+
+    [Fact]
+    public void TemplateItems_NameTheFieldsEachSetShows()
+    {
+        var chart = new OrgPlusChart(Build(new()
+        {
+            [0x07] = "1", [0x12] = "1", [0x16] = "1", [0x20] = "1", [0x29] = "1", [0x2B] = "1", [0x2C] = "1",
+        }));
+        Assert.Equal(new[] { 0, 3 }, Enumerable.Range(0, 6).Where(f => chart.ShowsField(OrgPlusTemplateSet.Ordinary, f)));
+        Assert.Equal(new[] { 1 }, Enumerable.Range(0, 6).Where(f => chart.ShowsField(OrgPlusTemplateSet.Grouped, f)));
+        Assert.Equal(new[] { 5 }, Enumerable.Range(0, 6).Where(f => chart.ShowsField(OrgPlusTemplateSet.Assistant, f)));
+        Assert.True(chart.ShowsFieldsSixToNine);
+        Assert.False(chart.ShowsFieldTen);
+        Assert.True(chart.ShowsFieldEleven);
+        Assert.True(chart.ShowsNameLast);
+        Assert.Throws<ArgumentOutOfRangeException>(() => chart.ShowsField(OrgPlusTemplateSet.Ordinary, 6));
+    }
+
+    [Theory]
+    [InlineData("0", OrgPlusAmountLevel.None)]
+    [InlineData("1", OrgPlusAmountLevel.TopBox)]
+    [InlineData("2", OrgPlusAmountLevel.LowestLevel)]
+    [InlineData("3", OrgPlusAmountLevel.None)]
+    public void Items75To7A_HideAnAmountAtALevel(string value, OrgPlusAmountLevel level)
+    {
+        var chart = new OrgPlusChart(Build(new() { [0x76] = value }));
+        Assert.Equal(level, chart.GetAmountHiddenAt(1));
+        Assert.Equal(OrgPlusAmountLevel.None, chart.GetAmountHiddenAt(0));
+    }
+
+    [Theory]
+    [InlineData("499", 4)]
+    [InlineData("400", 0)]
+    public void Item55_IsTheNameFormatInVersion499(string version, int format)
+    {
+        Assert.Equal(format, new OrgPlusChart(Build(new() { [0x55] = "4" }, version: version)).NameFormat);
+    }
+
+    [Theory]
+    [InlineData("2", true)]
+    [InlineData("1", false)]
+    [InlineData("", false)]
+    public void Item6B_IsPortraitWhenItIs2(string value, bool portrait)
+    {
+        Assert.Equal(portrait, new OrgPlusChart(Build(new() { [0x6B] = value })).IsPortrait);
     }
 
     [Fact]
@@ -227,7 +274,7 @@ public class OrgPlusChartTests
         var chart = new OrgPlusChart(Build(records: new[]
         {
             Record(new() { [6] = "2", [7] = "5", [8] = "1", [9] = "1", [12] = "4", [13] = "1" }),
-            Record(new() { [6] = "1", [7] = "5", [12] = "4" }),
+            Record(new() { [6] = "1", [7] = "5", [12] = "4", [17] = "1" }),
             Record(new() { [6] = "3", [12] = "9", [13] = "1" }),
         }));
         var a = chart.Records[0];
@@ -235,8 +282,10 @@ public class OrgPlusChartTests
         Assert.True(a.HasOwnBoxStyle);
         Assert.Equal(OrgPlusBoxStyle.BlockShadow, a.BoxStyle);
         Assert.True(a.ShowsOnlyAmounts);
+        Assert.False(a.HidesAmounts);
         Assert.Equal(OrgPlusGroupStyle.Column, a.SubordinateStyle);
         var b = chart.Records[1];
+        Assert.True(b.HidesAmounts);
         Assert.Equal(OrgPlusLineStyle.Solid, b.LineStyle);
         Assert.False(b.HasOwnBoxStyle);
         Assert.Equal(OrgPlusGroupStyle.Unset, b.SubordinateStyle);

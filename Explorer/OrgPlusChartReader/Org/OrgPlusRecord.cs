@@ -63,6 +63,12 @@ public readonly struct OrgPlusRecord
     public bool ShowsOnlyAmounts => GetFieldNumber(9) != 0;
 
     /// <summary>
+    /// Field 17: when not 0, the box shows none of its amounts, unless it is the top box or at the chart's lowest level.
+    /// With <see cref="ShowsOnlyAmounts"/> it shows nothing.
+    /// </summary>
+    public bool HidesAmounts => GetFieldNumber(17) != 0;
+
+    /// <summary>
     /// Fields 12 and 13: the style of the group of the box's subordinates, field 12, when field 13 is not 0;
     /// otherwise <see cref="OrgPlusGroupStyle.Unset"/>. Codes above 6 set nothing.
     /// </summary>

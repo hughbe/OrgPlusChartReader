@@ -47,6 +47,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4911BF` | the `0x0085` reader | [`0x0085`](../format/records/0x0085-picture-data.md) |
 | `0x44803B` | the shape loader's minimum-size check | [`0x0083`](../format/records/0x0083-shape.md#minimum-size) |
 | `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
+| `0x4997F1` | picks the four fields the conversion keeps | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x499657` | appends a template's fields to the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
 | `0x49C6F9` | the message helper | `0x0FFC` |
 | `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |
@@ -62,6 +64,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x489423` | `IOPTerm` | `.ORG` |
 | `0x4898C8` | builds a template from the `.ORG` field settings | `.ORG` |
 | `0x48A1E0` | `IOPLayout`: makes the `.ORG` templates | `.ORG` |
+| `0x48A181` | clears from a `.ORG` template's amounts those items `0x75`–`0x7A` leave out at a level | [`.ORG`](../format/org.md#templates) |
+| `0x48B10D` | walks the imported tree giving each box its `.ORG` template by its group's style and depth | [`.ORG`](../format/org.md#templates) |
 | `0x48B565` | `IOP_GetLevel` | `.ORG` |
 | `0x48B595` | `IOPCleanup` | `.ORG` |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |

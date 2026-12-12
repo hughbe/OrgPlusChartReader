@@ -73,20 +73,30 @@ static void DumpOrg(OrgPlusChart chart)
         }
     }
 
-    chart.GetLowestLevelStyles(out var above, out var lowest);
-    Console.WriteLine($"  DefaultBoxStyle={chart.DefaultBoxStyle}, LowestLevelStyle={chart.LowestLevelStyle} ({above}, {lowest}), " +
+    Console.WriteLine($"  DefaultBoxStyle={chart.DefaultBoxStyle}, LowestLevelStyle={chart.LowestLevelStyle} " +
+                      $"[{string.Join(", ", chart.LowestLevelStyles)}], " +
                       $"HalvesGaps={chart.HalvesGaps}, HasPrinterEdgeAllowance={chart.HasPrinterEdgeAllowance}, " +
-                      $"AmountsNeedRecalculating={chart.AmountsNeedRecalculating}, PaperSize={chart.PaperSize}, " +
+                      $"AmountsNeedRecalculating={chart.AmountsNeedRecalculating}, PaperSize={chart.PaperSize}, IsPortrait={chart.IsPortrait}, " +
                       $"FontStyles=[{chart.NameFontStyle}, {chart.TitleFontStyle}, {chart.OtherFontStyle}], " +
                       $"UsesThousandsSeparators={chart.UsesThousandsSeparators}, TextAlignment={chart.TextAlignment}, " +
                       $"AmountAlignment={chart.AmountAlignment}, ShowsTextLabels={chart.ShowsTextLabels}, " +
-                      $"ShowsAmountLabels={chart.ShowsAmountLabels}, TitleStyle={chart.TitleStyle}");
+                      $"ShowsAmountLabels={chart.ShowsAmountLabels}, TitleStyle={chart.TitleStyle}, " +
+                      $"ShowsNameLast={chart.ShowsNameLast}, NameFormat={chart.NameFormat}");
+    foreach (var set in new[] { OrgPlusTemplateSet.Ordinary, OrgPlusTemplateSet.Grouped, OrgPlusTemplateSet.Assistant })
+    {
+        var shown = Enumerable.Range(0, 6).Where(f => chart.ShowsField(set, f));
+        Console.WriteLine($"  {set} template: fields [{string.Join(", ", shown)}]");
+    }
+
+    Console.WriteLine($"  Every template: ShowsFieldsSixToNine={chart.ShowsFieldsSixToNine}, ShowsFieldTen={chart.ShowsFieldTen}, " +
+                      $"ShowsFieldEleven={chart.ShowsFieldEleven}");
     for (int a = 0; a < OrgPlusRecord.AmountCount; a++)
     {
         if (chart.ShowsAmount(a) || chart.IsAmountConsolidated(a))
         {
             Console.WriteLine($"  Amount {a}: Shown={chart.ShowsAmount(a)}, Consolidated={chart.IsAmountConsolidated(a)}, " +
-                              $"CurrencySign={chart.HasCurrencySign(a)}, DecimalPlaces={chart.GetDecimalPlaces(a)}");
+                              $"CurrencySign={chart.HasCurrencySign(a)}, DecimalPlaces={chart.GetDecimalPlaces(a)}, " +
+                              $"HiddenAt={chart.GetAmountHiddenAt(a)}");
         }
     }
 
@@ -95,7 +105,8 @@ static void DumpOrg(OrgPlusChart chart)
         var record = chart.Records[i];
         Console.WriteLine($"Record {i}: Id={record.Id}, ManagerId={record.ManagerId}, Kind={record.Kind}, LineStyle={record.LineStyle}, " +
                           $"BoxStyle={(record.HasOwnBoxStyle ? record.BoxStyle.ToString() : "chart's")}, " +
-                          $"ShowsOnlyAmounts={record.ShowsOnlyAmounts}, SubordinateStyle={record.SubordinateStyle}");
+                          $"ShowsOnlyAmounts={record.ShowsOnlyAmounts}, HidesAmounts={record.HidesAmounts}, " +
+                          $"SubordinateStyle={record.SubordinateStyle}");
         for (int f = 1; f <= OrgPlusChart.FieldsPerRecord; f++)
         {
             string field = record.GetField(f);

@@ -3047,8 +3047,7 @@ public class GeneratedSampleTests
     [Fact]
     public void OrgLowestLevelStyle_StylesTheTwoLowestLevels()
     {
-        Org("LowestLevelStyle").GetLowestLevelStyles(out var above, out var lowest);
-        Assert.Equal((OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList), (above, lowest));
+        Assert.Equal(new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList }, Org("LowestLevelStyle").LowestLevelStyles);
         // Groups: the root, the second level, then the third level's two.
         var styles = Records("Org/LowestLevelStyle").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
         Assert.Equal(new[] { 0, 2, 5, 5 }, styles);
@@ -3069,5 +3068,82 @@ public class GeneratedSampleTests
         Assert.Equal(code == 1 ? 1 : saved, OrgPlusCodes.ToGroupLayoutStyle(style));
         var styles = Records($"Org/GroupStyle{code}").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
         Assert.Equal(new[] { 0, 0, saved }, styles);
+    }
+
+    // Each box's texts as the converted chart is laid out, top to bottom and left to right, joined by "|" and sorted;
+    // boxes with none are left out.
+    private static string[] OrgBoxTexts(string name)
+    {
+        var (_, layout) = Laid("Org", name);
+        return layout.Texts.Where(t => t.Box >= 0 && t.Text.Trim().Length != 0).GroupBy(t => t.Box)
+            .Select(g => string.Join("|", g.OrderBy(t => t.Y).ThenBy(t => t.X).Select(t => t.Text.Trim())))
+            .OrderBy(t => t, StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public void OrgTemplateSets_GiveColumnsAndAssistantsTheirOwnFields()
+    {
+        // docs/format/org.md#templates: ordinary boxes show field 0, boxes in a column field 1, assistants field 2.
+        var org = Org("TemplateSets");
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Ordinary, 0));
+        Assert.False(org.ShowsField(OrgPlusTemplateSet.Ordinary, 1));
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Grouped, 1));
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Assistant, 2));
+        Assert.Equal(new[] { "Clerk", "Desk", "Mid", "Top", "Typist" }, OrgBoxTexts("TemplateSets"));
+    }
+
+    [Fact]
+    public void OrgTextListBranch_ShowsOnlyTheName()
+    {
+        Assert.Equal(OrgPlusGroupStyle.TextList, Org("TextListBranch").Records[1].SubordinateStyle);
+        Assert.Equal(new[] { "Low", "Lower", "Mid|Manager", "Top|President" }, OrgBoxTexts("TextListBranch"));
+    }
+
+    [Fact]
+    public void OrgNameLast_PutsTheTitleFirst()
+    {
+        Assert.True(Org("NameLast").ShowsNameLast);
+        Assert.Equal(new[] { "Di", "Ed", "Finance|Cy", "Flo", "President|Ann", "Sales|Bob" }, OrgBoxTexts("NameLast"));
+    }
+
+    [Fact]
+    public void OrgAmountLevels_LeaveAmountsOutOfTheTopBoxAndTheLowestLevel()
+    {
+        // docs/format/org.md#amounts. The conversion keeps the fields in the order it picked them: the top box's first,
+        // so amount 1 comes before amount 0 in the middle box.
+        var org = Org("AmountLevels");
+        Assert.Equal(OrgPlusAmountLevel.TopBox, org.GetAmountHiddenAt(0));
+        Assert.Equal(OrgPlusAmountLevel.LowestLevel, org.GetAmountHiddenAt(1));
+        Assert.Equal(new[] { "Asst|10", "Low|50", "Mid|40|30", "Top|200" }, OrgBoxTexts("AmountLevels"));
+    }
+
+    [Fact]
+    public void OrgHidesAmounts_LeavesTheBoxsAmountsOut()
+    {
+        Assert.True(Org("HidesAmounts").Records[2].HidesAmounts);
+        Assert.Equal(new[] { "Asst|10|20", "Low|50|60", "Mid", "Top|100|200" }, OrgBoxTexts("HidesAmounts"));
+    }
+
+    [Fact]
+    public void OrgFiveFields_KeepsTheFirstFour()
+    {
+        // docs/format/org.md#importing: the top box's four text fields fill the four the conversion keeps.
+        Assert.Equal(new[] { "Ann|President|Room 1|Ext 1", "Bob|Sales|Room 2|Ext 2" }, OrgBoxTexts("FiveFields"));
+    }
+
+    [Fact]
+    public void OrgNameFormat_IsDroppedByTheConversion()
+    {
+        Assert.Equal(4, Org("NameFormat").NameFormat);
+        Assert.Equal(new[] { "John Quincy Public, Jr.|President" }, OrgBoxTexts("NameFormat"));
+    }
+
+    [Fact]
+    public void OrgLowestLevelStyle14_StylesTheThreeLowestLevels()
+    {
+        Assert.Equal(new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack },
+            Org("LowestLevelStyle14").LowestLevelStyles);
+        var styles = Records("Org/LowestLevelStyle14").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
+        Assert.Equal(new[] { 0, 2, 2, 6 }, styles);
     }
 }

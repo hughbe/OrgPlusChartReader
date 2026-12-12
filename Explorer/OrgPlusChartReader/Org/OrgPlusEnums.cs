@@ -125,3 +125,29 @@ public static class OrgPlusCodes
         _ => 0,
     };
 }
+
+/// <summary>The three sets of templates a <c>.ORG</c> chart's items make (docs/format/org.md#templates).</summary>
+public enum OrgPlusTemplateSet
+{
+    /// <summary>Items 7, 8, 9, 0x12, 0x13 and 0x14: every box no other set is for.</summary>
+    Ordinary,
+
+    /// <summary>Items 0x15–0x1A: boxes in a column, pairs or fours group.</summary>
+    Grouped,
+
+    /// <summary>Items 0x1B–0x20: assistants.</summary>
+    Assistant,
+}
+
+/// <summary>Items 0x75–0x7A: the boxes that leave out an amount the chart shows (docs/format/org.md#amounts).</summary>
+public enum OrgPlusAmountLevel
+{
+    /// <summary>Every box shows it.</summary>
+    None = 0,
+
+    /// <summary>The top box (the record with id 1) doesn't.</summary>
+    TopBox = 1,
+
+    /// <summary>The boxes at the chart's lowest level, and every assistant, don't.</summary>
+    LowestLevel = 2,
+}

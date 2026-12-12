@@ -181,8 +181,8 @@ public sealed class OrgPlusChart
     public OrgPlusBoxStyle DefaultBoxStyle => (OrgPlusBoxStyle)GetItemNumber(0x22);
 
     /// <summary>
-    /// The style code of the lowest levels of boxes: item 0x74 if it is not 0, else item 0xF. Codes 1–6 set the lowest
-    /// level's style; codes 7–13 the two lowest levels' (<see cref="GetLowestLevelStyles"/>).
+    /// The style code of the lowest levels of boxes: item 0x74 if it is not 0, else item 0xF. Codes 1–6 style the lowest
+    /// level, codes 7–13 the two lowest and codes 14 and 15 the three lowest (<see cref="LowestLevelStyles"/>).
     /// </summary>
     public int LowestLevelStyle
     {
@@ -194,26 +194,90 @@ public sealed class OrgPlusChart
     }
 
     /// <summary>
-    /// The group styles <see cref="LowestLevelStyle"/> gives the level above the lowest and the lowest level itself.
-    /// <see cref="OrgPlusGroupStyle.Unset"/> leaves a level as it is.
+    /// The group styles <see cref="LowestLevelStyle"/> gives the lowest levels of boxes, from the highest it styles down
+    /// to the lowest: none for code 0 (and for codes above 15, which crash the 1995 build), one for codes 1–6, two for
+    /// 7–13 and three for 14 and 15.
     /// </summary>
-    public void GetLowestLevelStyles(out OrgPlusGroupStyle above, out OrgPlusGroupStyle lowest)
+    public IReadOnlyList<OrgPlusGroupStyle> LowestLevelStyles
     {
-        // docs/format/org.md#group-styles
-        int code = LowestLevelStyle;
-        above = OrgPlusGroupStyle.Unset;
-        lowest = OrgPlusGroupStyle.Unset;
-        if (code is >= 1 and <= 6)
+        get
         {
-            lowest = (OrgPlusGroupStyle)code;
-        }
-        else if (code is >= 7 and <= 13)
-        {
-            above = (OrgPlusGroupStyle)(4 + (code - 7) / 3);
-            int second = (code - 7) % 3;
-            lowest = second == 0 ? OrgPlusGroupStyle.Column : (OrgPlusGroupStyle)(second + 1);
+            // docs/format/org.md#group-styles
+            int code = LowestLevelStyle;
+            return code is >= 0 and < 16 ? s_levelStyles[code] : s_levelStyles[0];
         }
     }
+
+    private static readonly OrgPlusGroupStyle[][] s_levelStyles =
+    {
+        Array.Empty<OrgPlusGroupStyle>(),
+        new[] { OrgPlusGroupStyle.StaggeredRow },
+        new[] { OrgPlusGroupStyle.TextList },
+        new[] { OrgPlusGroupStyle.Stack },
+        new[] { OrgPlusGroupStyle.Column },
+        new[] { OrgPlusGroupStyle.Pairs },
+        new[] { OrgPlusGroupStyle.Fours },
+        new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column },
+        new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList },
+        new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack },
+        new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Column },
+        new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.TextList },
+        new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Stack },
+        new[] { OrgPlusGroupStyle.Fours, OrgPlusGroupStyle.Column },
+        new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack },
+        new[] { OrgPlusGroupStyle.Pairs, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack },
+    };
+
+    /// <summary>
+    /// Whether the template set <paramref name="set"/> shows field <paramref name="field"/> (0–5): items 7, 8, 9, 0x12,
+    /// 0x13 and 0x14 for ordinary boxes, 0x15–0x1A for boxes in column, pairs and fours groups, 0x1B–0x20 for assistants
+    /// (docs/format/org.md#templates).
+    /// </summary>
+    public bool ShowsField(OrgPlusTemplateSet set, int field)
+    {
+        if (field is < 0 or > 5)
+        {
+            throw new ArgumentOutOfRangeException(nameof(field), field, "Only fields 0–5 have an item of their own.");
+        }
+
+        int item = set switch
+        {
+            OrgPlusTemplateSet.Ordinary => field < 3 ? 7 + field : 0x12 + field - 3,
+            OrgPlusTemplateSet.Grouped => 0x15 + field,
+            OrgPlusTemplateSet.Assistant => 0x1B + field,
+            _ => throw new ArgumentOutOfRangeException(nameof(set), set, null),
+        };
+        return GetItemNumber(item) != 0;
+    }
+
+    /// <summary>Item 0x29: whether every template shows fields 6 and 7 on a first line and 8 and 9 on a last one.</summary>
+    public bool ShowsFieldsSixToNine => GetItemNumber(0x29) != 0;
+
+    /// <summary>Item 0x2A: whether every template shows field 10 on a line after fields 0–5.</summary>
+    public bool ShowsFieldTen => GetItemNumber(0x2A) != 0;
+
+    /// <summary>Item 0x2B: whether every template shows field 11 on a line after field 10's.</summary>
+    public bool ShowsFieldEleven => GetItemNumber(0x2B) != 0;
+
+    /// <summary>Item 0x2C: whether the name, field 0, comes after a template's other text lines instead of first.</summary>
+    public bool ShowsNameLast => GetItemNumber(0x2C) != 0;
+
+    /// <summary>
+    /// Item 0x55, read only from version 499 files: the name format (docs/format/name-formats.md) of field 0, which
+    /// counts only when field 0 is named "Name". 0 if none.
+    /// </summary>
+    public int NameFormat => Version == "499" ? GetItemNumber(0x55) : 0;
+
+    /// <summary>
+    /// Items 0x75–0x7A: the boxes that don't show amount <paramref name="amount"/> (0–5) though the chart shows it: 1 the
+    /// top box, 2 the boxes at the chart's lowest level and every assistant.
+    /// </summary>
+    public OrgPlusAmountLevel GetAmountHiddenAt(int amount) => GetItemNumber(0x75 + CheckAmount(amount)) switch
+    {
+        1 => OrgPlusAmountLevel.TopBox,
+        2 => OrgPlusAmountLevel.LowestLevel,
+        _ => OrgPlusAmountLevel.None,
+    };
 
     /// <summary>Item 0xC: whether the gaps between boxes are halved.</summary>
     public bool HalvesGaps => GetItemNumber(0x0C) != 0;
@@ -233,8 +297,14 @@ public sealed class OrgPlusChart
     /// <summary>Item 0x70, units digit: the font style of every other field.</summary>
     public TextStyleRecord.FontStyleFlags OtherFontStyle => FontStyleDigit(2);
 
-    /// <summary>Item 0x6C: the paper size, 0 to 8.</summary>
+    /// <summary>
+    /// Item 0x6C: the paper size, 0 to 8. The program sets its printer to it while reading, then back to Letter, so the
+    /// chart it saves doesn't keep it.
+    /// </summary>
     public OrgPlusPaperSize PaperSize => (OrgPlusPaperSize)GetItemNumber(0x6C);
+
+    /// <summary>Item 0x6B: whether the page is portrait (2) rather than landscape. Like the paper size, it isn't kept.</summary>
+    public bool IsPortrait => GetItemNumber(0x6B) == 2;
 
     /// <summary>
     /// The decimal places item 0x3B + <paramref name="amount"/> gives amount <paramref name="amount"/> (0–5).

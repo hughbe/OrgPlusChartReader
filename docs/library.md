@@ -52,8 +52,8 @@ foreach (var record in org.Records)
 |---|---|
 | `OrgPlusChart.IsOrgPlusChart(byte[])` | Whether the data starts as a `.ORG` file does. |
 | `Version`, `GetItem(n)`, `GetItemNumber(n)`, `HasItem(n)` | The version and the header items by number, as text or read as `atoi` reads them. |
-| `GetFieldName`, `GetTitleLine`, `DefaultBoxStyle`, `LowestLevelStyle`, `GetLowestLevelStyles`, `NameFontStyle`, … | The items whose meaning is known, by name. |
-| `Records` | `OrgPlusRecord`s: `Id`, `ManagerId`, `Kind`, `LineStyle`, `BoxStyle`, `SubordinateStyle`, `GetLine(i)`, `GetAmount(i)`, and every field by number with `GetField(n)`. |
+| `ShowsField(set, field)`, `ShowsNameLast`, `GetAmountHiddenAt(i)`, `LowestLevelStyles`, `NameFormat`, `GetFieldName`, `GetTitleLine`, `DefaultBoxStyle`, … | The items whose meaning is known, by name: which fields each of the three [template sets](format/org.md#templates) shows, and so on. |
+| `Records` | `OrgPlusRecord`s: `Id`, `ManagerId`, `Kind`, `LineStyle`, `BoxStyle`, `ShowsOnlyAmounts`, `HidesAmounts`, `SubordinateStyle`, `GetLine(i)`, `GetAmount(i)`, and every field by number with `GetField(n)`. |
 
 The reader gives the lines as stored; it doesn't apply the changes the program makes on import ([text lines](format/org.md#text-lines)).
 

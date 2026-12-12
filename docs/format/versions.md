@@ -52,7 +52,7 @@ Microsoft's edition is Org Plus with features removed. The file format is Org Pl
 
 | Feature | In the file | In Microsoft's edition |
 |---|---|---|
-| more than four fields | [field definitions](records/0x0010-0x0012-field-definitions.md) | four are kept |
+| more than four fields | [field definitions](records/0x0010-0x0012-field-definitions.md) | [four are kept](#the-four-fields-kept) |
 | amount (numeric) fields | field kind 3; [`0x0071`](records/0x0071-number-format.md), [`0x0070`](records/0x0070-numeric-value.md), [`0x0099`](records/0x0099-field-flags.md) | turned into text fields; the records are never read |
 | formulas | [`0x0013`](records/0x0013-formula.md), [`0x0098`](records/0x0098-recalculation.md) | never read; the evaluator is disabled |
 | excluding a box from calculations | [`0x009A`](records/0x009a-exclude-from-calculations.md) | read and written, with no effect |
@@ -95,7 +95,7 @@ When the [writer id](records/0x0002-0x0003-version.md) isn't 4, the program conv
 | Exclude name-formatting of your fields | text-style property `0x08` |
 | Exclude pictures in boxes | picture and amount field definitions |
 | Change your amount fields to text fields | field kind 3 becomes 2. This one is done for every file, whatever its writer id. |
-| Exclude some of the fields in your chart | only four fields are kept |
+| Exclude some of the fields in your chart | only [four fields](#the-four-fields-kept) are kept |
 | Change the arrangement of fields in boxes | every box gets template 0 |
 | Remove lines inside boxes | templates with [`0x0023`](records/0x0023-box-template.md) opcodes `02` or `03` |
 | Exclude some of your titles and footers | title parts other than 1 are emptied |
@@ -110,6 +110,16 @@ Without a message, it also:
 - sets the default styles ([`0x0FFD`](records/0x0ffd-global-info.md) offsets 14 and 18) to 0 and 25.
 
 **A chart with writer id 4 gets none of this.** It keeps every feature it has, including ones Microsoft's edition couldn't have written. That is why a writer of our own should use 4 ([writing](../writing.md)), and why a chart marked 4 with a feature Microsoft's edition can't handle, such as text in the wrong title part, can hang the program.
+
+#### The four fields kept
+
+The conversion keeps at most four fields and no picture fields. It takes them in this order, passing over fields it already has, until it has four:
+
+1. the fields on the lines between the markers of the top box's template, in order;
+2. the fields between the markers of each template in turn, starting with template 0;
+3. the fields on any line of each template in turn.
+
+The fields keep their places in the list of [field definitions](records/0x0010-0x0012-field-definitions.md) but are renamed Name, Title, Comment 1 and Comment 2 in the order they were taken, and template 0 shows them in that order. In a `.ORG` import a box keeps the text only of the fields its own template showed ([importing](org.md#importing)).
 
 ### An older OPX format
 
@@ -161,6 +171,7 @@ The questions a new version would most likely answer are listed in [open questio
 ## Evidence
 
 - The conversion routine is at `0x49A311`. It builds its message from string resources `0x2CEC`–`0x2CFC`; pairing each string with the condition that selects it named several fields.
+- The four fields are picked by `0x4997F1`: `0x499657` runs over a template's lines (from the first marker's to the second's when its last argument is set, else all) and appends each field not yet picked, not a picture and while fewer than four (`0x4995FD` tests the list); it is called for the first box's template (`+0xBC`), then for every template with the markers, then without. `0x49A311` then deletes the fields not picked (`0x49AEA2`). Measured on `.ORG` imports ([evidence](org.md#evidence)), where the top box's fields come first and the rest follow template 0.
 - The older readers are installed as a table of seven function pointers at `0x4BF56D`: `IOP*` routines for the old Org Plus formats and `IA*` routines for text. The `.ORG` reader's evidence is on [its page](org.md#evidence).
 - The text importer's dialog is `PASTEDLG`, with a custom `OPWPASTELIST` control.
 - The help file, decompressed from `ORGCHART.HLP`, describes Microsoft's cut-down edition and lists what it drops from an Org Plus chart.
