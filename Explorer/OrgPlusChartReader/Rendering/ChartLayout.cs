@@ -4,8 +4,12 @@ namespace OrgPlusChartReader.Rendering;
 public readonly struct BoxPlacement
 {
     public BoxPlacement(int left, int top, int right, int bottom, int outlineLeft, int outlineTop, int outlineRight,
-        int outlineBottom)
+        int outlineBottom, int divider = int.MinValue, int ownBottom = 0, int dividerLeft = 0, int dividerRight = 0)
     {
+        DividerLeft = dividerLeft;
+        DividerRight = dividerRight;
+        Divider = divider;
+        OwnBottom = divider == int.MinValue ? bottom : ownBottom;
         Left = left;
         Top = top;
         Right = right;
@@ -24,6 +28,30 @@ public readonly struct BoxPlacement
     public int OutlineTop { get; }
     public int OutlineRight { get; }
     public int OutlineBottom { get; }
+
+    /// <summary>
+    /// For a box that encloses its group of the Org Plus style 19, the y of the hairline under its own part: where its
+    /// own rectangle ends, or one below its row's other outlines; otherwise <see cref="int.MinValue"/>
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    public int Divider { get; }
+
+    /// <summary>
+    /// For a box that encloses a group, where the divider under its own part reaches left and right
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    public int DividerLeft { get; }
+
+    /// <inheritdoc cref="DividerLeft"/>
+    public int DividerRight { get; }
+
+    /// <summary>Where the box's own rectangle ends: <see cref="Bottom"/>, unless it encloses a group below it.</summary>
+    public int OwnBottom { get; }
+
+    /// <summary>The box with its frame's top and bottom moved down by <paramref name="top"/> and <paramref name="bottom"/>.</summary>
+    internal BoxPlacement Lowered(int top, int bottom) => top == 0 && bottom == 0 ? this
+        : new BoxPlacement(Left, Top + top, Right, Bottom + bottom, OutlineLeft, OutlineTop + top, OutlineRight, OutlineBottom + bottom,
+            Divider, OwnBottom + bottom, DividerLeft, DividerRight);
 
     public int CentreX => (Left + Right) / 2;
 }
@@ -53,6 +81,9 @@ public enum ConnectingLinePart
 
     /// <summary>A co-manager's line up from its outline bottom to the co-managers' second joining line.</summary>
     Rise,
+
+    /// <summary>The horizontal between two neighbours in a chain of assistants beside their manager (styles 24, 26 and 32).</summary>
+    Link,
 }
 
 /// <summary>
@@ -62,9 +93,10 @@ public enum ConnectingLinePart
 public readonly struct ConnectingLine
 {
     public ConnectingLine(int group, int index, ConnectingLinePart part, int x1, int y1, int x2, int y2, LineStyle style,
-        int thickness, int colour, int layer = 2)
+        int thickness, int colour, int layer = 2, bool boxLeft = false)
     {
         Layer = layer;
+        BoxLeft = boxLeft;
         Group = group;
         Index = index;
         Part = part;
@@ -103,6 +135,12 @@ public readonly struct ConnectingLine
     /// </summary>
     public int Layer { get; }
 
+    /// <summary>
+    /// For a branch, whether its box is on the left of its line, which a fours group's second line can run through
+    /// (docs/rendering/columns.md#fours-style-4).
+    /// </summary>
+    public bool BoxLeft { get; }
+
     public int X1 { get; }
     public int Y1 { get; }
     public int X2 { get; }
@@ -131,6 +169,39 @@ public readonly struct GroupFrame
     public int Top { get; }
     public int Right { get; }
     public int Bottom { get; }
+}
+
+/// <summary>
+/// A line inside a box between its fields (template opcodes 02 and 03), from (X1, Y1) to (X2, Y2), a pen of 1 in the box's
+/// border colour, clipped to the box's outline: (ClipLeft, ClipTop) to (ClipRight, ClipBottom), in page view units
+/// (docs/rendering/drawing.md#lines-inside-boxes).
+/// </summary>
+public readonly struct BoxRule
+{
+    public BoxRule(int box, int x1, int y1, int x2, int y2, int clipLeft, int clipTop, int clipRight, int clipBottom)
+    {
+        Box = box;
+        X1 = x1;
+        Y1 = y1;
+        X2 = x2;
+        Y2 = y2;
+        ClipLeft = clipLeft;
+        ClipTop = clipTop;
+        ClipRight = clipRight;
+        ClipBottom = clipBottom;
+    }
+
+    /// <summary>The index of the box in <see cref="Chart.Boxes"/>.</summary>
+    public int Box { get; }
+
+    public int X1 { get; }
+    public int Y1 { get; }
+    public int X2 { get; }
+    public int Y2 { get; }
+    public int ClipLeft { get; }
+    public int ClipTop { get; }
+    public int ClipRight { get; }
+    public int ClipBottom { get; }
 }
 
 /// <summary>
@@ -209,12 +280,59 @@ public sealed partial class ChartLayout
     private int[] _centre = Array.Empty<int>();
     private int[] _top = Array.Empty<int>();
     private int[] _firstLine = Array.Empty<int>(); // per box: the height of its first line of text, or 0
+    private int[] _aboveFrame = Array.Empty<int>(); // per box: how far its frame's top is below its top
+    private int[] _belowFrame = Array.Empty<int>(); // per box: how far its frame's bottom is above its bottom
+    private int[] _drawnTop = Array.Empty<int>(); // per box: how far below its frame's top the program draws it
+    private int[] _drawnBottom = Array.Empty<int>(); // and its bottom
+    private int[] _textBelow = Array.Empty<int>(); // per box: which lines from its second marker on show text, 1 even, 2 odd
+    private int[] _runBottom = Array.Empty<int>(); // per box: the lowest bottom of the boxes laid out with it, which it is packed down to
+    private int[] _stemSide = Array.Empty<int>(); // per group: which of its parent's lines below the frame its line passes, 1 even, 2 odd
     private int[] _joining = Array.Empty<int>(); // per group: the y of its joining line
+    private int[][] _rowLines = Array.Empty<int[]>(); // per group hung from a trunk (styles 8, 15): each row's joining line
     private int _rootStem; // the x the top-level boxes' joining line meets, as if they had a parent
     private int[] _shapeInset = Array.Empty<int>(); // what a box's shape adds to each of its insets
     private int[] _naturalShapeInset = Array.Empty<int>(); // the same from its natural size: what its text wraps within
     private int[] _textWrap = Array.Empty<int>(); // per wrapping box: the width its text was last wrapped to, as drawn
+    private int[] _divider = Array.Empty<int>(); // per box enclosing a style 19 group: its hairline's y, or int.MinValue
+    private int[] _ownBottom = Array.Empty<int>(); // per box enclosing a style 19 group: its own rectangle's bottom
+    private int[] _dividerReach = Array.Empty<int>(); // per box enclosing a group: how far the boxes' subtrees reach past the floor
+    private int[] _dividerFrame = Array.Empty<int>(); // per box enclosing a group: the enclosure's frame, for its divider
+    private int[] _listTop = Array.Empty<int>(); // per text list's box enclosing a group: its top as a text list's box
+    private int[] _enclosedWidth = Array.Empty<int>(); // per box enclosing a group: the width the group is centred as
+    private int[] _firstWidth = Array.Empty<int>(); // per box enclosing a group: its width before its boxes shared theirs
+    private int[] _firstShared = Array.Empty<int>(); // per stacked box: the width its stack gave it in the first pass
+    private int[]? _keptShared; // the first pass's stack widths, which the second keeps below the levels it measures again
+    private int _floorLevels; // how many levels from the top the second pass measures again
+    private int[] _enclosureWidth = Array.Empty<int>(); // per box enclosing a style 33 group: the enclosure's width
     private int _pagesAcross = 1;
+    private int _titleLineCount = -1; // the title's lines once wrapped, or -1 before the chart's pages are known
+
+    // What the chart fixes about each box and group, worked out once (see Prepare).
+    private BoxTraits[] _traits = Array.Empty<BoxTraits>(); // per box: what kind of box it is and what is below it
+    private int[] _outer = Array.Empty<int>(); // per box: the outer width o it is placed by
+    private int[] _whole = Array.Empty<int>(); // per box: its border's whole width W
+    private (int Left, int Top, int Right, int Bottom)[] _extent = Array.Empty<(int, int, int, int)>(); // per box: its drawn outline beyond its rectangle
+    private (int Left, int Top, int Right, int Bottom)[] _reach = Array.Empty<(int, int, int, int)>(); // per box: its reach beyond its rectangle
+    private int[] _arrangement = Array.Empty<int>(); // per group: its Arrangement
+    private int[] _pen = Array.Empty<int>(); // per group: its lines' pen width, at least 1
+    private List<int>[] _placed = Array.Empty<List<int>>(); // per group: its boxes without its silent positions
+
+    /// <summary>What kind of box a box is, and what hangs below it: fixed by the chart's structure.</summary>
+    [Flags]
+    private enum BoxTraits
+    {
+        None = 0,
+        TextList = 1 << 0, // in a text list (styles 5 and 18)
+        Silent = 1 << 1, // a silent position
+        Encloses = 1 << 2, // encloses a group below it (styles 19 and 33)
+        Stacked = 1 << 3, // drawn as a stacked box
+        OverTextLists = 1 << 4, // has groups below, every one a text list (style 5)
+        OverOnlyStacks = 1 << 5, // has groups below, every one a stack with a frame of its own
+        OverColumnLine = 1 << 6, // has a column (style 2) below
+        OverLoneLeaf = 1 << 7, // its only group is a column or text list (style 2 or 5) of one childless box
+        OverColumn = 1 << 9, // over a column or text list (style 2 or 5), directly or through rows of one box
+        OverColumnKnown = 1 << 10, // whether OverColumn has been worked out
+    }
 
     /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
     public int PageWidth => _pageWidth;
@@ -233,6 +351,17 @@ public sealed partial class ChartLayout
 
     public BoxPlacement[] Boxes { get; private set; } = Array.Empty<BoxPlacement>();
 
+    // Per box, how far below its laid-out frame the program draws it; null when no box's is (most charts).
+    private (int Top, int Bottom)[]? _drawn;
+
+    /// <summary>
+    /// A box as the program draws it: its frame lower than <see cref="Boxes"/> lays it out by the room under rows of
+    /// empty fields, which the program's placing of the lines counts and its measure doesn't. Its fill, border, lines
+    /// inside, the lines below its frame, the stem from it and a connector's end follow this frame
+    /// (docs/rendering/drawing.md#lines-inside-boxes).
+    /// </summary>
+    public BoxPlacement DrawnBox(int box) => _drawn is { } drawn ? Boxes[box].Lowered(drawn[box].Top, drawn[box].Bottom) : Boxes[box];
+
     /// <summary>The connecting lines of every group, in group order.</summary>
     public ConnectingLine[] Lines { get; private set; } = Array.Empty<ConnectingLine>();
 
@@ -250,6 +379,9 @@ public sealed partial class ChartLayout
 
     /// <summary>Every string drawn: the chart title, then each box's lines in box order.</summary>
     public TextPlacement[] Texts { get; private set; } = Array.Empty<TextPlacement>();
+
+    /// <summary>The lines inside boxes, in box order (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    public BoxRule[] Rules { get; private set; } = Array.Empty<BoxRule>();
 
     private ChartLayout(Chart chart, FontCatalog fonts, int pageWidth, int pageHeight)
     {
@@ -280,25 +412,73 @@ public sealed partial class ChartLayout
         var layout = new ChartLayout(chart ?? throw new ArgumentNullException(nameof(chart)),
             fonts ?? throw new ArgumentNullException(nameof(fonts)), pageWidth, pageHeight);
         layout.Run();
+
+        // The title wraps to the width of the pages the chart is printed on, which the layout settles only after
+        // placing the chart down the page below the title: when wrapping changes its line count, lay out again.
+        int lines = layout.TitleLines().Count;
+        if (lines != layout.TitleLineCount())
+        {
+            layout = new ChartLayout(chart, fonts, pageWidth, pageHeight) { _titleLineCount = lines };
+            layout.Run();
+        }
+
         return layout;
     }
 
     private void Run()
     {
-        int n = _chart.Boxes.Length;
-        _level = new int[n];
-        _width = new int[n];
-        _height = new int[n];
-        _centre = new int[n];
-        _top = new int[n];
-        _firstLine = new int[n];
-        _shapeInset = new int[n];
-        _naturalShapeInset = new int[n];
-        _textWrap = new int[n];
-        _joining = new int[_chart.Groups.Length];
-        _frameTop = new int[_chart.Groups.Length];
-        _secondLine = new int[_chart.Groups.Length];
-        _frameBottom = new int[_chart.Groups.Length];
+        _work = Workspace.Rent();
+        try
+        {
+            Place();
+            TitleLines(); // wrapped now, while the workspace's font sizes are at hand, for Compute to check
+        }
+        finally
+        {
+            _work.Return();
+            _work = null!;
+        }
+    }
+
+    private void Place()
+    {
+        // The working arrays are the workspace's, zeroed: nothing reads them once the layout has run.
+        int n = _chart.Boxes.Length, groups = _chart.Groups.Length;
+        _level = _work.Ints(n);
+        _width = _work.Ints(n);
+        _height = _work.Ints(n);
+        _centre = _work.Ints(n);
+        _top = _work.Ints(n);
+        _firstLine = _work.Ints(n);
+        _aboveFrame = _work.Ints(n);
+        _belowFrame = _work.Ints(n);
+        _drawnTop = _work.Ints(n);
+        _drawnBottom = _work.Ints(n);
+        _textBelow = _work.Ints(n);
+        _runBottom = _work.Ints(n);
+        _shapeInset = _work.Ints(n);
+        _naturalShapeInset = _work.Ints(n);
+        _textWrap = _work.Ints(n);
+        _divider = _work.Ints(n);
+        _ownBottom = _work.Ints(n);
+        _dividerReach = _work.Ints(n);
+        _dividerFrame = _work.Ints(n);
+        _listTop = _work.Ints(n);
+        _enclosedWidth = _work.Ints(n);
+        _firstWidth = _work.Ints(n);
+        _firstShared = _work.Ints(n);
+        _enclosureWidth = _work.Ints(n);
+        for (int b = 0; b < n; b++)
+        {
+            _divider[b] = int.MinValue;
+        }
+
+        Prepare();
+        _joining = _work.Ints(groups);
+        _rowLines = _work.RowLines(groups);
+        _frameTop = _work.Ints(groups);
+        _secondLine = _work.Ints(groups);
+        _frameBottom = _work.Ints(groups);
         Boxes = new BoxPlacement[n];
         if (_chart.RootGroup < 0)
         {
@@ -310,26 +490,81 @@ public sealed partial class ChartLayout
 
         // Vertically first: the arrangements stack rows by their subtrees' heights, which packing then needs.
         PlaceVertically();
-        _lineX = new int[_chart.Groups.Length];
-        _lineX2 = new int[_chart.Groups.Length];
-        _frameLeft = new int[_chart.Groups.Length];
-        _frameRight = new int[_chart.Groups.Length];
-        _ownPush = new int[n];
+        _lineX = _work.Ints(groups);
+        _nearer = _work.Ints(groups);
+        _reachLeft = _work.Ints(groups);
+        _hungReach = _work.Ints(groups);
+        _reachLeft.AsSpan().Fill(int.MinValue);
+        _reachRight = _work.Ints(groups);
+        _reachRight.AsSpan().Fill(int.MinValue);
+        _lineX2 = _work.Ints(groups);
+        _frameLeft = _work.Ints(groups);
+        _frameRight = _work.Ints(groups);
+        _ownPush = _work.Ints(n);
+        _belowLeft = _work.Ints(n);
+        _belowRight = _work.Ints(n);
+        _belowOutlineLeft = _work.Ints(n);
+        _belowOutlineRight = _work.Ints(n);
+        _belowPoint = _work.Ints(n);
         var chartShape = PlaceGroup(_chart.RootGroup, -1);
         foreach (int box in _chart.Groups[_chart.RootGroup].Boxes)
         {
             ResolveCentres(box);
         }
 
+        if (_levelFloor == null && EnclosedLevelFloors(levels) is int[] floors)
+        {
+            // The program measures its boxes again once an enclosed stack has widened a box that gives its width to
+            // the levels above, and lays the chart out again (docs/rendering/box-size.md#stacked-boxes).
+            _levelFloor = floors;
+            _keptShared = (int[])_firstShared.Clone();
+            _floorLevels = 0;
+            for (int level = 0; level < floors.Length; level++)
+            {
+                _floorLevels = floors[level] > 0 ? level + 1 : _floorLevels;
+            }
+
+            _work.Return();
+            _work = Workspace.Rent();
+            Place();
+            return;
+        }
+
         int shift = CentreOnPage(chartShape);
+        _work.Release(chartShape);
         _rootStem += shift;
 
+        _drawn = null;
         for (int b = 0; b < n; b++)
         {
             int left = _centre[b] - _width[b] / 2;
             var (el, et, er, eb) = BoxExtent(b);
-            Boxes[b] = new BoxPlacement(left, _top[b], left + _width[b], _top[b] + _height[b],
-                left - el, _top[b] - et, left + _width[b] + er, _top[b] + _height[b] + eb);
+            int dividerLeft = 0, dividerRight = 0;
+            if (_divider[b] != int.MinValue)
+            {
+                // The program's frame for the group is its own width and W, or the enclosure's, whichever is wider;
+                // the divider runs across it from W − k inside its left, k being how far the boxes' subtrees reach,
+                // to W inside its right, each end out to the middle of the border's innermost line
+                // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+                var (outer, _, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+                int k = _dividerReach[b], whole = WholeWidth(b), line = inner > 0 ? inner : outer;
+                int frame = _dividerFrame[b];
+                int origin = _centre[b] - (frame - k) / 2;
+                dividerLeft = origin + whole - k - line / 2;
+                dividerRight = origin + frame - whole + line - line / 2;
+            }
+
+            // A box with lines outside its template's markers is framed round the lines between them only
+            // (docs/rendering/text.md#lines-outside-the-markers).
+            int top = _top[b] + _aboveFrame[b], bottom = _top[b] + _height[b] - _belowFrame[b];
+            Boxes[b] = new BoxPlacement(left, top, left + _width[b], bottom,
+                left - el, top - et, left + _width[b] + er, bottom + eb, _divider[b], _ownBottom[b],
+                dividerLeft, dividerRight);
+            if (_drawnTop[b] != 0 || _drawnBottom[b] != 0)
+            {
+                _drawn ??= new (int, int)[n];
+                _drawn[b] = (_drawnTop[b], _drawnBottom[b]);
+            }
         }
 
         Lines = ConnectLines();
@@ -338,15 +573,206 @@ public sealed partial class ChartLayout
         Texts = PlaceTexts();
     }
 
+    /// <summary>
+    /// Works out what the chart fixes about each box and group, which the layout asks for again and again: the kind
+    /// of box, its border's widths, its outline and reach (docs/rendering/reach.md), and each group's arrangement,
+    /// pen and placed boxes.
+    /// </summary>
+    private void Prepare()
+    {
+        int n = _chart.Boxes.Length, groups = _chart.Groups.Length;
+        _arrangement = _work.Ints(groups);
+        _pen = _work.Ints(groups);
+        for (int g = 0; g < groups; g++)
+        {
+            var group = _chart.Groups[g];
+            _arrangement[g] = (int)ArrangementOfStyle(group.Style, group.Boxes.Count);
+            _pen[g] = Math.Max(1, new GroupPens(_chart, group).Thickness);
+        }
+
+        FindStemSides();
+
+        _traits = _work.Traits(n);
+        _outer = _work.Ints(n);
+        _whole = _work.Ints(n);
+        _extent = _work.Extents(n);
+        _reach = _work.Reaches(n);
+        for (int b = 0; b < n; b++)
+        {
+            var box = _chart.Boxes[b];
+            var below = box.ChildGroups;
+            int style = _chart.Groups[box.Group].Style;
+            var traits = BoxTraits.None;
+            bool onlyTextLists = below.Count > 0, onlyStacks = below.Count > 0;
+            foreach (int g in below)
+            {
+                int belowStyle = _chart.Groups[g].Style;
+                bool enclosed = IsEnclosed(g);
+                traits |= enclosed ? BoxTraits.Encloses : 0;
+                traits |= belowStyle == 2 ? BoxTraits.OverColumnLine : 0;
+                onlyTextLists &= belowStyle == 5;
+                onlyStacks &= ArrangementOf(g) == Arrangement.Stack && !enclosed;
+            }
+
+            if (below.Count == 1 && IsPlainColumn(below[0]) && _chart.Groups[below[0]].Boxes.Count == 1
+                && _chart.Boxes[_chart.Groups[below[0]].Boxes[0]].ChildGroups.Count == 0)
+            {
+                traits |= BoxTraits.OverLoneLeaf;
+            }
+
+            // A text list's or stack's box enclosing a group is laid out and drawn as an ordinary box
+            // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+            bool encloses = (traits & BoxTraits.Encloses) != 0;
+            bool textList = IsTextListStyle(style) && !encloses, silent = box.Type == BoxRecord.BoxType.SilentPosition;
+            bool stacked = IsStackStyle(style) && !encloses;
+            traits |= (textList ? BoxTraits.TextList : 0) | (silent ? BoxTraits.Silent : 0) | (stacked ? BoxTraits.Stacked : 0)
+                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyStacks ? BoxTraits.OverOnlyStacks : 0);
+            _traits[b] = traits;
+
+            // A text list's box draws no border and is placed as if it had the default one, 2
+            // (docs/rendering/lists-and-stacks.md#place).
+            var (outer, gap, inner) = BorderWidths(box.Border.Style);
+            int o = _outer[b] = textList ? DefaultOuter : outer;
+            _whole[b] = textList ? DefaultOuter : outer + gap + inner;
+            var extent = _extent[b] = textList || stacked || silent ? (0, 0, 0, 0) : Extent(box.Border);
+            if (stacked)
+            {
+                // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
+                // on its left and top and the rest on its right and bottom (docs/rendering/lists-and-stacks.md#the-boxes).
+                _reach[b] = (-SmallerHalf(o), -SmallerHalf(o), -LargerHalf(o), -LargerHalf(o));
+                continue;
+            }
+
+            // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
+            // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
+            var (sl, st, sr, sb) = textList || silent ? (0, 0, 0, 0) : ShadowRoom(box.Shadow);
+            _reach[b] = (extent.Left + sl, extent.Top + st, extent.Left + sr, extent.Top + sb);
+        }
+
+        _placed = _work.PlacedBoxes(groups);
+        for (int g = 0; g < groups; g++)
+        {
+            var boxes = _chart.Groups[g].Boxes;
+            List<int>? placed = null;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                if (IsSilent(boxes[i]) && placed == null)
+                {
+                    placed = boxes.GetRange(0, i);
+                }
+                else if (!IsSilent(boxes[i]))
+                {
+                    placed?.Add(boxes[i]);
+                }
+            }
+
+            _placed[g] = placed ?? boxes;
+        }
+    }
+
+    /// <summary>
+    /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the one above
+    /// it, so that it widens the levels above but not its own (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    /// <summary>
+    /// Whether a box gives its width to the levels it shares with: one that shares widths, unless it encloses a group
+    /// in a text list, which keeps its width to itself as the list's other boxes do (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private bool GivesWidth(int box) =>
+        _chart.Boxes[box].Record.SharesWidth && !(Encloses(box) && IsTextListStyle(_chart.Groups[_chart.Boxes[box].Group].Style));
+
+    private int GivesTo(int box) =>
+        Encloses(box) ? Math.Max(0, _level[box] - 1) : _level[box];
+
+    /// <summary>
+    /// The widths enclosed stacks give the levels above, where they would widen a box that shares its level's width,
+    /// or null. A box enclosing a group that is itself a stack's box (styles 6, 7, 9, 19, 28 and 33) gives the width
+    /// its stack widened it to every level above it but the top; to the top as well when a box within its enclosure
+    /// is such a box too, enclosing a box with groups below it (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private int[]? EnclosedLevelFloors(int levels)
+    {
+        int[]? floor = null;
+        for (int e = 0; e < _chart.Boxes.Length; e++)
+        {
+            if (_level[e] < 1 || _level[e] >= levels || !GivesEnclosedWidth(e))
+            {
+                continue;
+            }
+
+            // It gives the width it was first measured at, before its boxes shared theirs (docs/rendering/box-size.md#stacked-boxes).
+            int given = _firstWidth[e] > 0 ? _firstWidth[e] : _width[e];
+            for (int level = EnclosesSuch(e, given) ? 0 : 1; level < _level[e]; level++)
+            {
+                floor ??= new int[levels];
+                floor[level] = Math.Max(floor[level], given);
+            }
+        }
+
+        for (int b = 0; floor != null && b < _chart.Boxes.Length; b++)
+        {
+            if (_chart.Boxes[b].Record.SharesWidth && !Encloses(b) && !IsTextList(b) && !IsSilent(b)
+                && _level[b] >= 0 && _level[b] < levels && _width[b] < floor[_level[b]])
+            {
+                return floor;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a box encloses a group and is itself a stack's box.</summary>
+    private bool GivesEnclosedWidth(int box) => Encloses(box) && IsStackStyle(_chart.Groups[_chart.Boxes[box].Group].Style);
+
+    /// <summary>
+    /// Whether any box within the groups a box encloses, at any depth, is a stack's box enclosing a group with a box
+    /// that has groups below it, and narrower than the given width.
+    /// </summary>
+    private bool EnclosesSuch(int box, int width)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int c in _chart.Groups[g].Boxes)
+            {
+                if (GivesEnclosedWidth(c) && EnclosesParent(c) && _width[c] < width && _enclosedWidth[c] >= _width[c] || EnclosesSuch(c, width))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a box encloses a group with a box that has groups below it.</summary>
+    private bool EnclosesParent(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int c in _chart.Groups[g].Boxes)
+            {
+                if (_chart.Boxes[c].ChildGroups.Count > 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private int AssignLevels(int group, int level)
     {
         int deepest = level;
         foreach (int b in _chart.Groups[group].Boxes)
         {
             _level[b] = level;
+            // The groups below a silent position are at its level, with the assistants beside it: the program's levels
+            // count boxes drawn, and the silent position isn't (docs/rendering/box-size.md#assistants).
+            int step = IsSilent(b) ? 0 : 1;
             foreach (int child in _chart.Boxes[b].ChildGroups)
             {
-                deepest = Math.Max(deepest, AssignLevels(child, level + 1));
+                deepest = Math.Max(deepest, AssignLevels(child, level + step));
             }
         }
 
@@ -369,12 +795,20 @@ public sealed partial class ChartLayout
     private void MeasureBoxes(int levels)
     {
         int n = _chart.Boxes.Length;
-        var naturalWidth = new int[n];
-        var naturalHeight = new int[n];
-        var unwidened = new int[n];
+        int[] naturalWidth = _work.Ints(n), naturalHeight = _work.Ints(n), unwidened = _work.Ints(n), given = _work.Ints(n);
         for (int b = 0; b < n; b++)
         {
+            if (Encloses(b))
+            {
+                // An enclosing box gives the levels above it the width it would have as an ordinary box, every line
+                // shown and those outside its markers outside its frame (docs/rendering/text.md#lines-outside-the-markers).
+                _asOrdinary = true;
+                Measure(b, out given[b], out _);
+                _asOrdinary = false;
+            }
+
             Measure(b, out naturalWidth[b], out naturalHeight[b]);
+
             unwidened[b] = naturalWidth[b];
             if (HasWrapping(b) && _naturalShapeInset[b] > 0)
             {
@@ -388,12 +822,15 @@ public sealed partial class ChartLayout
                 naturalWidth[b] += 2 * (_shapeInset[b] - natural);
                 _shapeInset[b] = natural;
             }
+
+            if (!Encloses(b))
+            {
+                given[b] = naturalWidth[b];
+            }
         }
 
-        var sharedWidth = new int[levels];
-        var sharedHeight = new int[levels];
-        var widthBelow = new int[levels];
-        var subtree = new List<int>(n);
+        int[] sharedWidth = _work.Ints(levels), sharedHeight = _work.Ints(levels), widthBelow = _work.Ints(levels);
+        var subtree = _work.Subtree;
         // The program sizes the trees in one pass, each box taking the sizes found so far; when the chart has levels
         // below its top boxes, the levels' sizes always change in that pass, and it measures every box again with the
         // sizes the pass ended with (0x43F494): so then every box, empty ones with their stored size, gives its width
@@ -407,10 +844,9 @@ public sealed partial class ChartLayout
             int widest = 0;
             foreach (int c in deep ? Enumerable.Range(0, n) : subtree)
             {
-                if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels
-                    && _chart.Boxes[c].Record.SharesWidth)
+                if (c != b && !IsTextList(c) && !IsSilent(c) && _level[c] >= _level[b] && _level[c] < levels && GivesWidth(c))
                 {
-                    widest = Math.Max(widest, naturalWidth[c]);
+                    widest = Math.Max(widest, given[c]);
                 }
             }
 
@@ -424,15 +860,14 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            var record = _chart.Boxes[b].Record;
-            if (record.SharesWidth)
+            if (GivesWidth(b))
             {
-                sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
+                sharedWidth[GivesTo(b)] = Math.Max(sharedWidth[GivesTo(b)], given[b]);
             }
 
-            if (record.SharesHeight && !IsStacked(b) && !HasWrapping(b))
+            if (SharesLevelHeight(b) && !HasWrapping(b))
             {
-                sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
+                sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b] - OutsideFrame(b));
             }
         }
 
@@ -442,15 +877,14 @@ public sealed partial class ChartLayout
             CollectSubtree(top, subtree);
             foreach (int b in subtree)
             {
-                var record = _chart.Boxes[b].Record;
                 if (IsTextList(b) || IsSilent(b))
                 {
                     continue; // a text list's boxes keep their own size; a silent position has none
                 }
 
-                if (record.SharesWidth)
+                if (GivesWidth(b))
                 {
-                    sharedWidth[_level[b]] = Math.Max(sharedWidth[_level[b]], naturalWidth[b]);
+                    sharedWidth[GivesTo(b)] = Math.Max(sharedWidth[GivesTo(b)], given[b]);
                 }
 
             }
@@ -478,7 +912,20 @@ public sealed partial class ChartLayout
                     continue;
                 }
 
-                _width[b] = record.SharesWidth ? widthBelow[_level[b]] : naturalWidth[b];
+                // A box enclosing a group (styles 19 and 33) doesn't take its level's width: it is widened to its stack
+                // instead (docs/rendering/box-size.md#stacked-boxes).
+                _width[b] = record.SharesWidth && !Encloses(b) ? widthBelow[_level[b]] : naturalWidth[b];
+                if (_levelFloor != null && record.SharesWidth && !Encloses(b))
+                {
+                    _width[b] = Math.Max(_width[b], _levelFloor[_level[b]]);
+                }
+
+                if (_keptShared != null && _level[b] >= _floorLevels)
+                {
+                    // Below the levels it measures again, a box keeps the width its stack gave it in the first pass
+                    // (docs/rendering/box-size.md#stacked-boxes).
+                    _width[b] = Math.Max(_width[b], _keptShared[b]);
+                }
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
@@ -502,9 +949,11 @@ public sealed partial class ChartLayout
                     _wrapWidth = -1;
                 }
 
-                if (record.SharesHeight && !IsStacked(b)) // a stack's boxes share widths but not heights
+                if (SharesLevelHeight(b))
                 {
-                    sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b]);
+                    // Boxes share their frames' height; the lines outside a frame come above and below it
+                    // (docs/rendering/text.md#lines-outside-the-markers).
+                    sharedHeight[_level[b]] = Math.Max(sharedHeight[_level[b]], naturalHeight[b] - OutsideFrame(b));
                 }
             }
 
@@ -516,28 +965,18 @@ public sealed partial class ChartLayout
                     continue;
                 }
 
-                _height[b] = record.SharesHeight && !IsStacked(b) ? sharedHeight[_level[b]] : naturalHeight[b];
+                _height[b] = SharesLevelHeight(b) ? sharedHeight[_level[b]] + OutsideFrame(b) : naturalHeight[b];
                 if (!record.SharesWidth && !record.SharesHeight)
                 {
                     var stored = _chart.Boxes[b].Layout ?? _chart.DefaultLayout;
-                    _height[b] = Math.Max(_height[b], (int)stored.BoxHeight);
+                    _height[b] = Math.Max(_height[b], (int)stored.BoxHeight + OutsideFrame(b));
                 }
             }
         }
     }
 
-    private bool HasText(int b)
-    {
-        foreach (var field in _chart.Boxes[b].Fields)
-        {
-            if (field.Text.Length > 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>How much of a box's height its lines outside its frame take (docs/rendering/text.md#lines-outside-the-markers).</summary>
+    private int OutsideFrame(int b) => _aboveFrame[b] + _belowFrame[b];
 
     /// <summary>Whether any of a box's fields wraps.</summary>
     private bool HasWrapping(int b)
@@ -592,29 +1031,99 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>Whether a box is in a text list (style 5): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
     /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
     private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
 
-    private bool IsTextList(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 5;
+    /// <summary>Whether a box is in a text list (styles 5 and 18): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
+    private bool IsTextList(int box) => (_traits[box] & BoxTraits.TextList) != 0;
+
+    /// <summary>Whether a style draws its boxes as text alone: a text list (5), or the Org Plus mirrored one (18).</summary>
+    internal static bool IsTextListStyle(int style) => style is 5 or 18;
 
     /// <summary>
-    /// Whether a box is stacked (style 6): a fill without a border or top and bottom insets, in a frame drawn round the
-    /// whole stack (docs/rendering/lists-and-stacks.md).
+    /// Whether a box is drawn as a stacked box, a fill and text without a border or top and bottom insets: one in a
+    /// stack (6, 7, 9, 28) or an enclosed stack (19, 33), unless it encloses a group itself, when it is drawn and
+    /// spaced as any other box (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
     /// </summary>
-    private bool IsStacked(int box) => _chart.Groups[_chart.Boxes[box].Group].Style == 6;
+    private bool IsStacked(int box) => (_traits[box] & BoxTraits.Stacked) != 0;
+
+    /// <summary>Whether a box encloses a group below it (styles 19 and 33) (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).</summary>
+    private bool Encloses(int box) => (_traits[box] & BoxTraits.Encloses) != 0;
+
+    /// <summary>
+    /// A box's shape: a box enclosing a group is a rectangle whatever its border says
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    private BorderRecord.BoxShape ShapeOf(int box) =>
+        Encloses(box) ? BorderRecord.BoxShape.Rectangle : _chart.Boxes[box].Border.Shape;
+
+    /// <summary>Whether a group's boxes are stacked: a stack (6), or the Org Plus style 19 that its parent's box encloses.</summary>
+    internal static bool IsStackStyle(int style) => style is 6 or 7 or 9 or 19 or 28 or 33;
+
+    /// <summary>
+    /// Whether a group is a plain stack: style 6, or a top-level style 19 group, which the program lays out and draws
+    /// exactly as style 6 (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    private bool IsPlainStack(int group) => _chart.Groups[group].Style == 6 || _chart.Groups[group].Style == 19 && !IsEnclosed(group);
+
+    /// <summary>
+    /// Whether a box shares its level's height: not a stacked box, nor one that encloses a group, which keeps its own
+    /// height and gives it to no other (docs/rendering/box-size.md#stacked-boxes).
+    /// </summary>
+    private bool SharesLevelHeight(int box) =>
+        (_traits[box] & (BoxTraits.Stacked | BoxTraits.Encloses)) == 0 && _chart.Boxes[box].Record.SharesHeight;
+
+    /// <summary>
+    /// Whether a group is enclosed in its parent's box: the Org Plus style 19 (or 33) under a box
+    /// (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// </summary>
+    /// <summary>
+    /// Whether a group is enclosed by its parent's box (styles 19 and 33): not at the top, nor below co-managers, which
+    /// have no box of their own to enclose it, so it is a plain stack (docs/rendering/assistants-and-co-managers.md#the-groups-below).
+    /// </summary>
+    private bool IsEnclosed(int group) => _chart.Groups[group].Style is 19 or 33 && _chart.Groups[group].ParentBox >= 0 && !BelowCoManagers(group);
 
     /// <summary>Whether a box is a silent position: where an assistants' group's parent's other groups hang from.</summary>
-    private bool IsSilent(int box) => _chart.Boxes[box].Type == BoxRecord.BoxType.SilentPosition;
+    private bool IsSilent(int box) => (_traits[box] & BoxTraits.Silent) != 0;
 
-    private readonly List<List<ChartField>> _lines = new();
+    private Workspace _work = null!; // while the layout runs
+    private int[]? _levelFloor; // the widths enclosed stacks gave each level, when the layout runs again
+    private List<List<ChartField>> _lines => _work.TextLines;
     private int _lineCount;
 
     /// <summary>The width wrapping fields are broken to, or −1 while measuring boxes' natural widths.</summary>
     private int _wrapWidth = -1;
+    private bool _asOrdinary; // measuring an enclosing box as an ordinary box, for the width it gives the levels above
 
     /// <summary>Each line's extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
-    private readonly List<int> _lineExtras = new();
+    private List<int> _lineExtras => _work.TextLineExtras;
+
+    /// <summary>Each line's section of the template, between the markers or before or after them.</summary>
+    private List<int> _lineSections => _work.TextLineSections;
+
+    /// <summary>The lines inside the box, and the room below each line for one (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    private List<(int Line, int Field, bool Full, int TemplateLine)> _rules => _work.TextRules;
+
+    /// <summary>
+    /// The template lines that start and end the frame: the first marker's, or the first; and the last with a field
+    /// before the second marker, or overall.
+    /// </summary>
+    private ref int _frameFirstTemplateLine => ref _work.FrameTemplateLines.First;
+
+    /// <inheritdoc cref="_frameFirstTemplateLine"/>
+    private ref int _frameLastTemplateLine => ref _work.FrameTemplateLines.Last;
+
+    /// <inheritdoc cref="_rules"/>
+    private List<int> _lineBelow => _work.TextLineBelow;
+
+    /// <summary>The room below line <paramref name="k"/> for a line inside the box under it: none in a box without one.</summary>
+    private int Below(int k) => k < _lineBelow.Count ? _lineBelow[k] : 0;
+
+    /// <summary>
+    /// For a box drawn with lines outside its template's markers, the line each marker (04, 05) is in or comes
+    /// before, or −1 without it (docs/rendering/text.md#lines-outside-the-markers).
+    /// </summary>
+    private int _firstMark = -1, _secondMark = -1, _secondTemplateLine = -1, _textBelowMarks;
 
     private (string Word, int Extra) WidestWord(ChartField field)
     {
@@ -652,30 +1161,140 @@ public sealed partial class ChartLayout
             return;
         }
 
-        bool textList = IsTextList(b);
-        bool shown = !textList || !template.Instructions.Any(x => x.Opcode == BoxTemplateRecord.Opcode.MarkerA);
-        var line = NextLine();
+        // A text list, a stacked box and a box enclosing a group show only the lines between the markers
+        // (docs/format/records/0x0023-box-template.md#the-two-markers).
+        bool textList = !_asOrdinary && (IsTextList(b) || IsStacked(b) || Encloses(b));
         var instructions = template.Instructions;
+        bool shown = true;
+        _firstMark = _secondMark = _secondTemplateLine = -1;
+        _textBelowMarks = 0;
+        _rules.Clear();
+        var empty = _work.TextEmptyFields; // the line's empty fields not yet placed on it
+        empty.Clear();
+        _work.TemplateLineFields.Clear();
+        _work.TemplateLineTexts.Clear();
+        _frameFirstTemplateLine = 0;
+        _frameLastTemplateLine = -1;
+        int firstMarkLine = -1, secondMarkLine = -1; // the template lines the markers are on
+        bool placed = false; // whether the last field instruction placed a field
+        int templateLine = 0;
+        for (int i = 0; textList && i < instructions.Count; i++)
+        {
+            shown &= instructions[i].Opcode != BoxTemplateRecord.Opcode.MarkerA; // a text list shows from the first marker
+        }
+
+        // A line outside the markers wraps across the box's rectangle, less 1, rather than within its insets
+        // (docs/rendering/text.md#lines-outside-the-markers).
+        bool hasFirst = false, seenFirst = false, seenSecond = false, lineStart = true;
+        for (int i = 0; !textList && i < instructions.Count; i++)
+        {
+            hasFirst |= instructions[i].Opcode == BoxTemplateRecord.Opcode.MarkerA;
+        }
+
+        var insets = InsetTemplate(b);
+        int outsideWrap = (insets != null ? Inset(insets, 1) + Inset(insets, 3) : 16) + 2 * _naturalShapeInset[b] - 1;
+        int lineWrap = _wrapWidth, lineFrom = 0;
+        var line = NextLine();
         for (int i = 0; i <= instructions.Count; i++)
         {
+            lineFrom = lineStart ? i : lineFrom;
+            for (int j = i; textList && lineStart && j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
+            {
+                // A text list shows the whole template line the first marker is in, fields before it too (0x42A5D6's
+                // frame starts at the marker's line), but nothing once past the second's, before the first or not.
+                shown |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerA && secondMarkLine < 0;
+            }
+
+            if (lineStart && !textList && _wrapWidth >= 0)
+            {
+                for (int j = i; j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
+                {
+                    seenFirst |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerA;
+                    seenSecond |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerB;
+                }
+
+                lineWrap = seenSecond || hasFirst && !seenFirst ? _wrapWidth + outsideWrap : _wrapWidth;
+            }
+
             bool end = i == instructions.Count || instructions[i].Opcode == BoxTemplateRecord.Opcode.EndOfLine;
+            lineStart = end;
             if (!end)
             {
                 var instruction = instructions[i];
                 if (textList && instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA)
                 {
-                    shown = true;
+                    // Shown from the start of its template line (below).
                 }
                 else if (textList && instruction.Opcode == BoxTemplateRecord.Opcode.MarkerB)
                 {
+                    secondMarkLine = secondMarkLine < 0 ? templateLine : secondMarkLine;
+                    _frameLastTemplateLine = Math.Min(_frameLastTemplateLine, templateLine - 1);
                     shown = false;
                     line.Clear();
+                    empty.Clear();
+                    for (int r = _rules.Count - 1; r >= 0 && _rules[r].Line == _lineCount; r--)
+                    {
+                        _rules.RemoveAt(r); // the line's lines inside the box go with it
+                    }
+                }
+                else if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA && _firstMark < 0)
+                {
+                    _firstMark = _lineCount; // a marker takes the whole line it is in
+                }
+                else if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerB && _secondMark < 0)
+                {
+                    _secondMark = _lineCount;
+                    _secondTemplateLine = secondMarkLine = templateLine;
+                    if (firstMarkLine >= 0)
+                    {
+                        // The frame ends before the second marker's template line, even when a field stands before it
+                        // on that line (the template walk at 0x49470F).
+                        _frameLastTemplateLine = Math.Min(_frameLastTemplateLine, templateLine - 1);
+                    }
                 }
 
-                bool hidden = i + 1 < instructions.Count && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
-                if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
-                    && TryGetField(box, instruction.Operand, out var field) && (field.Text.Length > 0 || field.Style.Wrap))
+                if (shown && placed && (instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine
+                    || instruction.Opcode == BoxTemplateRecord.Opcode.HorizontalLine))
                 {
+                    // A line inside the box after the field just placed, or under its line
+                    // (docs/rendering/drawing.md#lines-inside-boxes).
+                    // One under a line lies under the field before it, kept as −1 − its place on the line: under an
+                    // empty one, along the line's top (int.MinValue).
+                    _rules.Add((_lineCount, instruction.Opcode == BoxTemplateRecord.Opcode.VerticalLine ? FieldsOn(line) + empty.Count - 1
+                        : empty.Count > 0 ? int.MinValue : -FieldsOn(line),
+                        instruction.Operand == 0, templateLine));
+                }
+
+                bool hidden = i + 1 < instructions.Count && instruction.Opcode == BoxTemplateRecord.Opcode.Field
+                    && instructions[i + 1].Opcode == BoxTemplateRecord.Opcode.HideField;
+                if (instruction.Opcode == BoxTemplateRecord.Opcode.Field)
+                {
+                    placed = false;
+                    if (secondMarkLine < 0 || secondMarkLine < firstMarkLine)
+                    {
+                        _frameLastTemplateLine = templateLine;
+                    }
+                }
+
+                if (instruction.Opcode == BoxTemplateRecord.Opcode.MarkerA && firstMarkLine < 0)
+                {
+                    firstMarkLine = _frameFirstTemplateLine = templateLine;
+                }
+
+                var field = default(ChartField);
+                bool has = shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
+                    && TryGetField(box, instruction.Operand, out field) && (field.Text.Length > 0 || field.Style.Wrap);
+                if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden && !has)
+                {
+                    // An empty field still takes its share of the line, but no height
+                    // (docs/rendering/text.md#several-fields-on-a-line): held back until the line turns out to need it.
+                    empty.Add(instruction.Operand);
+                    placed = true;
+                }
+                else if (has)
+                {
+                    placed = true;
+                    AddEmpty(line);
                     if (!field.Style.Wrap && field.Runs.Length > 0)
                     {
                         // A field with style runs is drawn piece by piece, each in its run's style (docs/rendering/text.md).
@@ -695,12 +1314,13 @@ public sealed partial class ChartLayout
 
                         if (from < field.Text.Length)
                         {
-                            line.Add(new ChartField(field.Index, field.Text.Substring(from), pieceStyle));
+                            line.Add(new ChartField(field.Index, field.Text.Substring(from).TrimEnd(' '), pieceStyle));
                         }
                     }
                     else if (!field.Style.Wrap)
                     {
-                        line.Add(field);
+                        // A field is measured and drawn without its trailing spaces (docs/rendering/text.md).
+                        line.Add(field.Text.EndsWith(" ") ? new ChartField(field.Index, field.Text.TrimEnd(' '), field.Style) : field);
                     }
                     else if (_wrapWidth < 0)
                     {
@@ -710,6 +1330,11 @@ public sealed partial class ChartLayout
                         line.Add(new ChartField(field.Index, word, field.Style));
                         _lineExtras[_lineCount] = Math.Max(_lineExtras[_lineCount], extra);
                     }
+                    else if (TemplateLineFields(instructions, lineFrom) > 1)
+                    {
+                        // On a line of several it is wrapped within its share, once the shares are known (WrapInShares).
+                        line.Add(field);
+                    }
                     else
                     {
                         // Broken between words to fit the box's text width; an empty field still takes a line.
@@ -718,7 +1343,7 @@ public sealed partial class ChartLayout
                         foreach (var word in field.Text.Split(' '))
                         {
                             string tried = current.Length == 0 ? word : current + " " + word;
-                            if (current.Length > 0 && size.TextWidth(tried) > _wrapWidth)
+                            if (current.Length > 0 && size.TextWidth(tried) > lineWrap)
                             {
                                 line.Add(new ChartField(field.Index, current, field.Style));
                                 _lineCount++;
@@ -738,11 +1363,52 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            if (line.Count > 0)
+            if (_secondTemplateLine >= 0 && !IsBlank(line))
             {
+                // Which template lines from the second marker's on show text, counting from it: even or odd
+                // (docs/rendering/text.md#lines-outside-the-markers).
+                _textBelowMarks |= (templateLine - _secondTemplateLine) % 2 == 0 ? 1 : 2;
+            }
+
+            templateLine++;
+            _work.TemplateLineFields.Add(FieldsOn(line) + empty.Count);
+            int texts = _lineCount;
+            if (line.Count > 0 || empty.Count > 0 && RuledLine(_lineCount))
+            {
+                // A line of empty fields takes no room, but keeps its place for a line inside the box
+                // (docs/rendering/drawing.md#lines-inside-boxes).
+                AddEmpty(line);
                 _lineCount++;
                 line = NextLine();
             }
+
+            _work.TemplateLineTexts.Add(_lineCount > texts ? _lineCount - 1 : -1);
+
+            empty.Clear();
+        }
+
+        RoomOverwrites(instructions);
+
+        // A line is before the markers, between them, or from the second on, whatever order they come in.
+        for (int k = 0; k < _lineCount; k++)
+        {
+            _lineSections[k] = _secondMark >= 0 && k >= _secondMark ? 2 : k >= _firstMark ? 1 : 0;
+        }
+
+        FieldGaps();
+        if (_wrapWidth >= 0)
+        {
+            WrapInShares(outsideWrap);
+        }
+
+        void AddEmpty(List<ChartField> to)
+        {
+            foreach (int index in empty)
+            {
+                to.Add(new ChartField(index, "", default));
+            }
+
+            empty.Clear();
         }
 
         List<ChartField> NextLine()
@@ -751,6 +1417,7 @@ public sealed partial class ChartLayout
             {
                 _lines.Add(new List<ChartField>());
                 _lineExtras.Add(0);
+                _lineSections.Add(1);
             }
 
             _lines[_lineCount].Clear();
@@ -760,13 +1427,344 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// The rooms under template lines that the program overwrites (docs/rendering/drawing.md#lines-inside-boxes). For
+    /// each template line outside the frame, before the first marker's line or from the second's on, <c>0x42A5D6</c>
+    /// sets a word of the line's first field to 1 and of the field after it to 0. Its 20-byte fields are followed by
+    /// its 24-byte lines, so where the field after is past the last, the 0 (or for a line holding no field, the 1)
+    /// lands in the lines; on a line's first word, its room.
+    /// </summary>
+    private void RoomOverwrites(IReadOnlyList<BoxTemplateRecord.Instruction> instructions)
+    {
+        var rooms = _work.TemplateLineRooms;
+        rooms.Clear();
+        int fields = 0, lines = 0, first = 0, second = -1;
+        var firsts = _work.TextEmptyFields; // free here: each template line's first field
+        firsts.Clear();
+        firsts.Add(0);
+        for (int i = 0; i < instructions.Count; i++) // indexed: a foreach would box the list's enumerator
+        {
+            switch (instructions[i].Opcode)
+            {
+                case BoxTemplateRecord.Opcode.Field:
+                    fields++;
+                    break;
+                case BoxTemplateRecord.Opcode.MarkerA:
+                    first = lines; // the last of each marker counts (0x4946FE, 0x49470C)
+                    break;
+                case BoxTemplateRecord.Opcode.MarkerB:
+                    second = lines;
+                    break;
+                case BoxTemplateRecord.Opcode.EndOfLine:
+                    lines++;
+                    firsts.Add(fields);
+                    break;
+            }
+        }
+
+        for (int t = 0; t < lines; t++)
+        {
+            rooms.Add(-1);
+        }
+
+        int end = second >= 0 ? Math.Min(second, lines) : lines;
+        for (int t = 0; t < lines; t++)
+        {
+            if (t < first || t >= end)
+            {
+                Overwrite(firsts[t], 1);
+                Overwrite(firsts[t] + 1, 0);
+            }
+        }
+
+        firsts.Clear();
+
+        void Overwrite(int field, int value)
+        {
+            int at = (field - fields) * 20; // into the lines, from their start
+            if (at >= 0 && at % 24 == 0 && at / 24 < lines)
+            {
+                rooms[at / 24] = value;
+            }
+        }
+    }
+
+    /// <summary>How many fields, not hidden, the template line from <paramref name="from"/> holds.</summary>
+    private static int TemplateLineFields(IReadOnlyList<BoxTemplateRecord.Instruction> instructions, int from)
+    {
+        int fields = 0;
+        for (int j = from; j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
+        {
+            fields += instructions[j].Opcode == BoxTemplateRecord.Opcode.Field
+                && !(j + 1 < instructions.Count && instructions[j + 1].Opcode == BoxTemplateRecord.Opcode.HideField) ? 1 : 0;
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Wraps each wrapping field on a line of several within its own share of the line, between words, its lines kept
+    /// in one field and separated by '\n' (docs/rendering/text.md#several-fields-on-a-line): the field is as tall as
+    /// its lines, and the others on its line stand at the line's top.
+    /// </summary>
+    private void WrapInShares(int outsideWrap)
+    {
+        for (int k = 0; k < _lineCount; k++)
+        {
+            var line = _lines[k];
+            for (int i = 0; i < line.Count; i++)
+            {
+                var field = line[i];
+                if (!field.Style.Wrap || field.Text.Length == 0 || FieldShares(k, out _, out int fields, out int gaps) < 2)
+                {
+                    continue;
+                }
+
+                int width = (_lineSections[k] == 1 ? _wrapWidth : _wrapWidth + outsideWrap) - gaps;
+                int share = width / fields;
+                var size = FontFor(field.Style);
+                string wrapped = "", current = "";
+                foreach (var word in field.Text.Split(' '))
+                {
+                    string tried = current.Length == 0 ? word : current + " " + word;
+                    if (current.Length > 0 && size.TextWidth(tried) > share)
+                    {
+                        wrapped += current + "\n";
+                        current = word;
+                    }
+                    else
+                    {
+                        current = tried;
+                    }
+                }
+
+                line[i] = new ChartField(field.Index, wrapped + current, field.Style);
+            }
+        }
+    }
+
+    /// <summary>The width of a field's text: of its widest line, when wrapped within its share.</summary>
+    private static int TextWidth(FontSize size, string text)
+    {
+        if (text.IndexOf('\n') < 0)
+        {
+            return size.TextWidth(text);
+        }
+
+        int widest = 0;
+        foreach (var part in text.Split('\n'))
+        {
+            widest = Math.Max(widest, size.TextWidth(part));
+        }
+
+        return widest;
+    }
+
+    /// <summary>How many lines a field's text takes: more than one when wrapped within its share.</summary>
+    private static int TextLines(string text)
+    {
+        int lines = 1;
+        for (int at = text.IndexOf('\n'); at >= 0; at = text.IndexOf('\n', at + 1))
+        {
+            lines++;
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// The gap after each field of the lines <see cref="TemplateLines"/> gathered (the program's <c>0x42A5D6</c>): 1 after
+    /// a field with another after it on its line, else 0; but on a line outside the markers, 1 after its first field
+    /// and 0 after its second (docs/rendering/text.md#several-fields-on-a-line). A line continuing a wrapped field
+    /// shares that field.
+    /// </summary>
+    private void FieldGaps()
+    {
+        var gaps = _work.TextFieldGaps;
+        var firsts = _work.TextLineFirstFields;
+        gaps.Clear();
+        firsts.Clear();
+        for (int k = 0; k < _lineCount; k++)
+        {
+            var line = _lines[k];
+            bool continues = k > 0 && line[0].Index == _lines[k - 1][_lines[k - 1].Count - 1].Index;
+            firsts.Add(continues ? gaps.Count - 1 : gaps.Count);
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (i == 0 ? !continues : line[i].Index != line[i - 1].Index)
+                {
+                    if (i > 0)
+                    {
+                        gaps[gaps.Count - 1] = 1;
+                    }
+
+                    gaps.Add(0);
+                }
+            }
+
+            if (_lineSections[k] != 1 && !continues)
+            {
+                int first = firsts[k];
+                gaps[first] = 1;
+                if (first + 1 < gaps.Count)
+                {
+                    gaps[first + 1] = 0;
+                }
+            }
+        }
+
+        RuleRoom();
+    }
+
+    /// <summary>
+    /// The room the lines inside a box take (docs/rendering/drawing.md#lines-inside-boxes): a line after a field is
+    /// drawn only when the frame's lines all hold the same number of fields, more than one, and then that field's
+    /// column has a gap of 4 after it on every line in the frame; a line under a line of text leaves 4 below it, but
+    /// isn't drawn under the frame's last line. The rules that aren't drawn are dropped.
+    /// </summary>
+    private void RuleRoom()
+    {
+        _lineBelow.Clear();
+        bool overwritten = false;
+        foreach (int room in _work.TemplateLineRooms)
+        {
+            overwritten |= room > 0;
+        }
+
+        if (_rules.Count == 0 && !overwritten)
+        {
+            return; // no line has room below it
+        }
+
+        for (int k = 0; k < _lineCount; k++)
+        {
+            _lineBelow.Add(0);
+        }
+
+        // Lines after fields are drawn when every template line in the frame, empty ones too, holds as many fields
+        // (0x42A71F).
+        int columns = 0;
+        for (int t = _frameFirstTemplateLine; t <= _frameLastTemplateLine && t < _work.TemplateLineFields.Count; t++)
+        {
+            int fields = _work.TemplateLineFields[t];
+            columns = columns == 0 || columns == fields ? fields : -1;
+        }
+
+        int kept = 0;
+        for (int r = 0; r < _rules.Count; r++)
+        {
+            var (line, field, _, templateLine) = _rules[r];
+
+            if (field < 0)
+            {
+                // Its room is kept even under the frame's last template line, where it isn't drawn.
+                _lineBelow[line] = 4;
+                // It is dropped under the frame's last line, if the frame has more than one (0x42A9BD).
+                if (_lineSections[line] != 1 || templateLine != _frameLastTemplateLine || _frameLastTemplateLine == _frameFirstTemplateLine)
+                {
+                    _rules[kept++] = _rules[r];
+                }
+
+                continue;
+            }
+
+            // Outside the frame it is drawn whatever the frame holds (0x42A7E6 looks only at the frame's lines), and
+            // keeps the gap of 4 the template walk gave its field, but for the line's first two fields, whose gaps
+            // 0x42A5D6 overwrites with 1 and 0.
+            if (_lineSections[line] != 1)
+            {
+                _rules[kept++] = _rules[r];
+                int at = _work.TextLineFirstFields[line] + field;
+                if (field >= 2 && at < _work.TextFieldGaps.Count)
+                {
+                    _work.TextFieldGaps[at] = 4;
+                }
+
+                continue;
+            }
+
+            if (columns <= 1)
+            {
+                continue;
+            }
+
+            _rules[kept++] = _rules[r];
+
+            for (int k = 0; k < _lineCount; k++)
+            {
+                int at = _work.TextLineFirstFields[k] + field;
+                if (_lineSections[k] == 1 && at < _work.TextFieldGaps.Count)
+                {
+                    _work.TextFieldGaps[at] = 4;
+                }
+            }
+        }
+
+        _rules.RemoveRange(kept, _rules.Count - kept);
+
+        // Where the program overwrote a template line's room, the room is what it wrote.
+        for (int t = 0; t < _work.TemplateLineRooms.Count && t < _work.TemplateLineTexts.Count; t++)
+        {
+            int k = _work.TemplateLineTexts[t];
+            if (_work.TemplateLineRooms[t] >= 0 && k >= 0)
+            {
+                _lineBelow[k] = _work.TemplateLineRooms[t];
+            }
+        }
+    }
+
+    /// <summary>How many fields a line holds, a field's style-run pieces counting once.</summary>
+    private static int FieldsOn(List<ChartField> line)
+    {
+        int fields = 0;
+        for (int i = 0; i < line.Count; i++)
+        {
+            fields += i == 0 || line[i].Index != line[i - 1].Index ? 1 : 0;
+        }
+
+        return fields;
+    }
+
+    /// <summary>Whether a field on a line is an empty one, which takes its share but no height.</summary>
+    private static bool IsPlaceholder(in ChartField field) => field.Text.Length == 0 && !field.Style.Wrap;
+
+    /// <summary>Whether a line inside the box was asked for on line <paramref name="k"/>.</summary>
+    private bool RuledLine(int k)
+    {
+        foreach (var rule in _rules)
+        {
+            if (rule.Line == k)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a line shows no text: it has no fields, or only empty wrapping ones.</summary>
+    private static bool IsBlank(List<ChartField> line)
+    {
+        foreach (var field in line)
+        {
+            if (field.Text.Length > 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// How many fields a line holds (a field's style-run pieces count once), and the width of the widest: a line of
     /// several fields gives each an equal share that wide, 1 apart (docs/rendering/text.md).
     /// </summary>
-    private int FieldShares(List<ChartField> line, out int share, out int fields)
+    private int FieldShares(int k, out int share, out int fields, out int gaps)
     {
+        var line = _lines[k];
         share = 0;
         fields = 0;
+        gaps = 0;
         int width = 0;
         for (int i = 0; i < line.Count; i++)
         {
@@ -781,10 +1779,15 @@ public sealed partial class ChartLayout
                 fields++;
             }
 
-            width += FontFor(line[i].Style).TextWidth(line[i].Text);
+            width += IsPlaceholder(line[i]) ? 0 : TextWidth(FontFor(line[i].Style), line[i].Text);
         }
 
         share = Math.Max(share, width);
+        for (int f = 0; f < fields; f++)
+        {
+            gaps += _work.TextFieldGaps[_work.TextLineFirstFields[k] + f];
+        }
+
         return fields;
     }
 
@@ -813,41 +1816,88 @@ public sealed partial class ChartLayout
         }
 
         TemplateLines(b);
-        int textWidth = 0, textHeight = 0;
+        int textWidth = 0, textHeight = 0, frameTextHeight = 0;
+        var walk = new FrameWalk(_firstMark, _secondMark, top, bottom, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
         _firstLine[b] = 0;
+        bool shows = false; // whether any line shows text: a box without has its stored size
+        int emptyAbove = 0, emptyInFrame = 0; // the room under rows of empty fields, above the frame and in it
         for (int k = 0; k < _lineCount; k++)
         {
             int lineWidth = 0, lineHeight = 0, wider = 0;
             foreach (var field in _lines[k])
             {
+                if (IsPlaceholder(field))
+                {
+                    continue;
+                }
+
                 var size = FontFor(field.Style);
                 var (extraWidth, extraHeight, _) = ShadowRoom(field.Style);
-                lineWidth += size.TextWidth(field.Text);
-                lineHeight = Math.Max(lineHeight, size.Height + 2 + extraHeight);
+                lineWidth += TextWidth(size, field.Text);
+                lineHeight = Math.Max(lineHeight, TextLines(field.Text) * (size.Height + 2) + extraHeight);
                 wider = Math.Max(wider, extraWidth);
             }
 
-            if (FieldShares(_lines[k], out int share, out int fields) > 1)
+            // Each field in an equal share as wide as the widest, with the gaps after them
+            // (docs/rendering/text.md#several-fields-on-a-line).
+            if (FieldShares(k, out int share, out int fields, out int gaps) > 1)
             {
-                lineWidth = fields * share + fields - 1; // each field in an equal share, 1 apart (docs/rendering/text.md)
+                lineWidth = fields * share;
             }
 
-            lineWidth += wider + _lineExtras[k];
+            lineWidth += gaps + wider + _lineExtras[k];
 
-            if (k == 0)
+            if (_firstLine[b] == 0)
             {
                 _firstLine[b] = lineHeight;
             }
 
+            // The room under a line is placed under every line, but the box is only measured to hold it under one
+            // that shows text (docs/rendering/drawing.md#lines-inside-boxes).
+            shows |= lineHeight > 0;
+            int section = _lineSections[k];
+            emptyAbove += lineHeight == 0 && section == 0 ? Below(k) : 0;
+            emptyInFrame += lineHeight == 0 && section == 1 ? Below(k) : 0;
+            lineHeight += lineHeight > 0 ? Below(k) : 0;
             textWidth = Math.Max(textWidth, lineWidth);
             textHeight += lineHeight;
+            frameTextHeight += section == 1 ? lineHeight : 0;
+            walk.Before(k);
+            walk.Line(lineHeight, section);
         }
 
-        if (_lineCount > 0)
+        _aboveFrame[b] = _belowFrame[b] = 0;
+        _textBelow[b] = _textBelowMarks;
+        // The program places the lines with the room under rows of empty fields, which it doesn't measure, and draws
+        // the frame from where the markers' lines fall in that placing: lower by the room above the frame, and at the
+        // bottom by that in the frame too, when the second marker stands on one of the template's lines
+        // (docs/rendering/drawing.md#lines-inside-boxes).
+        _drawnTop[b] = emptyAbove;
+        _drawnBottom[b] = _secondTemplateLine >= 0 && _secondTemplateLine < _work.TemplateLineFields.Count ? emptyAbove + emptyInFrame : 0;
+        bool swapped = _secondMark >= 0 && _firstMark > _secondMark;
+        if (shows)
         {
             // A text list's box is two narrower, with or without text: its insets are one less on each side.
             width = Math.Max(textWidth, MinTextWidth) + left + right - (IsTextList(b) ? 2 : 0);
             height = textHeight + top + bottom;
+            if (_firstMark > 0 || _secondMark >= 0)
+            {
+                // The frame holds the lines between the markers; the lines before and after stand above and below
+                // it (docs/rendering/text.md#lines-outside-the-markers).
+                walk.Before(_lineCount);
+                height = walk.End();
+                var (frameTop, frameBottom) = walk.Frame();
+                _aboveFrame[b] = frameTop;
+                _belowFrame[b] = height - frameBottom;
+                if (swapped)
+                {
+                    // With the second marker's line first, the program draws the frame from where the first's falls
+                    // down to where the second's does, which is above it: upside down, between the two lines
+                    // (docs/rendering/text.md#lines-outside-the-markers).
+                    _drawnTop[b] += walk.Top - frameTop;
+                    _drawnBottom[b] += walk.Bottom - frameBottom;
+                }
+            }
         }
         else
         {
@@ -857,12 +1907,14 @@ public sealed partial class ChartLayout
 
         // A rounded or octagonal box keeps its text clear of the corners: each inset grows (docs/rendering/box-size.md). An empty
         // one grows as wide, but loses as much height, down to the least height grown.
-        int extra = IsTextList(b) || IsStacked(b) ? 0 : BoxShapeInset(box.Border.Shape, Math.Min(width, height));
+        // A box with lines outside its frame counts the frame's height (docs/rendering/text.md#lines-outside-the-markers).
+        int extra = IsTextList(b) || IsStacked(b) ? 0 : BoxShapeInset(ShapeOf(b), Math.Min(width, height - OutsideFrame(b)));
         if (_wrapWidth >= 0 && extra > 0)
         {
             // Wrapped to its final width, a shaped box grows again when its text's height gives a larger share than
             // its natural size did (0x442CA2: the routine's second pass, from the box's height less its insets).
-            extra = Math.Max(_shapeInset[b], BoxShapeInset(box.Border.Shape, textHeight));
+            // Only the lines in its frame count (docs/rendering/text.md#lines-outside-the-markers).
+            extra = Math.Max(_shapeInset[b], BoxShapeInset(ShapeOf(b), frameTextHeight));
         }
 
         if (_wrapWidth < 0)
@@ -872,7 +1924,7 @@ public sealed partial class ChartLayout
 
         _shapeInset[b] = extra;
         width += 2 * extra;
-        height = _lineCount > 0 ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);
+        height = shows ? height + 2 * extra : Math.Max(height - 2 * extra, MinEmptyHeight + 2 * extra);
     }
 
     /// <summary>
@@ -919,23 +1971,54 @@ public sealed partial class ChartLayout
         return false;
     }
 
-    private readonly Dictionary<(int, int, bool, bool), FontSize> _sizes = new();
-
-    private FontSize FontFor(TextStyle style)
+    private FontSize FontFor(in TextStyle style)
     {
-        var key = (style.FontIndex, style.PointSize, style.Bold, style.Italic);
-        if (!_sizes.TryGetValue(key, out var size))
+        int font = style.FontIndex, points = style.PointSize;
+        bool bold = style.Bold, italic = style.Italic;
+        for (int i = 0; i < _work.SizeCount; i++)
         {
-            size = _fonts.GetFace(FaceName(style), style.Bold, style.Italic).AtHeight(-2 * style.PointSize);
-            _sizes[key] = size;
+            ref var known = ref _work.Sizes[i];
+            if (known.Font == font && known.Points == points && known.Bold == bold && known.Italic == italic)
+            {
+                return known.Size;
+            }
         }
 
+        var size = _fonts.GetFace(FaceName(style), bold, italic).AtHeight(-2 * points);
+        if (_work.SizeCount == _work.Sizes.Length)
+        {
+            Array.Resize(ref _work.Sizes, 2 * _work.SizeCount);
+        }
+
+        _work.Sizes[_work.SizeCount++] = (font, points, bold, italic, size);
         return size;
     }
 
-    private string FaceName(TextStyle style)
+    /// <summary>The face a text style is drawn in (docs/rendering/text.md).</summary>
+    private string FaceName(in TextStyle style)
     {
-        if (!_chart.Fonts.TryGetValue(style.FontIndex, out string? face))
+        int font = style.FontIndex;
+        for (int i = 0; i < _work.FaceCount; i++)
+        {
+            if (_work.Faces[i].Font == font)
+            {
+                return _work.Faces[i].Face;
+            }
+        }
+
+        string face = ResolveFaceName(font);
+        if (_work.FaceCount == _work.Faces.Length)
+        {
+            Array.Resize(ref _work.Faces, 2 * _work.FaceCount);
+        }
+
+        _work.Faces[_work.FaceCount++] = (font, face);
+        return face;
+    }
+
+    private string ResolveFaceName(int fontIndex)
+    {
+        if (!_chart.Fonts.TryGetValue(fontIndex, out string? face))
         {
             // A text style that names a missing font gets the first font that exists.
             face = "Arial";
@@ -984,35 +2067,11 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// How far a box reaches beyond its rectangle when boxes are packed and levels spaced: its drawn outline plus the
-    /// room its shadow reserves. A drop, block or outline shadow reserves its offsets on the sides they point to; a
-    /// tapered one only its vertical offset; a flared one its horizontal offset on both sides and its vertical
-    /// offset on one; the raised, sunken and frame types both offsets on every side.
+    /// How far a box reaches beyond its rectangle when boxes are packed and levels spaced: the larger half of its
+    /// border's outer width on every side, with the rest of a double border, plus the room its shadow reserves; a
+    /// stacked box, its rectangle shrunk by its outer width (docs/rendering/reach.md).
     /// </summary>
-    private (int Left, int Top, int Right, int Bottom) Reach(int box)
-    {
-        if (IsStacked(box))
-        {
-            // A stacked box counts as its rectangle shrunk by its border's outer width: by half of it (rounded down)
-            // on its left and top and the rest on its right and bottom (docs/rendering/lists-and-stacks.md).
-            int o = Outer(box);
-            return (-(o / 2), -(o / 2), -(o - o / 2), -(o - o / 2));
-        }
-
-        // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
-        // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
-        var (l, t, r, b) = BoxExtent(box);
-        r = l;
-        b = t;
-        var shadow = _chart.Boxes[box].Shadow;
-        if (shadow == null || IsTextList(box) || IsSilent(box))
-        {
-            return (l, t, r, b);
-        }
-
-        var (sl, st, sr, sb) = ShadowRoom(shadow);
-        return (l + sl, t + st, r + sr, b + sb);
-    }
+    private (int Left, int Top, int Right, int Bottom) Reach(int box) => _reach[box];
 
     /// <summary>
     /// The room a shadow reserves beyond what it shades, on each side (docs/rendering/reach.md): a drop, block or outline
@@ -1050,11 +2109,121 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>How far a box's drawn outline reaches beyond its rectangle: nothing for a text list's or a stacked box.</summary>
-    private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) =>
-        IsTextList(box) || IsStacked(box) || IsSilent(box) ? (0, 0, 0, 0) : Extent(_chart.Boxes[box].Border);
+    private (int Left, int Top, int Right, int Bottom) BoxExtent(int box) => _extent[box];
 
-    private int Outer(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+    // ----- border geometry -----------------------------------------------------------------------------------------
+    // With o a border's outer width, a box's drawn outline reaches ⌈o/2⌉ outside its rectangle on the left and top
+    // and ⌊o/2⌋ on the right and bottom, but the box is packed as reaching ⌈o/2⌉ on every side. The two halves
+    // differ only for the hairline, the one odd width (docs/rendering/reach.md).
 
-    /// <summary>The outer width rounded down to even: what boxes are spaced by beyond the horizontal gap.</summary>
-    private int EvenOuter(int box) => Outer(box) / 2 * 2;
+    /// <summary>The default border's outer width, which a text list's boxes are placed by whatever their own.</summary>
+    private const int DefaultOuter = 2;
+
+    /// <summary>⌊o/2⌋: how far a drawn outline reaches right of and below its rectangle.</summary>
+    private static int SmallerHalf(int o) => o / 2;
+
+    /// <summary>o − ⌊o/2⌋ (o′ in the docs): how far a box reaches, on every side, when it is packed.</summary>
+    private static int LargerHalf(int o) => o - o / 2;
+
+    /// <summary>
+    /// The unit by which a hairline's reach is past its drawn outline on the right and bottom, 0 for every other
+    /// width: where the program measures an outline, the packing's reach is this much too far (docs/rendering/reach.md).
+    /// </summary>
+    private static int HairlineUnit(int o) => o % 2;
+
+    /// <summary>
+    /// ⌊o/2⌋ − 1: how far the program's outline of a box or frame, which the page is centred on and stacks measure
+    /// some things by, lies beyond the reach the packing uses (docs/rendering/page.md#centred). It is 0 for the
+    /// default border; so it is also how much nearer a border counts than the default one would.
+    /// </summary>
+    private static int OutlineBeyondReach(int o) => o / 2 - 1;
+
+    /// <summary>
+    /// A box's border's outer width o. A text list's box draws no border and is placed as if it had the default one, 2
+    /// (docs/rendering/lists-and-stacks.md#place); <see cref="OwnOuter"/> gives its own.
+    /// </summary>
+    private int Outer(int box) => _outer[box];
+
+    /// <summary>A box's own border's outer width, also for a text list's box.</summary>
+    private int OwnOuter(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+
+    /// <summary>A box's border's whole width W: its outer line, the gap and its inner line.</summary>
+    private int WholeWidth(int box) => _whole[box];
+
+    /// <summary>The outer width rounded down to even, 2⌊o/2⌋: what boxes are spaced by beyond the horizontal gap.</summary>
+    private int EvenOuter(int box) => 2 * SmallerHalf(_outer[box]);
+
+    /// <summary>
+    /// The program's walk down a box's lines when its template has markers (docs/rendering/text.md#lines-outside-the-markers),
+    /// in offsets from the box's top, with e and f how far its outline reaches above and below its rectangle: lines
+    /// before the first marker start 1 above its outline; at the first marker's line the frame's outline starts 1
+    /// below the lines so far and the next line the top inset inside it; at the second's, after the first's when they
+    /// share a line, the frame's rectangle ends the bottom inset below the lines so far, 9 more if none came between
+    /// the markers, and the next line starts 1 below its outline. Without the second marker the frame ends after the
+    /// last line as the second would put it.
+    /// </summary>
+    private struct FrameWalk
+    {
+        private const int EmptyMiddle = 9;
+        private readonly int _first, _second, _top, _bottom, _above, _below;
+        private bool _middle;
+
+        public FrameWalk(int first, int second, int top, int bottom, int above, int below)
+        {
+            _first = first;
+            _second = second;
+            _top = top;
+            _bottom = bottom;
+            _above = above;
+            _below = below;
+            Y = first > 0 ? -above : top;
+            Top = Bottom = 0;
+            _middle = false;
+        }
+
+        /// <summary>Where the next line starts.</summary>
+        public int Y { get; private set; }
+
+        public int Top { get; private set; }
+
+        public int Bottom { get; private set; }
+
+        /// <summary>Takes the markers at a line, or after the last when <paramref name="line"/> is the count.</summary>
+        public void Before(int line)
+        {
+            if (line == _first && line > 0)
+            {
+                Top = Y + _above;
+                Y = Top + _top;
+            }
+
+            if (line == _second)
+            {
+                Bottom = Y + _bottom + (_middle ? 0 : EmptyMiddle);
+                Y = Bottom + _below;
+            }
+        }
+
+        public void Line(int height, int section)
+        {
+            Y += height;
+            _middle |= section == 1 && height > 0; // an empty line kept for a line inside the box doesn't count
+        }
+
+        /// <summary>The box's height: to the frame's bottom, or to the last line after the second marker.</summary>
+        public int End()
+        {
+            if (_second >= 0)
+            {
+                return Y - _below;
+            }
+
+            Bottom = Y + _bottom + (_middle ? 0 : EmptyMiddle);
+            return Bottom;
+        }
+
+        /// <summary>The frame's top and bottom: the other way round when the second marker came before the first.</summary>
+        public (int Top, int Bottom) Frame() =>
+            Top - _above > Bottom + _below ? (Bottom + _below + _above, Top - _above - _below) : (Top, Bottom);
+    }
 }

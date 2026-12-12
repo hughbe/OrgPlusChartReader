@@ -56,16 +56,16 @@ Drawn by the 1995 build for a root with four children, the first two with two ch
 
 | File code | Arrangement |
 |---|---|
-| 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width |
-| 7 | **enclosed list, joined on the right**: the children are lines of text inside one shared outline, right-aligned. The parent's line comes down on the right and joins each at its text. A child's own children are a smaller enclosed list to its left, joined from under the child's text. |
-| 8 | **split row**: a row like style 0 split into two halves (2 + 1 for three children, 2 + 2 for four) with an extra gap between them (a second [`0x0054`](records/0x0054-box-layout.md) offset 14), and the parent's stem coming down through the gap |
-| 9 | as 7, mirrored: text left-aligned, joined on the left |
-| 12 | a column to the **right** of a vertical line, like style 2, but the line hangs from the middle of the parent's bottom edge by a short horizontal line |
-| 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next. Each child's own children come below it before the next pair. |
-| 16 | a column to the **left** of a vertical line that comes down from the parent's right side: style 2 mirrored |
-| 18 | a text list without outlines, right-aligned, to the left of the line: style 5 mirrored |
-| 19 | **stacked**: the children are stacked directly under the parent with no lines, sharing outlines. A child's own children stack under it inside one outline. |
-| 22 | a column to the left of a vertical line hung from the middle of the parent's bottom edge: style 12 mirrored |
+| 1 | **staggered row**: the children alternate between two heights, first high then low, each on its own drop from the joining line, so a wide row takes about half the width ([staggered rows](../rendering/rows.md#staggered-rows)) |
+| 7 | **a stack left of a line**: the children are stacked boxes inside one frame, as in style 6, standing left of a vertical line that comes down from the parent as style 16's does. A horizontal joins the line to the frame halfway down it. A child's own children hang below it inside the frame ([listed stacks](../rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9)). |
+| 8 | **split rows**: rows of four, two boxes either side of a trunk down from the parent's centre (2 + 1 for three children, 2 + 2 for four, and a fifth starts a second row), so the gap the trunk runs through is wider by a second [`0x0054`](records/0x0054-box-layout.md) offset 14. See [trunks](../rendering/columns.md#trunks-styles-8-and-15). |
+| 9 | as 7, mirrored: the frame stands right of a line placed as style 2's |
+| 12 | a [column](../rendering/columns.md#the-org-plus-columns) to the **right** of a vertical line, like style 2, but the line hangs from the middle of the parent's bottom edge by a short horizontal line |
+| 15 | **pairs on a trunk**: the parent's stem runs down through the group, and the children hang in pairs from horizontal lines across it, one pair below the next. Each child's own children come below it before the next pair. See [trunks](../rendering/columns.md#trunks-styles-8-and-15). |
+| 16 | a [column](../rendering/columns.md#style-16) to the **left** of a vertical line that comes down from the parent's right side: style 2 mirrored |
+| 18 | a text list without outlines, to the left of the line: style 5 mirrored ([style 18](../rendering/lists-and-stacks.md#style-18)) |
+| 19 | **enclosed stack**: the children are stacked boxes inside the parent's own box, below a hairline under its text, with no lines and no frame of their own ([enclosed stack](../rendering/lists-and-stacks.md#enclosed-stack-style-19)) |
+| 22 | a [column](../rendering/columns.md#styles-12-and-22) to the left of a vertical line hung from the middle of the parent's bottom edge: style 12 mirrored |
 
 The assistant styles, drawn for four assistants:
 
@@ -80,9 +80,18 @@ The assistant styles, drawn for four assistants:
 | 28 | stacked directly under the manager (as style 6) |
 | 33 | stacked under the manager inside its outline (as style 19) |
 
-An assistant style needs an assistant group. On an ordinary group the program refuses the file: "Unable to complete operation".
+The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 1, 7, 8, 9, 12, 15, 16, 18, 19 and 22 ([staggered rows](../rendering/rows.md#staggered-rows), [columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18), [listed stacks](../rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9), [enclosed stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19)). It lays out every assistant style ([other assistant styles](../rendering/assistants-and-co-managers.md#other-assistant-styles)).
 
-The C# renderer lays out only the eight styles of Microsoft's edition.
+### An assistant style on an ordinary group
+
+The 1995 build saves style 33 on an ordinary group as 0. Reading a file that has an assistant style on an ordinary group, it does this:
+
+- 23, 25, 28 and 29: it refuses the file, "Unable to complete operation".
+- 33: it lays the group out as an [enclosed stack](../rendering/lists-and-stacks.md#style-33).
+- 24, 26 and 32: it lays the group out as a chain of assistants, taking the group's last box for the [silent position](structure.md#silent-positions) that an assistant group stores last. That box is drawn on the parent's own rectangle, over it, and the others chain beside it. In 26 it also draws a link from the parent's right, where no box stands, to a point that changes from chart to chart.
+- 34 without the [co-manager flag](records/0x0041-group.md) (offset 16): the boxes stand as co-managers, but the second joining line is drawn just above them and the rises below them run to nothing.
+
+The C# renderer lays such a group out by its style's arrangement with every box its own, and draws a style 34 group as co-managers only with the flag.
 
 ## Versions
 
@@ -119,3 +128,4 @@ A chart with writer id 4 is left alone, whatever codes it has.
 - Internal styles 1, 2, 24, 26 and 32 use the row routine. The row routine itself sets a group below to 24 or 32 depending on which side of its parent it falls.
 - The other assistant styles are laid out as ordinary ones: internal 23 as 16, 28 as 19, 29 as 6 and 33 as 14.
 - Menu commands that aren't on the menu still apply the Org Plus styles: command 302 sets file code 1, 304 sets 9, 308 sets 8 and 309 sets 7. The greyed items Styles > 1, 7, 10, 11, 17 and 20 crash with a null pointer when sent directly.
+- **Assistant styles on ordinary groups.** Group 2 set to each of 23–34 under a box in a row of two, and group 1 or 2 set to 24, 26, 32, 33 or 34 in trees of two and three levels (`ao_` cases, 756 charts): 23, 25, 28 and 29 are refused; 33 matches the enclosed stack. In style 24 under a root with children B2 and B3, B2 stands at 547 and B3 on the root at 624, both at the root's height; with B2, B3 and B4, B2 and B3 chain left of B4 on the root; style 32 puts the last box on the root and the rest right of it. Style 26's extra link ran to x 763 in one chart and −64 990 in another. `test_an_ordinary_group_in_a_chain_style_draws_its_last_box_on_its_parent`.

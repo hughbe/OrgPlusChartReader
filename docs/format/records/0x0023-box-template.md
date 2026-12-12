@@ -47,12 +47,13 @@ A marker, field 0, end of line, field 1, end of line, field 2, end of line, fiel
 
 The markers split the lines into three sections: the lines before `04`, the lines between the markers, and the lines from `05` on.
 
-- [Layout style 5](../layout-styles.md), the text list, draws only the middle section.
+- Text lists, stacked boxes and boxes enclosing a group draw only the middle section ([lists and stacks](../../rendering/lists-and-stacks.md)).
+- Every other box draws its border round the middle section only, and stands the first section above it and the last below ([lines outside the markers](../../rendering/text.md#lines-outside-the-markers)).
 - The program's text export uses the first and last sections to find which fields hold a box's name and title. If they are empty, as in every sample (`04` is on line 0 and there is no `05`), it matches the field labels "Name" and "Title" instead.
 
 ## Lines inside boxes
 
-Opcodes `02` and `03` are the lines Org Plus can draw between a box's fields. Microsoft's edition has no command for them but [draws them](../../rendering/drawing.md#lines-inside-boxes) when a file has them.
+Opcodes `02` and `03` are the lines Org Plus can draw between a box's fields. Microsoft's edition has no command for them but [draws them](../../rendering/drawing.md#lines-inside-boxes) when a file has them: a line under a row, except the frame's last when the frame has more than one, and, when every row in the frame holds the same number of fields, more than one, a line down the box after a field. When it saves a chart, it drops the ones it doesn't draw from its templates: a line under the last row of a frame of several, and lines after fields when the frame's rows hold different numbers of fields.
 
 ## Hidden fields
 
@@ -86,3 +87,4 @@ When the program opens a chart from another edition:
 - The text export also counts the fields whose `03` setting isn't zero.
 - Insets on conversion: measured with insets of 4, 12 and 20 on `Layout/OneBox.opx` and `Lots.opx` with the writer id set to 2, and on `OPS/3DGOLD.OPS`.
 - Every sample's templates decode completely with these opcodes.
+- Saving drops undrawn lines: the recipes of `Generated/Text/LinesInsideHorizontalLast`, `LinesInsideHorizontalLastFull` and `LinesInsideVerticalUneven` put `03` under the last row and `02` after the first of a row of two over a row of one; the saved templates have neither.

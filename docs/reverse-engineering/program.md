@@ -61,8 +61,20 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x440DAD` | the box measure | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
+| `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it; from `0x42A711`, which lines inside the box are drawn, counting the frame's lines from `+0x24` to the smaller of `+0x28` and `+0x30` (`0x42A7E6`: only the frame's lines lose their line-after flags or gain gaps of 4; `0x42A9BD`: a line under the frame's last line only in a frame of one); `0x42A65C` and `0x42A6B1`, for each template line outside the frame, set the first field's gap to 1 and the next field's to 0, writing past the fields into the template lines' rooms (the room the program overwrites) | [text](../rendering/text.md#several-fields-on-a-line) |
+| `0x494380` | reads a box template's instructions into 20-byte field entries (`+0` gap, `+4` line-under, `+8` line-after, `+0xC` operand) and 24-byte line entries (`+0` room, `+4` first field, `+8` count); sets the markers' lines `+0x24` (`0x4946FE`) and `+0x28` (`0x49470C`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x442714` | in the measure: adds each line showing text, with its room, to the box's height and to the frame's when it is between `+0x24` and `+0x28`; `0x4428F8` takes the frame as 9 tall when it holds none | [text](../rendering/text.md#lines-outside-the-markers) |
+| `0x432FAE` | in the box painter: the x of a line after a field, the field's place plus its share | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x442F2B`, `0x4434BC` | in the measure: places the box's lines with the room under empty rows, and sets the frame it is drawn by (`+0xE4`..`+0xF0`) from where the markers' lines fall; the top is left unset when the box shows no lines | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x4323A3` | in the box painter: draws the frame from the box's top + `+0xE8` to its top + `+0xF0` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x42A8A6` | gives a field with a line after it a gap of 4 when the frame's rows all hold the same number of fields | [several fields on a line](../rendering/text.md#several-fields-on-a-line) |
+| `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x440CD6` | the corner allowance of a shaped box | box size |
-| `0x44050A` | the table of levels | box size |
+| `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
+| `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |
+| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`) | box size |
+| `0x4374AB` | whether any level in the table of levels changed | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
 | `0x42AA07` | builds the template that is actually laid out, without hidden rows | [`0x0023`](../format/records/0x0023-box-template.md) |
@@ -71,9 +83,29 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
+| `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x421343` | in the column routine: centres each box of a stack in its group by its reaches, halves toward zero | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x4203E7`–`0x420439` | in the column routine: an enclosed stack's hairline (style 19) or divider (33), a segment from *W* − *k* to *F* − *W* of the frame | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x4213C7` | in the column routine: places an enclosed stack's box in its group, −*k* to *F*, by its reaches and the margin | [stacks](../rendering/lists-and-stacks.md#across-1) |
+| `0x436918` | sets one of a group's line segments: y1, y2, x1, x2 | stacks |
+| `0x4216EC` | in the row routine: looks up an item of kind `0x65` (`0x476B89`); error 11 when a style 33 encloser is shorter than its row, which refuses the chart | [stacks](../rendering/lists-and-stacks.md#style-33) |
+| `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
+| `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
+| `0x4244D3` | sets a box's subtree reach (`+0x14` right, `+0x18` left) from its group's rectangle | [columns](../rendering/columns.md#how-far-a-column-reaches) |
+| `0x41F0FB` | adds the box's *W* to its subtree reaches (`+0x14`, `+0x18`); for an encloser the left reach set at `0x4244EA` is its frame's left less its rectangle's, *W* outside it | [stacks](../rendering/lists-and-stacks.md#across-1) |
+| `0x4407A1` | writes a level's width when an enclosing stack's box is widened by its enclosure; `0x44088E` passes it to the level above, and only then does `0x43F420` reach the top level | [box size](../rendering/box-size.md#stacked-boxes) |
+| `0x437340` | in `0x436EB0` (called at `0x421492`), which merges a group's contour lists of (height, reach) and sets its rectangle (`+0x1c`, `+0x24`): writes each reach, the larger of a box's left reach and a floor from the column routine (`0x41EF96`); the last box counts its rectangle beside it | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
+| `0x421C7C` | whether a box shows text on a line below its frame on one side: walks its line records from the first at or below the frame's bottom, the even ones for side 1, the odd for side 0; no when the box's `+0xF4` has bit 4 | [lines outside the markers](../rendering/text.md#lines-outside-the-markers) |
+| `0x424003` | in the row routine: starts a group's line below the parent's lines under its frame, when the flag a line beside its parent's side set earlier in the run is set and `0x421C7C` says so | lines outside the markers |
+| `0x41DA68`, `0x41DB0C` | in the column routine: hand the row routine one box, and then the last row, of the group | lines outside the markers |
+| `0x423612`, `0x42373C` | in the row routine: set the side passed to `0x421C7C`, 1 (left: styles 2, 5, 9) and 0 (right: 7, 16, 18), from the style switch at `0x423C4B` | lines outside the markers |
 | `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
+| `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
+| `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |
+| `0x436BF7`, `0x436D83` | also sets the chart's outline from the root's left and right contours (`SetRect`) | the page |
+| `0x4358C0` | the right contour of a subtree, per level | the page |
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
 | `0x4AAED6` | builds the chart frame's rectangle | drawing |
 | `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |
@@ -86,12 +118,19 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
 | `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
+| `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of where the line below leaves the box (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x432DB4`, `0x432F0A` | in the box painter: a line under a field (`03`), between the insets and to the border, at the field's entry's top (`+4`) and own height (`+0x10`); entries of 44 bytes at the box's `+0x158` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x431B4F` | where a line across a box meets a rounded or octagonal shape at a height | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x43833A` | a box's room inside its border: the border's widths (`+0x70`, `+0x74`, `+0x78`) and the shadow's on each side (`+0x80` to `+0x8C`); kept by stacked and text-list boxes, which draw neither | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x423BBB`, `0x4236B0`, `0x4237E5` | in the row routine: where the line below leaves a box (`+0x60`), its middle, or a column's line for styles 2, 5, 9 and 7, 16, 18 | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43170A` | the fill painter | drawing |
 | `0x42ECD2` | the outline painter | drawing |
 | `0x42D580` | the corner of a shaped box | drawing |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
 | `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
+| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |

@@ -200,8 +200,9 @@ public sealed class Chart
             if (groups[parentGroup].IsCoManager)
             {
                 // Groups below co-managers hang from the group's silent position, which isn't stored: they name the
-                // first co-manager (docs/format/structure.md).
-                group.ParentBox = -1;
+                // first co-manager (docs/format/structure.md). They hang under the co-managers' parent's stem, so that
+                // is the box they hang from, though they aren't among its child groups.
+                group.ParentBox = groups[parentGroup].ParentBox;
                 groups[parentGroup].CoManagerChildren.Add(g);
             }
             else if (boxByGroupAndNumber.TryGetValue((group.ParentGroupId, group.ParentBoxNumber), out int parentBox))
@@ -549,7 +550,11 @@ public sealed class ChartGroup
         ParentGroupId = record.ParentGroupId;
         ParentBoxNumber = record.ParentBoxNumber;
         IsCoManager = record.IsCoManager;
+        IsAssistant = record.AssistantCount > 0;
     }
+
+    /// <summary>Whether the group holds assistants (0x0041's assistant count isn't 0).</summary>
+    public bool IsAssistant { get; }
 
     /// <summary>The group's id (0x0041 offset 2).</summary>
     public int Id { get; }
@@ -563,14 +568,21 @@ public sealed class ChartGroup
     /// <summary>The index of the parent group in <see cref="Chart.Groups"/>, or -1 for the root group.</summary>
     public int ParentGroup { get; internal set; } = -1;
 
-    /// <summary>The index of the parent box in <see cref="Chart.Boxes"/>, or -1.</summary>
+    /// <summary>
+    /// The index of the box the group hangs from in <see cref="Chart.Boxes"/>, or -1 for the root group. For a group
+    /// below co-managers it is the co-managers' parent, under whose stem it hangs, though it isn't one of that box's
+    /// <see cref="ChartBox.ChildGroups"/>.
+    /// </summary>
     public int ParentBox { get; internal set; } = -1;
 
     /// <summary>The group's layout record (0x0042), or null.</summary>
     public GroupLayoutRecord? Layout { get; internal set; }
 
-    /// <summary>The file style code (docs/format/layout-styles.md).</summary>
-    public int Style => Layout?.Style ?? 0;
+    /// <summary>
+    /// The file style code (docs/format/layout-styles.md): for an assistant group, the assistant part's
+    /// (<c>0x0042</c> offset 14), which the program reads for it (docs/format/records/0x0042-group-layout.md).
+    /// </summary>
+    public int Style => (IsAssistant ? Layout?.AssistantStyle : Layout?.Style) ?? 0;
 
     /// <summary>The indexes of the group's boxes in <see cref="Chart.Boxes"/>, in order.</summary>
     public List<int> Boxes { get; } = new();

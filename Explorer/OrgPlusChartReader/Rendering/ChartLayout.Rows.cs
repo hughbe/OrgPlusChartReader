@@ -1,0 +1,281 @@
+namespace OrgPlusChartReader.Rendering;
+
+public sealed partial class ChartLayout
+{
+    // A row (style 0): each subtree packed band by band against its left neighbours, the parent centred over them.
+    private Contour PlaceRow(int group, int parent, Contour[] shapes)
+    {
+        var boxes = _chart.Groups[group].Boxes;
+        var centres = new int[boxes.Count];
+        var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
+        int gap = _chart.DefaultLayout.HorizontalGap;
+        if (IsStaggered(group))
+        {
+            // A lower box's drop counts where it runs beside the upper boxes, so that they stand its near gap from
+            // it: as x ± (⌊o/2⌋ − the even outer width), against which they are packed by the usual spacing
+            // (docs/rendering/rows.md#staggered-rows).
+            for (int i = 1; i < boxes.Count; i += 2)
+            {
+                int b = boxes[i], o = Outer(b);
+                var (_, et, _, _) = Reach(b);
+                shapes[i].Pack(new Band(_joining[group], _top[b] - et, EvenOuter(b) - o / 2, o / 2 - EvenOuter(b)));
+            }
+
+            // So does an upper box's stem, down past the lower boxes to its groups' joining line. A column's own line
+            // is already in its shape.
+            for (int i = 0; i < boxes.Count; i += 2)
+            {
+                int b = boxes[i], o = Outer(b);
+                var groups = _chart.Boxes[b].ChildGroups;
+                if (groups.Count == 0 || (ArrangementOf(groups[0]) == Arrangement.Column && !HangsFromStem(groups[0])))
+                {
+                    continue;
+                }
+
+                var (_, _, _, eb) = Reach(b);
+                shapes[i].Pack(new Band(_top[b] + _height[b] + eb, _joining[groups[0]], EvenOuter(b) - o / 2, o / 2 - EvenOuter(b)));
+            }
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int centre = 0;
+            if (i > 0)
+            {
+                int spacing = gap + EvenOuter(boxes[i]);
+                centre = int.MinValue;
+                centre = Math.Max(centre, RowClear(combined.Bands, shapes[i].Bands, spacing));
+                centre = Math.Max(centre, RowClear(combined.Bands, shapes[i].RowMarks, spacing));
+                centre = Math.Max(centre, RowClear(combined.RowMarks, shapes[i].Bands, spacing));
+                centre = Math.Max(centre, RowClear(combined.RowMarks, shapes[i].RowMarks, spacing));
+
+                if (centre == int.MinValue)
+                {
+                    centre = combined.Right - shapes[i].Left + spacing; // nothing at the same heights
+                }
+
+                centre += (int)_chart.Boxes[boxes[i]].Record.SpaceBefore; // 0x0051 offset 20: not before the first
+            }
+
+            centres[i] = centre;
+            if (i > 0)
+            {
+                combined.AddAll(shapes[i], centre);
+            }
+        }
+
+        // A group below co-managers is centred on the stem by its own row, even under a top-level box.
+        var parentGroup = _chart.Groups[group].ParentGroup;
+        bool belowCoManagers = parentGroup >= 0 && _chart.Groups[parentGroup].IsCoManager;
+        // Under a silent position, the box its assistants hang from counts (docs/rendering/assistants-and-co-managers.md).
+        int over = parent;
+        while (over >= 0 && IsSilent(over) && _chart.Groups[_chart.Boxes[over].Group].ParentBox >= 0)
+        {
+            over = _chart.Groups[_chart.Boxes[over].Group].ParentBox;
+        }
+
+        bool wholeSpan = !belowCoManagers && over >= 0 && _chart.Boxes[over].Group == _chart.RootGroup;
+        int middle = RowParentCentre(group, centres, combined, wholeSpan);
+        if (parent < 0)
+        {
+            _rootStem = 0; // where a parent would be: the boxes are placed around it
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            _centre[boxes[i]] = centres[i] - middle;
+        }
+
+        if (IsStaggered(group) && _chart.Boxes[boxes[0]].ChildGroups.Count > 0)
+        {
+            // When a staggered row's first box has groups below it, the program's outline reaches a box's width left of
+            // the stem's mirror image about its centre: the width of its reach, less 2 and plus twice the larger half of
+            // its border's outer width; the near gap further when the boxes below stand right of their line (styles 2,
+            // 5 and 12). That moves the chart on the page but packs nothing (docs/rendering/rows.md#staggered-rows).
+            int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
+            var own = OwnBand(first);
+            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) ? _lineX[below] : 0;
+            combined.AddOutlinePoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
+        }
+
+        if (parent >= 0 && !IsStaggered(group))
+        {
+            MeasureRow(group);
+        }
+
+        combined.Shift(-middle);
+        return combined;
+    }
+
+    /// <summary>
+    /// The program's measure of how far a row reaches, relative to its parent's centre: from the furthest left any of
+    /// its boxes reaches, by its outline or its groups' measure, to the furthest right; unknown where a box's groups'
+    /// measure is (docs/rendering/columns.md#how-far-a-column-reaches).
+    /// </summary>
+    private void MeasureRow(int group)
+    {
+        int left = int.MaxValue, right = int.MinValue;
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            int? at = !HasGroupsOutside(b) ? Base(b) : ColumnsReach(b, rows: true);
+            if (at is not int l)
+            {
+                left = int.MinValue;
+                break;
+            }
+
+            left = Math.Min(left, _centre[b] + l);
+        }
+
+        foreach (int b in _chart.Groups[group].Boxes)
+        {
+            int own = BaseRight(b);
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (!IsEnclosed(g))
+                {
+                    own = _reachRight[g] == int.MinValue || own == int.MaxValue ? int.MaxValue : Math.Max(own, _reachRight[g]);
+                }
+            }
+
+            right = own == int.MaxValue || right == int.MaxValue ? int.MaxValue : Math.Max(right, _centre[b] + own);
+        }
+
+        _reachLeft[group] = left;
+        _reachRight[group] = right == int.MaxValue ? int.MinValue : right;
+    }
+
+    /// <summary>
+    /// The least centre at which <paramref name="bands"/> stand <paramref name="spacing"/> right of those of
+    /// <paramref name="placed"/> at their heights; <see cref="int.MinValue"/> when none are at the same heights.
+    /// </summary>
+    private static int RowClear(in BandList placed, in BandList bands, int spacing)
+    {
+        int centre = int.MinValue;
+        foreach (var b in bands)
+        {
+            foreach (var a in placed)
+            {
+                if (a.Overlaps(b))
+                {
+                    centre = Math.Max(centre, a.Right - b.Left + spacing);
+                }
+            }
+        }
+
+        return centre;
+    }
+
+    /// <summary>
+    /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
+    /// or, for a top-level box, across all of their subtrees; kept 10 inside the end boxes' centres (docs/rendering/rows.md).
+    /// </summary>
+    private const int StoredStemInset = 21;
+
+    private int RowParentCentre(int group, int[] centres, Contour combined, bool wholeSpan)
+    {
+        if (centres.Length == 1)
+        {
+            return centres[0];
+        }
+
+        int first = centres[0], last = centres[centres.Length - 1];
+        int stem = _chart.Groups[group].Layout?.StemPosition ?? 0;
+        if (stem == 1)
+        {
+            return first + EndInset;
+        }
+
+        if (stem == 2)
+        {
+            return last - EndInset;
+        }
+
+        if (stem == 0xFFFF)
+        {
+            // The stored position isn't used: the stem comes down 21 left of the last box's outline (docs/rendering/rows.md#stem-position).
+            var boxes = _chart.Groups[group].Boxes;
+            int lastBox = boxes[boxes.Count - 1];
+            return last - _width[lastBox] / 2 - BoxExtent(lastBox).Left - StoredStemInset;
+        }
+
+        int min, max;
+        if (wholeSpan)
+        {
+            // Across the program's outline of the subtrees, which differs from the packing contour where a line is at
+            // one end and a box at the other (docs/rendering/rows.md).
+            min = combined.OutlineLeft;
+            max = combined.OutlineRight;
+        }
+        else
+        {
+            min = int.MaxValue;
+            max = int.MinValue;
+            var boxes = _chart.Groups[group].Boxes;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var own = OwnBand(boxes[i]);
+                min = Math.Min(min, centres[i] + own.Left);
+                max = Math.Max(max, centres[i] + own.Right);
+            }
+        }
+
+        int centre = FloorHalf(min + max);
+        return Math.Max(first + EndInset, Math.Min(last - EndInset, centre));
+    }
+
+    /// <summary>
+    /// A chain of assistants beside its parent (styles 24, 26 and 32): left of it in 24, right in 32, and in 26 the first
+    /// half (the larger) left and the rest right, in order from left to right. Each subtree is packed against what is
+    /// placed so far, nearest the parent first, starting from the parent's own box and the groups hung from the silent
+    /// position under it (docs/rendering/assistants-and-co-managers.md#chains).
+    /// </summary>
+    private Contour PlaceChain(int group, int parent, Contour[] shapes)
+    {
+        var all = _chart.Groups[group].Boxes;
+        var boxes = Placed(group);
+        var shape = _work.NewContour();
+        if (parent >= 0)
+        {
+            shape.AddBox(OwnBand(parent), Outer(parent) / 2 - 1);
+        }
+
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (IsSilent(all[i]))
+            {
+                _centre[all[i]] = 0;
+                shape.AddAll(shapes[i], 0);
+            }
+        }
+
+        int leftCount = ChainLeftCount(group);
+        var placed = _work.Placed;
+        placed.Clear();
+        placed.Add((shape, 0));
+        for (int i = leftCount - 1; i >= 0; i--)
+        {
+            int centre = ClearMirrored(placed, shapes[i], boxes[i]);
+            centre = centre == int.MaxValue ? shape.Left - shapes[i].Right - Spacing(boxes[i]) : centre;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+        }
+
+        for (int i = leftCount; i < boxes.Count; i++)
+        {
+            int centre = Clear(placed, shapes[i], boxes[i], int.MinValue);
+            centre = centre == int.MinValue ? shape.Right - shapes[i].Left + Spacing(boxes[i]) : centre;
+            _centre[boxes[i]] = centre;
+            shape.AddAll(shapes[i], centre);
+        }
+
+        return shape;
+    }
+
+    /// <summary>How many of a chain's assistants stand left of their parent: all in 24, none in 32, the larger half in 26.</summary>
+    private int ChainLeftCount(int group)
+    {
+        int count = Placed(group).Count;
+        return _chart.Groups[group].Style switch { 24 => count, 32 => 0, _ => (count + 1) / 2 };
+    }
+}

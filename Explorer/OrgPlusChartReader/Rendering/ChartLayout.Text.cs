@@ -6,7 +6,7 @@ public sealed partial class ChartLayout
 
     private TextPlacement[] PlaceTexts()
     {
-        var texts = new List<TextPlacement>();
+        var texts = _work.Texts;
         PlaceTitle(texts);
         for (int b = 0; b < _chart.Boxes.Length; b++)
         {
@@ -27,47 +27,83 @@ public sealed partial class ChartLayout
             _wrapWidth = HasWrapping(b) ? _textWrap[b] : -1; // drawn as the measure last wrapped it
             TemplateLines(b);
             _wrapWidth = -1;
+            // With markers, the lines are placed by the walk that placed the frame; those outside it lie across the
+            // box's rectangle, aligned as one wider (docs/rendering/text.md#lines-outside-the-markers).
+            var walk = new FrameWalk(_firstMark, _secondMark, top, Inset(template, 2), _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Top, _whole[b] + ShadowRoom(_chart.Boxes[b].Shadow).Bottom);
+            bool walked = _firstMark > 0 || _secondMark >= 0, swapped = _secondMark >= 0 && _firstMark > _secondMark;
+            int boxTop = p.Top - _aboveFrame[b];
+            int firstRule = _work.Rules.Count;
+            int rulesTop = int.MaxValue, rulesBottom = int.MinValue; // where the box's lines of text reach
             for (int k = 0; k < _lineCount; k++)
             {
                 var line = _lines[k];
+                int section = _lineSections[k];
+                if (walked)
+                {
+                    // Lines after the frame follow its bottom, which a shared height may have moved down, as the
+                    // program draws it (docs/rendering/drawing.md#lines-inside-boxes).
+                    walk.Before(k);
+                    y = section == 2 && !swapped ? p.Bottom + _drawnBottom[b] + walk.Y - walk.Bottom : boxTop + walk.Y;
+                }
+
+                int lineLeft = section == 1 ? left : 0, lineRight = section == 1 ? right : 0;
 
                 // The line's height and baseline come from its tallest font; it is aligned as its first field says.
                 int width = 0, ascent = 0, height = 0, down = 0, wider = 0;
                 foreach (var field in line)
                 {
+                    if (IsPlaceholder(field))
+                    {
+                        continue; // an empty field takes its share, but no height
+                    }
+
                     var size = FontFor(field.Style);
                     var (extraWidth, extraHeight, extraDown) = ShadowRoom(field.Style);
-                    width += size.TextWidth(field.Text);
+                    width += TextWidth(size, field.Text);
                     ascent = Math.Max(ascent, size.Ascent);
-                    height = Math.Max(height, size.Height + 2 + extraHeight);
+                    height = Math.Max(height, TextLines(field.Text) * (size.Height + 2) + extraHeight);
                     down = Math.Max(down, extraDown);
                     wider = Math.Max(wider, extraWidth);
                 }
 
-                int space = p.Right - p.Left - left - right;
-                // A line of several fields splits the whole text width into equal shares, 1 apart (docs/rendering/text.md).
-                bool shared = FieldShares(line, out int share, out int fields) > 1;
+                int space = p.Right - p.Left - lineLeft - lineRight;
+                // A line of several fields splits the text width, less the gaps after its fields, into equal shares,
+                // one after another with those gaps between (docs/rendering/text.md#several-fields-on-a-line).
+                bool shared = FieldShares(k, out int share, out int fields, out int gaps) > 1;
                 if (shared)
                 {
-                    share = (space - (fields - 1)) / fields;
+                    share = (p.Right - p.Left - left - right - gaps) / fields;
                 }
 
-                int start = p.Left + left + (shared ? 0 : Align(line[0].Style.Alignment, space, width));
-                int x = start, field_ = -1;
+                int start = p.Left + lineLeft + (shared ? 0 : Align(line[0].Style.Alignment, space, width + gaps));
+                int x = start, field_ = -1, next = start, baseline = ascent, from = start, shareWidth = share;
                 for (int i = 0; i < line.Count; i++)
                 {
                     var field = line[i];
                     if (shared && (i == 0 || field.Index != line[i - 1].Index))
                     {
-                        // A line of several fields: each is aligned, as it says, within its own share of the line.
+                        // Each is aligned, as it says, within its own share; outside the frame the first share also
+                        // takes the left inset and the last the right.
                         field_++;
+                        // Each field also has its own baseline, its own tallest font's ascent below the line's top.
                         int fieldWidth = 0;
-                        for (int j = i; j < line.Count && line[j].Index == field.Index; j++)
+                        baseline = 0;
+                        for (int j = i; j < line.Count && line[j].Index == field.Index && !IsPlaceholder(line[j]); j++)
                         {
-                            fieldWidth += FontFor(line[j].Style).TextWidth(line[j].Text);
+                            var fieldSize = FontFor(line[j].Style);
+                            fieldWidth += TextWidth(fieldSize, line[j].Text);
+                            baseline = Math.Max(baseline, fieldSize.Ascent);
                         }
 
-                        x = start + field_ * (share + 1) + Align(field.Style.Alignment, share, fieldWidth);
+                        from = next;
+                        shareWidth = share;
+                        if (section != 1)
+                        {
+                            shareWidth += (field_ == 0 ? left : 0) + (field_ == fields - 1 ? right : 0);
+                        }
+
+                        x = from + Align(field.Style.Alignment, shareWidth, fieldWidth);
+                        next = from + share + _work.TextFieldGaps[_work.TextLineFirstFields[k] + field_] + (section != 1 && field_ == 0 ? left : 0);
                     }
 
                     if (field.Text.Length == 0)
@@ -76,17 +112,265 @@ public sealed partial class ChartLayout
                     }
 
                     var size = FontFor(field.Style);
-                    TextShadow(texts, b, x, y + ascent + down, field);
-                    texts.Add(Text(b, x, y + ascent + down, field.Text, field.Style));
+                    if (field.Text.IndexOf('\n') >= 0)
+                    {
+                        // Wrapped within its share: each of its lines aligned in the share, one under another.
+                        int lineY = y;
+                        foreach (var part in field.Text.Split('\n'))
+                        {
+                            var piece = new ChartField(field.Index, part, field.Style);
+                            int partX = from + Align(field.Style.Alignment, shareWidth, size.TextWidth(part));
+                            TextShadow(texts, b, partX, lineY + baseline + down, piece);
+                            texts.Add(Text(b, partX, lineY + baseline + down, part, field.Style));
+                            lineY += size.Height + 2;
+                        }
+
+                        continue;
+                    }
+
+                    TextShadow(texts, b, x, y + baseline + down, field);
+                    texts.Add(Text(b, x, y + baseline + down, field.Text, field.Style));
                     x += size.TextWidth(field.Text);
                 }
 
-                y += height;
+                if (_rules.Count > 0)
+                {
+                    PlaceRules(b, k, p, template, y, p.Left + left, p.Right - right, shared ? share : 0);
+                    if (height > 0)
+                    {
+                        // Only the lines that show text count, each with its room below, where the box is laid out
+                        // rather than drawn (docs/rendering/drawing.md#lines-inside-boxes).
+                        int laid = y - (section == 2 && walked && !swapped ? _drawnBottom[b] : 0);
+                        rulesTop = Math.Min(rulesTop, laid);
+                        rulesBottom = Math.Max(rulesBottom, laid + height + Below(k));
+                    }
+                }
+
+                y += height + Below(k);
+                if (walked)
+                {
+                    walk.Line(height + Below(k), section);
+                }
+            }
+
+            if (_rules.Count > 0)
+            {
+                // A line after a field between the insets spans the frame's inside, less them but not a shape's.
+                int below = textList || IsStacked(b) ? 0 : Inset(template, 2);
+                var drawn = DrawnBox(b);
+                RuleColumns(b, firstRule, drawn.Top + top - _shapeInset[b], drawn.OwnBottom - below, walked ? rulesTop : int.MaxValue,
+                    walked ? rulesBottom : int.MinValue);
             }
         }
 
         PlaceShapes(texts);
+        Rules = _work.Rules.Count > 0 ? _work.Rules.ToArray() : Array.Empty<BoxRule>();
         return texts.ToArray();
+    }
+
+    /// <summary>
+    /// Places the lines inside a box that belong to its line <paramref name="k"/>, which starts at
+    /// <paramref name="lineTop"/>, its text spanning <paramref name="left"/> to <paramref name="right"/>
+    /// (docs/rendering/drawing.md#lines-inside-boxes). A line under it is at the bottom of the field before it, as tall
+    /// as that field's own font, between the insets, or 2 lower and to the box's innermost border line, cut by a shaped
+    /// box's corners; a line after a field is 2 right of the field's share, or 1 left of where the line below leaves
+    /// the box just beyond it, its ends placed once the frame's lines are
+    /// (<see cref="RuleColumns"/>).
+    /// </summary>
+    private void PlaceRules(int b, int k, in BoxPlacement p, BoxTemplateRecord template, int lineTop, int left,
+        int right, int share)
+    {
+        var frame = RuleFrame(b, p);
+        foreach (var (line, field, full, _) in _rules)
+        {
+            if (line != k)
+            {
+                continue;
+            }
+
+            if (field < 0)
+            {
+                // The bottom of the field it follows, as tall as its own tallest font (0x432DB4).
+                int bottom = field == int.MinValue ? lineTop : lineTop + FieldHeight(_lines[k], -1 - field);
+                int x1, x2;
+                if (!frame.Flat)
+                {
+                    // Between the insets, a shape's not counted; or to the border's innermost line.
+                    var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+                    int inset = inner > 0 ? outer / 2 + gap + inner / 2 : 0;
+                    (x1, x2) = full
+                        ? ShapeSpan(ShapeOf(b), p.OutlineLeft + inset, p.OutlineTop + inset + _drawnTop[b], p.OutlineRight - inset,
+                        p.OutlineBottom - inset + _drawnBottom[b], bottom + 2)
+                        : (left - _shapeInset[b], right + _shapeInset[b]);
+                }
+                else
+                {
+                    // In a stacked or text list box, inside the border and shadow it would have, though neither is drawn
+                    // (0x43833A).
+                    (x1, x2) = full
+                        ? (frame.Left + frame.Border - frame.Pen + frame.Pen / 2, frame.Right - frame.Border + frame.Pen - (frame.Pen + 1) / 2)
+                        : (frame.Left + Inset(template, 1) + frame.Border, frame.Right - Inset(template, 3) - frame.Border);
+                }
+
+                _work.Rules.Add(new BoxRule(b, x1, full ? bottom + 2 : bottom, x2, full ? bottom + 2 : bottom,
+                    frame.ClipLeft, frame.ClipTop, frame.ClipRight, frame.ClipBottom));
+                continue;
+            }
+
+            int x = left;
+            for (int f = 0; f < field; f++)
+            {
+                x += share + _work.TextFieldGaps[_work.TextLineFirstFields[k] + f];
+            }
+
+            // 2 right of the field's share, or 1 left of where the line below leaves the box when that is less than 4
+            // beyond the share (0x432FC5). Outside the frame the last share takes in the right inset.
+            if (share > 0)
+            {
+                x += share + (_lineSections[k] != 1 && field == FieldsOn(_lines[k]) - 1 ? p.Right - right : 0);
+            }
+            else
+            {
+                // A field alone on its line has the whole of it, less its gap, as its share.
+                x = (_lineSections[k] == 1 ? right : p.Right) - _work.TextFieldGaps[_work.TextLineFirstFields[k]];
+            }
+
+            int leaves = LeavesAt(b, p);
+            x = x < leaves && leaves < x + 4 ? leaves - 1 : x + 2;
+            _work.Rules.Add(new BoxRule(b, x, full ? 1 : 0, x, int.MinValue, frame.ClipLeft, frame.ClipTop, frame.ClipRight, frame.ClipBottom));
+        }
+    }
+
+    /// <summary>The height of the field at <paramref name="place"/> on a line: its tallest font's cell + 2, or none when empty.</summary>
+    private int FieldHeight(List<ChartField> line, int place)
+    {
+        int height = 0;
+        for (int i = 0, at = -1; i < line.Count; i++)
+        {
+            at += i == 0 || line[i].Index != line[i - 1].Index ? 1 : 0;
+            if (at == place && !IsPlaceholder(line[i]))
+            {
+                height = Math.Max(height, TextLines(line[i].Text) * (FontFor(line[i].Style).Height + 2) + ShadowRoom(line[i].Style).Height);
+            }
+        }
+
+        return height;
+    }
+
+    /// <summary>
+    /// Where a line across a box at <paramref name="y"/> meets its border, from <paramref name="l"/> to
+    /// <paramref name="r"/> and <paramref name="t"/> to <paramref name="b"/> (the program's <c>0x431B4F</c>): in a
+    /// rectangle, its sides; in an octagon, the cut corners; in a rounded box, the corners' arcs
+    /// (docs/rendering/drawing.md#lines-inside-boxes).
+    /// </summary>
+    private static (int Left, int Right) ShapeSpan(BorderRecord.BoxShape shape, int l, int t, int r, int b, int y)
+    {
+        if (shape == BorderRecord.BoxShape.Octagon)
+        {
+            int c = ChartDrawing.Corner(r - l, b - t, ChartDrawing.OctagonCorner);
+            return y - t < c ? (l + c - (y - t), r - c + (y - t))
+                : b - c < y ? (l + c - (b - y) + 1, r - c + (b - y))
+                : (l, r);
+        }
+
+        if (shape == BorderRecord.BoxShape.Rounded)
+        {
+            int radius = ChartDrawing.Corner(r - l, b - t, ChartDrawing.RoundedCorner);
+            int from = y - t < radius ? radius - (y - t) : b - radius < y ? y - (b - radius) : -1;
+            if (from >= 0)
+            {
+                int w = (int)Math.Sqrt((double)radius * radius - (double)from * from) + (y - t < radius ? 1 : 0);
+                return (l + radius - w, r - radius + w);
+            }
+        }
+
+        return (l, r);
+    }
+
+    /// <summary>
+    /// Where the line below a box leaves it, as the row routine sets it (<c>+0x60</c>, at <c>0x423BBB</c>): a column's
+    /// line when a column or style 9 stack hangs below it (styles 2, 5, 7, 9, 16 and 18), and otherwise its middle
+    /// (docs/rendering/drawing.md#lines-inside-boxes).
+    /// </summary>
+    private int LeavesAt(int b, in BoxPlacement p)
+    {
+        foreach (int g in _chart.Boxes[b].ChildGroups)
+        {
+            if (_chart.Groups[g].Style is 2 or 5 or 7 or 9 or 16 or 18 && !IsEnclosed(g))
+            {
+                return _centre[b] + ColumnLine(g, b, BoxesLeftOfLine(g));
+            }
+        }
+
+        return p.CentreX;
+    }
+
+    /// <summary>
+    /// Gives the box's lines after fields, placed from <paramref name="first"/> on, their ends: between the frame's
+    /// insets, <paramref name="top"/> to <paramref name="bottom"/>, or to the innermost border line and half its width
+    /// beyond; and widens every line's clip to the box's lines outside its frame, from <paramref name="textTop"/> to
+    /// <paramref name="textBottom"/> (docs/rendering/drawing.md#lines-inside-boxes).
+    /// </summary>
+    private void RuleColumns(int b, int first, int top, int bottom, int textTop, int textBottom)
+    {
+        // Placed in the frame as the program draws it, clipped as it lays it out (docs/rendering/drawing.md#lines-inside-boxes).
+        var p = DrawnBox(b);
+        var frame = RuleFrame(b, p);
+        var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+        int inset = inner > 0 ? outer / 2 + gap + inner / 2 : 0, pen = inner > 0 ? inner : outer;
+        for (int r = first; r < _work.Rules.Count; r++)
+        {
+            var rule = _work.Rules[r];
+            if (textTop < rule.ClipTop || textBottom > rule.ClipBottom)
+            {
+                rule = new BoxRule(b, rule.X1, rule.Y1, rule.X2, rule.Y2, rule.ClipLeft, Math.Min(rule.ClipTop, textTop),
+                    rule.ClipRight, Math.Max(rule.ClipBottom, textBottom));
+                _work.Rules[r] = rule;
+            }
+
+            if (rule.Y2 != int.MinValue)
+            {
+                continue; // a line under a line of text
+            }
+
+            // In a box enclosing a group, a line between the insets stands as far above its own part's bottom as below
+            // its top.
+            int enclosed = p.Bottom != p.OwnBottom ? frame.ClipBottom - (top - frame.ClipTop) : bottom;
+            var (y1, y2) = rule.Y1 == 0 ? frame.Flat ? (frame.Top + frame.Border, frame.Bottom - frame.Border) : (top, enclosed)
+                : frame.Flat ? (frame.Top + frame.Border - frame.Pen, frame.Bottom - frame.Border + frame.Pen)
+                : (p.OutlineTop + inset - pen / 2, frame.Bottom - inset + (pen + 1) / 2);
+            _work.Rules[r] = new BoxRule(b, rule.X1, y1, rule.X1, y2, rule.ClipLeft, rule.ClipTop, rule.ClipRight, rule.ClipBottom);
+        }
+    }
+
+    /// <summary>
+    /// The rectangle a box's lines inside it are placed in and clipped to, as the program keeps it
+    /// (docs/rendering/drawing.md#lines-inside-boxes). A box in a stack or text list is drawn flat, without its border:
+    /// the rectangle is a stacked box's outline, or a text list box's 1 wider each side and 1 lower, and its lines lie
+    /// inside the border it would have, whose whole width is <c>Border</c> and innermost line <c>Pen</c> wide. Any other
+    /// box's lines are clipped to its outline, less the smaller half of the border's outer width on the left and top and
+    /// plus the larger half on the right and bottom, and widened by its shadow.
+    /// </summary>
+    private (bool Flat, int Left, int Top, int Right, int Bottom, int Border, int Pen, int ClipLeft, int ClipTop, int ClipRight, int ClipBottom)
+        RuleFrame(int b, in BoxPlacement p)
+    {
+        var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+        // A box enclosing a group: its own part's, the clip ending at that part's bottom.
+        int outlineBottom = p.Bottom == p.OwnBottom ? p.OutlineBottom : p.OwnBottom - (outer + 1) / 2;
+        if (IsTextList(b) || IsStacked(b))
+        {
+            int lower = IsTextList(b) ? 1 : 0;
+            int l = p.OutlineLeft - lower, t = p.OutlineTop + lower, r = p.OutlineRight + lower, bt = outlineBottom + lower;
+            // The lines keep inside the room the shadow it would have takes too, though it isn't drawn (0x43833A).
+            var room = ShadowRoom(_chart.Boxes[b].Shadow);
+            return (true, l + room.Left, t + room.Top, r - room.Right, bt - room.Bottom, outer + gap + inner, inner > 0 ? inner : outer,
+                l, t, r, bt);
+        }
+
+        var shadow = ShadowRoom(_chart.Boxes[b].Shadow);
+        return (false, p.OutlineLeft, p.OutlineTop, p.OutlineRight, outlineBottom, 0, 0,
+            p.OutlineLeft - outer / 2 - shadow.Left, p.OutlineTop - outer / 2 - shadow.Top,
+            p.OutlineRight + (outer + 1) / 2 + shadow.Right, outlineBottom + (outer + 1) / 2 + shadow.Bottom);
     }
 
     /// <summary>
@@ -309,8 +593,10 @@ public sealed partial class ChartLayout
         var (rl, rt, rr, rb) = ShadowRoom(shadow);
         int x = rl + Along((p.Left + p.Right) / 2, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth,
             p.OutlineRight - p.OutlineLeft + Outer(box));
-        int y = rt + Along((p.Top + p.Bottom) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
-            p.OutlineBottom - p.OutlineTop + Outer(box));
+        // Down, the box counts its lines outside its frame (docs/rendering/text.md#lines-outside-the-markers).
+        int above = _aboveFrame[box], below = _belowFrame[box];
+        int y = rt + Along((p.Top - above + p.Bottom + below) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
+            p.OutlineBottom - p.OutlineTop + Outer(box) + above + below);
         (right, bottom) = (x + right - left, y + bottom - top);
         (left, top) = (x, y);
 
@@ -336,8 +622,8 @@ public sealed partial class ChartLayout
         int start = 0;
         while (start < line.Length)
         {
-            int end = start, lastBreak = -1;
-            while (end < line.Length && size.TextWidth(line.Substring(start, end - start + 1)) <= width)
+            int end = start, lastBreak = -1, fits = 0;
+            while (end < line.Length && (fits += size.CharWidth(line[end])) <= width)
             {
                 if (line[end] == ' ')
                 {
@@ -420,7 +706,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
-    /// 4 + its ascent below the top margin.
+    /// 4 + its ascent below the top margin; each line takes the cell height + 2 (docs/rendering/drawing.md).
     /// </summary>
     private void PlaceTitle(List<TextPlacement> texts)
     {
@@ -432,15 +718,14 @@ public sealed partial class ChartLayout
 
         var part = _chart.TitleParts[at];
         var page = _chart.PageSetup;
+        var size = FontFor(part.Style);
+        var (_, extraHeight, down) = ShadowRoom(part.Style);
         int y = (int)page.TopMargin + 4;
-        foreach (string line in part.Text.Split('\r'))
+        foreach (string line in TitleLines())
         {
-            var size = FontFor(part.Style);
-            int space = _pagesAcross * _pageWidth - (int)page.LeftMargin - (int)page.RightMargin;
-            var (_, extraHeight, down) = ShadowRoom(part.Style);
             if (line.Length > 0)
             {
-                int x = (int)page.LeftMargin + Align(part.Style.Alignment, space, size.TextWidth(line));
+                int x = (int)page.LeftMargin + Align(part.Style.Alignment, TitleSpace(), size.TextWidth(line));
                 TextShadow(texts, -1, x, y + size.Ascent + down, new ChartField(part.Index, line, part.Style));
                 texts.Add(Text(-1, x, y + size.Ascent + down, line, part.Style));
             }
@@ -448,6 +733,49 @@ public sealed partial class ChartLayout
             y += size.Height + 2 + extraHeight;
         }
     }
+
+    /// <summary>The width title part 1 is centred in: the pages the chart is printed on, less the margins.</summary>
+    private int TitleSpace() =>
+        _pagesAcross * _pageWidth - (int)_chart.PageSetup.LeftMargin - (int)_chart.PageSetup.RightMargin;
+
+    /// <summary>
+    /// Title part 1's lines: split at carriage returns, then word-wrapped to its space less an inset of 4 each side,
+    /// breaking a word too long on its own (docs/rendering/drawing.md).
+    /// </summary>
+    private List<string> TitleLines()
+    {
+        if (_titleLines != null)
+        {
+            return _titleLines;
+        }
+
+        var lines = _titleLines = new List<string>(1);
+        int at = Array.FindIndex(_chart.TitleParts, p => p.Index == 1);
+        if (at < 0)
+        {
+            return lines;
+        }
+
+        var part = _chart.TitleParts[at];
+        var size = FontFor(part.Style);
+        int width = TitleSpace() - 2 * TitleInset;
+        if (part.Text.IndexOf('\r') < 0)
+        {
+            Wrap(part.Text, width, size, lines);
+            return lines;
+        }
+
+        foreach (string line in part.Text.Split('\r'))
+        {
+            Wrap(line, width, size, lines);
+        }
+
+        return lines;
+    }
+
+    private List<string>? _titleLines; // title part 1's lines, once the chart's pages are known
+
+    private const int TitleInset = 4;
 
     /// <summary>Where a line of the given width starts in a space, for alignment property 7: 1 centre, 2 right, else left.</summary>
     /// <summary>

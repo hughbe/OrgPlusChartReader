@@ -28,6 +28,36 @@ So the line runs on down to them, and the assistants' subtrees must clear it **a
 
 Assistants can have assistants, and a chart's top group can be assistants.
 
+## Other assistant styles
+
+The Org Plus assistant styles ([layout styles](../format/layout-styles.md#the-org-plus-styles)) arrange the assistants differently. In each, the parent's other groups still hang from the silent position.
+
+- **The silent position's level.** The groups below a silent position are at its level, the assistants' level, for [shared sizes](box-size.md#assistants), not a level below. That holds for style 25 too.
+- **A row under a silent position** is centred as one under a top-level box when the assistants' parent is one: across its whole subtrees.
+- **The silent position itself** takes no room beside its line: only the line through it counts in packing.
+
+### One-sided (styles 23 and 29)
+
+Style 23 puts every assistant left of the line down from the parent's centre, and 29 every one right of it, one to a row, as one side of [pairs](columns.md#pairs-style-3) does. The rows are spaced as pairs' rows are.
+
+- In 23, the empty right side counts, to what is beside the group, as far out as a box there would stand: the near gap right of the line, from the line's top to its bottom.
+- In 29, the line counts on its left at *x* + 1 − ⌊*w*/2⌋, as a top-level column's does.
+
+### Stacked (styles 28 and 33)
+
+Style 28 is a [stack](lists-and-stacks.md#stack-style-6) of the assistants under the parent, hung from it by a single line, and 33 an [enclosed stack](lists-and-stacks.md#enclosed-stack-style-19) inside the parent's box. They hang as close as assistants do: the group's gap above is the first assistant's own, 0.
+
+- Style 28's frame stands 2*W* outside the boxes, *W* further than a stack's. For packing it counts where a stack's frame would be, *W* outside them.
+- The silent position is placed, with no height, ⌈*o*/2⌉ below the frame's bottom line (28) or the parent's outline (33). The groups below it hang from there: their line starts there, and their joining line is the group's offset 10 below it.
+
+### Chains (styles 24, 26 and 32)
+
+The assistants stand in a row **at the parent's height**, their tops level with its top, beside it: all left of it in 24, all right in 32, and in 26 the larger half left and the rest right. The order runs left to right. Each subtree is packed against what is placed so far, nearest the parent first, as a row's are, starting from the parent's own box and the groups hung from the silent position.
+
+- **Links.** A horizontal joins each two neighbours at the assistants' middle, from one's outline to the next's. At the parent, it stops ⌊*o*/2⌋ short of the parent's outline on its left and starts ⌈*o*/2⌉ beyond it on its right. Its clip is its own length, 100 above and below.
+- **The silent position** is ⌈*o*/2⌉ below the parent's outline, as in style 33, and the parent's other groups hang from it.
+- **An assistant's own groups** hang from it as from any box, but their line starts ⌈*o*/2⌉ below its outline.
+
 ## Co-managers
 
 Co-managers are a row, like style 0, hung from the parent's joining line.
@@ -56,3 +86,4 @@ The groups below the co-managers hang from the second line, **under the parent's
 - Measured from `Samples/Generated/Structure`, and on trees built record by record. `orgharness.trees` writes assistants and co-managers as the program does, which was checked against the program-written samples (`Structure/CoManagers` for co-managers).
 - A top group of assistants: `Samples/Generated/Style/Style28`.
 - The co-manager segment numbers were measured by hiding each segment in turn.
+- **The other assistant styles**: every style from 23 to 33 on trees of one to four assistants, with and without subordinates, with assistants that have their own children and assistants, under a box at the top and one level down between siblings, with a manager taller than its assistants and an assistant wider than the rest, under borders 0, `0x0A`, `0x0C` and `0x16` and pen 4 (`as`, `ab`, `aw`, `ae` and `af` cases, 172 charts): all match. Style 28's frame is 2, 1, 4 and 8 further out than a stack's under the default border and borders `0x0A`, `0x0C` and `0x16`, their whole widths. A chain's link at the parent stops 1, 0, 0 and 2 short of a left parent's outline under the default border and borders 0, `0x0A` and `0x0C`, and starts 1, 0, 1 and 2 beyond a right one's. The samples are `Generated/Style/Assistants23` to `Assistants33`.

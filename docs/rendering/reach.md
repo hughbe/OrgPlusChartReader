@@ -19,7 +19,7 @@ A box with no border (style 0) is painted to its rectangle.
 
 ## What it counts as reaching
 
-**For packing, levels and centring on the page, a box counts as reaching *o* − ⌊*o*/2⌋ on every side.**
+**For packing and levels, a box counts as reaching *o* − ⌊*o*/2⌋ on every side.** The [page](page.md#centred) is centred on the program's outline instead, which counts the whole border.
 
 Only an odd width tells this apart from the drawn outline, and only the hairline (1) is odd. A hairline box counts as reaching 1 below and right of its rectangle, though its outline is drawn at the rectangle's right and bottom.
 
@@ -31,6 +31,7 @@ What follows from it:
 | boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart | |
 | a box's middle, where a line meets it from the side, is the middle of its reach | a hairline box's is half a unit lower than its outline's |
 | a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line | |
+| a stack's frame below a box is packed in a row, and beside a column's line, as a box is: a hairline frame counts as reaching 1 past its right line | 23 between hairline frames |
 
 A stack measures two things to outlines instead: the gap below a stacked box's subtree, and the subtrees' right side ([stacks](lists-and-stacks.md#stack-style-6)).
 
@@ -52,11 +53,12 @@ A shadow doesn't change the box's size.
 
 ## Reach
 
-**A box's reach is its outline plus its shadow's room.** The reach, not the outline, is what boxes are packed by, what levels are spaced by and what is centred on the page.
+**A box's reach is its outline plus its shadow's room.** The reach, not the outline, is what boxes are packed by and what levels are spaced by. The shadow's room also counts when the chart is [centred on the page](page.md#centred).
 
 So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines instead of 24, and moves each level down by 4.
 
 ## Evidence
 
 - The counted reach: measured on hairline rows of one box, three boxes and a deeper tree, and on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
+- A hairline frame's reach: [stacks](lists-and-stacks.md#exceptions), and its Evidence. Over 8,130 charts the C# layout gives the same picture whether the unit is counted for every hairline frame below a box or only for one whose right a frame inside it sets.
 - Shadow room: measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only.

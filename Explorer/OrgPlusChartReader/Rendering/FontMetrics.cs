@@ -115,6 +115,9 @@ public sealed class FontSize
     /// <summary>The width of one Windows-1252 byte, in logical units.</summary>
     public int CharWidth(byte value) => _widths[value];
 
+    /// <summary>The width of one character, drawn as its Windows-1252 byte.</summary>
+    internal int CharWidth(char c) => _widths[FontCatalog.ToWindows1252(c)];
+
     /// <summary>The width of a string, as <c>GetTextExtentPoint</c> measures it: the sum of its characters' widths.</summary>
     public int TextWidth(string text)
     {
@@ -175,7 +178,18 @@ public sealed class FontCatalog
     public IReadOnlyList<string> Families { get; } = Array.ConvertAll(s_families, f => f.Name);
 
     /// <summary>Whether a family is offered.</summary>
-    public bool HasFamily(string name) => Array.Exists(s_families, f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+    public bool HasFamily(string name)
+    {
+        foreach (var (family, _) in s_families)
+        {
+            if (string.Equals(family, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// The face the program puts in place of one that isn't installed: the last family listed that isn't a symbol

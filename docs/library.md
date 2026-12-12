@@ -66,7 +66,8 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 
 | `ChartLayout` property | Holds |
 |---|---|
-| `Boxes` | each box's rectangle and drawn outline |
+| `Boxes` | each box's rectangle and drawn outline, as laid out |
+| `DrawnBox(b)` | a box as the program draws it: its frame lower than laid out where rows of empty fields leave room the measure doesn't count ([lines inside boxes](rendering/drawing.md#lines-inside-boxes)) |
 | `Lines` | each connecting-line segment, with its number and pen |
 | `Frames` | each stack's frame |
 | `Shapes` | each drawing shape's rectangle and outline |
@@ -74,6 +75,28 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 | `Texts` | every string, with its baseline position and font |
 
 The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another size to lay the chart out on a different page ([the page](rendering/page.md)).
+
+### How the layout is written
+
+`ChartLayout` is one class in several files under `Rendering/`, one per concern:
+
+| File | Holds | Documented in |
+|---|---|---|
+| `ChartLayout.cs` | the public results, box sizes and text measurement, and the border's widths every rule is stated in: the outer width's smaller and larger halves, the hairline's unit, and how far an outline is beyond a reach | [box size](rendering/box-size.md), [reach](rendering/reach.md) |
+| `ChartLayout.Placement.cs` | which arrangement each style is, and the walk that packs each group's subtrees | [rendering](rendering/README.md) |
+| `ChartLayout.Contour.cs` | `Contour`, what a subtree occupies, and its `Band`s | below |
+| `ChartLayout.Rows.cs` | rows, staggered rows and chains | [rows](rendering/rows.md) |
+| `ChartLayout.Columns.cs` | columns, pairs, fours and split rows | [columns](rendering/columns.md), [assistants and co-managers](rendering/assistants-and-co-managers.md) |
+| `ChartLayout.Stacks.cs` | text lists below stacked boxes, stacks, enclosed and listed stacks, and their frames | [lists and stacks](rendering/lists-and-stacks.md) |
+| `ChartLayout.Vertical.cs` | levels: where each group stands down the page | [rows](rendering/rows.md#levels) |
+| `ChartLayout.Page.cs` | resolving the centres and centring the chart on the page | [the page](rendering/page.md) |
+| `ChartLayout.Lines.cs`, `ChartLayout.Connectors.cs`, `ChartLayout.Text.cs` | connecting lines, connectors, and the text, title and shapes | [connecting lines](rendering/connecting-lines.md), [connectors](rendering/connectors.md), [text](rendering/text.md), [shapes](rendering/shapes.md) |
+| `ChartLayout.Workspace.cs` | the lists, buffers and contours a layout borrows while it runs, kept per thread | [performance](#performance) |
+
+A `Contour` holds the two things the docs call a subtree's reach and its outline:
+
+- **what it is packed by**: its `Band`s, each a span of heights with the furthest left and right the subtree [reaches](rendering/reach.md) there, and marks for what counts only against some neighbours (a column's line, a row's next box). `Add` and `AddBox` add what is drawn and packed, `Pack` what is only packed against, and `AddUnpacked` what is drawn but not packed against;
+- **the program's outline**, which the chart is [centred on the page](rendering/page.md#centred) by: `OutlineLeft` and `OutlineRight`, with `AddOutline` and `AddOutlinePoint` for what counts only there.
 
 ### What the drawing gives
 
@@ -89,7 +112,13 @@ The layout is only exact with the same fonts the program measured with.
 
 Layout styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), which are [all that Microsoft's edition offers](format/layout-styles.md), with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes and anchored shapes.
 
-The [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) aren't laid out.
+All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) are laid out as the 1995 build lays them out:
+- staggered rows (1);
+- split rows (8);
+- stacks beside a line (7, 9) and enclosed stacks (19);
+- the columns 12, 16 and 22, and the text list 18;
+- pairs on a trunk (15);
+- the assistant styles 23, 24, 26, 28, 29, 32 and 33.
 
 ## Tools
 
@@ -119,6 +148,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.
 
@@ -132,6 +162,12 @@ The samples sit in a synced folder that makes "Name 2.ext" copies; the tests ski
 - **The whole picture.** Every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string.
 
 The first two leave out shaped boxes, whose outlines aren't rectangles. The program's primitives are compared as a set: the drawing order was read from the program but isn't compared.
+
+**The corpus.** `Harness/.cache/corpus` holds about 8,600 charts the harness built (sweeps of tree shapes, styles, borders, pens and shadows, and the probes behind each finding in `docs/rendering`), each with the program's printed picture beside it as `name.opx.json`, and the scripts that made them. It isn't in the repository: it is 64 MB, and any of it can be made again with `orgharness.trees` and `orgharness.goldens`. Every chart in it matches. Run it after any change to the layout:
+
+```bash
+ORGPLUS_CORPUS=$PWD/Harness/.cache/corpus dotnet test Explorer/OrgPlusChartReader.Tests --filter CorpusTests
+```
 
 Pixels aren't compared with Windows ([rasterising](rendering/rasterising.md)).
 
@@ -151,7 +187,7 @@ On large charts built record by record:
 
 How the layout keeps its cost down:
 
-- **Packing is linear.** Each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree. Only the contours grow with depth.
+- **Packing is linear.** Each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree. Only the contours grow with depth, and a subtree's contour is merged into its parent's in place.
 - **Text measurement allocates nothing.** A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, pre-scaled per size and cached. The layout keeps the sizes it has resolved by font index, size, bold and italic.
 
 Parsing is the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
