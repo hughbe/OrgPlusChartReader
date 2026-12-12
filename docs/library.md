@@ -36,6 +36,27 @@ Every item is an `OrganizationChartRecord` with an `Id` and its payload `Bytes`.
 
 The classes mostly share the names these pages use; [the exceptions](format/records/README.md#names-in-the-c-reader) are listed with the record index.
 
+### `.ORG` files
+
+`OrgPlusChart` reads Org Plus's older [`.ORG` format](format/org.md). It keeps the file's bytes and decodes a string (code page 437) only when asked for it, so reading allocates little beyond the file.
+
+```csharp
+var org = new OrgPlusChart(File.ReadAllBytes("chart.org"));
+foreach (var record in org.Records)
+{
+    Console.WriteLine($"{record.Id} under {record.ManagerId}: {record.GetLine(0)}");
+}
+```
+
+| Member | |
+|---|---|
+| `OrgPlusChart.IsOrgPlusChart(byte[])` | Whether the data starts as a `.ORG` file does. |
+| `Version`, `GetItem(n)`, `GetItemNumber(n)`, `HasItem(n)` | The version and the header items by number, as text or read as `atoi` reads them. |
+| `GetFieldName`, `GetTitleLine`, `DefaultBoxStyle`, `LowestLevelStyle`, `GetLowestLevelStyles`, `NameFontStyle`, … | The items whose meaning is known, by name. |
+| `Records` | `OrgPlusRecord`s: `Id`, `ManagerId`, `Kind`, `LineStyle`, `BoxStyle`, `SubordinateStyle`, `GetLine(i)`, `GetAmount(i)`, and every field by number with `GetField(n)`. |
+
+The reader gives the lines as stored; it doesn't apply the changes the program makes on import ([text lines](format/org.md#text-lines)).
+
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
 ## Rendering
@@ -122,7 +143,7 @@ All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) ar
 
 ## Tools
 
-**`OrgPlusChartDumper`** prints a file's records and fields, or draws it:
+**`OrgPlusChartDumper`** prints a file's records and fields, or draws it. Given a `.ORG` file it prints the header items and each record's fields.
 
 ```bash
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
@@ -145,7 +166,8 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | File | Checks |
 |---|---|
 | `OrganizationChartTests.cs` | the reader over every sample |
-| `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature |
+| `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
+| `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |

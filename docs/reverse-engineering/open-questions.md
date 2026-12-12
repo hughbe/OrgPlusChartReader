@@ -17,7 +17,8 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 `0x0FFD` offset 0: a record version, 4 then 8? | [`0x0FFD`](../format/records/0x0ffd-global-info.md) | The later build, or more builds' files. |
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
-| ❓ The `.ORG` records, the `.OPW` format, and the rest of the text importer's column matching | [older formats](../format/versions.md#older-formats) | Sample files; for text, scripting a drag in the `OPWPASTELIST` control. |
+| ❓ The `.OPW` format, and the rest of the text importer's column matching | [older formats](../format/versions.md#older-formats) | Sample files; for text, scripting a drag in the `OPWPASTELIST` control. |
+| ❓ Which boxes use the `.ORG` reader's second and third template sets (items `0x15`–`0x20`), and what items `0x2C` and `0x55` and record field 17 change | [`.ORG`](../format/org.md#the-header-items) | A file written by Org Plus, or tracing `0x4898C8`'s callers further. |
 
 ## Values the program stores but never uses
 

@@ -131,7 +131,7 @@ OPX isn't the only format the program opens. `OEMOpenChart` picks its reader by 
 | Extension | Reader | Covered here |
 |---|---|---|
 | `OPX`, `OPS` | the OPX reader | yes |
-| `ORG` | the old Org Plus reader, for Org Plus 3.1, 4.0, 5.0 and 6.0 files | no |
+| `ORG` | the old Org Plus reader, for Org Plus 3.1, 4.0, 5.0 and 6.0 files | [the `.ORG` format](org.md) |
 | `OPW` | an Org Plus for Windows reader | no |
 | `TXT`, `TAB` | the text importer | no |
 
@@ -139,7 +139,7 @@ The program refuses Org Plus Advanced drawing board files (`.DWG`).
 
 What little is known of the others:
 
-**`.ORG`.** A file starts with the fields `ORG` and a version, each ended by a NUL: `ORG\0400\0`, 8 bytes. Only versions 300, 400 and 499 are accepted; 350 and 299 get "MS Organization Chart can only open files from Org Plus versions 3.0 and above." With nothing after the header: "Unable to open file. It has no data records." With 400 zero bytes after it, the reader goes on to read records and stops at "Consolidated amounts need to be recalculated. You cannot do this in MS Organization Chart." ❓ The records that follow.
+**`.ORG`.** A list of NUL-terminated strings: `ORG`, the version (300, 400 or 499), 189 numbered header items and then the records, 39 strings to a box. [The `.ORG` format](org.md) has it all, and what the program makes of it.
 
 **Text.** Each line is a record, and each comma separates a field. Tabs don't. The importer asks "Does each text record contain the name of its manager?" On Yes it shows a dialog for matching the file's columns to the chart's fields ("Drag data up to match:"); on No it skips that. With the default matching, a line's first two fields become the box's Name and Title, and a fifth field naming a manager attaches the boxes below the first one. ❓ The rest of the column matching, which needs a drag in a custom control.
 
@@ -161,6 +161,6 @@ The questions a new version would most likely answer are listed in [open questio
 ## Evidence
 
 - The conversion routine is at `0x49A311`. It builds its message from string resources `0x2CEC`–`0x2CFC`; pairing each string with the condition that selects it named several fields.
-- The older readers are installed as a table of seven function pointers at `0x4BF56D`: `IOP*` routines for the old Org Plus formats and `IA*` routines for text. The `.ORG` header is split at `0x4852E0`.
+- The older readers are installed as a table of seven function pointers at `0x4BF56D`: `IOP*` routines for the old Org Plus formats and `IA*` routines for text. The `.ORG` reader's evidence is on [its page](org.md#evidence).
 - The text importer's dialog is `PASTEDLG`, with a custom `OPWPASTELIST` control.
 - The help file, decompressed from `ORGCHART.HLP`, describes Microsoft's cut-down edition and lists what it drops from an Org Plus chart.

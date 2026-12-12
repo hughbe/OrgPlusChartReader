@@ -6,14 +6,20 @@ using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx> [--png <out.png> [--dpi <n>]]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org> [--png <out.png> [--dpi <n>]]");
     return 1;
 }
 
 try
 {
-    using var stream = File.OpenRead(args[0]);
-    var chart = new OrganizationChart(stream);
+    byte[] data = File.ReadAllBytes(args[0]);
+    if (OrgPlusChart.IsOrgPlusChart(data))
+    {
+        DumpOrg(new OrgPlusChart(data));
+        return 0;
+    }
+
+    var chart = new OrganizationChart(data);
 
     int png = Array.IndexOf(args, "--png");
     if (png > 0 && png + 1 < args.Length)
@@ -51,6 +57,59 @@ catch (Exception e) when (e is InvalidDataException or IOException or Unauthoriz
 {
     Console.Error.WriteLine($"Could not read '{args[0]}': {e.Message}");
     return 1;
+}
+
+// A .ORG chart (docs/format/org.md): its non-empty header items by number, the settings they name, then each record's
+// non-empty fields.
+static void DumpOrg(OrgPlusChart chart)
+{
+    Console.WriteLine($"ORG version {chart.Version}");
+    for (int n = OrgPlusChart.FirstItem; n <= OrgPlusChart.LastItem; n++)
+    {
+        string item = chart.GetItem(n);
+        if (item.Length != 0)
+        {
+            Console.WriteLine($"  Item 0x{n:X2}: {item}");
+        }
+    }
+
+    chart.GetLowestLevelStyles(out var above, out var lowest);
+    Console.WriteLine($"  DefaultBoxStyle={chart.DefaultBoxStyle}, LowestLevelStyle={chart.LowestLevelStyle} ({above}, {lowest}), " +
+                      $"HalvesGaps={chart.HalvesGaps}, HasPrinterEdgeAllowance={chart.HasPrinterEdgeAllowance}, " +
+                      $"AmountsNeedRecalculating={chart.AmountsNeedRecalculating}, PaperSize={chart.PaperSize}, " +
+                      $"FontStyles=[{chart.NameFontStyle}, {chart.TitleFontStyle}, {chart.OtherFontStyle}], " +
+                      $"UsesThousandsSeparators={chart.UsesThousandsSeparators}, TextAlignment={chart.TextAlignment}, " +
+                      $"AmountAlignment={chart.AmountAlignment}, ShowsTextLabels={chart.ShowsTextLabels}, " +
+                      $"ShowsAmountLabels={chart.ShowsAmountLabels}, TitleStyle={chart.TitleStyle}");
+    for (int a = 0; a < OrgPlusRecord.AmountCount; a++)
+    {
+        if (chart.ShowsAmount(a) || chart.IsAmountConsolidated(a))
+        {
+            Console.WriteLine($"  Amount {a}: Shown={chart.ShowsAmount(a)}, Consolidated={chart.IsAmountConsolidated(a)}, " +
+                              $"CurrencySign={chart.HasCurrencySign(a)}, DecimalPlaces={chart.GetDecimalPlaces(a)}");
+        }
+    }
+
+    for (int i = 0; i < chart.Records.Count; i++)
+    {
+        var record = chart.Records[i];
+        Console.WriteLine($"Record {i}: Id={record.Id}, ManagerId={record.ManagerId}, Kind={record.Kind}, LineStyle={record.LineStyle}, " +
+                          $"BoxStyle={(record.HasOwnBoxStyle ? record.BoxStyle.ToString() : "chart's")}, " +
+                          $"ShowsOnlyAmounts={record.ShowsOnlyAmounts}, SubordinateStyle={record.SubordinateStyle}");
+        for (int f = 1; f <= OrgPlusChart.FieldsPerRecord; f++)
+        {
+            string field = record.GetField(f);
+            if (field.Length == 0)
+            {
+                continue;
+            }
+
+            string what = f >= OrgPlusRecord.FirstAmountField ? $"amount {f - OrgPlusRecord.FirstAmountField}"
+                : f >= OrgPlusRecord.FirstLineField ? $"line {f - OrgPlusRecord.FirstLineField}"
+                : "";
+            Console.WriteLine($"  Field {f}{(what.Length != 0 ? " (" + what + ")" : "")}: {field}");
+        }
+    }
 }
 
 static void Dump(OrganizationChartRecord record, int indent)

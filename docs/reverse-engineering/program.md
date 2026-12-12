@@ -50,7 +50,20 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
 | `0x49C6F9` | the message helper | `0x0FFC` |
 | `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |
-| `0x4852E0` | splits the `.ORG` header | older formats |
+| `0x485460` | `IOPSetUp`: the `.ORG` reader's state and default field table | [`.ORG`](../format/org.md) |
+| `0x485922` | `IOPInit`: reads the `.ORG` header and items | `.ORG` |
+| `0x4852E0` | splits the `.ORG` header | `.ORG` |
+| `0x485699` | copies a `.ORG` field name without `<` and `>` | `.ORG` |
+| `0x485720` | the `.ORG` paper-size table | `.ORG` |
+| `0x4853DF` | maps `.ORG` font-style digits | `.ORG` |
+| `0x4873B8` | `IOPGetRec`: reads a `.ORG` record | `.ORG` |
+| `0x486DC7` | formats a `.ORG` amount | `.ORG` |
+| `0x489243` | `IOPBuildTree`: links `.ORG` records into the tree | `.ORG` |
+| `0x489423` | `IOPTerm` | `.ORG` |
+| `0x4898C8` | builds a template from the `.ORG` field settings | `.ORG` |
+| `0x48A1E0` | `IOPLayout`: makes the `.ORG` templates | `.ORG` |
+| `0x48B565` | `IOP_GetLevel` | `.ORG` |
+| `0x48B595` | `IOPCleanup` | `.ORG` |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 
 ### Sizing and layout
