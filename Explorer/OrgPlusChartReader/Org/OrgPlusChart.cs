@@ -125,6 +125,57 @@ public sealed class OrgPlusChart
         Records = records;
     }
 
+    private OrgPlusBoxKind[]? _kinds;
+    private OrgPlusLineStyle[]? _lineStyles;
+
+    internal OrgPlusBoxKind GetBoxKind(int record)
+    {
+        ResolveCarriedFields();
+        return _kinds![record];
+    }
+
+    internal OrgPlusLineStyle GetLineStyle(int record)
+    {
+        ResolveCarriedFields();
+        return _lineStyles![record];
+    }
+
+    // docs/format/org.md#records: fields 5 and 6 set flags of a record buffer the reader reuses, so a value it doesn't
+    // know leaves the previous record's.
+    private void ResolveCarriedFields()
+    {
+        if (_lineStyles != null)
+        {
+            return;
+        }
+
+        var kinds = new OrgPlusBoxKind[Records.Count];
+        var lines = new OrgPlusLineStyle[Records.Count];
+        bool assistant = false;
+        var line = OrgPlusLineStyle.Solid;
+        for (int i = 0; i < Records.Count; i++)
+        {
+            int kind = Records[i].GetFieldNumber(5);
+            if (kind is 0 or 1 or 2)
+            {
+                assistant = kind == 2;
+            }
+
+            kinds[i] = kind == 1 ? OrgPlusBoxKind.Hidden : assistant ? OrgPlusBoxKind.Assistant : OrgPlusBoxKind.Normal;
+            line = Records[i].GetFieldNumber(6) switch
+            {
+                0 => OrgPlusLineStyle.None,
+                1 => OrgPlusLineStyle.Solid,
+                2 => OrgPlusLineStyle.Dotted,
+                _ => line,
+            };
+            lines[i] = line;
+        }
+
+        _kinds = kinds;
+        _lineStyles = lines;
+    }
+
     /// <summary>Whether the file holds header item <paramref name="number"/>. Version 300 lacks items 0x6A–0x7A and 0xAE–0xBF.</summary>
     public bool HasItem(int number) => number is >= FirstItem and <= LastItem && _items[number] >= 0;
 

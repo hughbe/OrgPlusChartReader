@@ -3065,7 +3065,7 @@ public class GeneratedSampleTests
         // docs/format/org.md#group-styles: the conversion after the import makes a staggered row (1) a plain row.
         var style = Org($"GroupStyle{code}").Records[1].SubordinateStyle;
         Assert.Equal((OrgPlusGroupStyle)code, style);
-        Assert.Equal(code == 1 ? 1 : saved, OrgPlusCodes.ToGroupLayoutStyle(style));
+        Assert.Equal(code == 1 ? 1 : saved, OrgPlusCodes.ToGroupLayoutStyle(style!.Value));
         var styles = Records($"Org/GroupStyle{code}").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
         Assert.Equal(new[] { 0, 0, saved }, styles);
     }

@@ -30,6 +30,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
 | `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
+| `0x46D162` | writes a `0x0056` from a line segment: flag `0x400` dotted, `0x1000` dashed, `0x800` no line, else solid | [`0x0056`](../format/records/0x0056-line.md) |
+| `0x46B95B` | the group writer's loop over its line segments (count `+0x9C`, offset `+0xA0`, 20 bytes each), writing those `0x46F6D2` finds differ from the default | [`.ORG`](../format/org.md#assistants) |
 | `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
 | `0x51C8B1` | the embedding save | [`0x0091`](../format/records/0x0091-embedded-size.md) |
 | `0x51EFD5` | `IOleObject::SetExtent` | `0x0091` |
@@ -49,6 +51,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
 | `0x4997F1` | picks the four fields the conversion keeps | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x499657` | appends a template's fields to the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x4999DF` | writes the conversion's new template 0, adding new fields to make four | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x499E67` | empties the texts of the fields a box's own template didn't show | [`.ORG`](../format/org.md#importing) |
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
 | `0x49C6F9` | the message helper | `0x0FFC` |
 | `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |

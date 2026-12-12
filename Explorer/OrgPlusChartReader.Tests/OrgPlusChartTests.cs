@@ -288,9 +288,12 @@ public class OrgPlusChartTests
         Assert.True(b.HidesAmounts);
         Assert.Equal(OrgPlusLineStyle.Solid, b.LineStyle);
         Assert.False(b.HasOwnBoxStyle);
-        Assert.Equal(OrgPlusGroupStyle.Unset, b.SubordinateStyle);
-        Assert.Equal(OrgPlusGroupStyle.Unset, chart.Records[2].SubordinateStyle);
-        Assert.Equal(OrgPlusLineStyle.None, chart.Records[2].LineStyle);
+        Assert.Null(b.SubordinateStyle);
+
+        // With field 13 set, a code above 6 is a row.
+        Assert.Equal(OrgPlusGroupStyle.Row, chart.Records[2].SubordinateStyle);
+        // Field 6 = 3 keeps the record before's line style.
+        Assert.Equal(OrgPlusLineStyle.Solid, chart.Records[2].LineStyle);
     }
 
     [Fact]

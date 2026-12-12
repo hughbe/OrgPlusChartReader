@@ -6,22 +6,41 @@ using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org> [--png <out.png> [--dpi <n>]]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org> [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
     return 1;
 }
 
 try
 {
     byte[] data = File.ReadAllBytes(args[0]);
+    int png = Array.IndexOf(args, "--png");
+    OrganizationChart chart;
     if (OrgPlusChart.IsOrgPlusChart(data))
     {
-        DumpOrg(new OrgPlusChart(data));
-        return 0;
+        // A .ORG chart is printed as it is, or converted to the chart the program makes of it (docs/format/org.md#importing)
+        // to be written as an OPX file or drawn.
+        var org = new OrgPlusChart(data);
+        int opx = Array.IndexOf(args, "--opx");
+        if (opx > 0 && opx + 1 < args.Length)
+        {
+            File.WriteAllBytes(args[opx + 1], OrgPlusImport.ToOpx(org));
+            Console.WriteLine($"Wrote the imported chart to {args[opx + 1]}");
+            return 0;
+        }
+
+        if (png < 0)
+        {
+            DumpOrg(org);
+            return 0;
+        }
+
+        chart = OrgPlusImport.ToChart(org);
+    }
+    else
+    {
+        chart = new OrganizationChart(data);
     }
 
-    var chart = new OrganizationChart(data);
-
-    int png = Array.IndexOf(args, "--png");
     if (png > 0 && png + 1 < args.Length)
     {
         // Lay the chart out and draw it as GDI would (docs/library.md), with the fonts macOS has.
@@ -100,6 +119,7 @@ static void DumpOrg(OrgPlusChart chart)
         }
     }
 
+    Console.WriteLine($"  Kept fields: {string.Join(", ", OrgPlusImport.GetKeptFields(chart))}");
     for (int i = 0; i < chart.Records.Count; i++)
     {
         var record = chart.Records[i];

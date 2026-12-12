@@ -13,7 +13,7 @@ public enum OrgPlusBoxKind
 /// </summary>
 public enum OrgPlusLineStyle
 {
-    /// <summary>No line: 0 and every value but 1 and 2.</summary>
+    /// <summary>No line.</summary>
     None = 0,
 
     /// <summary>The group's own line.</summary>
@@ -46,8 +46,8 @@ public enum OrgPlusBoxStyle
 /// </summary>
 public enum OrgPlusGroupStyle
 {
-    /// <summary>No style is set: the group keeps the program's default, a row.</summary>
-    Unset = 0,
+    /// <summary>A row, the program's default.</summary>
+    Row = 0,
 
     /// <summary>A staggered row, group layout style 1.</summary>
     StaggeredRow = 1,
@@ -113,7 +113,7 @@ public enum OrgPlusPaperSize
 /// <summary>Conversions between <c>.ORG</c> codes and the OPX values the program turns them into.</summary>
 public static class OrgPlusCodes
 {
-    /// <summary>The group layout style (<c>0x0042</c> offset 10) a group style code becomes, or 0 for <see cref="OrgPlusGroupStyle.Unset"/>.</summary>
+    /// <summary>The group layout style (<c>0x0042</c> offset 10) a group style code becomes, or 0 for <see cref="OrgPlusGroupStyle.Row"/>.</summary>
     public static ushort ToGroupLayoutStyle(OrgPlusGroupStyle style) => style switch
     {
         OrgPlusGroupStyle.StaggeredRow => 1,

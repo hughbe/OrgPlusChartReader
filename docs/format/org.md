@@ -138,6 +138,8 @@ Item `0x22` and record field 7 hold a **box style code**, which becomes the box'
 | 6 | a drop shadow, offset 4 |
 | 7 | no border |
 
+The dashed line is a setting of the reader's that only the box styles with a border set: code 2 sets it, the others but 7 clear it. So a box with no border (its own code 7, or item `0x22`'s when that is 7) has a dashed border line when the record before it, in the file, had one.
+
 ### Font styles
 
 Item `0x70` is read as a number and split into hundreds, tens and units. The hundreds digit styles every box's field 0 (the name), the tens digit field 1 (the title) and the units digit every other field: 1 bold, 2 underline, 3 italic, 0 normal. So `132` makes names bold, titles italic and the rest underlined.
@@ -149,11 +151,11 @@ Fields are numbered from 1. All but the text lines and amounts are numbers, read
 | Field | Meaning |
 |---|---|
 | 1 | **Id**. Other records name the box by it. |
-| 2 | **Manager id**: the id of the box's manager. Ids are compared as the numbers they read as. A box whose manager no record has is at the top. |
+| 2 | **Manager id**: the id of the box's manager. Ids are compared as the numbers they read as, and when two records share an id the first is the manager. The first box whose manager no record has is the **top box**, and every box with the same manager id is in its group. Any other box whose manager no record has is an **orphan** ([the tree](#the-tree)). |
 | 3, 4, 14 | Read and never used. |
 | 5 | **Kind**: 0 an ordinary box, 1 a hidden box, 2 an assistant. |
 | 6 | **The box's drop**, the line from the joining line down to it: 1 the group's line, 2 dotted, 0 or any other value no line. The program saves 0 as a [segment](structure.md#the-lines-section) of line style 0 and 2 as one of style 3 (dotted); for 1 it writes no segment. |
-| 7, 8 | **Box style**: field 8 not 0 gives the box field 7's [box style](#box-styles) instead of item `0x22`'s. |
+| 7, 8 | **Box style**: field 8 not 0 gives the box field 7's [box style](#box-styles) instead of item `0x22`'s. A box with no border keeps the border line, dashed or solid, of the record before it. |
 | 9 | Not 0: the box shows no text lines, only its amounts. Assistants ignore it. |
 | 10, 11, 15, 16 | Not read. |
 | 12, 13 | **Subordinate style**: field 13 not 0 gives the group of the box's subordinates field 12's [group style](#group-styles). Codes above 6 set nothing. |
@@ -181,7 +183,7 @@ The twelve lines fill fields in pairs: line 2i fills field i and line 2i + 1 fil
 
 Before that the reader changes some lines:
 
-- **A line ending in `[`** has the next line copied over the `[`, so `Ann[` followed by `Lee` is `AnnLee`. The next line keeps its own text too. The copy's NUL is written one byte past the end, so the line keeps whatever byte came after its own NUL: an empty next line leaves `T[` as it was.
+- **A line ending in `[`** has the next line copied over the `[`, so `Ann[` followed by `Lee` is `AnnLee`. The next line keeps its own text too. Line 11's next is amount 0. The copy's NUL is written one byte past the end, so the line keeps whatever byte came after its own NUL: an empty next line leaves `T[` as it was.
 - **A line starting with `@`, `^`, `]`, `>` or `)`**, or with `#` followed by nothing, `:`, `S` or `s`, is a **marker line**, and the reader marks the chart as having them. A `#` marker line is emptied; so is a `)` line unless the line before was a `)` line too. The other marker lines keep their text, which the program then treats as markers: in the samples `@at` showed as ` at`, `^c` as nothing, and a `]` line's field disappeared.
 - The reader tests whether line 0 starts with byte `0xED`, to empty all twelve lines, but compares the byte sign-extended, so the test never matches and `0xED` lines are kept.
 
@@ -195,6 +197,40 @@ What the 1995 build makes of a file:
 - **The templates** come from the items under [fields shown](#the-header-items), and each box uses one as [templates](#templates) says. A field no record fills is deleted, even one a template shows, and the fields after it are numbered down.
 - **Then every import is converted** as a chart from another edition is ([versions](versions.md#opening-a-chart-from-another-edition)). The program says it has to "Change the arrangement of fields in boxes", keeps [four fields](versions.md#the-four-fields-kept) and gives every box its own template 0 showing them. For an import that means: the fields the top box shows, in its order, then fields 0, 1, 2 and 3, then the fields of the other templates, until there are four. They are named Name, Title, Comment 1 and Comment 2 in the order they were picked, and shown in that order. A box keeps only the text of the fields its own template showed, so a file whose items show no fields comes in with empty boxes, and an amount after four text fields is lost. The conversion also removes hidden boxes, puts the box gaps back to 22, 22, 22 and 14, drops an underline and the name format, and makes a staggered row a plain row.
 - **The title's three lines** become one text in a title part, separated by carriage returns: `Company\rOrganization\r1995`.
+
+### The tree
+
+- The top box is the first whose manager no record has. Every record with id 1 uses the top box's template, wherever it is in the tree; that template is one of its own (the ordinary one less the amounts hidden at the top) only when some shown amount is hidden at the top and another isn't, and the conversion then takes all its fields first.
+- **Orphans**, the other boxes whose manager no record has, all go under one box: the first box without subordinates, taking the groups in the order the reader makes them (the top group, then each manager's group at its first subordinate's record) and each group's boxes in order. An orphan's group doesn't take its new manager's subordinate style (fields 12 and 13).
+- **Group styles.** A group takes its manager's fields 12 and 13; without them, item `0x0F`'s styles count up from the bottom of the manager's own branch, so a group whose boxes have no subordinates is at the lowest level. "The lowest level" for templates and amounts means the same: a box whose manager's subordinates have none. Below a text list or a stack, every group is the same, through assistants too, until a box sets its subordinates' style itself. A branch starts at any box in a text list or stack group, an assistant too; an orphan doesn't join its new manager's branch.
+- A group's children are in the order of their parent boxes, the group below the silent position last.
+
+### Assistants
+
+Assistants are split off depth first, the groups below a group before the group itself: a group's assistants stay in it, now an assistant group, and its other boxes go to a new group below its silent position.
+
+A group's lines are kept by place, not by box, so which drop each segment gets depends on what moved:
+
+- **A stack** moves nothing: the group below keeps the whole group's lines, and the assistants the first of them, one per assistant.
+- Otherwise it compares how many levels of groups hang below each side once split (the boxes below a silent position count a level further down). When the assistants' branches reach deeper, the group below keeps the whole group's lines; when the other boxes' do, the assistants keep the first of them; when they are as deep, each group has its own boxes' lines.
+- A hidden box without subordinates has already left the group, unless it is a stack.
+
+### Hidden boxes
+
+After the split, each hidden box is taken out in record order:
+
+- **With no subordinates** it leaves its group, which goes if nothing is left in it. A stack keeps the hidden box's line and the other boxes' places.
+- **With one subordinate**, that box takes its place and has no line of its own (the group's line).
+- **With several**, they take its place in its group, keeping their lines; when it was alone, their group takes its group's place.
+- **With assistants**, below a group that isn't an assistant group: the assistants take its group's place, and its group's other boxes go below their silent position, ahead of the boxes already there.
+- **With assistants, below assistants** (its group is below an assistant group's silent position): its assistants join that assistant group, and the boxes below its own silent position join its group's.
+
+### Text alignment
+
+- An empty text is centred, or right-aligned in a text list.
+- Text outside a template's markers (fields 6 to 9, item `0x29`) is left-aligned for fields 6 and 8 and right-aligned for 7 and 9: each pair shares a line. A box showing only amounts (field 9) aligns fields 6 to 9 the same way, though its template frames them.
+- In a stack, and in an assistant group below one, text is left-aligned.
+- Otherwise amounts follow item `0x48` and text item `0x28`.
 
 ## Reading
 
@@ -235,3 +271,9 @@ The `.ORG` reader is the `IOP*` routines ([program](../reverse-engineering/progr
 - **Conversion.** `OEMOpenChart` calls the conversion `0x49A311` after every import, from `0x4B3E11`. It reports "Change the arrangement of fields in boxes" (string `0x2CF4`) and remakes the boxes through `0x4991B0`. The samples show the losses: `Org/HiddenBox` has no hidden box, `Org/GroupStyle1` a plain row, `Org/FontStyles` no underline, and gaps imported as 11 are saved as 22.
 - **Paper and orientation.** `0x485720`, called from `IOPInit` at `0x486C5D`, sets the chart window's DEVMODE: `dmPaperSize` from the table and `dmOrientation` 1 when state `+0x80` is 0 (item `0x6B` = 2, `0x48672E`), else 2. Read at `0x4858F9`: item `0x6C` = 2 and `0x6B` = 2 give paper 9 and orientation 1; by the end of the open both are 1 and 2 again (`test_org_paper_and_orientation_reach_the_printer_settings_only_while_reading`).
 - **Title parts.** Text in items `0x7F`–`0x8E` loops in `GetTextExtentPointA` (`0x4E8289`, `0x4F32CD`) under `0x4D3558`.
+- **Building the chart.** The C# importer (`OrgPlusImport`) writes the chart the program saves after the import and the conversion, and is checked byte for byte against the program on the 27 samples in `Samples/Generated/Org` and on about 390 random charts (`Harness/orgharness/orgcorpus.py`, the `OrgImportTests` corpus test). Of the 197 without marker lines, all but two match; the two are noted in [open questions](../reverse-engineering/open-questions.md).
+- **Lines.** A group's line records are its [segments](structure.md#the-lines-section)' style flags (`+0x10` of a 20-byte segment; the group's count at `+0x9C`, its segments at the offset in `+0xA0`), which the saver `0x46B95B` writes through `0x46D162` when they differ from the default. Flag `0x400` is dotted, `0x800` no line and `0x1000` dashed. They stay with the segment's place when boxes move, which the cases in `test_org_assistant_split_lines` show: a stack keeps them all; a row re-numbers them unless one side's branches reach deeper.
+- **Hidden boxes.** `test_org_hidden_box_subordinates` measures each case: an only subordinate taking the place with no line, assistants joining the assistants above, a stack keeping the line.
+- **Orphans.** `test_org_orphans_go_under_the_first_leaf`: an orphan goes under the first box without subordinates in the reader's group order, and its group is a row even when the new manager's field 13 sets another style.
+- **Box style carry-over.** `test_org_no_border_keeps_the_dashed_line`: after a dashed box, a box with style 7, or the chart's style 7, has a dashed border line; style 0 or 6 has a solid one.
+- **Alignment.** `test_org_alignment_outside_the_markers`: with item `0x29`, field 6 is left-aligned and field 7 right-aligned on their shared line.

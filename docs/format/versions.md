@@ -113,13 +113,13 @@ Without a message, it also:
 
 #### The four fields kept
 
-The conversion keeps at most four fields and no picture fields. It takes them in this order, passing over fields it already has, until it has four:
+The conversion keeps at most four fields and no picture fields. It takes them in this order, passing over fields it already has and fields no box fills, until it has four:
 
 1. the fields on the lines between the markers of the top box's template, in order;
 2. the fields between the markers of each template in turn, starting with template 0;
 3. the fields on any line of each template in turn.
 
-The fields keep their places in the list of [field definitions](records/0x0010-0x0012-field-definitions.md) but are renamed Name, Title, Comment 1 and Comment 2 in the order they were taken, and template 0 shows them in that order. In a `.ORG` import a box keeps the text only of the fields its own template showed ([importing](org.md#importing)).
+With fewer than four it adds new fields, numbered with the lowest numbers not taken. The fields keep their places in the list of [field definitions](records/0x0010-0x0012-field-definitions.md), by number, but are renamed Name, Title, Comment 1 and Comment 2 in the order they were taken, and template 0 shows them in that order. In a `.ORG` import a box keeps the text only of the fields its own template showed ([importing](org.md#importing)).
 
 ### An older OPX format
 

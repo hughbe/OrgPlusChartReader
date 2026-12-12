@@ -47,6 +47,15 @@ Every sample, the whole corpus and every probe set match the C# layout. The only
 | Question | Where | What would settle it |
 |---|---|---|
 
+## Importing `.ORG`
+
+The C# importer matches the 1995 build on every generated sample and on all but two of the 197 random charts without marker lines (`OrgImportTests`).
+
+| Question | Where | What would settle it |
+|---|---|---|
+| ❓ What the program makes of marker lines | [text lines](../format/org.md#text-lines) | Harness probes. So far: an `@` line's `@` becomes a space and its text gets font size code 1 at character 0; a `^` or `]` line is emptied and centred; a `>` line's text goes to a box of its own. |
+| ❓ Which line slots a pairs group keeps after its assistants are split off | [assistants](../format/org.md#assistants) | The pairs layout's handling of segment flags (`+0x10`): after a split, a one-box group's slots past its box sometimes keep the style of the box that was there and sometimes don't (corpus charts `001-0247`, `001-0260`). |
+
 ## The harness
 
 From its own list of next steps:

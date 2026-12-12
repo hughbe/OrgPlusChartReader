@@ -42,16 +42,18 @@ public readonly struct OrgPlusRecord
     /// <summary>Field 2: the id of the box's manager. A box whose manager no record has is at the top.</summary>
     public int ManagerId => GetFieldNumber(2);
 
-    /// <summary>Field 5: an ordinary box, a hidden one or an assistant.</summary>
-    public OrgPlusBoxKind Kind => (OrgPlusBoxKind)GetFieldNumber(5);
+    /// <summary>
+    /// Field 5: an ordinary box (0), a hidden one (1) or an assistant (2). The reader keeps the assistant flag between
+    /// records, so any other value makes the box an assistant if the record before it was one (docs/format/org.md#records).
+    /// </summary>
+    public OrgPlusBoxKind Kind => _chart.GetBoxKind(_first / OrgPlusChart.FieldsPerRecord);
 
-    /// <summary>Field 6: the line down to the box from its group's joining line. Only 1 and 2 draw one.</summary>
-    public OrgPlusLineStyle LineStyle => GetFieldNumber(6) switch
-    {
-        1 => OrgPlusLineStyle.Solid,
-        2 => OrgPlusLineStyle.Dotted,
-        _ => OrgPlusLineStyle.None,
-    };
+    /// <summary>
+    /// Field 6: the line down to the box from its group's joining line: 0 none, 1 the group's own line, 2 dotted. The reader
+    /// keeps the style between records, so any other value gives the box the record before it's, and the first record's
+    /// the group's own line.
+    /// </summary>
+    public OrgPlusLineStyle LineStyle => _chart.GetLineStyle(_first / OrgPlusChart.FieldsPerRecord);
 
     /// <summary>Field 8: whether the box has its own style, field 7, instead of the chart's (item 0x22).</summary>
     public bool HasOwnBoxStyle => GetFieldNumber(8) != 0;
@@ -69,20 +71,20 @@ public readonly struct OrgPlusRecord
     public bool HidesAmounts => GetFieldNumber(17) != 0;
 
     /// <summary>
-    /// Fields 12 and 13: the style of the group of the box's subordinates, field 12, when field 13 is not 0;
-    /// otherwise <see cref="OrgPlusGroupStyle.Unset"/>. Codes above 6 set nothing.
+    /// Fields 12 and 13: the style of the group of the box's subordinates, field 12, when field 13 is not 0; null when
+    /// field 13 is 0 or field 12 is negative, which leave the group to item 0x0F. Codes 0 and above 6 make a row.
     /// </summary>
-    public OrgPlusGroupStyle SubordinateStyle
+    public OrgPlusGroupStyle? SubordinateStyle
     {
         get
         {
-            if (GetFieldNumber(13) == 0)
+            int code = GetFieldNumber(12);
+            if (GetFieldNumber(13) == 0 || code < 0)
             {
-                return OrgPlusGroupStyle.Unset;
+                return null;
             }
 
-            int code = GetFieldNumber(12);
-            return code is >= 1 and <= 6 ? (OrgPlusGroupStyle)code : OrgPlusGroupStyle.Unset;
+            return code <= 6 ? (OrgPlusGroupStyle)code : OrgPlusGroupStyle.Row;
         }
     }
 

@@ -57,6 +57,18 @@ foreach (var record in org.Records)
 
 The reader gives the lines as stored; it doesn't apply the changes the program makes on import ([text lines](format/org.md#text-lines)).
 
+`OrgPlusImport` does what the program does on import: it builds the chart the program saves after reading a `.ORG` file and converting it ([importing](format/org.md#importing), [the four fields kept](format/versions.md#the-four-fields-kept)), so the usual reader, layout and renderer can draw it.
+
+```csharp
+var chart = new OrganizationChart(OrgPlusImport.ToOpx(org));
+foreach (var field in OrgPlusImport.GetKeptFields(org))
+{
+    Console.WriteLine($"{field.Name}: .ORG field {field.Field}{(field.IsNew ? " (new)" : "")}");
+}
+```
+
+The bytes match what the program saves, but for the values it works out when it lays the chart out. ❓ Marker lines (`@ ^ ] > )` at the start of a line) are not yet applied ([open questions](reverse-engineering/open-questions.md#importing-org)).
+
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
 ## Rendering
@@ -170,6 +182,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 27 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.
