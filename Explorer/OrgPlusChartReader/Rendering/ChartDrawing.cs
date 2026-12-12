@@ -300,6 +300,13 @@ public sealed class ChartDrawing
         }
 
         var p = _layout.DrawnBox(b);
+        if (p.OutlineTop > p.OutlineBottom)
+        {
+            // A frame drawn upside down fills and borders the span between its lines (docs/rendering/text.md#lines-outside-the-markers).
+            p = new BoxPlacement(p.Left, p.Bottom, p.Right, p.Top, p.OutlineLeft, p.OutlineBottom, p.OutlineRight, p.OutlineTop,
+                p.Divider, p.OwnBottom, p.DividerLeft, p.DividerRight);
+        }
+
         int style = _chart.Groups[box.Group].Style;
         bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
         // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a

@@ -1201,8 +1201,8 @@ public sealed partial class ChartLayout
             for (int j = i; textList && lineStart && j < instructions.Count && instructions[j].Opcode != BoxTemplateRecord.Opcode.EndOfLine; j++)
             {
                 // A text list shows the whole template line the first marker is in, fields before it too (0x42A5D6's
-                // frame starts at the marker's line).
-                shown |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerA;
+                // frame starts at the marker's line), but nothing once past the second's, before the first or not.
+                shown |= instructions[j].Opcode == BoxTemplateRecord.Opcode.MarkerA && secondMarkLine < 0;
             }
 
             if (lineStart && !textList && _wrapWidth >= 0)
@@ -1874,6 +1874,7 @@ public sealed partial class ChartLayout
         // (docs/rendering/drawing.md#lines-inside-boxes).
         _drawnTop[b] = emptyAbove;
         _drawnBottom[b] = _secondTemplateLine >= 0 && _secondTemplateLine < _work.TemplateLineFields.Count ? emptyAbove + emptyInFrame : 0;
+        bool swapped = _secondMark >= 0 && _firstMark > _secondMark;
         if (shows)
         {
             // A text list's box is two narrower, with or without text: its insets are one less on each side.
@@ -1888,6 +1889,14 @@ public sealed partial class ChartLayout
                 var (frameTop, frameBottom) = walk.Frame();
                 _aboveFrame[b] = frameTop;
                 _belowFrame[b] = height - frameBottom;
+                if (swapped)
+                {
+                    // With the second marker's line first, the program draws the frame from where the first's falls
+                    // down to where the second's does, which is above it: upside down, between the two lines
+                    // (docs/rendering/text.md#lines-outside-the-markers).
+                    _drawnTop[b] += walk.Top - frameTop;
+                    _drawnBottom[b] += walk.Bottom - frameBottom;
+                }
             }
         }
         else

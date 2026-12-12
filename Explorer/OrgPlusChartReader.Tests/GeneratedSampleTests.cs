@@ -1630,6 +1630,27 @@ public class GeneratedSampleTests
         layout.Lines.Any(l => (l.X1, l.Y1, l.X2, l.Y2) == (x1, y1, x2, y2) || (l.X2, l.Y2, l.X1, l.Y1) == (x1, y1, x2, y2));
 
     [Fact]
+    public void MarkersSecondLineFirst_DrawsTheFrameUpsideDown()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: 05 on the name's line, 04 on the title's. The root's frame is
+        // drawn from the title's line, its outline's top at 138, up to the name's, its bottom at 103: the stem leaves
+        // from 103 and a child's line ends at the child's top, 277.
+        var (chart, layout) = Laid("Text", "MarkersSecondLineFirst");
+        var root = layout.DrawnBox(chart.Groups[chart.RootGroup].Boxes[0]);
+        Assert.Equal((138, 103), (root.OutlineTop, root.OutlineBottom));
+        Assert.True(HasLine(layout, 611, 103, 611, 202));
+        Assert.True(HasLine(layout, 553, 202, 553, 277));
+    }
+
+    [Fact]
+    public void MarkersSecondLineFirstTextList_ShowsNothing()
+    {
+        // docs/rendering/text.md#lines-outside-the-markers: a text list ends at 05's line, before 04's.
+        var (_, layout) = Laid("Style", "MarkersSecondLineFirstTextList");
+        Assert.Equal(new[] { "Organization Chart Title" }, layout.Texts.Select(t => t.Text));
+    }
+
+    [Fact]
     public void MarkersFrame_StandsTheLinesOutsideTheMarkersAboveAndBelowTheFrame()
     {
         // docs/rendering/text.md#lines-outside-the-markers: Name above the root's frame (outline 119 to 170), Title in

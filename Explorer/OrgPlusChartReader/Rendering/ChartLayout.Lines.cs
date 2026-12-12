@@ -98,7 +98,7 @@ public sealed partial class ChartLayout
         if (!top && boxes.Count == 1)
         {
             int x = _centre[boxes[0]];
-            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, stemTop, x, Boxes[boxes[0]].OutlineTop);
+            Add(lines, pens, g, 0, ConnectingLinePart.Single, x, stemTop, x, DrawnOutlineTop(boxes[0]));
             return;
         }
 
@@ -112,7 +112,7 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             int x = _centre[boxes[i]];
-            Add(lines, pens, g, 1 + i, ConnectingLinePart.Drop, x, y, x, Boxes[boxes[i]].OutlineTop);
+            Add(lines, pens, g, 1 + i, ConnectingLinePart.Drop, x, y, x, DrawnOutlineTop(boxes[i]));
         }
 
         int index = 1 + boxes.Count;
@@ -266,7 +266,7 @@ public sealed partial class ChartLayout
             {
                 int x = _centre[boxes[i]];
                 xs.Add(x);
-                Add(lines, pens, g, index++, ConnectingLinePart.Drop, x, rows[r], x, Boxes[boxes[i]].OutlineTop);
+                Add(lines, pens, g, index++, ConnectingLinePart.Drop, x, rows[r], x, DrawnOutlineTop(boxes[i]));
             }
 
             int previous = int.MinValue;

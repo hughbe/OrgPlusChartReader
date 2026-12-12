@@ -438,6 +438,9 @@ public sealed partial class ChartLayout
         return FloorHalf(top - et + bottom);
     }
 
+    /// <summary>Where a box's drawn outline starts, which lines down to it end at (docs/rendering/drawing.md#lines-inside-boxes).</summary>
+    private int DrawnOutlineTop(int box) => Boxes[box].OutlineTop + _drawnTop[box];
+
     private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);
 
     private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);

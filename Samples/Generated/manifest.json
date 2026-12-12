@@ -7624,6 +7624,39 @@
     "file": "Style/MarkersRowPackedToRunBottom.opx"
   },
   {
+    "name": "Style/MarkersSecondLineFirstTextList",
+    "base": null,
+    "note": "the same template in a text list: nothing shows, the list ending at 05's line before 04's",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:050100060401010601020601030600",
+      "set=0x0042#*:12:u16=18"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/MarkersSecondLineFirstTextList.opx"
+  },
+  {
     "name": "Style/MarkersStemAfterSideColumn",
     "base": null,
     "note": "a row whose first box has a column below it: the line below every box after it starts below that box's lines under its frame",
@@ -18608,6 +18641,38 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/MarkersFrame.opx"
+  },
+  {
+    "name": "Text/MarkersSecondLineFirst",
+    "base": null,
+    "note": "05 on the name's line, 04 on the title's after it: every line is below the frame, which is drawn upside down, from the title's line up to the name's",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "Frances Long-Name",
+        "VP"
+      ],
+      "2": [
+        "Box 2",
+        "VP"
+      ],
+      "3": [
+        "Box 3",
+        "VP"
+      ]
+    },
+    "edits": [
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:050100060401010601020601030600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/MarkersSecondLineFirst.opx"
   },
   {
     "name": "Text/MarkersThreeFieldsOutside",

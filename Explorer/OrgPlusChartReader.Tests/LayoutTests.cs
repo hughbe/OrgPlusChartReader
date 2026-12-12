@@ -431,7 +431,8 @@ public class LayoutTests
                 continue; // a text list's box has no outline, and a silent position isn't drawn
             }
 
-            string outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OutlineBottom}";
+            // A frame drawn upside down is printed between its edges (docs/rendering/text.md#lines-outside-the-markers).
+            string outline = $"{p.OutlineLeft},{Math.Min(p.OutlineTop, p.OutlineBottom)},{p.OutlineRight},{Math.Max(p.OutlineTop, p.OutlineBottom)}";
             if (p.Divider != int.MinValue && ChartLayout.BorderWidths(chart.Boxes[b].Border.Style).Outer == 0)
             {
                 outline = $"{p.OutlineLeft},{p.OutlineTop},{p.OutlineRight},{p.OwnBottom}"; // no border: only its own part's fill
