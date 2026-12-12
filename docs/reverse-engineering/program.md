@@ -70,8 +70,22 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x48A1E0` | `IOPLayout`: makes the `.ORG` templates | `.ORG` |
 | `0x48A181` | clears from a `.ORG` template's amounts those items `0x75`–`0x7A` leave out at a level | [`.ORG`](../format/org.md#templates) |
 | `0x48B10D` | walks the imported tree giving each box its `.ORG` template by its group's style and depth | [`.ORG`](../format/org.md#templates) |
-| `0x48B565` | `IOP_GetLevel` | `.ORG` |
-| `0x48B595` | `IOPCleanup` | `.ORG` |
+| `0x48B565` | `IOP_GetLevel`: a group's level (`+0x3C`), whose largest is the chart's deepest level | [`.ORG`](../format/org.md#templates) |
+| `0x48B595` | `IOPCleanup`: drives the template walk `0x48B10D` with the deepest level | `.ORG` |
+| `0x488D6B` | the `.ORG` tree builder, called from `0x48933B`; gives boxes a template by their group's set style at `0x489049` | [`.ORG`](../format/org.md#templates) |
+| `0x4BD2D2` | walks an imported chart's groups, each after the groups below its boxes, acting on marker lines | [`.ORG`](../format/org.md#marker-lines) |
+| `0x4BCCE0` | an `@` or `]` marker line: keeps the frame's first line, else takes the field out | `.ORG` |
+| `0x4BCEA4`, `0x4BCF76` | a `>` marker line: makes the text list of boxes below the box | `.ORG` |
+| `0x4BDBF0` | the table of fields used at each level, assistants apart | `.ORG` |
+| `0x4BE013` | makes each level's templates from that table | `.ORG` |
+| `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
+| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
+| `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes | [`.ORG`](../format/org.md#hidden-boxes) |
+| `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
+| `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
+| `0x426956` | moves a group's line segments for boxes taken out or put in, copying a source group's | [`.ORG`](../format/org.md#moving-lines) |
+| `0x42799D` | resizes a group's line segments to 4*k* + *k*/2 + 4; when the count changes the layout counts them all | [`.ORG`](../format/org.md#moving-lines) |
+| `0x46F6D2` | whether a line segment differs from the default: its style bits `0x1C00` and its pen | [`.ORG`](../format/org.md#evidence) |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 
 ### Sizing and layout

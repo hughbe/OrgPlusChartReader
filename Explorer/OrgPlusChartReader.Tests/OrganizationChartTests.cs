@@ -170,6 +170,35 @@ public class OrganizationChartTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ComputeChecksums_MatchesTheProgramsLoop(int seed)
+    {
+        // The checksums are worked out sixteen bytes at a time; the program takes a byte at a time.
+        var random = new Random(seed);
+        var data = new byte[70_000];
+        random.NextBytes(data);
+        if (seed == 3)
+        {
+            data.AsSpan().Fill(0xFF);
+        }
+
+        foreach (int count in new[] { 0, 1, 15, 16, 17, 31, 32, 33, 127, 128, 129, 1023, 1024, 1025, 4097, 65_535, 70_000 })
+        {
+            ushort sum = 0, rotateXor = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum = (ushort)(sum + data[i]);
+                rotateXor ^= data[i];
+                rotateXor = (ushort)((rotateXor << 1) | (rotateXor >> 15));
+            }
+
+            Assert.Equal((sum, rotateXor), FooterRecord.ComputeChecksums(data, count));
+        }
+    }
+
+    [Theory]
     [InlineData("Rectangle/Rectangle.opx", 0x89u, 0xB9u, 0x20Eu, 0x205u)]
     [InlineData("Rectangle/ZeroX.opx", 0x60u, 0u, 0x175u, 0x11Bu)]
     [InlineData("Rectangle/ZeroY.opx", 0u, 0xAFu, 0x224u, 0xBBu)]

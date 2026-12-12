@@ -4,27 +4,14 @@ using System.Text;
 namespace OrgPlusChartReader;
 
 /// <summary>A field the conversion after a <c>.ORG</c> import keeps (docs/format/versions.md#the-four-fields-kept).</summary>
-public readonly struct OrgPlusKeptField
+/// <param name="Field">
+/// The <c>.ORG</c> field number it has in the conversion: the field it keeps, or for a new field the lowest number not
+/// picked. The four fields' order in the saved chart is the order of these numbers.
+/// </param>
+/// <param name="Name">The name the conversion gives it: Name, Title, Comment 1 or Comment 2.</param>
+/// <param name="IsNew">Whether it is a new, empty field rather than one some record fills.</param>
+public readonly record struct OrgPlusKeptField(int Field, string Name, bool IsNew)
 {
-    public OrgPlusKeptField(int field, string name, bool isNew)
-    {
-        Field = field;
-        Name = name;
-        IsNew = isNew;
-    }
-
-    /// <summary>
-    /// The <c>.ORG</c> field number it has in the conversion: the field it keeps, or for a new field the lowest number not
-    /// picked. The four fields' order in the saved chart is the order of these numbers.
-    /// </summary>
-    public int Field { get; }
-
-    /// <summary>The name the conversion gives it: Name, Title, Comment 1 or Comment 2.</summary>
-    public string Name { get; }
-
-    /// <summary>Whether it is a new, empty field rather than one some record fills.</summary>
-    public bool IsNew { get; }
-
     public override string ToString() => $"{Name}: {(IsNew ? "new " : "")}field {Field}";
 }
 
@@ -35,18 +22,21 @@ public readonly struct OrgPlusKeptField
 public static class OrgPlusImport
 {
     /// <summary>The names the conversion gives the four fields it keeps, in the order it picks them.</summary>
-    private static readonly string[] s_keptNames = { "Name", "Title", "Comment 1", "Comment 2" };
+    private static readonly string[] s_keptNames = ["Name", "Title", "Comment 1", "Comment 2"];
 
     /// <summary>The chart the program makes of <paramref name="chart"/>, as the OPX file it saves.</summary>
+    /// <exception cref="InvalidDataException">The program refuses the chart (docs/format/org.md#the-tree).</exception>
     public static byte[] ToOpx(OrgPlusChart chart) => new Import(chart).Write();
 
     /// <summary>The chart the program makes of <paramref name="chart"/>, read back as an OPX chart.</summary>
+    /// <exception cref="InvalidDataException">The program refuses the chart (docs/format/org.md#the-tree).</exception>
     public static OrganizationChart ToChart(OrgPlusChart chart) => new(ToOpx(chart));
 
     /// <summary>
     /// The four fields the conversion keeps, in the order it picks them: the fields the top box's template shows, then
     /// fields 0–3 of those the reader made (docs/format/versions.md#the-four-fields-kept).
     /// </summary>
+    /// <exception cref="InvalidDataException">The program refuses the chart (docs/format/org.md#the-tree).</exception>
     public static IReadOnlyList<OrgPlusKeptField> GetKeptFields(OrgPlusChart chart)
     {
         var import = new Import(chart);
@@ -54,35 +44,57 @@ public static class OrgPlusImport
         for (int p = 0; p < 4; p++)
         {
             int field = import.Picks[p];
-            kept[p] = new OrgPlusKeptField(field, s_keptNames[p], !import.RawFields.Contains(field));
+            kept[p] = new OrgPlusKeptField(field, s_keptNames[p], !import.IsRawField(field));
         }
 
         return kept;
     }
 
-    /// <summary>A box as the reader builds it.</summary>
-    private sealed class Box
-    {
-        public Box(OrgPlusRecord record, int order)
-        {
-            Record = record;
-            Order = order;
-        }
+    /// <summary>An entry of a template: a <c>.ORG</c> field, or -1 for one taken out, and whether it is between the markers.</summary>
+    private readonly record struct Slot(int Field, bool InFrame);
 
-        public OrgPlusRecord Record { get; }
+    /// <summary>A box as the reader builds it.</summary>
+    /// <remarks>It keeps the record fields the import reads often, which the record would parse again at every read.</remarks>
+    private sealed class Box(OrgPlusRecord record, int order)
+    {
+        public OrgPlusRecord Record { get; } = record;
 
         /// <summary>The record's place in the file.</summary>
-        public int Order { get; }
+        public int Order { get; } = order;
+
+        public int Id { get; } = record.Id;
+
+        public int ManagerId { get; } = record.ManagerId;
+
+        public OrgPlusBoxKind Kind { get; } = record.Kind;
+
+        /// <summary>Fields 12 and 13: the style the box gives its subordinates' group, if it sets one.</summary>
+        public OrgPlusGroupStyle? SubordinateStyle { get; } = record.SubordinateStyle;
+
+        /// <summary>Field 9: the box shows its amounts and none of its text lines.</summary>
+        public bool ShowsOnlyAmounts { get; } = record.ShowsOnlyAmounts;
+
+        /// <summary>Field 17: the box hides its amounts.</summary>
+        public bool HidesAmounts { get; } = record.HidesAmounts;
+
+        /// <summary>Field 7 when field 8 sets it, else null for the chart's style.</summary>
+        public OrgPlusBoxStyle? OwnStyle { get; } = record.HasOwnBoxStyle ? record.BoxStyle : null;
 
         public Box? Manager { get; set; }
 
-        public List<Box> Children { get; } = new();
+        public List<Box> Children { get; } = [];
+
+        /// <summary>How many levels of subordinates the box has, set once the tree is built.</summary>
+        public int Height { get; set; }
+
+        /// <summary>The box's level, the top group's being 0, set once the tree is built.</summary>
+        public int Depth { get; set; }
 
         /// <summary>The text of each <c>.ORG</c> field, 0–17, as the reader makes it.</summary>
         public string[] Fields { get; } = new string[18];
 
-        /// <summary>The <c>.ORG</c> fields the box's template shows, in order, and whether each is between its markers.</summary>
-        public List<(int Field, bool InFrame)> Template { get; } = new();
+        /// <summary>The <c>.ORG</c> fields the box's template shows, in order.</summary>
+        public List<Slot> Template { get; } = [];
 
         /// <summary>Whether the box's border line is dashed: its style is Dashed, or it has no border and the record before
         /// it had a dashed one.</summary>
@@ -98,7 +110,7 @@ public static class OrgPlusImport
         public bool KeepsWholeTemplate { get; set; }
 
         /// <summary>The fields of <see cref="Template"/> the box has text in: what it shows.</summary>
-        public List<(int Field, bool InFrame)> Shown { get; } = new();
+        public List<Slot> Shown { get; } = [];
 
         /// <summary>Whether the box is in a text list or stack group, or below one.</summary>
         public bool InTextListBranch => BranchStyle != null;
@@ -106,14 +118,63 @@ public static class OrgPlusImport
         /// <summary>The style of the text list or stack group the box is in or below, if any.</summary>
         public int? BranchStyle { get; set; }
 
+        /// <summary>The style of the text list or stack branch the box's subordinates' group is in, if any.</summary>
+        public int? SubordinateBranch { get; set; }
+
+        /// <summary>While the branches are found: whether the reader has read the box, and made its subordinates' group.</summary>
+        public bool IsRead { get; set; }
+
+        public bool HasSubordinateGroup { get; set; }
+
         public int StyleOfGroup { get; set; }
 
         /// <summary>Which of the four kept fields (by pick position) the box shows: its template id after the conversion.</summary>
         public int Mask { get; set; }
 
-        public bool IsAssistant => Record.Kind == OrgPlusBoxKind.Assistant;
+        /// <summary>Whether the record has a marker line (docs/format/org.md#marker-lines).</summary>
+        public bool HasMarkerLine { get; set; }
 
-        public bool IsHidden => Record.Kind == OrgPlusBoxKind.Hidden;
+        /// <summary>The fields, as bits, whose text a <c>^</c> line emptied.</summary>
+        public int EmptiedFields { get; set; }
+
+        /// <summary>The fields, as bits, whose text an <c>@</c> line gave a font size of 1.</summary>
+        public int SmallFields { get; set; }
+
+        /// <summary>For a box a <c>&gt;</c> line made, the box the line was in; null for a record's box.</summary>
+        public Box? MadeBy { get; set; }
+
+        /// <summary>For a box a <c>&gt;</c> line made, the field the line filled in <see cref="MadeBy"/>.</summary>
+        public int SourceField { get; set; } = -1;
+
+        /// <summary>The boxes the box's <c>&gt;</c> lines made, which form a text list below it.</summary>
+        public List<Box> Made { get; } = [];
+
+        public bool IsAssistant => MadeBy == null && Kind == OrgPlusBoxKind.Assistant;
+
+        public bool IsHidden => MadeBy == null && Kind == OrgPlusBoxKind.Hidden;
+
+        /// <summary>The group the box is written in, once the groups are linked.</summary>
+        public Group? Group { get; set; }
+
+        /// <summary>The box's place in <see cref="Group"/>, once the groups are linked.</summary>
+        public int Place { get; set; }
+
+        /// <summary>The box's number in the saved chart, once written.</summary>
+        public int Number { get; set; }
+
+        /// <summary>The index of <paramref name="field"/> in <paramref name="slots"/>, or -1.</summary>
+        public static int IndexOf(List<Slot> slots, int field)
+        {
+            for (int i = 0; i < slots.Count; i++)
+            {
+                if (slots[i].Field == field)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
     }
 
     /// <summary>A group as the program saves it.</summary>
@@ -128,7 +189,7 @@ public static class OrgPlusImport
 
         public Group? FromSilent { get; set; }
 
-        public List<Box> Boxes { get; } = new();
+        public List<Box> Boxes { get; } = [];
 
         /// <summary>The boxes whose lines the group writes, by position; null for <see cref="Boxes"/>.</summary>
         public List<Box?>? LineBoxes { get; set; }
@@ -137,23 +198,61 @@ public static class OrgPlusImport
 
         public int Style { get; set; }
 
-        public List<Group> Children { get; } = new();
+        public List<Group> Children { get; } = [];
+
+        /// <summary>Where the group goes among its parent's subordinate groups: its parent box's place, or last.</summary>
+        public int SortKey { get; set; }
     }
 
     private sealed class Import
     {
         private readonly OrgPlusChart _chart;
-        private readonly List<Box> _boxes = new();
+        private readonly List<Box> _boxes;
         private readonly Box? _top;
 
         // The boxes of the top group: the top box and every box with the same manager id.
-        private readonly List<Box> _roots = new();
+        private readonly List<Box> _roots = [];
+
+        // The records' boxes, then the boxes > lines made.
+        private readonly List<Box> _allBoxes;
+
+        // Header items the writer reads for every text, read once.
+        private readonly bool _sidedFields;
+        private readonly int _textAlignment;
+        private readonly bool _amountsRight;
+        private readonly int[] _fontStyles = new int[3];
+        private readonly OrgPlusBoxStyle _defaultBoxStyle;
+
+        // Items 0x41-0x46 and 0x75-0x7A for each amount.
+        private readonly bool[] _showsAmount = new bool[6];
+        private readonly OrgPlusAmountLevel[] _amountHiddenAt = new OrgPlusAmountLevel[6];
 
         public Import(OrgPlusChart chart)
         {
             _chart = chart ?? throw new ArgumentNullException(nameof(chart));
+            _sidedFields = chart.ShowsFieldsSixToNine;
+            // docs/format/org.md#the-header-items: item 0x28 (0 left, 2 right, else centred).
+            _textAlignment = chart.GetItemNumber(0x28) switch
+            {
+                0 => 0,
+                2 => 2,
+                _ => 1,
+            };
+            _amountsRight = chart.GetItemNumber(0x48) != 0;
+            // docs/format/org.md#font-styles; the conversion drops underline.
+            int underline = (int)TextStyleRecord.FontStyleFlags.Underline;
+            _fontStyles[0] = (int)chart.NameFontStyle & ~underline;
+            _fontStyles[1] = (int)chart.TitleFontStyle & ~underline;
+            _fontStyles[2] = (int)chart.OtherFontStyle & ~underline;
+            _defaultBoxStyle = chart.DefaultBoxStyle;
+            for (int a = 0; a < 6; a++)
+            {
+                _showsAmount[a] = chart.ShowsAmount(a);
+                _amountHiddenAt[a] = chart.GetAmountHiddenAt(a);
+            }
 
             // docs/format/org.md#box-styles: a box with no border keeps the line of the record before it.
+            _boxes = new List<Box>(chart.Records.Count);
             bool dashed = false;
             for (int i = 0; i < chart.Records.Count; i++)
             {
@@ -171,25 +270,35 @@ public static class OrgPlusImport
 
             // docs/format/org.md#records: managers by id. The first box whose manager no record has is the top box, and
             // every box with the same manager id joins it in the top group; any other box whose manager no record has goes
-            // under the first box without subordinates (FirstLeaf).
-            var byId = new Dictionary<int, Box>();
+            // under the first box without subordinates (FirstLeaf). Where records share an id, a manager id names the
+            // first of them in the reader's groups: the boxes by manager id, in the order each manager id first comes,
+            // and in record order within each.
+            var groupOrder = new Dictionary<int, int>();
+            var byId = new Dictionary<int, Box>(_boxes.Count);
             foreach (var box in _boxes)
             {
-                if (!byId.ContainsKey(box.Record.Id))
+                if (!groupOrder.TryGetValue(box.ManagerId, out int group))
                 {
-                    byId[box.Record.Id] = box;
+                    group = groupOrder.Count;
+                    groupOrder[box.ManagerId] = group;
+                }
+
+                // Taking the records in order, a later one names the id only from an earlier group.
+                if (!byId.TryGetValue(box.Id, out var named) || group < groupOrder[named.ManagerId])
+                {
+                    byId[box.Id] = box;
                 }
             }
 
             var orphans = new List<Box>();
             foreach (var box in _boxes)
             {
-                if (byId.TryGetValue(box.Record.ManagerId, out var manager) && manager != box)
+                if (byId.TryGetValue(box.ManagerId, out var manager) && manager != box)
                 {
                     box.Manager = manager;
                     manager.Children.Add(box);
                 }
-                else if (_top == null || box.Record.ManagerId == _top.Record.ManagerId)
+                else if (_top == null || box.ManagerId == _top.ManagerId)
                 {
                     _top ??= box;
                     _roots.Add(box);
@@ -198,6 +307,13 @@ public static class OrgPlusImport
                 {
                     orphans.Add(box);
                 }
+            }
+
+            // An orphan with subordinates of its own stops the import (and could go under one of them).
+            if (orphans.Find(static o => o.Children.Count > 0) is { } parent)
+            {
+                throw new InvalidDataException(
+                    $"The program refuses this chart: record {parent.Order + 1} (id {parent.Id}) has subordinates, but no record has its manager id {parent.ManagerId}.");
             }
 
             if (orphans.Count > 0)
@@ -213,14 +329,36 @@ public static class OrgPlusImport
 
             foreach (var root in _roots)
             {
+                SetLevels(root, 0);
+                _deepest = Math.Max(_deepest, root.Height);
+            }
+
+            foreach (var root in _roots)
+            {
                 SetGroupStyles(root);
+            }
+
+            FindBranches();
+            foreach (var root in _roots)
+            {
                 SetTextListBranches(root, null);
             }
 
             // docs/format/org.md#importing: a field no record fills is deleted.
+            foreach (var box in _boxes)
+            {
+                for (int f = 0; f < 18; f++)
+                {
+                    if (box.Fields[f].Length > 0)
+                    {
+                        _rawFieldMask |= 1 << f;
+                    }
+                }
+            }
+
             for (int f = 0; f < 18; f++)
             {
-                if (_boxes.Any(b => b.Fields[f].Length > 0))
+                if (IsRawField(f))
                 {
                     RawFields.Add(f);
                 }
@@ -232,14 +370,53 @@ public static class OrgPlusImport
                 SetTemplate(box, slots);
             }
 
+            // docs/format/org.md#marker-lines: the program goes through the groups, each after the groups below its boxes.
+            if (_top != null && _boxes.Exists(static b => b.HasMarkerLine))
+            {
+                foreach (var box in _boxes)
+                {
+                    int key = UsedKey(box);
+                    _used.TryGetValue(key, out int used);
+                    for (int f = 0; f < 18; f++)
+                    {
+                        if (box.Fields[f].Length > 0 && box.Fields[f][0] != '^')
+                        {
+                            used |= 1 << f;
+                        }
+                    }
+
+                    _used[key] = used;
+                }
+
+                ApplyMarkers(_roots);
+            }
+
+            _allBoxes = new List<Box>(_boxes);
+            foreach (var maker in _makers)
+            {
+                _allBoxes.AddRange(maker.Made);
+            }
+
+            foreach (var box in _allBoxes)
+            {
+                box.Shown.Clear();
+                box.Shown.Capacity = box.Template.Count;
+                foreach (var slot in box.Template)
+                {
+                    if (slot.Field >= 0 && box.Fields[slot.Field].Length > 0)
+                    {
+                        box.Shown.Add(slot);
+                    }
+                }
+            }
+
             Picks = PickFields(slots);
-            foreach (var box in _boxes)
+            foreach (var box in _allBoxes)
             {
                 int mask = 0;
                 for (int p = 0; p < 4; p++)
                 {
-                    int field = Picks[p];
-                    if (box.Shown.Exists(s => s.Field == field))
+                    if (Box.IndexOf(box.Shown, Picks[p]) >= 0)
                     {
                         mask |= 1 << p;
                     }
@@ -249,49 +426,61 @@ public static class OrgPlusImport
             }
 
             // The fields' places after the conversion: in order of their .ORG field numbers.
-            FinalIndex = new int[4];
-            var order = Enumerable.Range(0, 4).OrderBy(p => Picks[p]).ToArray();
-            for (int i = 0; i < 4; i++)
+            for (int p = 0; p < 4; p++)
             {
-                FinalIndex[order[i]] = i;
+                int index = 0;
+                for (int q = 0; q < 4; q++)
+                {
+                    if (Picks[q] < Picks[p])
+                    {
+                        index++;
+                    }
+                }
+
+                _finalIndex[p] = index;
+                _pickOfPart[index] = p;
             }
         }
 
         /// <summary>The <c>.ORG</c> fields the reader keeps: those some record fills.</summary>
-        public List<int> RawFields { get; } = new();
+        public List<int> RawFields { get; } = [];
+
+        // RawFields as bits.
+        private readonly int _rawFieldMask;
+
+        public bool IsRawField(int field) => field is >= 0 and < 18 && (_rawFieldMask & (1 << field)) != 0;
 
         /// <summary>The <c>.ORG</c> field numbers the conversion keeps, in pick order; a number no record fills is a new, empty field.</summary>
         public int[] Picks { get; }
 
-        /// <summary>The index of each pick after the conversion.</summary>
-        private int[] FinalIndex { get; }
+        // The index of each pick after the conversion, and the pick at each index.
+        private readonly int[] _finalIndex = new int[4];
+        private readonly int[] _pickOfPart = new int[4];
 
         private void ReadFields(Box box)
         {
-            string[] lines = ReadLines(box.Record);
-            for (int line = 0; line < OrgPlusRecord.LineCount; line++)
-            {
-                box.Fields[OrgPlusRecord.FieldOfLine(line)] = lines[line];
-            }
-
+            box.HasMarkerLine = ReadLines(box);
             for (int amount = 0; amount < OrgPlusRecord.AmountCount; amount++)
             {
                 string text = box.Record.GetAmount(amount);
-                box.Fields[12 + amount] = text.Length == 0 ? "" : FormatAmount(text, amount, _chart.ShowsAmount(amount));
+                box.Fields[12 + amount] = text.Length == 0 ? "" : FormatAmount(text, amount, _showsAmount[amount]);
             }
         }
 
-        // docs/format/org.md#text-lines
-        private static string[] ReadLines(OrgPlusRecord record)
+        // docs/format/org.md#text-lines: the record's lines into the box's fields; whether any is a marker line.
+        private static bool ReadLines(Box box)
         {
-            var lines = new string[OrgPlusRecord.LineCount];
+            var record = box.Record;
             bool previousClose = false;
-            for (int i = 0; i < lines.Length; i++)
+            bool marked = false;
+            for (int i = 0; i < OrgPlusRecord.LineCount; i++)
             {
                 string line = record.GetLine(i);
                 bool close = line.Length > 0 && line[0] == ')';
+                marked |= line.Length > 0 && line[0] is '@' or '^' or ']' or '>' or ')';
                 if (line.Length > 0 && line[0] == '#' && (line.Length == 1 || line[1] is ':' or 'S' or 's'))
                 {
+                    marked = true;
                     line = "";
                 }
                 else if (close && !previousClose)
@@ -300,20 +489,26 @@ public static class OrgPlusImport
                 }
 
                 previousClose = close;
-                lines[i] = line;
+                box.Fields[OrgPlusRecord.FieldOfLine(i)] = line;
             }
 
-            for (int i = 0; i < lines.Length; i++)
+            for (int i = 0; i < OrgPlusRecord.LineCount; i++)
             {
                 // The last line's next field is amount 0, as it is stored.
-                string next = i + 1 < lines.Length ? lines[i + 1] : record.GetAmount(0);
-                if (lines[i].EndsWith("[", StringComparison.Ordinal) && next.Length > 0)
+                string line = box.Fields[OrgPlusRecord.FieldOfLine(i)];
+                if (line.Length == 0 || line[line.Length - 1] != '[')
                 {
-                    lines[i] = lines[i].Substring(0, lines[i].Length - 1) + next;
+                    continue;
+                }
+
+                string next = i + 1 < OrgPlusRecord.LineCount ? box.Fields[OrgPlusRecord.FieldOfLine(i + 1)] : record.GetAmount(0);
+                if (next.Length > 0)
+                {
+                    box.Fields[OrgPlusRecord.FieldOfLine(i)] = line.Substring(0, line.Length - 1) + next;
                 }
             }
 
-            return lines;
+            return marked;
         }
 
         // docs/format/org.md#amounts: the program formats the amount's text as text, not as a number. It copies every
@@ -322,7 +517,8 @@ public static class OrgPlusImport
         private string FormatAmount(string text, int amount, bool shown)
         {
             int places = _chart.GetDecimalPlaces(amount);
-            var digits = new char[text.Length + Math.Max(0, places) + 2];
+            int size = text.Length + Math.Max(0, places) + 2;
+            Span<char> digits = size <= 128 ? stackalloc char[size] : new char[size];
             int count = 0;
             int point = -1;
             bool nonZero = false;
@@ -380,10 +576,12 @@ public static class OrgPlusImport
                 digits[count++] = '0';
             }
 
-            var result = new StringBuilder(count * 2 + 1);
+            // A sign, then each digit with a point or comma before it.
+            Span<char> result = count <= 64 ? stackalloc char[2 * count + 1] : new char[2 * count + 1];
+            int length = 0;
             if (_chart.HasCurrencySign(amount))
             {
-                result.Append('$');
+                result[length++] = '$';
             }
 
             bool thousands = _chart.UsesThousandsSeparators;
@@ -398,19 +596,18 @@ public static class OrgPlusImport
                 {
                     if (places != 0)
                     {
-                        result.Append('.');
+                        result[length++] = '.';
                     }
                 }
-                else if (i < point && (point - i) % 3 == 0 && thousands && result.Length > 0 &&
-                         !(result.Length == 1 && result[0] == '$'))
+                else if (i < point && (point - i) % 3 == 0 && thousands && length > 0 && !(length == 1 && result[0] == '$'))
                 {
-                    result.Append(',');
+                    result[length++] = ',';
                 }
 
-                result.Append(digits[i]);
+                result[length++] = digits[i];
             }
 
-            return result.ToString();
+            return result.Slice(0, length).ToString();
         }
 
         // C atoi: leading white space, a sign and digits.
@@ -442,19 +639,15 @@ public static class OrgPlusImport
         private void SetGroupStyles(Box box)
         {
             var levels = _chart.LowestLevelStyles;
+            // Levels count up from the bottom of the box's own branch.
+            int fromBottom = box.Height - 1;
             foreach (var child in box.Children)
             {
-                // An orphan's group doesn't take its new manager's style.
-                var style = child.IsOrphan ? null : box.Record.SubordinateStyle;
+                // An orphan's group is a row: it takes neither its new manager's style nor item 0x0F's.
+                var style = child.IsOrphan ? OrgPlusGroupStyle.Row : box.SubordinateStyle;
                 if (style == null)
                 {
-                    style = OrgPlusGroupStyle.Row;
-                    // Levels count up from the bottom of the box's own branch.
-                    int fromBottom = box.Children.Max(Height);
-                    if (fromBottom < levels.Count)
-                    {
-                        style = levels[levels.Count - 1 - fromBottom];
-                    }
+                    style = fromBottom < levels.Count ? levels[levels.Count - 1 - fromBottom] : OrgPlusGroupStyle.Row;
                 }
 
                 child.StyleOfGroup = (int)style;
@@ -466,49 +659,270 @@ public static class OrgPlusImport
         // each manager's group at its first subordinate's record) and each group's boxes in order.
         private Box FirstLeaf()
         {
-            var seen = new HashSet<Box>();
-            foreach (var group in new[] { _roots }.Concat(_boxes.Where(b => b.Manager != null && seen.Add(b.Manager)).Select(b => b.Manager!.Children)))
+            static Box? Leaf(List<Box> group) => group.Find(static b => b.Children.Count == 0);
+
+            if (Leaf(_roots) is { } leaf)
             {
-                foreach (var box in group)
+                return leaf;
+            }
+
+            var seen = new HashSet<Box>();
+            foreach (var box in _boxes)
+            {
+                if (box.Manager != null && seen.Add(box.Manager) && Leaf(box.Manager.Children) is { } found)
                 {
-                    if (box.Children.Count == 0)
-                    {
-                        return box;
-                    }
+                    return found;
                 }
             }
 
             return _roots[_roots.Count - 1];
         }
 
-        // How many levels of groups a box has below it once assistants are split off: the boxes below a group's silent
-        // position are a level further down.
-        private static int SplitHeight(Box box)
+        // docs/format/org.md#assistants: a group's line segments, as the program moves them when it takes boxes out
+        // (0x426956, from 0x4294D2). A group of n boxes has a segment from above and one per box, then the segments its
+        // layout adds (a row's or a column's joining lines, the lines between pairs' rows), then spare ones up to
+        // 4n + n / 2 + 4. Taking out a run of boxes resets the segments past the laid-out ones, then shifts the box
+        // segments, and the layout's, down over the run, but only as far as the laid-out count. The group isn't laid out
+        // again until the program is done with it, so after the first run that count is every segment; lines left past
+        // the boxes stay where they are. A stack's segments never move. An assistant group's silent position counts as
+        // its last box, and its assistants are laid out as pairs.
+        private sealed class MovedSegments
         {
-            int height = 0;
-            bool assistants = box.Children.Any(c => c.IsAssistant), others = box.Children.Any(c => !c.IsAssistant);
-            foreach (var child in box.Children)
+            private readonly bool _moves;
+            private Box?[] _segments;
+            private int _boxes, _total, _laidOut;
+
+            public MovedSegments(int style, List<Box> boxes, List<Box?>? lines, bool assistants = false)
             {
-                height = Math.Max(height, 1 + SplitHeight(child) + (assistants && others && !child.IsAssistant ? 1 : 0));
+                _moves = assistants || Moves(style);
+                _boxes = boxes.Count + (assistants ? 1 : 0);
+                _total = Count(_boxes);
+                _laidOut = assistants ? LaidOut(3, boxes.Count) : LaidOut(style, _boxes);
+                _segments = new Box?[_total];
+                if (lines != null)
+                {
+                    lines.CopyTo(0, _segments, 1, Math.Min(lines.Count, _total - 1));
+                }
+                else
+                {
+                    boxes.CopyTo(_segments!, 1);
+                }
             }
 
-            return height;
+            public static bool Moves(int style) => style != 6;
+
+            public void Remove(int at, int run)
+            {
+                if (_moves)
+                {
+                    Array.Clear(_segments, _laidOut, _total - _laidOut);
+                    Shift(at + 1, at + 1 + run);
+                    Shift(at + _boxes + 1, at + _boxes + 1 + run);
+                }
+
+                _boxes -= run;
+                if (Count(_boxes) != _total)
+                {
+                    _total = _laidOut = Count(_boxes);
+                }
+            }
+
+            // Puts `count` boxes in at `at` (0x426956 with a source group, from 0x4194BA). In each area the segments from
+            // there up to the laid-out count move up, and the new boxes' segments are default unless the source group's
+            // layout gave its first boxes theirs. In the first area the program tests the new segment's own place against
+            // the source's laid-out count, in the second the source segment's. A stack's segments are never taken. The
+            // group then grows by default segments, and its layout uses them all.
+            public void Insert(int at, int count, MovedSegments? source)
+            {
+                var segments = new Box?[_total + count];
+                Array.Copy(_segments, segments, _total);
+                _boxes += count;
+                if (_moves)
+                {
+                    Open(segments, at + 1, count);
+                    Open(segments, at + _boxes + 1, count);
+                }
+
+                if (_moves && source is { _moves: true })
+                {
+                    for (int i = 0; i < count && at + 1 + i < source._laidOut; i++)
+                    {
+                        segments[at + 1 + i] = source._segments[1 + i];
+                    }
+
+                    for (int i = 0; i < count && source._boxes + 1 + i < source._laidOut; i++)
+                    {
+                        segments[at + _boxes + 1 + i] = source._segments[source._boxes + 1 + i];
+                    }
+                }
+
+                _total = _laidOut = Count(_boxes);
+                _segments = new Box?[_total];
+                Array.Copy(segments, _segments, Math.Min(_total, segments.Length));
+            }
+
+            private void Open(Box?[] segments, int at, int count)
+            {
+                if (_laidOut > at)
+                {
+                    Array.Copy(segments, at, segments, at + count, _laidOut - at);
+                }
+
+                Array.Clear(segments, at, count);
+            }
+
+            public List<Box?> Lines()
+            {
+                var lines = new List<Box?>(_total - 1);
+                for (int i = 1; i < _total; i++)
+                {
+                    lines.Add(_segments[i]);
+                }
+
+                return lines;
+            }
+
+            private static int Count(int boxes) => 4 * boxes + boxes / 2 + 4;
+
+            // The segments a layout uses (docs/format/org.md#assistants), by the group's style.
+            private static int LaidOut(int style, int boxes) => style switch
+            {
+                6 => 1,
+                2 or 5 => 2 * boxes,
+                3 => 1 + boxes + (boxes - 1) / 2,
+                4 => boxes == 1 ? 2 : boxes == 2 ? 6 : boxes + 3 + 2 * ((boxes + 3) / 4),
+                _ => boxes == 1 ? 1 : 2 * boxes + 1,
+            };
+
+            // Moves the segments from `from` up to the laid-out count down to `to`, as memmove does.
+            private void Shift(int to, int from)
+            {
+                if (_laidOut > from)
+                {
+                    Array.Copy(_segments, from, _segments, to, _laidOut - from);
+                }
+            }
         }
 
-        // How many levels of subordinates a box has.
-        private static int Height(Box box) => box.Children.Count == 0 ? 0 : 1 + box.Children.Max(Height);
+        // The group below a group's assistants is a copy of the whole group that loses them run by run, from the first.
+        private static List<Box?> LinesAfterRemovingAssistants(int style, List<Box> all)
+        {
+            var segments = new MovedSegments(style, all, null);
+            var boxes = new List<Box>(all);
+            for (int at = 0; at < boxes.Count;)
+            {
+                int run = 0;
+                while (at + run < boxes.Count && boxes[at + run].IsAssistant)
+                {
+                    run++;
+                }
+
+                if (run == 0)
+                {
+                    at++;
+                    continue;
+                }
+
+                segments.Remove(at, run);
+                boxes.RemoveRange(at, run);
+            }
+
+            return segments.Lines();
+        }
+
+        // A group loses its hidden boxes run by run, from the last (0x40C548).
+        private static void RemoveHidden(Group group, MovedSegments segments, List<Box> leaves)
+        {
+            var boxes = group.Boxes;
+            for (int end = boxes.Count; end > 0;)
+            {
+                int last = end - 1;
+                while (last >= 0 && !leaves.Contains(boxes[last]))
+                {
+                    last--;
+                }
+
+                if (last < 0)
+                {
+                    break;
+                }
+
+                int start = last;
+                while (start > 0 && leaves.Contains(boxes[start - 1]))
+                {
+                    start--;
+                }
+
+                segments.Remove(start, last + 1 - start);
+                boxes.RemoveRange(start, last + 1 - start);
+                end = start;
+            }
+
+            group.LineBoxes = segments.Lines();
+        }
+
+        /// <summary>The level of the chart's deepest boxes, the top group's being 0.</summary>
+        private int _deepest;
+
+        // Sets the level of each box of a branch and how many levels of subordinates it has.
+        private static void SetLevels(Box box, int depth)
+        {
+            box.Depth = depth;
+            int height = 0;
+            foreach (var child in box.Children)
+            {
+                SetLevels(child, depth + 1);
+                height = Math.Max(height, 1 + child.Height);
+            }
+
+            box.Height = height;
+        }
 
         // A text list or stack group makes every group below it the same, through assistants too.
+        // docs/format/org.md#group-styles: the reader decides whether a box's subordinates' group is in a text list or stack
+        // branch once, when it has both read the box and made the group (at the box's first subordinate): the group is in
+        // the branch the box's group is in by then. A box that sets its subordinates' style (fields 12 and 13) takes them
+        // out of the branch, and starts one of its own only if the reader read the box before it made the group.
+        private void FindBranches()
+        {
+            foreach (var box in _boxes)
+            {
+                if (box.Manager is { } manager && !box.IsOrphan && !manager.HasSubordinateGroup)
+                {
+                    manager.HasSubordinateGroup = true;
+                    if (manager.IsRead)
+                    {
+                        FindBranch(manager, own: true);
+                    }
+                }
+
+                box.IsRead = true;
+                if (box.HasSubordinateGroup)
+                {
+                    FindBranch(box, own: false);
+                }
+            }
+        }
+
+        private static void FindBranch(Box box, bool own)
+        {
+            if (box.SubordinateStyle is { } style)
+            {
+                box.SubordinateBranch = own && style is OrgPlusGroupStyle.TextList or OrgPlusGroupStyle.Stack ? (int)style : null;
+                return;
+            }
+
+            // Item 0x0F makes text lists and stacks only at the lowest level, whose boxes have no subordinates.
+            box.SubordinateBranch = box.IsOrphan ? null : box.Manager?.SubordinateBranch;
+        }
+
         private static void SetTextListBranches(Box box, int? branch)
         {
             box.BranchStyle = branch;
-
-            // A box that sets its subordinates' style (fields 12 and 13) takes them out of the branch.
-            int? inherited = box.Record.SubordinateStyle == null ? branch : null;
             foreach (var child in box.Children)
             {
                 // An orphan starts a branch of its own.
-                var branchOfChild = child.IsOrphan ? null : inherited;
+                var branchOfChild = child.IsOrphan ? null : box.SubordinateBranch;
                 if (branchOfChild != null && !child.IsAssistant)
                 {
                     child.StyleOfGroup = branchOfChild.Value;
@@ -521,21 +935,43 @@ public static class OrgPlusImport
 
         // docs/format/org.md#templates: the templates the reader makes, in the order it makes them. Each lists the
         // fields it shows in order, and whether each is between the markers (a field outside them is still shown).
-        private List<(int Field, bool InFrame)>[] SlotTemplates()
+        private List<Slot>[] SlotTemplates()
         {
-            var amounts = Enumerable.Range(0, 6).Where(_chart.ShowsAmount).Select(i => 12 + i).ToList();
-            var odd = new List<int> { 6, 7, 8, 9, 10, 11 };
+            var amounts = new List<int>(6);
+            for (int a = 0; a < 6; a++)
+            {
+                if (_showsAmount[a])
+                {
+                    amounts.Add(12 + a);
+                }
+            }
+
+            List<int> odd = [6, 7, 8, 9, 10, 11];
             if (_chart.ShowsNameLast)
             {
                 odd.RemoveAt(0);
                 odd.Add(6);
             }
 
-            List<(int, bool)> Framed(IEnumerable<int> fields) => fields.Select(f => (f, true)).ToList();
-
-            List<(int, bool)> Set(OrgPlusTemplateSet set, bool withAmounts)
+            static List<Slot> Framed(List<int> fields, List<int>? more = null)
             {
-                var text = new List<int>();
+                var template = new List<Slot>(fields.Count + (more?.Count ?? 0));
+                foreach (int field in fields)
+                {
+                    template.Add(new Slot(field, true));
+                }
+
+                foreach (int field in more ?? [])
+                {
+                    template.Add(new Slot(field, true));
+                }
+
+                return template;
+            }
+
+            List<Slot> Set(OrgPlusTemplateSet set, bool withAmounts)
+            {
+                var text = new List<int>(8);
                 for (int f = 0; f < 6; f++)
                 {
                     if (_chart.ShowsField(set, f))
@@ -559,66 +995,83 @@ public static class OrgPlusImport
                     text.Add(0);
                 }
 
-                var template = new List<(int, bool)>();
-                bool outside = _chart.ShowsFieldsSixToNine;
-                if (outside)
+                var template = new List<Slot>(text.Count + amounts.Count + 4);
+                if (_sidedFields)
                 {
-                    template.Add((6, false));
-                    template.Add((7, false));
+                    template.Add(new Slot(6, false));
+                    template.Add(new Slot(7, false));
                 }
 
-                template.AddRange(Framed(text));
-                if (withAmounts)
+                template.AddRange(Framed(text, withAmounts ? amounts : null));
+                if (_sidedFields)
                 {
-                    template.AddRange(Framed(amounts));
-                }
-
-                if (outside)
-                {
-                    template.Add((8, false));
-                    template.Add((9, false));
+                    template.Add(new Slot(8, false));
+                    template.Add(new Slot(9, false));
                 }
 
                 return template;
             }
 
-            return new[]
-            {
-                Framed(new[] { 0, 1, 2, 3 }), // the chart's first template
-                Framed(new[] { 0 }),
-                Framed(odd.Concat(amounts)), // field 9's boxes
+            return
+            [
+                Framed([0, 1, 2, 3]), // the chart's first template
+                Framed([0]),
+                Framed(odd, amounts), // field 9's boxes
                 Framed(odd), // field 9's boxes with field 17
                 Set(OrgPlusTemplateSet.Ordinary, true),
                 Set(OrgPlusTemplateSet.Ordinary, false),
                 Set(OrgPlusTemplateSet.Grouped, true),
                 Set(OrgPlusTemplateSet.Grouped, false),
-                Framed(new[] { 0 }), // text list and stack branches
+                Framed([0]), // text list and stack branches
                 Set(OrgPlusTemplateSet.Assistant, true),
                 Set(OrgPlusTemplateSet.Assistant, false),
-            };
+            ];
         }
 
-        private void SetTemplate(Box box, List<(int Field, bool InFrame)>[] slots)
+        // docs/format/org.md#templates: the reader keeps the amount settings as bits: 2 << i for each amount shown, 0x80 << i
+        // for each currency sign, 1 for thousands separators and 0x2000 for labels. A level's templates are new ones only
+        // when clearing the amounts hidden there leaves bits that are neither all of them nor none.
+        private bool MakesOwnTemplate(OrgPlusAmountLevel level)
+        {
+            int all = 0, left = 0;
+            for (int a = 0; a < 6; a++)
+            {
+                int shown = _showsAmount[a] ? 2 << a : 0;
+                int sign = _chart.HasCurrencySign(a) ? 0x80 << a : 0;
+                all |= shown | sign;
+                left |= (_amountHiddenAt[a] == level ? 0 : shown) | sign;
+            }
+
+            int flags = (_chart.UsesThousandsSeparators ? 1 : 0) | (_chart.ShowsAmountLabels ? 0x2000 : 0);
+            return left != all && (left | flags) != 0;
+        }
+
+        private void SetTemplate(Box box, List<Slot>[] slots)
         {
             // The top box's template goes to every record with id 1, wherever it is in the tree.
-            bool isTop = box.Record.Id == 1;
+            bool isTop = box.Id == 1;
 
-            // When amounts are hidden at the top but others remain, the top box's template is one of its own (the
-            // ordinary one less those amounts), which the conversion's pick takes whole.
-            box.KeepsWholeTemplate = isTop && !box.IsAssistant && !box.Record.ShowsOnlyAmounts &&
-                Enumerable.Range(0, 6).Any(a => _chart.ShowsAmount(a) && _chart.GetAmountHiddenAt(a) == OrgPlusAmountLevel.TopBox) &&
-                Enumerable.Range(0, 6).Any(a => _chart.ShowsAmount(a) && _chart.GetAmountHiddenAt(a) != OrgPlusAmountLevel.TopBox);
-            bool lowest = box.Manager != null && box.Manager.Children.Max(Height) == 0;
-            List<(int Field, bool InFrame)> slot;
-            bool hideAmounts = box.Record.HidesAmounts && !isTop && !lowest;
+            // docs/format/org.md#templates: the top box's template is one of its own when hiding amounts at the top
+            // leaves the amount settings neither unchanged nor empty. The conversion's pick takes it whole, unless the
+            // templates for the lowest level come after it.
+            box.KeepsWholeTemplate = isTop && !box.IsAssistant && !box.ShowsOnlyAmounts &&
+                MakesOwnTemplate(OrgPlusAmountLevel.TopBox) && !MakesOwnTemplate(OrgPlusAmountLevel.LowestLevel);
+            // The lowest level's templates go to the boxes at the chart's deepest level, counted before assistants are
+            // split off. The top box, and the boxes of a group whose style its manager's field 13 sets, have their
+            // templates chosen as they are read, and only a column, pairs or fours group takes the lowest level's again.
+            bool grouped = (OrgPlusGroupStyle)box.StyleOfGroup is OrgPlusGroupStyle.Column or OrgPlusGroupStyle.Pairs or OrgPlusGroupStyle.Fours;
+            bool styled = isTop || (box.Manager != null && !box.IsOrphan && box.Manager.SubordinateStyle != null);
+            bool lowest = box.Depth == _deepest && (grouped || !styled);
+            List<Slot> slot;
+            bool hideAmounts = box.HidesAmounts && !isTop && !lowest;
             if (box.IsAssistant)
             {
                 // Field 17 hides an assistant's amounts at any level.
-                slot = slots[box.Record.HidesAmounts ? 10 : 9];
+                slot = slots[box.HidesAmounts ? 10 : 9];
             }
-            else if (box.Record.ShowsOnlyAmounts)
+            else if (box.ShowsOnlyAmounts)
             {
-                slot = slots[box.Record.HidesAmounts ? 3 : 2];
+                slot = slots[box.HidesAmounts ? 3 : 2];
                 hideAmounts = false;
             }
             else if (isTop)
@@ -629,7 +1082,7 @@ public static class OrgPlusImport
             {
                 slot = slots[8];
             }
-            else if ((OrgPlusGroupStyle)box.StyleOfGroup is OrgPlusGroupStyle.Column or OrgPlusGroupStyle.Pairs or OrgPlusGroupStyle.Fours)
+            else if (grouped)
             {
                 slot = slots[hideAmounts ? 7 : 6];
             }
@@ -638,13 +1091,18 @@ public static class OrgPlusImport
                 slot = slots[hideAmounts ? 5 : 4];
             }
 
-            bool fieldNine = box.Record.ShowsOnlyAmounts && !box.IsAssistant;
+            bool fieldNine = box.ShowsOnlyAmounts && !box.IsAssistant;
+            if (box.Template.Capacity < slot.Count)
+            {
+                box.Template.Capacity = slot.Count;
+            }
+
             foreach (var (field, inFrame) in slot)
             {
                 if (field >= 12 && !fieldNine)
                 {
                     // Items 0x75-0x7A leave an amount out of the top box (1) or the lowest level and assistants (2).
-                    var level = _chart.GetAmountHiddenAt(field - 12);
+                    var level = _amountHiddenAt[field - 12];
                     if ((level == OrgPlusAmountLevel.TopBox && isTop) ||
                         (level == OrgPlusAmountLevel.LowestLevel && (lowest || box.IsAssistant)))
                     {
@@ -652,58 +1110,208 @@ public static class OrgPlusImport
                     }
                 }
 
-                if (!box.Template.Exists(s => s.Field == field))
+                if (Box.IndexOf(box.Template, field) < 0)
                 {
-                    box.Template.Add((field, inFrame));
-
-                    // A box's own template lists only the fields it has text in.
-                    if (box.Fields[field].Length > 0)
-                    {
-                        box.Shown.Add((field, inFrame));
-                    }
+                    box.Template.Add(new Slot(field, inFrame));
                 }
             }
         }
 
+        /// <summary>
+        /// The fields, as bits, that some box at a level uses: has text that doesn't start with <c>^</c>. Assistants count
+        /// apart from the other boxes at their level (<see cref="UsedKey"/>).
+        /// </summary>
+        private readonly Dictionary<int, int> _used = new();
+
+        private static int UsedKey(Box box) => 2 * box.Depth + (box.IsAssistant ? 1 : 0);
+
+        /// <summary>The boxes whose <c>&gt;</c> lines made boxes, in the order the program met them.</summary>
+        private readonly List<Box> _makers = [];
+
+        // docs/format/org.md#marker-lines: each group after the groups below its boxes, in the order of their boxes.
+        private void ApplyMarkers(List<Box> group)
+        {
+            foreach (var box in group)
+            {
+                if (box.Children.Count > 0)
+                {
+                    ApplyMarkers(box.Children);
+                }
+            }
+
+            foreach (var box in group)
+            {
+                if (box.HasMarkerLine)
+                {
+                    ApplyMarkers(box);
+                }
+            }
+        }
+
+        private void ApplyMarkers(Box box)
+        {
+            // A field of its template whose text starts with ^ loses it.
+            foreach (var (field, _) in box.Template)
+            {
+                if (field >= 0 && box.Fields[field] is { Length: > 0 } text && text[0] == '^')
+                {
+                    box.Fields[field] = "";
+                    box.EmptiedFields |= 1 << field;
+                }
+            }
+
+            // Then every field in turn, by its first character.
+            for (int i = 0; i < RawFields.Count; i++)
+            {
+                int field = RawFields[i];
+                string text = box.Fields[field];
+                if (text.Length == 0)
+                {
+                    continue;
+                }
+
+                switch (text[0])
+                {
+                    case '>':
+                        // A box without subordinates gets a text list below it, of a box for this line and each later one
+                        // that starts with >, and the box's later fields are left as they are.
+                        if (box.Children.Count == 0)
+                        {
+                            MakeBoxes(box, i);
+                            i = RawFields.Count;
+                        }
+
+                        break;
+                    case '@':
+                        Drop(box, field, true);
+                        break;
+                    case ']':
+                        Drop(box, field, false);
+                        break;
+                }
+            }
+        }
+
+        // An @ line on the first line of the frame keeps its text with the @ (or @@) made spaces, at a font size of 1. Any
+        // other @ line, and every ] line, takes its field out of the box's template and loses its text.
+        private void Drop(Box box, int field, bool at)
+        {
+            int entry = Box.IndexOf(box.Template, field);
+            if (entry >= 0)
+            {
+                if (at && entry == FirstFrameLine(box))
+                {
+                    string text = box.Fields[field];
+                    int marks = text.Length > 1 && text[1] == '@' ? 2 : 1;
+                    box.Fields[field] = new string(' ', marks) + text.Substring(marks);
+                    box.SmallFields |= 1 << field;
+                    return;
+                }
+
+                box.Template[entry] = box.Template[entry] with { Field = -1 };
+            }
+
+            box.Fields[field] = "";
+        }
+
+        // The frame's first line is its first entry for a field some box at its level uses (a line dropped before was one).
+        private int FirstFrameLine(Box box)
+        {
+            int used = _used[UsedKey(box)];
+            for (int i = 0; i < box.Template.Count; i++)
+            {
+                var slot = box.Template[i];
+                if (slot.InFrame && (slot.Field < 0 || (used & (1 << slot.Field)) != 0))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        // The boxes of a > line (field index `first`) and of each later line that starts with >, among the first 12 fields:
+        // each shows its line's text, the > moved to its end, in the chart's first field.
+        private void MakeBoxes(Box box, int first)
+        {
+            for (int i = first; i < Math.Min(12, RawFields.Count); i++)
+            {
+                int field = RawFields[i];
+                string text = box.Fields[field];
+                if (text.Length == 0 || (i != first && text[0] != '>'))
+                {
+                    continue;
+                }
+
+                var made = new Box(box.Record, box.Order) { MadeBy = box, SourceField = field, HasNoLine = true };
+                for (int f = 0; f < made.Fields.Length; f++)
+                {
+                    made.Fields[f] = "";
+                }
+
+                made.Fields[RawFields[0]] = text.Substring(1) + " ";
+                made.Template.Add(new Slot(RawFields[0], true));
+                box.Made.Add(made);
+                Drop(box, field, false);
+            }
+
+            _makers.Add(box);
+        }
+
         // docs/format/versions.md#the-four-fields-kept: the fields between the markers of the top box's template, then
         // of every template in turn, then the fields on any line of them, then new fields with the lowest numbers left.
-        private int[] PickFields(List<(int Field, bool InFrame)>[] slots)
+        private int[] PickFields(List<Slot>[] slots)
         {
-            var picks = new List<int>(4);
-            void Add(IEnumerable<(int Field, bool InFrame)> template, bool frameOnly)
+            var picks = new int[4];
+            int count = 0, picked = 0;
+            void Add(int field)
             {
-                foreach (var (field, inFrame) in template)
+                if (count < 4 && IsRawField(field) && (picked & (1 << field)) == 0)
                 {
-                    if (picks.Count < 4 && RawFields.Contains(field) && (inFrame || !frameOnly) && !picks.Contains(field))
-                    {
-                        picks.Add(field);
-                    }
+                    picks[count++] = field;
+                    picked |= 1 << field;
                 }
             }
 
             if (_top != null)
             {
-                Add(_top.KeepsWholeTemplate ? _top.Template : _top.Shown, true);
+                // A field a ^ line emptied still counts as one the top box shows.
+                foreach (var (field, inFrame) in _top.Template)
+                {
+                    if (inFrame && (_top.KeepsWholeTemplate ||
+                        (field >= 0 && (_top.Fields[field].Length > 0 || (_top.EmptiedFields & (1 << field)) != 0))))
+                    {
+                        Add(field);
+                    }
+                }
             }
 
-            foreach (bool frameOnly in new[] { true, false })
+            for (int pass = 0; pass < 2; pass++)
             {
+                bool frameOnly = pass == 0;
                 foreach (var template in slots)
                 {
-                    Add(template, frameOnly);
+                    foreach (var (field, inFrame) in template)
+                    {
+                        if (inFrame || !frameOnly)
+                        {
+                            Add(field);
+                        }
+                    }
                 }
             }
 
             // New fields take the lowest numbers not picked.
-            for (int field = 0; picks.Count < 4; field++)
+            for (int field = 0; count < 4; field++)
             {
-                if (!picks.Contains(field))
+                if ((picked & (1 << field)) == 0)
                 {
-                    picks.Add(field);
+                    picks[count++] = field;
+                    picked |= 1 << field;
                 }
             }
 
-            return picks.ToArray();
+            return picks;
         }
 
         // The tree as the program saves it (docs/format/org.md#importing): one group per manager, numbered in record order;
@@ -722,7 +1330,7 @@ public static class OrgPlusImport
             root = top;
             top.Boxes.AddRange(_roots);
             groups.Add(top);
-            var below = new Dictionary<Box, Group>();
+            var below = new Dictionary<Box, Group>(_boxes.Count);
             foreach (var box in _boxes)
             {
                 if (box.Manager == null)
@@ -732,7 +1340,8 @@ public static class OrgPlusImport
 
                 if (!below.TryGetValue(box.Manager, out var group))
                 {
-                    group = new Group { Id = groups.Count + 1, ParentBox = box.Manager, Style = InternalStyle(box.StyleOfGroup) };
+                    // An assistant first in a text list's branch still makes its group a text list.
+                    group = new Group { Id = groups.Count + 1, ParentBox = box.Manager, Style = InternalStyle(box.BranchStyle ?? box.StyleOfGroup) };
                     below[box.Manager] = group;
                     groups.Add(group);
                 }
@@ -740,10 +1349,19 @@ public static class OrgPlusImport
                 group.Boxes.Add(box);
             }
 
+            // The text lists > lines made, numbered in the order the program made them (docs/format/org.md#marker-lines).
+            foreach (var maker in _makers)
+            {
+                var group = new Group { Id = groups.Count + 1, ParentBox = maker, Style = 5 };
+                group.Boxes.AddRange(maker.Made);
+                below[maker] = group;
+                groups.Add(group);
+            }
+
             // Groups with assistants are split depth first, a group after the groups below its boxes.
             void Split(Group group)
             {
-                foreach (var box in group.Boxes.ToArray())
+                foreach (var box in group.Boxes)
                 {
                     if (below.TryGetValue(box, out var subordinates))
                     {
@@ -751,44 +1369,31 @@ public static class OrgPlusImport
                     }
                 }
 
-                if (group == top || !group.Boxes.Any(b => b.IsAssistant))
+                if (group == top || !group.Boxes.Exists(static b => b.IsAssistant))
                 {
                     return;
                 }
 
-                var others = group.Boxes.Where(b => !b.IsAssistant).ToList();
+                var others = group.Boxes.FindAll(static b => !b.IsAssistant);
 
-                // A hidden box without subordinates has left a group that isn't a stack already.
-                var all = group.Boxes.Where(b => group.Style == 6 || !b.IsHidden || b.Children.Count > 0).ToList();
-                group.Boxes.RemoveAll(b => !b.IsAssistant);
+                // Hidden boxes are still in the group, and leave it after the split (below).
+                var all = new List<Box>(group.Boxes);
+                group.Boxes.RemoveAll(static b => !b.IsAssistant);
                 group.IsAssistantGroup = true;
                 if (others.Count > 0)
                 {
                     // A group's lines are kept by place, not by box. A stack's are never moved: the group below keeps
                     // the lines of the whole group as it was, and the assistants the first of them, one per assistant.
-                    // Otherwise, when only assistants have subordinates, the group below keeps the whole group's lines;
-                    // when only the other boxes have, the assistants keep the first of them.
                     var lower = new Group { Id = groups.Count + 1, FromSilent = group, Style = group.Style };
                     lower.Boxes.AddRange(others);
-                    int assistantsReach = all.Where(b => b.IsAssistant).Max(SplitHeight);
-                    int othersReach = others.Max(SplitHeight);
                     if (group.Style == 6)
                     {
                         lower.LineBoxes = all!;
-                        group.LineBoxes = all.Take(group.Boxes.Count).ToList()!;
+                        group.LineBoxes = all.GetRange(0, group.Boxes.Count)!;
                     }
-                    else if (group.Style == 3 && assistantsReach == 0 && othersReach == 0)
+                    else if (MovedSegments.Moves(group.Style))
                     {
-                        // Pairs keep, past the group's own boxes, the line of each place an assistant didn't hold.
-                        lower.LineBoxes = others.Concat(all.Skip(others.Count).Select(b => b.IsAssistant ? null : b)).ToList();
-                    }
-                    else if (assistantsReach > othersReach)
-                    {
-                        lower.LineBoxes = all!;
-                    }
-                    else if (othersReach > assistantsReach)
-                    {
-                        group.LineBoxes = all.Take(group.Boxes.Count).ToList()!;
+                        lower.LineBoxes = LinesAfterRemovingAssistants(group.Style, all);
                     }
 
                     groups.Add(lower);
@@ -800,130 +1405,323 @@ public static class OrgPlusImport
             Split(top);
 
             // A hidden box's subordinates take its place in its group; when it was alone there, their group takes the
-            // place of its group.
-            foreach (var hidden in _boxes.Where(b => !IsKept(b)))
+            // place of its group. The hidden boxes go a branch at a time, each after the boxes below it.
+            // The program goes through a group's boxes, finishing each one's branch first and putting a hidden box's
+            // subordinates in its place, then deletes the hidden boxes, then moves the assistants of hidden boxes
+            // (0x40C548, 0x408ED3); in a group whose boxes are all hidden it takes them all in order. So a box's hidden
+            // subordinates come after all their branches, those below the assistants' silent position first, and in each
+            // group those with assistants last unless all are hidden.
+            var hiddenBoxes = new List<Box>();
+            void AddHidden(Box box, bool assistants)
             {
-                var group = groups.FirstOrDefault(g => g.Boxes.Contains(hidden));
-                if (group == null || group == root)
+                bool all = true;
+                foreach (var child in box.Children)
                 {
-                    continue;
+                    all &= child.IsAssistant != assistants || child.IsHidden;
                 }
 
-                var subordinates = groups.FirstOrDefault(g => g.ParentBox == hidden);
-                if (subordinates == null)
+                for (int pass = 0; pass < 2; pass++)
                 {
-                    // A stack keeps the hidden box's line, and the others' places.
-                    if (group.Style == 6)
+                    foreach (var child in box.Children)
                     {
-                        group.LineBoxes ??= group.Boxes.ToList()!;
+                        if (child.IsAssistant == assistants && child.IsHidden &&
+                            (all ? pass == 0 : child.Children.Exists(static c => c.IsAssistant) == (pass == 1)))
+                        {
+                            hiddenBoxes.Add(child);
+                        }
+                    }
+                }
+            }
+
+            void PostOrder(Box box)
+            {
+                foreach (var child in box.Children)
+                {
+                    PostOrder(child);
+                }
+
+                AddHidden(box, assistants: false);
+                AddHidden(box, assistants: true);
+            }
+
+            _roots.ForEach(PostOrder);
+
+            if (hiddenBoxes.Count > 0)
+            {
+                // A group's segments as the program moves them in this pass, and the hidden boxes it takes out of a group
+                // once it has been through the group's boxes, a run at a time from the last (0x40C548).
+                var segmentsOf = new Dictionary<Group, MovedSegments>();
+                var leaving = new Dictionary<Group, List<Box>>();
+                var replacing = new Dictionary<Group, Group>();
+
+                // Whether all of a group's boxes were hidden when the pass reached it (0x40C548 looks once, before it changes
+                // the group).
+                var allHidden = new Dictionary<Group, bool>();
+                bool AllHidden(Group group)
+                {
+                    if (!allHidden.TryGetValue(group, out bool all))
+                    {
+                        allHidden[group] = all = group.Boxes.TrueForAll(static b => b.IsHidden);
                     }
 
-                    group.Boxes.Remove(hidden);
+                    return all;
+                }
+                MovedSegments SegmentsOf(Group group)
+                {
+                    if (!segmentsOf.TryGetValue(group, out var segments))
+                    {
+                        segmentsOf[group] = segments = new MovedSegments(group.Style, group.Boxes, group.LineBoxes, group.IsAssistantGroup);
+                    }
+
+                    return segments;
+                }
+
+                void Leave(Group group, Box hidden)
+                {
+                    if (!leaving.TryGetValue(group, out var boxes))
+                    {
+                        leaving[group] = boxes = [];
+                    }
+
+                    boxes.Add(hidden);
+                }
+
+                // The program deletes all of a group's hidden boxes before it moves its assistants (0x408ED3), so the
+                // hidden boxes without subordinates after this one go with it.
+                void LeaveWithLeaves(Group group, Box hidden)
+                {
+                    foreach (var box in group.Boxes)
+                    {
+                        if (box == hidden || (box.IsHidden && Below(groups, box) == null && !(leaving.TryGetValue(group, out var l) && l.Contains(box))))
+                        {
+                            Leave(group, box);
+                        }
+                    }
+                }
+
+                // A group, and every group below it, leaves the chart.
+                void Drop(Group group)
+                {
+                    groups.Remove(group);
+                    foreach (var below in groups.FindAll(g => g.FromSilent == group || (g.ParentBox != null && group.Boxes.Contains(g.ParentBox))))
+                    {
+                        Drop(below);
+                    }
+                }
+
+                // A group's boxes go in at the end of another's, taking lines as any inserted boxes do.
+                void Append(Group target, Group group)
+                {
+                    var segments = SegmentsOf(target);
+                    segments.Insert(target.Boxes.Count, group.Boxes.Count, SegmentsOf(group));
+                    target.Boxes.AddRange(group.Boxes);
+                    target.LineBoxes = segments.Lines();
+                }
+
+                // The boxes left in a hidden box's group go in ahead of those below a silent position, taking lines as any
+                // inserted boxes do (0x4191F5, from 0x408ED3).
+                void JoinAhead(Group group, Group lower)
+                {
+                    var segments = SegmentsOf(lower);
+                    segments.Insert(0, group.Boxes.Count, SegmentsOf(group));
+                    lower.Boxes.InsertRange(0, group.Boxes);
+                    lower.LineBoxes = segments.Lines();
+                }
+
+                void TakeOut(Group group)
+                {
+                    if (!leaving.TryGetValue(group, out var boxes))
+                    {
+                        return;
+                    }
+
+                    leaving.Remove(group);
+                    var segments = SegmentsOf(group);
+                    RemoveHidden(group, segments, boxes);
+                    group.LineBoxes = segments.Lines();
                     if (group.Boxes.Count == 0 && !group.IsAssistantGroup)
                     {
                         groups.Remove(group);
                     }
                 }
-                else if (subordinates.IsAssistantGroup && group.FromSilent is { IsAssistantGroup: true } above)
+
+                foreach (var hidden in hiddenBoxes)
                 {
-                    // The assistants of a hidden box below assistants join them, and the boxes below the hidden box's
-                    // silent position join the others below theirs. An only subordinate has no line of its own.
-                    if (hidden.Children.Count == 1)
+                    var group = Containing(groups, hidden);
+                    if (group == null || group == root)
                     {
-                        subordinates.Boxes[0].HasNoLine = true;
+                        continue;
                     }
 
-                    if (above.LineBoxes != null)
+                    // The program has finished with the groups below the hidden box, its subordinates' group and the one
+                    // below their silent position, before it comes back to the box.
+                    var subordinates = Below(groups, hidden);
+                    if (subordinates != null && leaving.Count > 0)
                     {
-                        above.LineBoxes.AddRange(subordinates.LineBoxes ?? subordinates.Boxes!);
-                    }
-
-                    above.Boxes.AddRange(subordinates.Boxes);
-                    groups.Remove(subordinates);
-                    group.Boxes.Remove(hidden);
-                    var lowerOfHidden = groups.FirstOrDefault(g => g.FromSilent == subordinates);
-                    if (lowerOfHidden != null && group.Boxes.Count > 0)
-                    {
-                        lowerOfHidden.LineBoxes = (group.LineBoxes ?? group.Boxes!).Concat(lowerOfHidden.Boxes!).ToList();
-                        lowerOfHidden.Boxes.InsertRange(0, group.Boxes);
-                        group.Boxes.Clear();
-                        foreach (var g in groups.Where(g => g.FromSilent == group))
+                        foreach (var lower in groups.FindAll(g => g.FromSilent == subordinates && leaving.ContainsKey(g)))
                         {
-                            g.FromSilent = lowerOfHidden;
+                            TakeOut(lower);
+                        }
+
+                        if (leaving.ContainsKey(subordinates))
+                        {
+                            TakeOut(subordinates);
+                            subordinates = Below(groups, hidden);
                         }
                     }
 
-                    if (group.Boxes.Count == 0)
+                    if (subordinates == null)
                     {
-                        groups.Remove(group);
+                        // A stack keeps the hidden box's line, and the others' places.
+                        if (group.Style == 6)
+                        {
+                            group.LineBoxes ??= new List<Box?>(group.Boxes);
+                            group.Boxes.Remove(hidden);
+                            if (group.Boxes.Count == 0 && !group.IsAssistantGroup)
+                            {
+                                groups.Remove(group);
+                            }
+                        }
+                        else
+                        {
+                            Leave(group, hidden);
+                        }
                     }
+                    else if (subordinates.IsAssistantGroup && group.FromSilent is { IsAssistantGroup: true } above && !replacing.ContainsKey(group))
+                    {
+                        // The hidden boxes leave first (0x40C548 joins the assistants, at 0x408ED3, after its deletes). Then
+                        // the assistants of a hidden box below assistants join them, and the boxes below the hidden box's
+                        // silent position join the others below theirs. The assistants go in after the others, taking lines
+                        // as any inserted boxes do.
+                        LeaveWithLeaves(group, hidden);
+                        TakeOut(group);
+                        var aboveSegments = SegmentsOf(above);
+                        aboveSegments.Insert(above.Boxes.Count, subordinates.Boxes.Count, SegmentsOf(subordinates));
+                        above.Boxes.AddRange(subordinates.Boxes);
+                        above.LineBoxes = aboveSegments.Lines();
+                        groups.Remove(subordinates);
+                        var lowerOfHidden = BelowSilent(groups, subordinates, null);
+                        if (lowerOfHidden != null && group.Boxes.Count > 0)
+                        {
+                            JoinAhead(group, lowerOfHidden);
+                            group.Boxes.Clear();
+                            MoveBelowSilent(groups, group, lowerOfHidden);
+                        }
 
-                    foreach (var g in groups.Where(g => g.FromSilent == subordinates))
-                    {
-                        g.FromSilent = above;
-                    }
-                }
-                else if (subordinates.IsAssistantGroup && !group.IsAssistantGroup)
-                {
-                    // Assistants take the hidden box's group's place, and its other boxes go below their silent position,
-                    // ahead of the boxes already there.
-                    subordinates.ParentBox = group.ParentBox;
-                    subordinates.FromSilent = group.FromSilent;
-                    foreach (var g in groups.Where(g => g.FromSilent == group))
-                    {
-                        g.FromSilent = subordinates;
-                    }
+                        if (group.Boxes.Count == 0)
+                        {
+                            groups.Remove(group);
+                        }
 
-                    group.Boxes.Remove(hidden);
-                    var lower = groups.FirstOrDefault(g => g.FromSilent == subordinates && g != group);
-                    if (lower != null)
-                    {
-                        lower.Boxes.InsertRange(0, group.Boxes);
-                        groups.Remove(group);
+                        MoveBelowSilent(groups, subordinates, above);
                     }
-                    else if (group.Boxes.Count > 0)
+                    else if (subordinates.IsAssistantGroup && !group.IsAssistantGroup && !AllHidden(group))
                     {
-                        group.ParentBox = null;
-                        group.FromSilent = subordinates;
+                        // The group's hidden boxes leave first. Then the assistants take the group's place, and its other
+                        // boxes go below their silent position, ahead of the boxes already there.
+                        LeaveWithLeaves(group, hidden);
+                        TakeOut(group);
+                        subordinates.ParentBox = group.ParentBox;
+                        subordinates.FromSilent = group.FromSilent;
+                        MoveBelowSilent(groups, group, subordinates);
+                        var lower = BelowSilent(groups, subordinates, group);
+                        if (group.Boxes.Count == 0)
+                        {
+                            groups.Remove(group);
+                        }
+                        else if (lower != null)
+                        {
+                            JoinAhead(group, lower);
+                            groups.Remove(group);
+                        }
+                        else
+                        {
+                            group.ParentBox = null;
+                            group.FromSilent = subordinates;
+                        }
+                    }
+                    else if (!group.IsAssistantGroup && AllHidden(group))
+                    {
+                        // In a group whose boxes are all hidden, the first hidden box's subordinates' group takes the group's
+                        // place with its own lines, and the later ones' subordinates go in at its end (0x4191F5, from
+                        // 0x40CAD4). When it is an assistant group, assistants join its assistants and other boxes go at the
+                        // end of those below its silent position. The program loses assistants that come after other boxes.
+                        if (replacing.TryGetValue(group, out var target))
+                        {
+                            if (!target.IsAssistantGroup)
+                            {
+                                if (!subordinates.IsAssistantGroup)
+                                {
+                                    groups.Remove(subordinates);
+                                    Append(target, subordinates);
+                                    MoveBelowSilent(groups, subordinates, target);
+                                }
+                                else
+                                {
+                                    Drop(subordinates);
+                                }
+                            }
+                            else
+                            {
+                                var others = subordinates;
+                                if (subordinates.IsAssistantGroup)
+                                {
+                                    groups.Remove(subordinates);
+                                    Append(target, subordinates);
+                                    others = BelowSilent(groups, subordinates, null);
+                                }
+
+                                if (others != null && BelowSilent(groups, target, others) is { } lower)
+                                {
+                                    groups.Remove(others);
+                                    Append(lower, others);
+                                    MoveBelowSilent(groups, others, lower);
+                                }
+                                else if (others != null)
+                                {
+                                    others.ParentBox = null;
+                                    others.FromSilent = target;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            replacing[group] = subordinates;
+                            subordinates.ParentBox = group.ParentBox;
+                            subordinates.FromSilent = group.FromSilent;
+                        }
+
+                        Leave(group, hidden);
                     }
                     else
                     {
-                        groups.Remove(group);
+                        // The subordinates go in after the hidden box, which leaves with the group's other hidden boxes. They
+                        // take the lines their own group's layout gave them, so an only subordinate in a row, and every box
+                        // from a stack, has no line of its own.
+                        int at = group.Boxes.IndexOf(hidden);
+                        var segments = SegmentsOf(group);
+                        segments.Insert(at + 1, subordinates.Boxes.Count, SegmentsOf(subordinates));
+                        group.Boxes.InsertRange(at + 1, subordinates.Boxes);
+                        group.LineBoxes = segments.Lines();
+                        Leave(group, hidden);
+                        groups.Remove(subordinates);
+                        MoveBelowSilent(groups, subordinates, group);
                     }
                 }
-                else if (group.Boxes.Count > 1 || group.IsAssistantGroup)
-                {
-                    int at = group.Boxes.IndexOf(hidden);
-                    group.Boxes.RemoveAt(at);
 
-                    // A hidden box's only subordinate takes its place without a line of its own.
-                    if (subordinates.Boxes.Count == 1)
-                    {
-                        subordinates.Boxes[0].HasNoLine = true;
-                    }
-
-                    group.Boxes.InsertRange(at, subordinates.Boxes);
-                    groups.Remove(subordinates);
-                    foreach (var g in groups.Where(g => g.FromSilent == subordinates))
-                    {
-                        g.FromSilent = group;
-                    }
-                }
-                else
+                foreach (var group in new List<Group>(leaving.Keys))
                 {
-                    subordinates.ParentBox = group.ParentBox;
-                    subordinates.FromSilent = group.FromSilent;
-                    groups.Remove(group);
+                    TakeOut(group);
                 }
             }
 
             // Link each group under its parent box's group.
-            var containing = new Dictionary<Box, Group>();
             foreach (var group in groups)
             {
-                foreach (var box in group.Boxes)
+                for (int i = 0; i < group.Boxes.Count; i++)
                 {
-                    containing[box] = group;
+                    group.Boxes[i].Group = group;
+                    group.Boxes[i].Place = i;
                 }
             }
 
@@ -934,33 +1732,72 @@ public static class OrgPlusImport
                     continue;
                 }
 
-                group.Parent = group.FromSilent ?? containing[group.ParentBox!];
+                group.Parent = group.FromSilent ?? group.ParentBox!.Group!;
                 group.Parent.Children.Add(group);
+                // A group's subordinate groups follow its boxes, the one below its silent position last.
+                group.SortKey = group.FromSilent != null ? int.MaxValue : group.ParentBox!.Place;
             }
 
-            // A group's subordinate groups follow its boxes, the one below its silent position last.
             foreach (var group in groups)
             {
-                group.Children.Sort((x, y) => Place(group, x).CompareTo(Place(group, y)));
+                group.Children.Sort(static (x, y) => x.SortKey.CompareTo(y.SortKey));
             }
 
             return groups;
         }
 
-        private static int Place(Group parent, Group child) =>
-            child.FromSilent == parent ? int.MaxValue : parent.Boxes.IndexOf(child.ParentBox!);
-
-        private static bool IsKept(Box box) => box.Record.Kind != OrgPlusBoxKind.Hidden;
-
-        private static Box? KeptManager(Box box)
+        // The first group holding the box.
+        private static Group? Containing(List<Group> groups, Box box)
         {
-            var manager = box.Manager;
-            while (manager != null && !IsKept(manager))
+            foreach (var group in groups)
             {
-                manager = manager.Manager;
+                if (group.Boxes.Contains(box))
+                {
+                    return group;
+                }
             }
 
-            return manager;
+            return null;
+        }
+
+        // The first group below the box.
+        private static Group? Below(List<Group> groups, Box box)
+        {
+            foreach (var group in groups)
+            {
+                if (group.ParentBox == box)
+                {
+                    return group;
+                }
+            }
+
+            return null;
+        }
+
+        // The first group below a group's silent position, other than `except`.
+        private static Group? BelowSilent(List<Group> groups, Group silent, Group? except)
+        {
+            foreach (var group in groups)
+            {
+                if (group.FromSilent == silent && group != except)
+                {
+                    return group;
+                }
+            }
+
+            return null;
+        }
+
+        // Moves the groups below one group's silent position to below another's.
+        private static void MoveBelowSilent(List<Group> groups, Group from, Group to)
+        {
+            foreach (var group in groups)
+            {
+                if (group.FromSilent == from)
+                {
+                    group.FromSilent = to;
+                }
+            }
         }
 
         private static int InternalStyle(int style) => (OrgPlusGroupStyle)style switch
@@ -975,22 +1812,27 @@ public static class OrgPlusImport
 
         public byte[] Write()
         {
-            var w = new OpxWriter();
-            byte[] banner = Banner();
-            w.Record(OrganizationChartRecordId.Copyright, banner);
+            // About 300 bytes a box, most of them its four texts' styles.
+            var w = new OpxWriter(4096 + 320 * _allBoxes.Count);
+            w.Record(OrganizationChartRecordId.Copyright, s_banner);
             w.Start();
             w.U16(0x90);
             w.U16(0);
-            w.Bytes(banner.AsSpan(4, 140));
+            w.Bytes(s_banner.AsSpan(4, 140));
             w.Close(OrganizationChartRecordId.Password);
-            w.Record(OrganizationChartRecordId.VersionA, new byte[] { 8, 0, 0xE9, 3, 26, 12, 92, 0 });
-            w.Record(OrganizationChartRecordId.VersionB, new byte[] { 10, 0, 4, 0, 0xF2, 3, 26, 12, 92, 0 });
+            w.Record(OrganizationChartRecordId.VersionA, [8, 0, 0xE9, 3, 26, 12, 92, 0]);
+            w.Record(OrganizationChartRecordId.VersionB, [10, 0, 4, 0, 0xF2, 3, 26, 12, 92, 0]);
 
             w.Begin(OrganizationChartRecordId.ParentSection);
             w.Begin(OrganizationChartRecordId.ContainerSection);
             WriteGlobalInfo(w);
             var groups = BuildGroups(out var root);
-            int boxCount = groups.Sum(g => g.Boxes.Count + (g.IsAssistantGroup ? 1 : 0));
+            int boxCount = 0;
+            foreach (var group in groups)
+            {
+                boxCount += group.Boxes.Count + (group.IsAssistantGroup ? 1 : 0);
+            }
+
             WriteCanvas(w, root, boxCount);
             w.End(OrganizationChartRecordId.ContainerSection);
             w.End(OrganizationChartRecordId.ParentSection);
@@ -1000,19 +1842,13 @@ public static class OrgPlusImport
         private void WriteGlobalInfo(OpxWriter w)
         {
             w.Begin(OrganizationChartRecordId.GlobalInfoSection);
-            w.Record(OrganizationChartRecordId.BoxTextPartCount, new byte[] { 4, 0 });
+            w.Record16(OrganizationChartRecordId.BoxTextPartCount, 4);
             w.Begin(OrganizationChartRecordId.BoxTextPartsSection);
-            var names = new string[4];
-            for (int p = 0; p < 4; p++)
-            {
-                names[FinalIndex[p]] = s_keptNames[p];
-            }
-
             for (int i = 0; i < 4; i++)
             {
-                w.Record(OrganizationChartRecordId.BoxTextPartIndex, new byte[] { (byte)i, 0 });
-                w.Record(OrganizationChartRecordId.BoxTextPartType, new byte[] { 2, 0 });
-                w.Text(OrganizationChartRecordId.Text, names[i]);
+                w.Record16(OrganizationChartRecordId.BoxTextPartIndex, i);
+                w.Record16(OrganizationChartRecordId.BoxTextPartType, 2);
+                w.Text(OrganizationChartRecordId.Text, s_keptNames[_pickOfPart[i]]);
             }
 
             w.End(OrganizationChartRecordId.BoxTextPartsSection);
@@ -1023,41 +1859,47 @@ public static class OrgPlusImport
         private void WriteCanvas(OpxWriter w, Group? root, int boxCount)
         {
             w.Begin(OrganizationChartRecordId.CanvasSection);
-            w.Record(OrganizationChartRecordId.ViewUnits, new byte[] { 8, 0, 0, 0, 0x90, 0, 100, 0 });
-            var body = (byte[])s_bodyInfo.Clone();
-            body[2] = (byte)boxCount;
-            body[3] = (byte)(boxCount >> 8);
-            w.Record(OrganizationChartRecordId.BodyInfo, body);
-            w.Record(OrganizationChartRecordId.Recalculation, new byte[] { 4, 0, 1, 0 });
-            var page = (byte[])s_pageSetup.Clone();
-            if (_chart.HasPrinterEdgeAllowance)
-            {
-                page[28] = 36;
-            }
-
-            w.Record(OrganizationChartRecordId.PageSetup, page);
+            w.Record(OrganizationChartRecordId.ViewUnits, [8, 0, 0, 0, 0x90, 0, 100, 0]);
+            w.Start();
+            w.Bytes(s_bodyInfo.AsSpan(0, 2));
+            w.U16(boxCount);
+            w.Bytes(s_bodyInfo.AsSpan(4));
+            w.Close(OrganizationChartRecordId.BodyInfo);
+            w.Record(OrganizationChartRecordId.Recalculation, [4, 0, 1, 0]);
+            w.Start();
+            w.Bytes(s_pageSetup.AsSpan(0, 28));
+            w.U8(_chart.HasPrinterEdgeAllowance ? 36 : s_pageSetup[28]);
+            w.Bytes(s_pageSetup.AsSpan(29));
+            w.Close(OrganizationChartRecordId.PageSetup);
             w.Record(OrganizationChartRecordId.DevMode, s_devMode);
-            w.Record(OrganizationChartRecordId.FitToPages, new byte[] { 10, 0, 0, 0, 0, 0, 1, 0, 1, 0 });
+            w.Record(OrganizationChartRecordId.FitToPages, [10, 0, 0, 0, 0, 0, 1, 0, 1, 0]);
 
-            var masks = new SortedSet<int> { 0 };
-            foreach (var box in _boxes.Where(b => IsKept(b)))
+            // The templates the boxes use, as bits of their ids (0 to 15), in order.
+            int templates = 1;
+            foreach (var box in _allBoxes)
             {
-                masks.Add(TemplateOf(box));
+                if (!box.IsHidden)
+                {
+                    templates |= 1 << TemplateOf(box);
+                }
             }
 
             w.Begin((OrganizationChartRecordId)0x400A);
-            foreach (int mask in masks)
+            for (int id = 0; id < 16; id++)
             {
-                WriteTemplate(w, mask);
+                if ((templates & (1 << id)) != 0)
+                {
+                    WriteTemplate(w, id);
+                }
             }
 
             w.End((OrganizationChartRecordId)0x400A);
 
             w.Begin(OrganizationChartRecordId.FontSection);
-            w.Record(OrganizationChartRecordId.FontIndex, new byte[] { 0, 0, 0, 0 });
+            w.Record(OrganizationChartRecordId.FontIndex, [0, 0, 0, 0]);
             w.Start();
             w.U16(0);
-            w.Bytes(Encoding.ASCII.GetBytes("Arial\0"));
+            w.Bytes("Arial\0"u8);
             w.Close(OrganizationChartRecordId.FontName);
             w.End(OrganizationChartRecordId.FontSection);
 
@@ -1076,18 +1918,16 @@ public static class OrgPlusImport
 
             WriteTitle(w);
 
-            w.Record(OrganizationChartRecordId.RootGroup, new byte[] { 1, 0 });
+            w.Record16(OrganizationChartRecordId.RootGroup, 1);
             WriteTemplate(w, _top == null ? 0 : TemplateOf(_top));
-            w.Record(OrganizationChartRecordId.StartGroupStyle, new byte[] { 0, 0 });
+            w.Record16(OrganizationChartRecordId.StartGroupStyle, 0);
             // The chart's default border and shadow are the first box's (docs/format/org.md#importing).
-            var first = root?.Boxes.FirstOrDefault();
-            var (border, shadow) = first == null ? BoxStyle(_chart.DefaultBoxStyle, false) : BoxStyle(StyleOfBox(first), first.HasDashedBorder);
-            w.Record(OrganizationChartRecordId.Border, border);
-            w.Record(OrganizationChartRecordId.Shadow, shadow);
+            var first = root is { Boxes.Count: > 0 } ? root.Boxes[0] : null;
+            WriteBoxStyle(w, first == null ? _defaultBoxStyle : StyleOfBox(first), first?.HasDashedBorder ?? false);
             w.Record(OrganizationChartRecordId.BoxLayout, s_boxLayout);
-            w.Record(OrganizationChartRecordId.Line, new byte[] { 14, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+            w.Record(OrganizationChartRecordId.Line, [14, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
             w.Record(OrganizationChartRecordId.LineShadow, s_noShadow);
-            w.Record(OrganizationChartRecordId.ChartFrameBorder, new byte[] { 16, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 });
+            w.Record(OrganizationChartRecordId.ChartFrameBorder, [16, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
             w.Record(OrganizationChartRecordId.ChartFrameShadow, s_noShadow);
 
             w.Begin(OrganizationChartRecordId.GroupsSection);
@@ -1105,7 +1945,7 @@ public static class OrgPlusImport
             w.End(OrganizationChartRecordId.CanvasSection);
         }
 
-        private OrgPlusBoxStyle StyleOfBox(Box box) => box.Record.HasOwnBoxStyle ? box.Record.BoxStyle : _chart.DefaultBoxStyle;
+        private OrgPlusBoxStyle StyleOfBox(Box box) => box.OwnStyle ?? _defaultBoxStyle;
 
         // A box that shows none of the kept fields gets template 1, with its texts emptied.
         private static int TemplateOf(Box box) => box.Mask == 0 ? 1 : box.Mask;
@@ -1122,53 +1962,40 @@ public static class OrgPlusImport
                 w.U16(8);
             }
 
-            w.Bytes(new byte[] { 4 });
+            w.U8(4);
             for (int p = 0; p < 4; p++)
             {
                 if ((fields & (1 << p)) != 0)
                 {
-                    w.Bytes(new byte[] { 1, (byte)FinalIndex[p], 6 });
+                    w.U8(1);
+                    w.U8(_finalIndex[p]);
+                    w.U8(6);
                 }
             }
 
-            w.Bytes(new byte[] { 0 });
+            w.U8(0);
             w.Close(OrganizationChartRecordId.BoxTemplate);
         }
 
         // A text's style as the conversion leaves it: what the program writes is how it differs from the chart's default.
-        private readonly struct TextLook
-        {
-            public TextLook(int align, int size, int fill, int font)
-            {
-                Align = align;
-                Size = size;
-                Fill = fill;
-                Font = font;
-            }
-
-            public int Align { get; }
-
-            public int Size { get; }
-
-            public int Fill { get; }
-
-            public int Font { get; }
-        }
+        private readonly record struct TextLook(int Align, int Size, int Fill, int Font);
 
         private TextLook _default;
 
-        // The chart's default text takes the size, fill and font style of the first box's first text that has any, or
-        // an empty text's when it has none (docs/format/org.md#importing).
+        // The chart's default text takes the size, fill and font style of the first box's first text that has any, in
+        // the order of its template before the conversion, or an empty text's when it has none
+        // (docs/format/org.md#importing).
         private TextLook DefaultStyle(Group? root)
         {
-            var first = root?.Boxes.FirstOrDefault();
-            if (first != null)
+            if (root is { Boxes.Count: > 0 })
             {
-                foreach (var (text, field, inFrame) in TextsOf(first))
+                var first = root.Boxes[0];
+                for (int p = 0; p < 4; p++)
                 {
+                    string text = TextOf(first, _finalIndex[p], out int field, out bool inFrame);
                     if (text.Length > 0)
                     {
-                        return Look(field, text, inFrame, 0, 0);
+                        return Look(field, text, inFrame, 0, 0, (first.SmallFields & (1 << field)) != 0);
                     }
                 }
             }
@@ -1181,27 +2008,43 @@ public static class OrgPlusImport
         // An empty text goes by the group the box is written in. Outside the template's markers fields 6 and 8 start their
         // lines on the left and fields 7 and 9 end them on the right; text in a stack is left-aligned whatever item 0x28
         // or 0x48 says, an assistant going by its group's style before the assistants were split off (unsplit).
-        private TextLook Look(int field, string text, bool inFrame, int groupStyle, int unsplit) =>
+        private TextLook Look(int field, string text, bool inFrame, int groupStyle, int unsplit, bool small = false) =>
             text.Length == 0 ? EmptyLook(groupStyle) : new TextLook(
-                !inFrame ? (field is 7 or 9 ? 2 : 0) : unsplit == 6 ? 0 : field >= 12 && _chart.GetItemNumber(0x48) != 0 ? 2 : TextAlignment,
-                14, 0, FontStyleOf(field));
+                !inFrame ? (field is 7 or 9 ? 2 : 0) : unsplit == 6 ? 0 : field >= 12 && _amountsRight ? 2 : _textAlignment,
+                small ? 1 : 14, 0, _fontStyles[field is 0 or 1 ? field : 2]);
 
-        // A box's four texts in part order, with the .ORG field each came from and whether it is between the markers.
-        private IEnumerable<(string Text, int Field, bool InFrame)> TextsOf(Box box)
+        // A box a > line made has the text, alignment and font style of the line's field in the box it came from.
+        private TextLook LookOfMade(Box box, string text)
         {
-            var byIndex = new int[4];
-            for (int p = 0; p < 4; p++)
+            var maker = box.MadeBy!;
+            bool sided = _sidedFields && box.SourceField is >= 6 and <= 9;
+            int unsplit = (OrgPlusGroupStyle)maker.StyleOfGroup == OrgPlusGroupStyle.Stack && maker.Manager != null ? 6 : 0;
+            return Look(box.SourceField, text, !sided, 5, unsplit);
+        }
+
+        // A box's text in part `part`, with the .ORG field it came from (-1 for a new field) and whether it is between the
+        // markers.
+        private string TextOf(Box box, int part, out int field, out bool inFrame)
+        {
+            int p = _pickOfPart[part];
+            field = IsRawField(Picks[p]) ? Picks[p] : -1;
+            int shown = Box.IndexOf(box.Shown, field);
+            inFrame = shown < 0 || box.Shown[shown].InFrame;
+            return (box.Mask & (1 << p)) != 0 && field >= 0 ? box.Fields[field] : "";
+        }
+
+        // Whether any of a box's four texts has text.
+        private bool ShowsText(Box box)
+        {
+            for (int part = 0; part < 4; part++)
             {
-                byIndex[FinalIndex[p]] = p;
+                if (TextOf(box, part, out _, out _).Length > 0)
+                {
+                    return true;
+                }
             }
 
-            for (int i = 0; i < 4; i++)
-            {
-                int p = byIndex[i];
-                int field = RawFields.Contains(Picks[p]) ? Picks[p] : -1;
-                int shown = box.Shown.FindIndex(s => s.Field == field);
-                yield return ((box.Mask & (1 << p)) != 0 && field >= 0 ? box.Fields[field] : "", field, shown < 0 || box.Shown[shown].InFrame);
-            }
+            return false;
         }
 
         // The style records of a text: alignment always, then the size, fill and font style where they differ from the
@@ -1240,13 +2083,6 @@ public static class OrgPlusImport
             Style(w, 0x0D, 0);
         }
 
-        // docs/format/org.md#font-styles; the conversion drops underline.
-        private int FontStyleOf(int field)
-        {
-            var style = field == 0 ? _chart.NameFontStyle : field == 1 ? _chart.TitleFontStyle : _chart.OtherFontStyle;
-            return (int)style & ~(int)TextStyleRecord.FontStyleFlags.Underline;
-        }
-
         private static void Style(OpxWriter w, int property, int value)
         {
             w.Start();
@@ -1259,25 +2095,27 @@ public static class OrgPlusImport
         private void WriteTitle(OpxWriter w)
         {
             w.Begin(OrganizationChartRecordId.TitleSection);
+            int font = _chart.GetItemNumber(0x4C);
             for (int part = 0; part < 6; part++)
             {
-                w.Record(OrganizationChartRecordId.TitlePartIndex, new byte[] { (byte)part, 0 });
+                w.Record16(OrganizationChartRecordId.TitlePartIndex, part);
                 string text = "";
                 if (part == 1)
                 {
-                    var lines = Enumerable.Range(0, 3).Select(_chart.GetTitleLine).ToList();
-                    while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
+                    // The title's lines, without the empty ones at its end.
+                    string[] lines = [_chart.GetTitleLine(0), _chart.GetTitleLine(1), _chart.GetTitleLine(2)];
+                    int count = lines.Length;
+                    while (count > 0 && lines[count - 1].Length == 0)
                     {
-                        lines.RemoveAt(lines.Count - 1);
+                        count--;
                     }
 
-                    text = string.Join("\r", lines);
+                    text = string.Join("\r", lines, 0, count);
                 }
 
                 w.Text(OrganizationChartRecordId.Text, text);
                 w.Begin(OrganizationChartRecordId.TextStyleSection);
                 int align = part is 1 or 4 ? 1 : part == 2 ? 2 : 0;
-                int font = _chart.GetItemNumber(0x4C);
                 WriteLook(w, part == 1
                     ? new TextLook(align, font == 2 ? 18 : 14, 0, font is 1 or 2 ? 1 : 0)
                     : new TextLook(align, 14, 0, 0), box: false);
@@ -1314,12 +2152,11 @@ public static class OrgPlusImport
             w.U16(0);
             w.Close(OrganizationChartRecordId.GroupLayout);
 
-            var numbers = new Dictionary<Box, int>();
             int silent = 0;
             w.Begin(OrganizationChartRecordId.BoxesSection);
             foreach (var box in group.Boxes)
             {
-                numbers[box] = ++number;
+                box.Number = ++number;
                 WriteBox(w, box, number, group.Style);
             }
 
@@ -1339,7 +2176,13 @@ public static class OrgPlusImport
                 int drop = lineBox == null || lineBox.HasNoLine ? 1 : (int)lineBox.Record.LineStyle;
                 if (drop != 1 && parentId >= 0)
                 {
-                    w.Record(OrganizationChartRecordId.Line, new byte[] { 14, 0, (byte)(drop == 2 ? 3 : 0), 0, 2, 0, (byte)(i + 1), 0, 0, 0, 0, 0, 0, 0 });
+                    w.Start();
+                    w.U16(14);
+                    w.U16(drop == 2 ? 3 : 0);
+                    w.U16(2);
+                    w.U16(i + 1);
+                    w.Bytes([0, 0, 0, 0, 0, 0]);
+                    w.Close(OrganizationChartRecordId.Line);
                 }
             }
 
@@ -1347,14 +2190,14 @@ public static class OrgPlusImport
 
             foreach (var child in group.Children)
             {
-                int from = child.FromSilent != null ? silent : numbers[child.ParentBox!];
+                int from = child.FromSilent != null ? silent : child.ParentBox!.Number;
                 WriteGroup(w, child, group.Id, from, ref number);
             }
         }
 
         private void WriteBox(OpxWriter w, Box box, int number, int groupStyle)
         {
-            w.Record(OrganizationChartRecordId.BoxIndex, new byte[] { (byte)number, (byte)(number >> 8) });
+            w.Record16(OrganizationChartRecordId.BoxIndex, number);
             w.Start();
             w.U16(36);
             w.U16(box.IsAssistant ? 2 : 0);
@@ -1368,53 +2211,80 @@ public static class OrgPlusImport
                 w.U16(0);
             }
 
-            w.Bytes(new byte[] { 0xFF, 0xFF, 0xFF, 0 });
+            w.Bytes([0xFF, 0xFF, 0xFF, 0]);
             w.U16(TemplateOf(box));
             w.U16(0);
             w.Close(OrganizationChartRecordId.Box);
             if (number == 1)
             {
-                w.Record(OrganizationChartRecordId.Selected, new byte[] { 0x24, 0 });
+                w.Record16(OrganizationChartRecordId.Selected, 0x24);
             }
 
-            var (border, shadow) = BoxStyle(StyleOfBox(box), box.HasDashedBorder);
-            w.Record(OrganizationChartRecordId.Border, border);
-            w.Record(OrganizationChartRecordId.Shadow, shadow);
-            if (groupStyle is 5 or 6)
+            // A box a > line made has the plain border, and spacing of its own only when the conversion puts back gaps
+            // that item 0x0C halved.
+            if (box.MadeBy != null)
+            {
+                WriteBoxStyle(w, OrgPlusBoxStyle.Plain, false);
+            }
+            else
+            {
+                WriteBoxStyle(w, StyleOfBox(box), box.HasDashedBorder);
+            }
+
+            if (groupStyle is 5 or 6 && (box.MadeBy == null || _chart.HalvesGaps))
             {
                 // A text list's boxes carry the group's spacing, with no gap between boxes.
-                var layout = (byte[])s_boxLayout.Clone();
-                layout[16] = 0;
-                w.Record(OrganizationChartRecordId.BoxLayout, layout);
+                w.Start();
+                w.Bytes(s_boxLayout.AsSpan(0, 16));
+                w.U16(0);
+                w.Bytes(s_boxLayout.AsSpan(18));
+                w.Close(OrganizationChartRecordId.BoxLayout);
             }
 
-            w.Begin(OrganizationChartRecordId.BoxTextPartsSection);
-            int part = 0;
-            foreach (var (text, field, inFrame) in TextsOf(box))
+            // An empty text goes by the group the box is written in, except that in an assistant that shows none of the
+            // fields kept, beside another assistant that shows text, the empty text of a field its template shows goes by
+            // the group it was read into, before the assistants were split off. In a chart with marker lines its template
+            // has lost the fields no assistant at its level uses (docs/format/org.md#marker-lines).
+            int unsplit = box.Manager == null ? 0 : InternalStyle(box.BranchStyle ?? box.StyleOfGroup);
+            bool besideText = false;
+            int usedHere = -1;
+            if (box.IsAssistant && box.Mask == 0)
             {
-                w.Record(OrganizationChartRecordId.BoxTextPartIndex, new byte[] { (byte)part++, 0 });
+                foreach (var other in box.Manager!.Children)
+                {
+                    besideText |= other != box && other.IsAssistant && ShowsText(other);
+                }
+
+                if (_used.TryGetValue(UsedKey(box), out int used))
+                {
+                    usedHere = used;
+                }
+            }
+
+            // A box showing only amounts lays out fields 6 to 9 by side too, though its template frames them.
+            bool sidedFields = _sidedFields && box.MadeBy == null && box.ShowsOnlyAmounts && !box.IsAssistant;
+            w.Begin(OrganizationChartRecordId.BoxTextPartsSection);
+            for (int part = 0; part < 4; part++)
+            {
+                string text = TextOf(box, part, out int field, out bool inFrame);
+                w.Record16(OrganizationChartRecordId.BoxTextPartIndex, part);
                 w.Text(OrganizationChartRecordId.Text, text);
                 w.Begin(OrganizationChartRecordId.TextStyleSection);
-                // A box showing only amounts lays out fields 6 to 9 by side too, though its template frames them.
-                bool sided = !inFrame || (_chart.ShowsFieldsSixToNine && box.Record.ShowsOnlyAmounts && !box.IsAssistant && field is >= 6 and <= 9);
-                WriteLook(w, Look(field, text, !sided, groupStyle, groupStyle == 25 ? InternalStyle(box.BranchStyle ?? box.StyleOfGroup) : groupStyle), box: true);
+                bool sided = !inFrame || (sidedFields && field is >= 6 and <= 9);
+                int entry = field >= 0 ? Box.IndexOf(box.Template, field) : -1;
+                bool templated = besideText && entry >= 0 && box.Template[entry].InFrame && (usedHere & (1 << field)) != 0;
+                var look = box.MadeBy != null && text.Length > 0 ? LookOfMade(box, text)
+                    : Look(field, text, !sided, templated ? unsplit : groupStyle, unsplit, field >= 0 && (box.SmallFields & (1 << field)) != 0);
+                WriteLook(w, look, box: true);
                 w.End(OrganizationChartRecordId.TextStyleSection);
             }
 
             w.End(OrganizationChartRecordId.BoxTextPartsSection);
         }
 
-        // docs/format/org.md#the-header-items: item 0x28 (0 left, 2 right, else centred).
-        private int TextAlignment => _chart.GetItemNumber(0x28) switch
-        {
-            0 => 0,
-            2 => 2,
-            _ => 1,
-        };
-
         private void WriteSilentPosition(OpxWriter w, int number)
         {
-            w.Record(OrganizationChartRecordId.BoxIndex, new byte[] { (byte)number, (byte)(number >> 8) });
+            w.Record16(OrganizationChartRecordId.BoxIndex, number);
             w.Start();
             w.U16(36);
             w.U16(4);
@@ -1423,19 +2293,17 @@ public static class OrgPlusImport
                 w.U16(0);
             }
 
-            w.Bytes(new byte[] { 0xFF, 0xFF, 0xFF, 0 });
+            w.Bytes([0xFF, 0xFF, 0xFF, 0]);
             w.U16(0);
             w.U16(0);
             w.Close(OrganizationChartRecordId.Box);
             // A silent position has the plain border whatever the chart's default.
-            var (border, shadow) = BoxStyle(OrgPlusBoxStyle.Plain, false);
-            w.Record(OrganizationChartRecordId.Border, border);
-            w.Record(OrganizationChartRecordId.Shadow, shadow);
-            w.Record(OrganizationChartRecordId.BoxLayout, new byte[] { 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 22, 0, 22, 0, 14, 0, 22, 0 });
+            WriteBoxStyle(w, OrgPlusBoxStyle.Plain, false);
+            w.Record(OrganizationChartRecordId.BoxLayout, [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 22, 0, 22, 0, 14, 0, 22, 0]);
         }
 
-        // docs/format/org.md#box-styles
-        private static (byte[] Border, byte[] Shadow) BoxStyle(OrgPlusBoxStyle style, bool dashed)
+        // docs/format/org.md#box-styles: a box's border and shadow records.
+        private static void WriteBoxStyle(OpxWriter w, OrgPlusBoxStyle style, bool dashed)
         {
             byte borderStyle = 1, edges = 0, line = dashed ? (byte)4 : (byte)1, shadowType = 0, offset = 0;
             switch (style)
@@ -1461,11 +2329,25 @@ public static class OrgPlusImport
                     break;
             }
 
-            var border = new byte[] { 16, 0, borderStyle, 0, 0, 0, edges, 0, line, 0, 0, 0, 0, 0, 0, 0 };
-            var shadow = new byte[] { 16, 0, shadowType, 0, offset, 0, offset, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0 };
-            return (border, shadow);
+            w.Start();
+            w.U16(16);
+            w.U16(borderStyle);
+            w.U16(0);
+            w.U16(edges);
+            w.U16(line);
+            w.Bytes([0, 0, 0, 0, 0, 0]);
+            w.Close(OrganizationChartRecordId.Border);
+            w.Start();
+            w.U16(16);
+            w.U16(shadowType);
+            w.U16(offset);
+            w.U16(offset);
+            w.Bytes([0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0]);
+            w.Close(OrganizationChartRecordId.Shadow);
         }
     }
+
+    private static readonly byte[] s_banner = Banner();
 
     private static byte[] Banner()
     {

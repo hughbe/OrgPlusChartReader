@@ -148,21 +148,41 @@ public class OrgImportTests
     }
 
     [Theory]
-    // docs/format/org.md#assistants: a row re-numbers the lines when neither side's branches reach deeper.
+    // docs/format/org.md#moving-lines: a row moves the group below's lines down over the assistants.
     [InlineData("", "A:1::0:0,S:2:1:2:2,C:3:1:0:0,D:4:1:0:1", "A;C D | 1=0;S | 1=3")]
-    // The assistant's branch reaches deeper: the group below keeps the whole group's lines.
-    [InlineData("", "A:1::0:0,S:2:1:2:2,C:3:1:0:0,D:4:1:0:1,X:9:2:0:1", "A;C D | 1=3 2=0;S | 1=3;X")]
-    // The other boxes' branches reach deeper: the assistant keeps the first line.
-    [InlineData("", "A:1::0:0,C:3:1:0:2,D:4:1:0:0,S:2:1:2:1,X:9:3:0:1", "A;C D | 1=3 2=0;S | 1=3;X")]
+    // Branches below make no difference: each side keeps its own boxes' lines.
+    [InlineData("", "A:1::0:0,S:2:1:2:2,C:3:1:0:0,D:4:1:0:1,X:9:2:0:1", "A;C D | 1=0;S | 1=3;X")]
+    [InlineData("", "A:1::0:0,C:3:1:0:2,D:4:1:0:0,S:2:1:2:1,X:9:3:0:1", "A;C D | 1=3 2=0;S;X")]
     // A stack moves nothing.
     [InlineData("3", "A:1::0:0,B:7:1:0:1,S:2:7:2:2,C:3:7:0:0,D:4:7:0:1", "A;B;C D | 1=3 2=0;S | 1=3")]
     [InlineData("3", "A:1::0:0,B:7:1:0:1,C:3:7:0:2,D:4:7:0:0,S:2:7:2:1", "A;B;C D | 1=3 2=0;S | 1=3")]
-    // docs/format/org.md#hidden-boxes: an only subordinate takes the place with no line of its own; a stack keeps the
+    // Pairs lay out 1 + k + (k - 1) / 2 segments, so the lines past those stay where they were.
+    [InlineData("5", "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0", "A;B | 1=3 2=0;M;S | 1=0")]
+    [InlineData("5", "A:1::0:1,M:2:1:0:1,S:4:2:2:0,B:3:2:0:2", "A;B | 1=3 2=3;M;S | 1=0")]
+    [InlineData("5", "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0,T:5:2:2:2,U:6:2:2:0", "A;B | 1=3 3=3 4=0;M;S T U | 1=0 2=3 3=0")]
+    [InlineData("5", "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0,C:5:2:0:0", "A;B C | 1=3 2=0;M;S | 1=0")]
+    // docs/format/org.md#hidden-boxes: an only subordinate takes the place with the default line; a stack keeps the
     // hidden box's line; a hidden box's assistant below assistants joins them.
     [InlineData("", "A:1::0:1,H:4:1:1:0,C:6:1:0:0,O:8:4:0:0,P:9:4:0:2", "A;O P C | 1=0 2=3 3=0")]
     [InlineData("", "A:1::0:1,C:6:1:0:0,H:4:1:1:0,O:8:4:0:0", "A;C O | 1=0")]
     [InlineData("3", "A:1::0:1,B:2:1:0:1,H:3:2:1:0,C:4:2:0:0,D:5:2:0:2", "A;B;C D | 1=0 2=0 3=3")]
     [InlineData("", "A:1::0:1,S:2:1:2:0,H:3:1:1:0,T:4:3:2:2", "A;S T | 1=0")]
+    // Subordinates take the lines their own group's layout gave them.
+    [InlineData("", "A:2,B:3:2,C:4:3,D:5:3:1,E:6:5,F:7:5", "A;B | 1=0;C E F | 1=0 2=0 3=0")]
+    // In a group whose boxes are all hidden, the first one's subordinates take its place, the later ones go at their end ...
+    [InlineData("", "A:1,C:3:1,D:4:3:1,E:5:3:1,H:8:4,J:9:5", "A;C | 1=0;H J | 1=0")]
+    [InlineData("", "A:1,C:3:1,D:4:3:1,E:5:3:1,H:8:4,K:7:4,J:9:5,L:10:5", "A;C | 1=0;H K J L | 1=0 2=0 3=0 4=0")]
+    // ... below an assistant group's silent position ...
+    [InlineData("", "A:2,B:3:2,C:5:3:1,D:6:5:2,E:8:3:1,F:9:8,H:10:8", "A;B | 1=0;D | 1=0;F H | 1=0 2=0")]
+    [InlineData("", "A:2,B:3:2,C:5:3:1,D:6:5:2,G:7:5,E:8:3:1,F:9:8,K:4:3:1,L:11:4", "A;B | 1=0;D | 1=0;G F L | 1=0")]
+    // ... and later assistants are lost.
+    [InlineData("", "A:2,B:3:2,E:8:3:1,F:9:8,H:10:8,C:5:3:1,D:6:5:2", "A;B | 1=0;F H | 1=0 2=0")]
+    // Assistants joining assistants take their own group's laid-out lines.
+    [InlineData("", "A:2,B:3:2,C:4:3:2,G:9:3:2,D:5:3:1,E:6:5:2,F:7:5:2,H:8:5:2", "A;B | 1=0;C G E F H | 1=0 2=0 3=0 4=0")]
+    // The hidden boxes go before the assistants move.
+    [InlineData("", "A:2,B:3:2,C:4:3:2,D:5:3:1,E:7:5,F:8:5:2,G:9:3", "A;B | 1=0;C F | 1=0;G E | 1=0")]
+    // Ordinary subordinates go in before another hidden box's assistants move.
+    [InlineData("", "A:2,B:3:2:1,C:4:3:2,D:10:2,E:13:2:1,F:14:13,G:18:13", "A;C | 1=0;D F G | 1=0 2=0")]
     // docs/format/org.md#the-tree: orphans go under the first box without subordinates in the reader's group order.
     [InlineData("", "A:1::0:1,B:2:1:0:1,C:3:1:0:1,X:5:3:0:1,D:4:9:0:1", "A;B C;D;X")]
     public void Import_GroupsAndLines(string lowest, string spec, string expected)
@@ -171,17 +191,75 @@ public class OrgImportTests
         Assert.Equal(expected.Split(';').OrderBy(g => g, StringComparer.Ordinal), Groups(Import(spec, items)));
     }
 
-    [Fact]
-    public void Import_OrphanTakesNoStyleFromItsNewManager()
+    [Theory]
+    // docs/format/org.md#group-styles: box 2 makes its subordinates' group a text list and each box below is under the one
+    // before. A group joins the branch its manager's group is in once the manager is read and the group made; box 2's text
+    // list starts one only if 2 is read before its first subordinate. Groups are listed top down.
+    [InlineData("1234", new ushort[] { 0, 0, 5, 5 })]
+    [InlineData("1423", new ushort[] { 0, 0, 5, 5 })]
+    [InlineData("1432", new ushort[] { 0, 0, 5, 0 })]
+    [InlineData("18723456", new ushort[] { 0, 0, 5, 5, 5, 5, 5, 0 })]
+    [InlineData("18765432", new ushort[] { 0, 0, 5, 0, 0, 0, 0, 0 })]
+    [InlineData("1324", new ushort[] { 0, 0, 5, 0 })]
+    [InlineData("13245", new ushort[] { 0, 0, 5, 0, 0 })]
+    public void Import_TextListBranchFollowsRecordOrder(string order, ushort[] expected)
     {
-        var records = new[]
+        var records = order.Select(c => c - '0').Select(i => i switch
         {
-            OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "1", [12] = "3", [13] = "1" }, new[] { "A" }),
-            OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "9", [2] = "3" }, new[] { "O" }),
-        };
+            1 => OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "1" }, new[] { "A" }),
+            2 => OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "2", [2] = "1", [12] = "2", [13] = "1" }, new[] { "B" }),
+            _ => OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = $"{i}", [2] = $"{i - 1}" }, new[] { $"N{i}" }),
+        });
         var styles = Walk(Import(records).Records).Where(r => r.Id == OrganizationChartRecordId.GroupLayout)
             .Select(r => BitConverter.ToUInt16(r.Bytes, 12));
-        Assert.Equal(new ushort[] { 0, 0 }, styles);
+        Assert.Equal(expected, styles);
+    }
+
+    [Theory]
+    // docs/format/org.md#the-tree: the program refuses a chart in which an orphan has subordinates, wherever they are in
+    // the file, even when the first box without subordinates is one of them.
+    [InlineData("XBC")]
+    [InlineData("XCB")]
+    [InlineData("BC")]
+    [InlineData("CBX")]
+    public void Import_OrphanWithSubordinatesIsRefused(string order)
+    {
+        var named = new Dictionary<char, string[]>
+        {
+            ['X'] = OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "2", [2] = "1" }, new[] { "X" }),
+            ['B'] = OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "21", [2] = "18" }, new[] { "B" }),
+            ['C'] = OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "30", [2] = "21" }, new[] { "C" }),
+        };
+        var records = new List<string[]> { OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "1" }, new[] { "A" }) };
+        records.AddRange(order.Select(n => named[n]));
+        Assert.Throws<InvalidDataException>(() => Import(records));
+    }
+
+    [Theory]
+    // docs/format/org.md#the-tree: an orphan's group is a row, whatever its new manager's fields 12 and 13 or item 0x0F
+    // say, and still counts as a level for the groups above it.
+    [InlineData("", "12=3,13=1", false, new ushort[] { 0, 0 })]
+    [InlineData("2", "", false, new ushort[] { 0, 0 })]
+    [InlineData("2", "", true, new ushort[] { 0, 0, 0 })]
+    public void Import_OrphanGroupIsARow(string lowest, string topFields, bool middle, ushort[] expected)
+    {
+        var top = new Dictionary<int, string> { [1] = "1" };
+        foreach (var pair in topFields.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            top[int.Parse(pair.Split('=')[0])] = pair.Split('=')[1];
+        }
+
+        var records = new List<string[]> { OrgPlusChartTests.Record(top, new[] { "A" }) };
+        if (middle)
+        {
+            records.Add(OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "2", [2] = "1" }, new[] { "B" }));
+        }
+
+        records.Add(OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "9", [2] = "3" }, new[] { "O" }));
+        var items = lowest.Length > 0 ? new Dictionary<int, string> { [0x0F] = lowest } : null;
+        var styles = Walk(Import(records, items).Records).Where(r => r.Id == OrganizationChartRecordId.GroupLayout)
+            .Select(r => BitConverter.ToUInt16(r.Bytes, 12));
+        Assert.Equal(expected, styles);
     }
 
     [Theory]

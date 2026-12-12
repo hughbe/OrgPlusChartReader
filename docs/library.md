@@ -67,7 +67,7 @@ foreach (var field in OrgPlusImport.GetKeptFields(org))
 }
 ```
 
-The bytes match what the program saves, but for the values it works out when it lays the chart out. ❓ Marker lines (`@ ^ ] > )` at the start of a line) are not yet applied ([open questions](reverse-engineering/open-questions.md#importing-org)).
+The bytes match what the program saves, but for the values it works out when it lays the chart out, marker lines (`@ ^ ] > )` at the start of a line, [marker lines](format/org.md#marker-lines)) included. Where the program refuses a chart because an orphan has subordinates ([the tree](format/org.md#the-tree)), `ToOpx`, `ToChart` and `GetKeptFields` throw `InvalidDataException`; ❓ the charts it refuses as too large are still imported ([open questions](reverse-engineering/open-questions.md#importing-org)). An import takes about 15 µs and 20 KiB for a chart of a dozen boxes, and grows in step with the boxes.
 
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
@@ -182,7 +182,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
-| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 27 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
+| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 38 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.

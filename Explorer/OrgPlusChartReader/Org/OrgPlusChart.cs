@@ -21,7 +21,8 @@ public sealed class OrgPlusChart
     /// <summary>The number of strings in a record.</summary>
     public const int FieldsPerRecord = 39;
 
-    private static readonly Encoding s_oem = CodePagesEncodingProvider.Instance.GetEncoding(437)!;
+    // Code page 437, which has one character a byte, as a table.
+    private static readonly char[] s_oemChars = OemChars();
 
     private readonly byte[] _data;
 
@@ -468,7 +469,33 @@ public sealed class OrgPlusChart
     private bool IsSignature(int start, int end) =>
         end - start == 3 && (_data[start] | 0x20) == 'o' && (_data[start + 1] | 0x20) == 'r' && (_data[start + 2] | 0x20) == 'g';
 
-    private string Decode(int start, int end) => end <= start ? "" : s_oem.GetString(_data, start, end - start);
+    private string Decode(int start, int end)
+    {
+        if (end <= start)
+        {
+            return "";
+        }
+
+        int length = end - start;
+        Span<char> chars = length <= 256 ? stackalloc char[length] : new char[length];
+        for (int i = 0; i < length; i++)
+        {
+            chars[i] = s_oemChars[_data[start + i]];
+        }
+
+        return chars.ToString();
+    }
+
+    private static char[] OemChars()
+    {
+        var bytes = new byte[256];
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)i;
+        }
+
+        return CodePagesEncodingProvider.Instance.GetEncoding(437)!.GetChars(bytes);
+    }
 
     // C atoi, as the program reads every number: leading white space, a sign, then digits up to the first other character.
     private int ParseInt(int start)

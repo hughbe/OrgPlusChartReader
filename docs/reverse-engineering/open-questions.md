@@ -49,12 +49,14 @@ Every sample, the whole corpus and every probe set match the C# layout. The only
 
 ## Importing `.ORG`
 
-The C# importer matches the 1995 build on every generated sample and on all but two of the 197 random charts without marker lines (`OrgImportTests`).
+The C# importer matches the 1995 build on every generated sample and on all 390 random charts the program imports (`OrgImportTests`).
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ What the program makes of marker lines | [text lines](../format/org.md#text-lines) | Harness probes. So far: an `@` line's `@` becomes a space and its text gets font size code 1 at character 0; a `^` or `]` line is emptied and centred; a `>` line's text goes to a box of its own. |
-| ❓ Which line slots a pairs group keeps after its assistants are split off | [assistants](../format/org.md#assistants) | The pairs layout's handling of segment flags (`+0x10`): after a split, a one-box group's slots past its box sometimes keep the style of the box that was there and sometimes don't (corpus charts `001-0247`, `001-0260`). |
+| ❓ Which charts are too large to import | [importing](../format/org.md#importing) | The program refuses a chart whose layout would exceed "the MS Organization Chart size limit (22 x 17 inches)": eight of the random corpus charts (`001-0039`, `0079`, `0082`, `0143`, `0180`, `0267`, `0339` and `0388`), with 6 to 14 records each. Finding the test in the program, and laying out the chart with the C# layout to apply it, would let the importer refuse them too. |
+| ❓ Which orphans sharing an id stop the import | [the tree](../format/org.md#the-tree) | Records A (1), N (21, manager 1), B (21, manager 18), C (30, manager 21) are refused with an empty message, though the manager id 21 names N and so the orphan B has no subordinates; with B before N the chart imports. Harness probes of where the reader resolves manager ids for orphans. |
+| ❓ Why corpus chart `001-0029` crashes the 1995 build | [importing](../format/org.md#importing) | The program reads memory at `0xBB17DA14` from `0x0042AB41` while importing it; a trace from there back to the record that sets the address. |
+| ❓ Hidden boxes and assistants several levels deep | [hidden boxes](../format/org.md#hidden-boxes) | Random trees of up to four levels mixing hidden boxes and assistants (a generator like the corpus's, with hidden boxes and assistants anywhere) match in all but about 3 in 100. The shapes left: an all-hidden group whose first hidden box has assistants, with later hidden boxes in the group (the order of the boxes that end below the silent position); a hidden box with assistants beside others with subordinates (one line); and branches the program loses altogether, all its boxes but the top one in one case. Tracing `0x408ED3`, which moves the assistants after the deletes, and `0x4191F5` for an assistant group would settle them. |
 
 ## The harness
 
