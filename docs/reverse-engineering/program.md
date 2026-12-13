@@ -112,9 +112,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4374AB` | whether any level in the table of levels changed | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
-| `0x42AA07` | builds the template that is actually laid out, without hidden rows | [`0x0023`](../format/records/0x0023-box-template.md) |
+| `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |
 | `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
-| `0x421E72` | the row layout routine (`CHBHorizHandler`) | [rows](../rendering/rows.md) |
+| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880 | [rows](../rendering/rows.md) |
 | `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |

@@ -273,6 +273,9 @@ public class OrgImportTests
     [InlineData("A:2::0:0,B:6:5:2:0,E:7:5:0:0,C:18:16:0:0")]
     [InlineData("A:2::0:0,B:6:5:2:0,X:3:2:0:0")]
     [InlineData("A:2::0:0,X:3:2:0:0,C:18:16:2:0,Y:4:3:0:0,B:6:5:2:0")]
+    // An orphan sharing another box's id: the first box without subordinates is the orphan, or its manager id names it.
+    [InlineData("A:1::0:0,N:21:1:0:0,B:21:18:0:0,C:30:21:0:0")]
+    [InlineData("A:1::0:0,B:21:18:0:0,N:21:1:0:0,C:30:21:0:0")]
     public void Import_OrphanGroupIsRefused(string spec)
     {
         Assert.Throws<InvalidDataException>(() => Import(spec, null));

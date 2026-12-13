@@ -53,9 +53,7 @@ The C# importer matches the 1995 build on every generated sample and on all 390 
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ Which charts are too large to import | [importing](../format/org.md#importing) | The program refuses a chart whose layout would exceed "the MS Organization Chart size limit (22 x 17 inches)": eight of the random corpus charts (`001-0039`, `0079`, `0082`, `0143`, `0180`, `0267`, `0339` and `0388`), with 6 to 14 records each. Finding the test in the program, and laying out the chart with the C# layout to apply it, would let the importer refuse them too. |
-| ❓ Which orphans sharing an id stop the import | [the tree](../format/org.md#the-tree) | Records A (1), N (21, manager 1), B (21, manager 18), C (30, manager 21) are refused with an empty message, though the manager id 21 names N and so the orphan B has no subordinates; with B before N the chart imports. Harness probes of where the reader resolves manager ids for orphans. |
-| ❓ Why corpus chart `001-0029` crashes the 1995 build | [importing](../format/org.md#importing) | The program reads memory at `0xBB17DA14` from `0x0042AB41` while importing it; a trace from there back to the record that sets the address. |
+| ❓ Refusing imports that are too large in C# | [importing](../format/org.md#importing) | The program lays the chart out before the conversion and refuses one past 2880 × 2160 view units; the C# importer writes only the converted chart. Laying out the chart as it stands before the conversion (its templates, staggered rows and all fields) with `ChartLayout`, and taking each group's rectangle as the row routine does, would let it refuse the 8 corpus charts the program refuses. |
 
 ## The harness
 
