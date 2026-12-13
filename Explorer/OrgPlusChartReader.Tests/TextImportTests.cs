@@ -127,7 +127,7 @@ public class TextImportTests
                     groups[^1].Boxes.Add([]);
                     break;
                 case TextRecord text when groups.Count > 0 && groups[^1].Boxes.Count > 0:
-                    groups[^1].Boxes[^1].Add(Encoding.ASCII.GetString(text.Bytes, 0, text.Bytes.Length - 1));
+                    groups[^1].Boxes[^1].Add(s_ansi.GetString(text.Bytes, 0, text.Bytes.Length - 1));
                     break;
             }
         }
@@ -144,6 +144,18 @@ public class TextImportTests
     {
         Assert.Equal(["3<-1.0 s0: w,Z", "1<3.1 s0: t,Ann", "2<1.2 s3: u,Bob / v,Cy"],
             Import("t,Ann,Z\r\nu,Bob,Ann\r\nv,Cy,Ann\r\nw,Z,\r\n", [1], [2]));
+    }
+
+    [Fact]
+    public void Tree_ComparesNamesAsWindowsDoes()
+    {
+        // What the program makes (test_text_names_compare_as_windows_compares_them): ß is ss and Þ is TH in any case, but
+        // an accent, a hyphen and a superscript count, so Cy's, Þor's and Ed's managers are no one and their groups go
+        // below the first box with no subordinates.
+        Assert.Equal(["1<-1.0 s0: Straße", "2<1.1 s0: Ann", "3<2.2 s3: Émile / Jo2", "4<3.3 s2: Bob", "6<4.5 s2: Þor",
+            "7<6.6 s2: Di", "5<3.4 s2: Cy", "8<5.8 s2: Ed"],
+            Import("Straße,\r\nAnn,STRASSE\r\nÉmile,ann\r\nBob,éMILE\r\nCy,Emile\r\nÞor,Anne-Marie\r\nDi,THOR\r\nEd,Jo²\r\nJo2,Ann\r\n",
+                [0], [1]));
     }
 
     [Fact]

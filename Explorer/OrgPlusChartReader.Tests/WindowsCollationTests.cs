@@ -39,7 +39,6 @@ public class WindowsCollationTests
     [InlineData("\u008Aarka", "\u009AARKA")] // Š and š
     [InlineData("\u008Cuvre", "oeUVRE")] // Œ
     [InlineData("ÿ", "\u009F")] // ÿ and Ÿ
-    [InlineData("Jo²", "jo2")] // 🟡 a superscript is a digit, ignoring case
     public void Names_Equal(string a, string b) => Assert.Equal(0, Compare(a, b, ignoreCase: true));
 
     [Theory]
@@ -50,5 +49,6 @@ public class WindowsCollationTests
     [InlineData("ª", "a")]
     [InlineData("ð", "d")]
     [InlineData("Ann ", "Ann")]
+    [InlineData("Jo²", "jo2")] // ignoring case keeps a superscript's case bits 1 and 2 ([MS-UCODEREF] CASE_UPPER_MASK)
     public void Names_Differ(string a, string b) => Assert.NotEqual(0, Compare(a, b, ignoreCase: true));
 }

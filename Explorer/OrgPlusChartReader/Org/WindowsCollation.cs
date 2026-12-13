@@ -27,8 +27,9 @@ public static class WindowsCollation
 
     private const byte Unsortable = 0, NonspaceMark = 1, Expansion = 2, Punctuation = 6;
 
-    // The case weight's upper-case bit and 🟡 its sub- and superscript bits, which NORM_IGNORECASE masks.
-    private const byte IgnoreCaseMask = 0x3F & ~(0x10 | 0x0C);
+    // NORM_IGNORECASE zeroes the case weight's case bits, 3 and 4 ([MS-UCODEREF] 3.1.5.2.4, CASE_UPPER_MASK): a
+    // superscript's bits 1 and 2 stay, so ² is not 2.
+    private const byte IgnoreCaseMask = 0xE7;
 
     /// <summary>
     /// Each byte's script member, alphabetic, diacritic and case weights; for an expansion (script member 2) the two
@@ -116,7 +117,7 @@ public static class WindowsCollation
         Span<byte> casing = max <= 1024 ? stackalloc byte[max] : new byte[max];
         Span<byte> special = max <= 1024 ? stackalloc byte[max] : new byte[max];
         int primary = 0, diacritics = 0, cases = 0, specials = 0;
-        byte caseMask = ignoreCase ? IgnoreCaseMask : (byte)0x3F;
+        byte caseMask = ignoreCase ? IgnoreCaseMask : (byte)0xFF;
         var weights = Weights;
         foreach (byte b in text)
         {
