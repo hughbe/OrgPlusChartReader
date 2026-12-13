@@ -21,7 +21,7 @@ An entry that is still one of the program's 16 standard colours is written from 
 
 ## What it does
 
-The entries replace the Color dialog's swatches in order. Entry 0 is the top-left swatch, and entry 8 the first of the second row. A chart whose entry 0 is `12 34 56` gets that colour when the top-left swatch is picked.
+The entries come first among the Color dialog's swatches, in order, nine to a row, and the standard colours follow them. Entry 0 is the top-left swatch, and entry 8 the last of the first row. A chart whose entry 0 is `12 34 56` gets that colour when the top-left swatch is picked.
 
 ## When it is written
 
@@ -29,4 +29,4 @@ Only when the chart was read with one. A chart without a palette is saved withou
 
 ## Evidence
 
-`Samples/Generated/Palette` adds a palette by edit, picks its first entry for the box fill, and has the program save it.
+`Samples/Generated/Palette` adds a palette by edit, picks its first entry for the box fill, and has the program save it. The dialog's swatch control (`COLORMENU_CONTROL`, 115 × 45 dialog units, 173 × 73 pixels) fits its grid to its size. Without a palette it paints two rows of nine 14-pixel swatches, 19 pixels apart. With 16 entries it paints four rows 11 pixels high: the entries in the first two, the standard colours in the last two (`test_palette_comes_first_in_the_colour_dialog`).

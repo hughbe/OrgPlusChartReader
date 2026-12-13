@@ -38,6 +38,7 @@ A chart is a tree of **groups**. A group is a set of boxes that share a parent b
 | [Pictures](pictures.md) | How the picture records combine, and where pictures come from |
 | [The clipboard](clipboard.md) | The OPX file the program puts on the clipboard |
 | [The `.ORG` format](org.md) | Org Plus's older format, which the program imports |
+| [Text files](text.md) | The `.TXT` and `.TAB` files the program imports, and the chart it makes of them |
 | [Advice for readers](reading.md) | What to tolerate, and what catches readers out |
 | [Versions](versions.md) | Editions and builds, and what differs between them |
 

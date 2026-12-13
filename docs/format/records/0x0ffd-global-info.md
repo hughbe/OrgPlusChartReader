@@ -27,7 +27,7 @@ The state of the document's window: zoom, scroll position, the current box and t
 | 22 | i16 | current box: position in its group | Zero-based. (0, 0) is the first box of the root group. Ignored on read. |
 | 24 | u16 | number of selected boxes | The count of boxes with a [`0x0088`](0x0088-selected.md). Ignored on read. |
 | 26 | u8[4] | leftover data | Never written. "r Bl" in the style file. |
-| 30 | u16 | **horizontal scroll position** | 0, 133 (style file), 219 (`TEMPLATE.MSO`) |
+| 30 | u16 | **horizontal scroll position** | 0, 133 (style file), 219 (`TEMPLATE.MSO`). Where the program's window was scrolled, so it depends on the window's size. |
 | 32 | u16 | **vertical scroll position** | 0 |
 
 ## Magnification
@@ -82,8 +82,9 @@ When the program opens a chart from another edition it sets the default styles t
 ## Evidence
 
 - The writer is at `0x469770`.
+- After an import the current box is the top box: offset 20 is the root group's id, which a [text import](../text.md#the-chart) need not number 1 (sample `Generated/TextImport/TopGroup`, root group 3).
 - In memory: branch markers shown is document flag `0x02000000` **clear**; page breaks shown is `0x04000000` clear; offset 6 is document flag `0x00100000`.
 - The only code that reads offset 6 is property `0x74` of the program's [property interface](../../reverse-engineering/program.md#the-property-interface), which nothing in this build asks for.
-- The scroll positions come from `GetScrollPos` on the chart window.
+- The scroll positions come from `GetScrollPos` on the chart window. The program keeps the middle of the page in view: in the harness's 785 × 585 window, an imported chart is saved scrolled to (220, 300), and one at View > Double to (824, 1284) (samples `Generated/Org`, `Generated/TextImport`, `Generated/View/Double`).
 - The default selection goes through the program's selection routines (`CHF_SetSelPos` and others).
 - The harness's taint trace agrees: offsets 8–11 are kept and dropped on save, and offsets 0–1 and 22–29 are never read.

@@ -2290,7 +2290,7 @@
     "base": "Samples/Layout/OneBox.opx",
     "note": "the diagonal line tool",
     "commands": [
-      "tool 3010 drag (100, 300)->(400, 450)"
+      "tool 3010 drag (190, 300)->(490, 450)"
     ],
     "refused": [],
     "messages": [],
@@ -2302,7 +2302,7 @@
     "base": "Samples/Layout/OneBox.opx",
     "note": "the diagonal line tool dragged 2 down: the line is made 10 tall",
     "commands": [
-      "tool 3010 drag (100, 300)->(400, 302)"
+      "tool 3010 drag (190, 300)->(490, 302)"
     ],
     "refused": [],
     "messages": [],
@@ -2314,7 +2314,7 @@
     "base": "Samples/Layout/OneBox.opx",
     "note": "the straight line tool",
     "commands": [
-      "tool 3009 drag (100, 300)->(400, 300)"
+      "tool 3009 drag (190, 300)->(490, 300)"
     ],
     "refused": [],
     "messages": [],
@@ -2353,7 +2353,7 @@
     "base": "Samples/Layout/OneBox.opx",
     "note": "the rectangle tool",
     "commands": [
-      "tool 3012 drag (100, 300)->(400, 450)"
+      "tool 3012 drag (190, 300)->(490, 450)"
     ],
     "refused": [],
     "messages": [],
@@ -3349,81 +3349,6 @@
     "file": "Org/DefaultBoxStyle.opx"
   },
   {
-    "name": "Org/LostBranch",
-    "base": "",
-    "note": "P's boxes are all hidden and H2 has the assistant E and F, so the branch is lost; P isn't hidden, so the hidden-box pass then stops: the hidden Q stays with Z below it",
-    "commands": [],
-    "org": {
-      "version": "400",
-      "items": {
-        "0x07": "1",
-        "0x08": "0",
-        "0x09": "0",
-        "0x12": "0",
-        "0x15": "1",
-        "0x1B": "1",
-        "0x2E": "1"
-      },
-      "records": [
-        {
-          "1": "2",
-          "22": "Top"
-        },
-        {
-          "1": "3",
-          "2": "2",
-          "22": "P"
-        },
-        {
-          "1": "4",
-          "2": "3",
-          "5": "1",
-          "22": "H1"
-        },
-        {
-          "1": "5",
-          "2": "4",
-          "22": "C"
-        },
-        {
-          "1": "6",
-          "2": "3",
-          "5": "1",
-          "22": "H2"
-        },
-        {
-          "1": "7",
-          "2": "6",
-          "5": "2",
-          "22": "E"
-        },
-        {
-          "1": "8",
-          "2": "6",
-          "22": "F"
-        },
-        {
-          "1": "9",
-          "2": "2",
-          "5": "1",
-          "22": "Q"
-        },
-        {
-          "1": "10",
-          "2": "9",
-          "22": "Z"
-        }
-      ]
-    },
-    "source": "Org/LostBranch.org",
-    "refused": [],
-    "messages": [
-      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
-    ],
-    "dialogs": [],
-    "file": "Org/LostBranch.opx"
-  },
-  {
     "name": "Org/EmptyAssistant",
     "base": "",
     "note": "item 0xF = 2: an assistant in a text list that shows none of the kept fields, beside another assistant that shows text, right-aligns the empty text of the field its template shows (item 0x1C: field 1)",
@@ -4308,6 +4233,81 @@
     ],
     "dialogs": [],
     "file": "Org/LineStyles.opx"
+  },
+  {
+    "name": "Org/LostBranch",
+    "base": "",
+    "note": "P's boxes are all hidden and H2 has the assistant E and F, so the branch is lost; P isn't hidden, so the hidden-box pass then stops: the hidden Q stays with Z below it",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "P"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "22": "C"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "7",
+          "2": "6",
+          "5": "2",
+          "22": "E"
+        },
+        {
+          "1": "8",
+          "2": "6",
+          "22": "F"
+        },
+        {
+          "1": "9",
+          "2": "2",
+          "5": "1",
+          "22": "Q"
+        },
+        {
+          "1": "10",
+          "2": "9",
+          "22": "Z"
+        }
+      ]
+    },
+    "source": "Org/LostBranch.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LostBranch.opx"
   },
   {
     "name": "Org/LowestLevelStyle",
@@ -21313,6 +21313,291 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/WrapRoundedRoot.opx"
+  },
+  {
+    "name": "TextImport/EmployeeOnly",
+    "base": "",
+    "note": "only the employee's columns matched, 0 and 2: their field is both, and the tree is as with no names",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0,
+        2
+      ],
+      "manager": []
+    },
+    "source": "TextImport/EmployeeOnly.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/EmployeeOnly.opx"
+  },
+  {
+    "name": "TextImport/FieldCount",
+    "base": "",
+    "note": "the first record has two fields, so the import ends before the second, which has three",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": null,
+      "manager": null
+    },
+    "source": "TextImport/FieldCount.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [],
+    "file": "TextImport/FieldCount.opx"
+  },
+  {
+    "name": "TextImport/KeptFields",
+    "base": "",
+    "note": "the manager's column 1 makes no field, so the conversion adds a new field 1, Comment 2",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0
+      ],
+      "manager": [
+        1
+      ]
+    },
+    "source": "TextImport/KeptFields.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?",
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/KeptFields.opx"
+  },
+  {
+    "name": "TextImport/LineEnds",
+    "base": "",
+    "note": "a record ends at a carriage return; line feeds are dropped; the last line, without one, is no record",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": null,
+      "manager": null
+    },
+    "source": "TextImport/LineEnds.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [],
+    "file": "TextImport/LineEnds.opx"
+  },
+  {
+    "name": "TextImport/LongNames",
+    "base": "",
+    "note": "names are compared to 30 characters",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0
+      ],
+      "manager": [
+        1
+      ]
+    },
+    "source": "TextImport/LongNames.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/LongNames.opx"
+  },
+  {
+    "name": "TextImport/Loop",
+    "base": "",
+    "note": "A and B are each other's managers: the program refuses the file",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0
+      ],
+      "manager": [
+        1
+      ]
+    },
+    "source": "TextImport/Loop.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?",
+      "\nPress F1 for Help."
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ]
+  },
+  {
+    "name": "TextImport/Managers",
+    "base": "",
+    "note": "column 2 names each box's manager; Nobody names no box, so C goes below the first box with no subordinates",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0
+      ],
+      "manager": [
+        1
+      ]
+    },
+    "source": "TextImport/Managers.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/Managers.opx"
+  },
+  {
+    "name": "TextImport/NameColumns",
+    "base": "",
+    "note": "the employee's name is columns 1 and 0, the manager's column 2; names match in any case, but not with a trailing space",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        1,
+        0
+      ],
+      "manager": [
+        2
+      ]
+    },
+    "source": "TextImport/NameColumns.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?",
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/NameColumns.opx"
+  },
+  {
+    "name": "TextImport/Quotes",
+    "base": "",
+    "note": "a quote quotes in a comma file and is dropped; \"\" inside quotes gives nothing",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": null,
+      "manager": null
+    },
+    "source": "TextImport/Quotes.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [],
+    "file": "TextImport/Quotes.opx"
+  },
+  {
+    "name": "TextImport/RecordSize",
+    "base": "",
+    "note": "the second record's third field doesn't fit in its 3000 bytes",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        0
+      ],
+      "manager": [
+        1
+      ]
+    },
+    "source": "TextImport/RecordSize.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?",
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/RecordSize.opx"
+  },
+  {
+    "name": "TextImport/Tab",
+    "base": "",
+    "note": "a .TAB file: fields end at tabs, and quotes and commas are text",
+    "commands": [],
+    "text": {
+      "ext": "TAB",
+      "employee": null,
+      "manager": null
+    },
+    "source": "TextImport/Tab.tab",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [],
+    "file": "TextImport/Tab.opx"
+  },
+  {
+    "name": "TextImport/TopGroup",
+    "base": "",
+    "note": "the top group is the first not placed below a box: the third made",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": [
+        1
+      ],
+      "manager": [
+        2
+      ]
+    },
+    "source": "TextImport/TopGroup.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [
+      "PASTEDLG"
+    ],
+    "file": "TextImport/TopGroup.opx"
+  },
+  {
+    "name": "TextImport/Unnamed",
+    "base": "",
+    "note": "no names: a box at the top, then groups of ten below the first box with no subordinates",
+    "commands": [],
+    "text": {
+      "ext": "TXT",
+      "employee": null,
+      "manager": null
+    },
+    "source": "TextImport/Unnamed.txt",
+    "refused": [],
+    "messages": [
+      "Does each text record contain the name of its manager?"
+    ],
+    "dialogs": [],
+    "file": "TextImport/Unnamed.opx"
   },
   {
     "name": "Trees/Tree00",

@@ -103,6 +103,15 @@ internal sealed class OpxWriter
         Put16(header, count + 1);
     }
 
+    /// <summary>Writes a NUL-terminated string record of bytes already in code page 1252.</summary>
+    public void Text(OrganizationChartRecordId id, ReadOnlySpan<byte> text)
+    {
+        U16((ushort)id);
+        U16(text.Length + 1);
+        Bytes(text);
+        U8(0);
+    }
+
     /// <summary>Writes the footer and returns the file.</summary>
     public byte[] Finish()
     {
