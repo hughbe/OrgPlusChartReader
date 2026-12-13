@@ -29,6 +29,7 @@ docs/
     name-formats.md     how names are reformatted for display
     pictures.md         how the picture records fit together
     clipboard.md        the copy of a chart on the clipboard
+    embedding.md        a chart embedded in another document
     reading.md          advice for readers
     versions.md         editions, builds and what differs between them
   rendering/            how the program lays a chart out and draws it

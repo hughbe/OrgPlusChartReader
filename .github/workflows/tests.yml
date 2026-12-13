@@ -1,0 +1,41 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  csharp:
+    name: C# reader, layout and renderer
+    # The layout measures text with macOS's TrueType fonts (FontCatalog.Mac), as the goldens were made.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Build the dumper and benchmarks
+        run: |
+          dotnet build Explorer/OrgPlusChartDumper -v q
+          dotnet build Explorer/OrgPlusChartReader.Benchmarks -v q
+      - name: Test
+        run: dotnet test Explorer/OrgPlusChartReader.Tests --logger "console;verbosity=minimal"
+
+  explorer:
+    name: Windows Forms explorer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+      - name: Build
+        run: dotnet build Explorer/OrgPlusChartExplorer -v q

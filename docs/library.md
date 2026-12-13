@@ -93,6 +93,33 @@ foreach (var field in OrgPlusTextImport.GetKeptFields(text, [1, 0], [2]))
 
 The bytes match what the program saves. Unlike the program, the importer takes more than 2000 records, more than 146 groups and charts past the size limit ([the program's limits](format/text.md#the-programs-limits)). On 2,000 records (`TextImportBenchmarks`), reading takes 0.17 to 0.25 ms and 140 KB, about twice the file's size. Importing takes 1.1 to 1.6 ms, and allocates 25 KB beyond the 670 KB file it returns.
 
+### Charts embedded in documents
+
+Most charts were made inside Word, Excel or PowerPoint, which keep them as embedded objects. `EmbeddedChart.Find` finds them ([embedded charts](format/embedding.md)):
+
+```csharp
+using OrgPlusChartReader.Embedding;
+
+foreach (var embedded in EmbeddedChart.Find(File.ReadAllBytes("report.doc")))
+{
+    Console.WriteLine($"{embedded.Path}: {embedded.Data.Length} bytes");
+    if (embedded.IsOpx)
+    {
+        var chart = embedded.Open();
+    }
+}
+```
+
+| Member | |
+|---|---|
+| `EmbeddedChart.Find(byte[])` | Every chart in a compound file (`.doc`, `.xls`, `.ppt`, an object's own storage), an Office Open XML package (`.docx`, `.xlsx`, `.pptx`), the `ORGPLUS.4` clipboard block or a chart file. Throws `InvalidDataException` for a malformed compound file or package. |
+| `Path` | Where the chart was: storages and streams separated by `/`, a package part or PowerPoint record holding a storage before a `!`, such as `ObjectPool/_1001/CONTENTS` or `ppt/embeddings/oleObject1.bin!CONTENTS`. |
+| `Stream`, `StorageClass` | Which stream held it (`CONTENTS`, `\x01Ole10Native`, the clipboard block or a file), and its storage's class id. |
+| `Data`, `IsOpx`, `Open()` | The chart's bytes, whether they are a chart of this format, and the chart read from them. Version 1.0's data is given whole, with `IsOpx` false. |
+| `ClassId`, `Version1ClassId` | The class ids of Microsoft Organization Chart 2.0 and 1.0. |
+
+The compound-file reader behind it is internal, and reads only what it is asked for: a stream's bytes are copied once.
+
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
 ## Rendering

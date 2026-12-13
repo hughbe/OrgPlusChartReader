@@ -2,11 +2,12 @@ using System.ComponentModel;
 using System.Reflection;
 using System.Text;
 using OrgPlusChartReader;
+using OrgPlusChartReader.Embedding;
 using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org> [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org|document> [--embedded <n>] [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
     return 1;
 }
 
@@ -36,9 +37,36 @@ try
 
         chart = OrgPlusImport.ToChart(org);
     }
-    else
+    else if (data.Length >= 4 && data[0] == (byte)'U' && data[1] == (byte)'O' && data[2] == (byte)'C' && data[3] == (byte)'F')
     {
         chart = new OrganizationChart(data);
+    }
+    else
+    {
+        // A Word, Excel or PowerPoint document, or an object's storage: list its charts, and take the one asked for
+        // (docs/format/embedding.md).
+        var embedded = EmbeddedChart.Find(data);
+        if (embedded.Count == 0)
+        {
+            Console.Error.WriteLine($"'{args[0]}' holds no chart.");
+            return 1;
+        }
+
+        int at = Array.IndexOf(args, "--embedded");
+        int which = at > 0 && at + 1 < args.Length ? int.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 0;
+        for (int i = 0; i < embedded.Count; i++)
+        {
+            var e = embedded[i];
+            Console.Error.WriteLine($"{(i == which ? '>' : ' ')} {i}: {e.Path.Replace("\u0001", "\\x01")} ({e.Stream}, {e.Data.Length} bytes{(e.IsOpx ? "" : ", not a chart of this format")})");
+        }
+
+        if (which < 0 || which >= embedded.Count || !embedded[which].IsOpx)
+        {
+            Console.Error.WriteLine($"No chart {which} to read.");
+            return 1;
+        }
+
+        chart = embedded[which].Open();
     }
 
     if (png > 0 && png + 1 < args.Length)

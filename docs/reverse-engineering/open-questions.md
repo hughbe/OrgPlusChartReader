@@ -18,6 +18,7 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The `.OPW` format | [older formats](../format/versions.md#older-formats) | Sample files. |
+| ❓ What Microsoft Organization Chart 1.0 keeps in an embedded object's `\x01Ole10Native` stream | [embedded charts](../format/embedding.md#microsoft-organization-chart-10) | A Word 6 or Office 4.x document holding a 1.0 chart. 2.0 reads the stream as a length and a chart file of its own format. |
 
 ## Values the program stores but never uses
 
