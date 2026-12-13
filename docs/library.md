@@ -36,6 +36,39 @@ Every item is an `OrganizationChartRecord` with an `Id` and its payload `Bytes`.
 
 The classes mostly share the names these pages use; [the exceptions](format/records/README.md#names-in-the-c-reader) are listed with the record index.
 
+### `.ORG` files
+
+`OrgPlusChart` reads Org Plus's older [`.ORG` format](format/org.md). It keeps the file's bytes and decodes a string (code page 437) only when asked for it, so reading allocates little beyond the file.
+
+```csharp
+var org = new OrgPlusChart(File.ReadAllBytes("chart.org"));
+foreach (var record in org.Records)
+{
+    Console.WriteLine($"{record.Id} under {record.ManagerId}: {record.GetLine(0)}");
+}
+```
+
+| Member | |
+|---|---|
+| `OrgPlusChart.IsOrgPlusChart(byte[])` | Whether the data starts as a `.ORG` file does. |
+| `Version`, `GetItem(n)`, `GetItemNumber(n)`, `HasItem(n)` | The version and the header items by number, as text or read as `atoi` reads them. |
+| `ShowsField(set, field)`, `ShowsNameLast`, `GetAmountHiddenAt(i)`, `LowestLevelStyles`, `NameFormat`, `GetFieldName`, `GetTitleLine`, `DefaultBoxStyle`, … | The items whose meaning is known, by name: which fields each of the three [template sets](format/org.md#templates) shows, and so on. |
+| `Records` | `OrgPlusRecord`s: `Id`, `ManagerId`, `Kind`, `LineStyle`, `BoxStyle`, `ShowsOnlyAmounts`, `HidesAmounts`, `SubordinateStyle`, `GetLine(i)`, `GetAmount(i)`, and every field by number with `GetField(n)`. |
+
+The reader gives the lines as stored; it doesn't apply the changes the program makes on import ([text lines](format/org.md#text-lines)).
+
+`OrgPlusImport` does what the program does on import: it builds the chart the program saves after reading a `.ORG` file and converting it ([importing](format/org.md#importing), [the four fields kept](format/versions.md#the-four-fields-kept)), so the usual reader, layout and renderer can draw it.
+
+```csharp
+var chart = new OrganizationChart(OrgPlusImport.ToOpx(org));
+foreach (var field in OrgPlusImport.GetKeptFields(org))
+{
+    Console.WriteLine($"{field.Name}: .ORG field {field.Field}{(field.IsNew ? " (new)" : "")}");
+}
+```
+
+The bytes match what the program saves, but for the values it works out when it lays the chart out, marker lines (`@ ^ ] > )` at the start of a line, [marker lines](format/org.md#marker-lines)) included. Where the program refuses a chart because an orphan has subordinates ([the tree](format/org.md#the-tree)), `ToOpx`, `ToChart` and `GetKeptFields` throw `InvalidDataException`; ❓ the charts it refuses as too large are still imported ([open questions](reverse-engineering/open-questions.md#importing-org)). An import takes about 15 µs and 20 KiB for a chart of a dozen boxes, and grows in step with the boxes.
+
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
 ## Rendering
@@ -122,7 +155,7 @@ All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) ar
 
 ## Tools
 
-**`OrgPlusChartDumper`** prints a file's records and fields, or draws it:
+**`OrgPlusChartDumper`** prints a file's records and fields, or draws it. Given a `.ORG` file it prints the header items and each record's fields.
 
 ```bash
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
@@ -145,9 +178,11 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | File | Checks |
 |---|---|
 | `OrganizationChartTests.cs` | the reader over every sample |
-| `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature |
+| `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
+| `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.

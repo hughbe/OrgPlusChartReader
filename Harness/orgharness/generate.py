@@ -2,6 +2,8 @@
 
 Each recipe starts from a sample, runs menu commands through orgharness.ui
 (optionally answering dialogs), and saves with the program's own save code.
+An `org` recipe instead has the program import a .ORG chart built by
+orgharness.orgfile, and keeps that file beside the .opx it saves.
 The files are what the 1995 program writes for each feature, so they
 document the format and give the C# reader real files to test against.
 
@@ -21,7 +23,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence
 
-from . import mutate, opx, trees
+from . import mutate, opx, orgfile, trees
 from .app import OrgChart
 from .binary import REPO_DIR
 from .emu import EmuError
@@ -41,6 +43,7 @@ class Recipe:
     edits: Sequence[str] = ()  # mutate operations applied to the base before the program opens it
     tree: Optional[list] = None  # instead of a base: a tree built by orgharness.trees, with these texts
     texts: Optional[Dict[int, Sequence[str]]] = None
+    org: Optional[dict] = None  # instead of a base: a .ORG chart to import, as orgfile.build's arguments
 
 
 def _numbered(count, extra=None):
@@ -1282,11 +1285,182 @@ def _picture_recipes() -> List[Recipe]:
     ]
 
 
+def _org(items=None, records=(), version="400") -> dict:
+    # Items 7, 8, 9 and 0x12 show fields 0-3 (text lines 0, 2, 4 and 6) in the boxes, so the text survives
+    # the conversion every import goes through; item 0x2E = 1 says the amounts need no recalculating
+    # (docs/format/org.md).
+    return {"version": version, "items": {0x2E: "1", 7: "1", 8: "1", 9: "1", 0x12: "1", **(items or {})},
+            "records": [list(r) for r in records]}
+
+
+def _org_recipes() -> List[Recipe]:
+    rec = orgfile.record
+    tree = [rec({1: 1}, ["Ann", "", "President", "", "Head office", "", "Room 1"]),
+            rec({1: 2, 2: 1}, ["Bob", "", "Sales"]), rec({1: 3, 2: 1}, ["Cy", "", "Finance"]),
+            rec({1: 4, 2: 2}, ["Di"]), rec({1: 5, 2: 2}, ["Ed"]), rec({1: 6, 2: 3}, ["Flo"])]
+    names = {0xB4: "<Name>", 0xB5: "<Phone>", 0xB6: "<Title>", 0xB7: "<Room>"}
+
+    def kids(fields):
+        """A manager with two subordinates, the manager's record given these fields."""
+        return [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, **fields}, ["Mid"]), rec({1: 3, 2: 2}, ["Low A"]),
+                rec({1: 4, 2: 2}, ["Low B"])]
+
+    out = [Recipe("Org/Tree", "", [], note="a .ORG chart of six boxes on three levels, with field names", org=_org(names, tree))]
+    for version in ("300", "499"):
+        out.append(Recipe(f"Org/Version{version}", "", [], note=f"a version {version} .ORG chart",
+                          org=_org(records=tree, version=version)))
+    out += [
+        Recipe("Org/OemText", "", [], note="text in code page 437: bytes 0x82, 0x81 and 0x9C for é, ü and £",
+               org=_org(records=[rec({1: 1}, ["Caf\u00e9 M\u00fcller", "", "\u00a35"])])),
+        Recipe("Org/HiddenBox", "", [], note="record field 5 = 1: a hidden box, which the conversion after the import removes",
+               org=_org(records=[rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 5: 1}, ["Hidden"]), rec({1: 3, 2: 1}, ["Shown"])])),
+        Recipe("Org/Assistant", "", [], note="record field 5 = 2: an assistant",
+               org=_org(records=[rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 5: 2}, ["Assistant"]), rec({1: 3, 2: 1}, ["Staff"])])),
+        Recipe("Org/LineStyles", "", [], note="record field 6: 0 no drop line to the box, 2 a dotted one, 1 the group's line",
+               org=_org(records=[rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 6: 0}, ["No line"]), rec({1: 3, 2: 1, 6: 2}, ["Dotted"]),
+                                 rec({1: 4, 2: 1, 6: 1}, ["Solid"])])),
+        Recipe("Org/BoxStyles", "", [], note="record fields 7 and 8: box styles 2 to 7, one box each",
+               org=_org(records=[rec({1: 1}, ["Top"])] + [rec({1: n, 2: 1, 7: n, 8: 1}, [f"Style {n}"]) for n in range(2, 8)])),
+        Recipe("Org/DefaultBoxStyle", "", [], note="item 0x22 = 2: every box dashed",
+               org=_org({0x22: "2"}, tree)),
+        Recipe("Org/FontStyles", "", [], note="item 0x70 = 132: the name field bold, the title italic, the other fields underlined (the conversion drops the underline)",
+               org=_org({0x70: "132"}, tree)),
+        Recipe("Org/Title", "", [], note="items 0x7B-0x7D: the chart title's three lines",
+               org=_org({0x7B: "Company", 0x7C: "Organization", 0x7D: "1995"}, tree)),
+        Recipe("Org/PrinterEdge", "", [], note="item 0xE = 1: a printer edge allowance of 36",
+               org=_org({0xE: "1"}, tree)),
+        Recipe("Org/LowestLevelStyle", "", [], note="item 0xF = 8: the lowest level as a text list, the level above as a column",
+               org=_org({0xF: "8"}, tree)),
+    ]
+    only = {7: "1", 8: "0", 9: "0", 0x12: "0"}  # the ordinary template shows field 0 alone
+    staff = [rec({1: 1}, ["Top", "", "President", "", "Room 1"]),
+             rec({1: 2, 2: 1, 5: 2}, ["Asst", "", "Helper", "", "Desk"]),
+             rec({1: 3, 2: 1, 12: 4, 13: 1}, ["Mid", "", "Manager", "", "Room 2"]),
+             rec({1: 4, 2: 3}, ["Low A", "", "Clerk", "", "Room 3"]), rec({1: 5, 2: 3}, ["Low B", "", "Typist", "", "Room 4"])]
+    paid = [rec({1: 1}, ["Top"], ["100", "200"]), rec({1: 2, 2: 1, 5: 2}, ["Asst"], ["10", "20"]),
+            rec({1: 3, 2: 1}, ["Mid"], ["30", "40"]), rec({1: 4, 2: 3}, ["Low"], ["50", "60"])]
+    deep = [rec({1: 1}, ["L1"]), rec({1: 2, 2: 1}, ["L2"]), rec({1: 3, 2: 2}, ["L3a"]), rec({1: 4, 2: 2}, ["L3b"]),
+            rec({1: 5, 2: 3}, ["L4a"]), rec({1: 6, 2: 3}, ["L4b"])]
+    out += [
+        Recipe("Org/TemplateSets", "", [], note="items 7, 0x16 and 0x1D: ordinary boxes show field 0, boxes in a column "
+               "(the middle box's subordinates, field 12 = 4) field 1, assistants field 2",
+               org=_org({**only, 0x16: "1", 0x1D: "1"}, staff)),
+        Recipe("Org/TextListBranch", "", [], note="record field 12 = 2: the middle box's branch is a text list, whose "
+               "boxes show field 0 alone though the ordinary template shows fields 0 and 1",
+               org=_org({8: "1", 9: "0", 0x12: "0"}, [rec({1: 1}, ["Top", "", "President"]),
+                                                    rec({1: 2, 2: 1, 12: 2, 13: 1}, ["Mid", "", "Manager"]),
+                                                    rec({1: 3, 2: 2}, ["Low", "", "Clerk"]),
+                                                    rec({1: 4, 2: 3}, ["Lower", "", "Typist"])])),
+        Recipe("Org/NameLast", "", [], note="item 0x2C = 1: the title comes before the name, and the conversion makes "
+               "the title its Name field",
+               org=_org({**only, 8: "1", 0x2C: "1"}, tree)),
+        Recipe("Org/AmountLevels", "", [], note="items 0x41, 0x42 show two amounts; 0x75 = 1 leaves amount 0 out of the "
+               "top box and 0x76 = 2 amount 1 out of the lowest level's boxes and the assistant",
+               org=_org({**only, 0x1B: "1", 0x41: "1", 0x42: "1", 0x75: "1", 0x76: "2"}, paid)),
+        Recipe("Org/HidesAmounts", "", [], note="record field 17 = 1 on the middle box: it shows no amounts",
+               org=_org({**only, 0x1B: "1", 0x41: "1", 0x42: "1"},
+                        [r if r[0] != "3" else r[:16] + ["1"] + r[17:] for r in paid])),
+        Recipe("Org/FiveFields", "", [], note="items 7, 8, 9, 0x12 and 0x41: the boxes show four text fields and an "
+               "amount, and the conversion keeps the first four",
+               org=_org({0x41: "1"}, [rec({1: 1}, ["Ann", "", "President", "", "Room 1", "", "Ext 1"], ["5"]),
+                                      rec({1: 2, 2: 1}, ["Bob", "", "Sales", "", "Room 2", "", "Ext 2"], ["6"])])),
+        Recipe("Org/NameFormat", "", [], note="version 499, item 0x55 = 4 and field 0 named Name: the import shows "
+               "\"J. Q. Public, Jr.\", but the conversion drops the name format",
+               org=_org({0x55: "4", 0xB4: "Name"}, [rec({1: 1}, ["John Quincy Public, Jr.", "", "President"])], "499")),
+        Recipe("Org/LowestLevelStyle14", "", [], note="item 0xF = 14 on four levels: the three lowest a column, a column "
+               "and a stack", org=_org({0xF: "14"}, deep)),
+    ]
+    for code in range(1, 7):
+        out.append(Recipe(f"Org/GroupStyle{code}", "", [], note=f"record fields 12 and 13: style code {code} for the middle box's subordinates"
+                          + (" (the conversion makes style 1 a row)" if code == 1 else ""),
+                          org=_org(records=kids({12: code, 13: 1}))))
+    out += [
+        Recipe("Org/MarkerLines", "", [], note="marker lines: an @ line on the frame's first line keeps its text at font size "
+               "code 1, a later @ line and a ] line lose their field, a ^ line is emptied, and a ) line hides nothing",
+               org=_org(records=[rec({1: 1}, ["Top"]), rec({1: 2, 2: 1}, ["@at", "", "Title"]),
+                                 rec({1: 3, 2: 1}, ["Ann", "", "@at", "", "]x"]), rec({1: 4, 2: 1}, ["^c", "", "Clerk"]),
+                                 rec({1: 5, 2: 1}, [")p", ")q"]), rec({1: 6, 2: 5}, ["Below"])])),
+        Recipe("Org/GreaterThanLines", "", [], note="> lines: a box without subordinates gets a text list below it, a box "
+               "for each > line; a box with subordinates keeps its > line as text",
+               org=_org(records=[rec({1: 1}, ["Top"]), rec({1: 2, 2: 1}, ["Mid", "", ">One", "", "Room", "", ">Two"]),
+                                 rec({1: 3, 2: 1}, [">Kept"]), rec({1: 4, 2: 3}, ["Low"])])),
+        Recipe("Org/AtLineLevel", "", [], note="item 0x2C = 1 puts field 0 last; no ordinary box at its level fills "
+               "fields 1-3, so an @ line in field 0 is the frame's first line and keeps its text",
+               org=_org({0x2C: "1"}, [rec({1: 1}, ["Top", "", "Chief"]), rec({1: 2, 2: 1}, ["@at"]),
+                                      rec({1: 3, 2: 1, 5: 2}, ["Asst", "", "Helper"]), rec({1: 4, 2: 1}, ["Staff", "", "^gone"])])),
+        Recipe("Org/DeepestLevel", "", [], note="item 0x75 = 2 leaves amount 0 out at the chart's deepest level only: "
+               "A1, at the bottom of a shorter branch, keeps it",
+               org=_org({**only, 0x41: "1", 0x75: "2"}, [rec({1: 1}, ["T"], ["1"]), rec({1: 2, 2: 1}, ["A"], ["2"]),
+                                                         rec({1: 3, 2: 2}, ["A1"], ["3"]), rec({1: 4, 2: 1}, ["B"], ["4"]),
+                                                         rec({1: 5, 2: 4}, ["B1"], ["5"]), rec({1: 6, 2: 5}, ["B2"], ["6"])])),
+        Recipe("Org/Field17DeepestLevel", "", [], note="record field 17 at the deepest level: Low A, whose manager sets its "
+               "group's style with field 13, shows no amount; Low B, in a group styled by item 0x0F, does",
+               org=_org({**only, 0x41: "1"}, [rec({1: 1}, ["Top"], ["1"]), rec({1: 2, 2: 1, 12: 0, 13: 1}, ["Mid A"], ["2"]),
+                                             rec({1: 3, 2: 2, 17: 1}, ["Low A"], ["3"]), rec({1: 4, 2: 1}, ["Mid B"], ["4"]),
+                                             rec({1: 5, 2: 4, 17: 1}, ["Low B"], ["5"])])),
+        Recipe("Org/OrphanRow", "", [], note="item 0xF = 2 makes the lowest level a text list, but the orphan's group is "
+               "a row, and the group above it is no longer the lowest",
+               org=_org({0xF: "2"}, [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1}, ["Mid"]), rec({1: 9, 2: 7}, ["Orphan"])])),
+        Recipe("Org/BranchOrder", "", [], note="B makes its subordinates' group a text list; Low's record comes before "
+               "its manager Mid's, so Low passes the branch on to nobody and Below's group is a row",
+               org=_org({}, [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 12: 2, 13: 1}, ["B"]), rec({1: 5, 2: 4}, ["Below"]),
+                             rec({1: 4, 2: 3}, ["Low"]), rec({1: 3, 2: 2}, ["Mid"])])),
+        Recipe("Org/PairsSplit", "", [], note="item 0xF = 5: pairs with an ordinary box first and three assistants; the "
+               "group below keeps the whole group's lines past its first places",
+               org=_org({0xF: "5"}, [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1}, ["Mid"]), rec({1: 3, 2: 2, 6: 2}, ["Staff"]),
+                                     rec({1: 4, 2: 2, 5: 2, 6: 0}, ["Asst 1"]), rec({1: 5, 2: 2, 5: 2, 6: 2}, ["Asst 2"]),
+                                     rec({1: 6, 2: 2, 5: 2, 6: 0}, ["Asst 3"])])),
+        Recipe("Org/SharedIds", "", [], note="two records with id 6: W's manager is Shallow, the first in group order "
+               "(manager 1's group before manager 5's), though Deep's record comes first",
+               org=_org({**only}, [rec({1: 1}, ["Top"]), rec({1: 5, 2: 1}, ["X"]), rec({1: 6, 2: 5}, ["Deep"]),
+                                   rec({1: 6, 2: 1}, ["Shallow"]), rec({1: 9, 2: 6}, ["W"])])),
+        Recipe("Org/HiddenOrder", "", [], note="two hidden boxes, H2 below H1 though H1's record comes first: H2 goes "
+               "first, so the group C's group moves into keeps its number",
+               org=_org({**only, 0x15: "1", 0x1B: "1"}, [rec({1: 1}, ["A"]), rec({1: 6, 2: 2, 5: 1}, ["H1"]),
+                                                       rec({1: 7, 2: 6, 5: 2, 6: 2}, ["S"]), rec({1: 2, 2: 1}, ["B"]),
+                                                       rec({1: 11, 2: 6, 5: 1}, ["H2"]), rec({1: 9, 2: 2, 6: 0}, ["C"])])),
+        Recipe("Org/HiddenLines", "", [], note="a hidden box's assistants join the assistants above, going in after them "
+               "with the lines their own group laid out: E and F keep their dotted drops, H, past the pairs layout of "
+               "three assistants, has the default line",
+               org=_org({**only, 0x15: "1", 0x1B: "1"}, [rec({1: 2}, ["Top"]), rec({1: 3, 2: 2}, ["Mid"]),
+                                                       rec({1: 4, 2: 3, 5: 2}, ["Asst C"]), rec({1: 9, 2: 3, 5: 2}, ["Asst G"]),
+                                                       rec({1: 5, 2: 3, 5: 1}, ["Hidden"]), rec({1: 6, 2: 5, 5: 2, 6: 2}, ["E"]),
+                                                       rec({1: 7, 2: 5, 5: 2, 6: 2}, ["F"]), rec({1: 8, 2: 5, 5: 2, 6: 2}, ["H"])])),
+        Recipe("Org/OrphanGroups", "", [], note="orphans make a group for each missing manager id, and the groups go in "
+               "one at a time under the first box without subordinates then: the assistant B under Top, then C and D "
+               "under B; an orphan group of assistants alone may have subordinates",
+               org=_org({**only, 0x15: "1", 0x1B: "1"}, [rec({1: 2}, ["Top"]), rec({1: 6, 2: 5, 5: 2}, ["B"]),
+                                                       rec({1: 18, 2: 16, 5: 2}, ["C"]), rec({1: 20, 2: 16}, ["D"])])),
+        Recipe("Org/HiddenTarget", "", [], note="in a group whose boxes are all hidden, H1's subordinate C is the target; "
+               "the program loses H2's assistant O, and after that only H3's assistant E, so F joins C",
+               org=_org({**only, 0x15: "1", 0x1B: "1"}, [rec({1: 2}, ["Top"]), rec({1: 3, 2: 2, 5: 1}, ["H1"]),
+                                                       rec({1: 4, 2: 3}, ["C"]), rec({1: 8, 2: 2, 5: 1}, ["H2"]),
+                                                       rec({1: 10, 2: 8, 5: 2}, ["O"]), rec({1: 12, 2: 2, 5: 1}, ["H3"]),
+                                                       rec({1: 13, 2: 12, 5: 2}, ["E"]), rec({1: 15, 2: 12}, ["F"])])),
+        Recipe("Org/LostBranch", "", [], note="P's boxes are all hidden and H2 has the assistant E and F, so the "
+               "branch is lost; P isn't hidden, so the hidden-box pass then stops: the hidden Q stays with Z below it",
+               org=_org({**only, 0x15: "1", 0x1B: "1"}, [rec({1: 2}, ["Top"]), rec({1: 3, 2: 2}, ["P"]),
+                                                       rec({1: 4, 2: 3, 5: 1}, ["H1"]), rec({1: 5, 2: 4}, ["C"]),
+                                                       rec({1: 6, 2: 3, 5: 1}, ["H2"]), rec({1: 7, 2: 6, 5: 2}, ["E"]),
+                                                       rec({1: 8, 2: 6}, ["F"]), rec({1: 9, 2: 2, 5: 1}, ["Q"]),
+                                                       rec({1: 10, 2: 9}, ["Z"])])),
+        Recipe("Org/EmptyAssistant", "", [], note="item 0xF = 2: an assistant in a text list that shows none of the kept "
+               "fields, beside another assistant that shows text, right-aligns the empty text of the field its template "
+               "shows (item 0x1C: field 1)",
+               org=_org({7: "1", 8: "1", 9: "0", 0x12: "0", 0xF: "2", 0x1C: "1"},
+                        [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 5: 2}, ["x"]), rec({1: 3, 2: 1}, ["B", "", "b"]),
+                         rec({1: 4, 2: 1, 5: 2}, ["C", "", "c"])])),
+    ]
+    return out
+
+
 RECIPES: List[Recipe] = (_menu_recipes() + _colour_recipes() + _font_recipes() + _structure_recipes()
-                         + _picture_recipes() + _edited_recipes())
+                         + _picture_recipes() + _edited_recipes() + _org_recipes())
 
 
 def _base(recipe: Recipe) -> bytes:
+    if recipe.org is not None:
+        return orgfile.build(**recipe.org)
     if recipe.tree is not None:
         return trees.build(recipe.tree, texts=dict(recipe.texts or {}))
     with open(os.path.join(REPO_DIR, recipe.base), "rb") as f:
@@ -1297,7 +1471,14 @@ def make(chart: OrgChart, recipe: Recipe) -> dict:
     data = _base(recipe)
     if recipe.edits:
         data = mutate.edit(data, list(recipe.edits))
-    verdict = chart.open(data)
+    if recipe.org is not None:
+        # The program picks the importer by the extension. An import returns no loader code, so the
+        # chart is taken once the open ran without error.
+        verdict = chart.open(data, name="C:\\CHART.ORG")
+        accepted = verdict.error is None
+    else:
+        verdict = chart.open(data)
+        accepted = verdict.accepted
     result = {"name": recipe.name, "base": recipe.base, "note": recipe.note,
               "commands": [getattr(c, "__doc__", None) or repr(c) if callable(c) else c for c in recipe.commands]}
     if recipe.tree is not None:
@@ -1305,7 +1486,14 @@ def make(chart: OrgChart, recipe: Recipe) -> dict:
         result["texts"] = {str(b): list(lines) for b, lines in sorted((recipe.texts or {}).items())}
     if recipe.edits:
         result["edits"] = list(recipe.edits)
-    if not verdict.accepted:
+    if recipe.org is not None:
+        result["org"] = {"version": recipe.org["version"],
+                         "items": {f"0x{n:02X}": v for n, v in sorted(recipe.org["items"].items())},
+                         # each record's non-empty fields, by number
+                         "records": [{str(i): f for i, f in enumerate(r, 1) if f} for r in recipe.org["records"]]}
+        result["source"] = recipe.name + ".org"
+        result["data"] = data
+    if not accepted:
         result["error"] = f"base not accepted: {verdict}"
         return result
     ui = UI(chart)
@@ -1350,6 +1538,12 @@ def main(argv: Sequence[str] = None) -> int:
             continue
         result = make(chart, recipe)
         saved = result.pop("saved", None)
+        source = result.pop("data", None)
+        if source is not None:
+            path = os.path.join(args.outdir, result["source"])
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(source)
         if saved:
             path = os.path.join(args.outdir, recipe.name + ".opx")
             os.makedirs(os.path.dirname(path), exist_ok=True)

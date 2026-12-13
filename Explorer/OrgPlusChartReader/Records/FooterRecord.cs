@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Runtime.InteropServices;
 
 namespace OrgPlusChartReader;
 
@@ -59,15 +60,60 @@ public class FooterRecord : OrganizationChartRecord
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        ushort sum = 0;
-        ushort rotateXor = 0;
-        for (int i = 0; i < count; i++)
+        // The program adds each byte to the sum, XORs it into the other and rotates that left one bit. So byte i ends up
+        // rotated count - i times, and since sixteen rotations leave a u16 as it was, the bytes at the same place modulo 16
+        // can be XORed together first and rotated once. That takes the bytes sixteen at a time, with the sum in lanes.
+        var bytes = new ReadOnlySpan<byte>(data, 0, count);
+        Span<byte> places = stackalloc byte[16];
+        uint sum = 0;
+        int done = 0;
+        if (BitConverter.IsLittleEndian)
         {
-            sum = (ushort)(sum + data[i]);
-            rotateXor ^= data[i];
-            rotateXor = (ushort)((rotateXor << 1) | (rotateXor >> 15));
+            var words = MemoryMarshal.Cast<byte, ulong>(bytes.Slice(0, count & ~15));
+            ulong low = 0, high = 0;
+            for (int start = 0; start < words.Length; start += Flush)
+            {
+                // Four 16-bit sums of the bytes in pairs, which can't overflow before the next flush.
+                ulong lanes = 0;
+                int end = Math.Min(words.Length, start + Flush);
+                for (int i = start; i < end; i += 2)
+                {
+                    ulong a = words[i], b = words[i + 1];
+                    low ^= a;
+                    high ^= b;
+                    lanes += (a & 0x00FF00FF00FF00FF) + ((a >> 8) & 0x00FF00FF00FF00FF) +
+                             (b & 0x00FF00FF00FF00FF) + ((b >> 8) & 0x00FF00FF00FF00FF);
+                }
+
+                sum += (uint)(lanes & 0xFFFF) + (uint)((lanes >> 16) & 0xFFFF) + (uint)((lanes >> 32) & 0xFFFF) + (uint)(lanes >> 48);
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                places[i] = (byte)(low >> (8 * i));
+                places[8 + i] = (byte)(high >> (8 * i));
+            }
+
+            done = count & ~15;
         }
 
-        return (sum, rotateXor);
+        for (int i = done; i < count; i++)
+        {
+            sum += bytes[i];
+            places[i & 15] ^= bytes[i];
+        }
+
+        int rotateXor = 0;
+        for (int place = 0; place < 16; place++)
+        {
+            int turns = (count - place) & 15;
+            rotateXor ^= (places[place] << turns) | (places[place] >> (16 - turns));
+        }
+
+        return ((ushort)sum, (ushort)rotateXor);
     }
+
+    // Words of eight bytes summed in 16-bit lanes before the lanes are added up: each pair of words adds at most 4 * 255
+    // to a lane, so 32 pairs stay below 65,536.
+    private const int Flush = 64;
 }

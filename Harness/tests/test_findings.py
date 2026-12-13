@@ -5313,3 +5313,854 @@ def test_fields_on_a_line_outside_the_frame_have_a_gap_after_the_first_only(char
     box, x = texts("Text/MarkersFieldAboveFieldsInFrame")
     assert box == [326, 119, 898, 170]
     assert [x["abcx"], x["Comment1mm"], x["Comment1"]] == [397, 520, 728]
+
+
+# .ORG import (docs/format/org.md)
+
+from orgharness import orgfile  # noqa: E402
+
+ORG_NAME = "C:\\CHART.ORG"
+ORG_SHOWN = {0x2E: "1", 7: "1", 8: "1", 9: "1", 0x12: "1"}  # fields 0-3 shown; amounts need no recalculating
+
+
+class _SkipConversion:
+    """Skip the edition conversion OEMOpenChart runs after every import (its call at 0x4B3E11), to see what the
+    .ORG reader itself built."""
+
+    def start(self, emu):
+        self.old = emu.read(0x4B3E11, 5)
+        emu.write(0x4B3E11, b"\x31\xc0\x90\x90\x90")  # xor eax, eax
+
+    def stop(self, emu):
+        emu.write(0x4B3E11, self.old)
+
+
+def _org_import(chart, items=None, records=(), version="400", raw=False):
+    data = orgfile.build({**ORG_SHOWN, **(items or {})}, records, version)
+    verdict = chart.open(data, name=ORG_NAME, probes=[_SkipConversion()] if raw else [])
+    assert verdict.error is None
+    return verdict, opx.parse(chart.save())
+
+
+def _org_texts(saved):
+    return [bytes(r.payload[:-1]).decode("cp1252") for r in saved.find(0x0060)]
+
+
+def _u16(item, offset):
+    return struct.unpack_from("<H", item.payload, offset)[0]
+
+
+_ORG_TREE = [orgfile.record({1: 1}, ["Ann", "", "Chief"]), orgfile.record({1: 2, 2: 1}, ["Bob"]),
+             orgfile.record({1: 3, 2: 1}, ["Cy"]), orgfile.record({1: 4, 2: 2}, ["Di"])]
+
+
+@pytest.mark.parametrize("version, accepted", [("300", True), ("400", True), ("499", True), ("299", False),
+                                               ("401", False), ("abc", False)])
+def test_org_versions(chart, version, accepted):
+    # Only 300, 400 and 499 are read; any other gets "Invalid file format".
+    data = orgfile.build(ORG_SHOWN, _ORG_TREE, "400")
+    data = b"ORG\x00" + version.encode() + b"\x00" + data[8:]
+    verdict = chart.open(data, name=ORG_NAME)
+    refused = any("Invalid file format" in m for m in verdict.shown)
+    assert refused != accepted
+
+
+def test_org_signature_is_matched_in_any_case(chart):
+    data = b"org" + orgfile.build(ORG_SHOWN, _ORG_TREE)[3:]
+    verdict = chart.open(data, name=ORG_NAME)
+    assert not any("Invalid file format" in m for m in verdict.shown)
+    assert "Ann" in _org_texts(opx.parse(chart.save()))
+
+
+@pytest.mark.parametrize("version", ["300", "400", "499"])
+def test_org_records_build_the_tree_from_manager_ids(chart, version):
+    _, saved = _org_import(chart, records=_ORG_TREE, version=version)
+    assert [_u16(g, 10) for g in saved.find(0x0041)] == [1, 2, 1]  # Ann; Bob and Cy; Di
+    assert {"Ann", "Chief", "Bob", "Cy", "Di"} <= set(_org_texts(saved))
+
+
+def test_org_text_is_code_page_437_and_field_names_lose_their_brackets(chart):
+    # A nameless field that has text is called "Untitled" and chr(0x30 + k), k its place among the nameless fields:
+    # line 2 fills field 1, the first; line 1 fills field 6, the sixth; the amount field 12, the twelfth ("<").
+    record = orgfile.record({1: 1}, ["Caf\u00e9 \u00a35", "L1", "L2"], ["5"])
+    _, saved = _org_import(chart, {0xB4: "<N\u00e4me>"}, [record], raw=True)
+    assert _org_texts(saved)[:4] == ["N\u00e4me", "Untitled1", "Untitled6", "Untitled<"]
+    assert "Caf\u00e9 \u00a35" in _org_texts(saved)
+
+
+def test_org_box_kind_line_and_box_style_fields(chart):
+    rec = orgfile.record
+    _, saved = _org_import(chart, records=[
+        rec({1: 1}), rec({1: 2, 2: 1, 5: 2}), rec({1: 3, 2: 1, 6: 2, 7: 6, 8: 1}), rec({1: 4, 2: 1, 6: 1, 7: 7}),
+        rec({1: 5, 2: 1, 5: 1})], raw=True)
+    boxes = saved.find(0x0051)
+    assert [_u16(b, 2) for b in boxes].count(2) == 1  # an assistant
+    assert sum(1 for b in boxes if _u16(b, 6)) == 1  # a hidden box
+    borders = saved.find(0x0053)
+    shadows = [_u16(s, 2) for s in saved.find(0x0092)]
+    assert 1 in shadows  # field 7 = 6, with field 8 set: a drop shadow
+    assert all(_u16(b, 2) != 0 for b in borders)  # field 7 = 7 without field 8 leaves the border
+    lines = {_u16(l, 6): _u16(l, 2) for l in saved.find(0x0056) if _u16(l, 6) != 0}
+    assert 3 in lines.values()  # field 6 = 2: a dotted drop
+    assert 0 in lines.values()  # field 6 = 0: a drop with no line
+
+
+@pytest.mark.parametrize("code, style", [(1, 1), (2, 5), (3, 6), (4, 2), (5, 3), (6, 4), (7, 0)])
+def test_org_group_style_codes(chart, code, style):
+    rec = orgfile.record
+    _, saved = _org_import(chart, records=[rec({1: 1}), rec({1: 2, 2: 1, 12: code, 13: 1}), rec({1: 3, 2: 2}),
+                                           rec({1: 4, 2: 2})], raw=True)
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == [0, 0, style]
+
+
+@pytest.mark.parametrize("code, above, lowest", [(1, 0, 1), (4, 0, 2), (7, 2, 2), (8, 2, 5), (12, 3, 6), (13, 4, 2)])
+def test_org_lowest_level_style_codes(chart, code, above, lowest):
+    _, saved = _org_import(chart, {0x0F: str(code)}, _ORG_TREE + [orgfile.record({1: 5, 2: 4})], raw=True)
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == [0, 0, above, lowest]
+
+
+def test_org_font_styles_by_field(chart):
+    # Item 0x70's digits style the name, the title and the other fields: 1 bold, 2 underline, 3 italic.
+    _, saved = _org_import(chart, {0x70: "123"}, [orgfile.record({1: 1}, ["N", "", "T", "", "O"])], raw=True)
+    styles = []
+    for item, _ in saved.root.walk():
+        if item.id == 0x0060 and item.payload[:-1] in (b"N", b"T", b"O"):
+            styles.append(item.payload[:-1].decode())
+        elif item.id == 0x0061 and _u16(item, 0) == 1:
+            styles.append(struct.unpack_from("<I", item.payload, 2)[0])
+    assert styles[styles.index("N"):] == ["N", 1, "T", 4, "O", 2]
+
+
+def test_org_line_ending_in_bracket_takes_the_next_line_over_the_bracket(chart):
+    # The join writes its NUL one byte late, which a following empty line shows: "T[" stays "T[".
+    _, saved = _org_import(chart, records=[orgfile.record({1: 1}, ["Ann[", "Lee", "T[", "", "X"])], raw=True)
+    texts = _org_texts(saved)
+    assert "AnnLee" in texts and "Lee" in texts and "T[" in texts
+
+
+def test_org_marker_lines(chart):
+    # "#S" and a first ")" are blanked; 0xED is compared sign-extended, so it never blanks the record.
+    _, saved = _org_import(chart, records=[orgfile.record({1: 1}, ["\u03c6x", "", "#S", "", ")p", "", "#x"])], raw=True)
+    texts = _org_texts(saved)
+    assert "?x" in texts and "#x" in texts and "#S" not in texts and ")p" not in texts
+
+
+def test_org_gaps_and_printer_edge(chart):
+    _, raw = _org_import(chart, {0x0C: "1", 0x0E: "1"}, _ORG_TREE, raw=True)
+    assert [_u16(b, 10) for b in raw.find(0x0054)][:1] == [11]  # item 0xC halves the gaps
+    _, converted = _org_import(chart, {0x0C: "1", 0x0E: "1"}, _ORG_TREE)
+    assert [_u16(b, 10) for b in converted.find(0x0054)][:1] == [22]  # which the conversion puts back
+    assert struct.unpack_from("<I", converted.find(0x0022)[0].payload, 28)[0] == 36  # item 0xE: an edge of 36
+
+
+def test_org_conversion_keeps_only_the_shown_fields_text(chart):
+    # Every import is converted: the program asks to "Change the arrangement of fields in boxes", keeps the text of
+    # the fields the boxes show and renames the first four Name, Title, Comment 1 and Comment 2.
+    rec = [orgfile.record({1: 1}, ["Ann", "Odd", "Chief"])]
+    verdict = chart.open(orgfile.build({0x2E: "1", 7: "1"}, rec), name=ORG_NAME)
+    assert any("Change the arrangement of fields in boxes" in m for m in verdict.shown)
+    texts = _org_texts(opx.parse(chart.save()))
+    assert "Ann" in texts and "Odd" not in texts and "Chief" not in texts and "Name" in texts
+
+
+@pytest.mark.parametrize("items, shown", [({}, "1234568"), ({0x3B: "2"}, "1234567.89"), ({0x35: "1"}, "$1234568"),
+                                          ({0x4B: "1", 0x3B: "1"}, "1,234,567.9")])
+def test_org_amount_formats(chart, items, shown):
+    # Items 0x3B-0x40 give each amount's decimal places, 0x35-0x3A a currency sign, 0x4B thousands separators.
+    record = orgfile.record({1: 1}, ["A"], ["1234567.891"])
+    _, saved = _org_import(chart, {0x41: "1", **items}, [record], raw=True)
+    assert shown in _org_texts(saved)
+
+
+@pytest.mark.parametrize("value, message", [("1", False), ("2", True), ("3", True)])
+def test_org_consolidated_amounts_are_refused(chart, value, message):
+    verdict, _ = _org_import(chart, {0x41: value}, [orgfile.record({1: 1}, ["A"], ["5"])], raw=True)
+    assert any("will not import the consolidated amounts" in m for m in verdict.shown) == message
+
+
+def _org_styles(saved, prop):
+    """Each text's value of text-style property `prop`, in file order (None if its style section doesn't set it)."""
+    out = []
+    for item, _ in saved.root.walk():
+        if item.id == 0x0060:
+            out.append([bytes(item.payload[:-1]).decode("cp1252"), None])
+        elif item.id == 0x0061 and out and _u16(item, 0) == prop:
+            out[-1][1] = struct.unpack_from("<I", item.payload, 2)[0]
+    return {text: value for text, value in out if text}
+
+
+@pytest.mark.parametrize("items, text, amount", [({}, 0, 0), ({0x28: "1"}, 1, 1), ({0x28: "2"}, 2, 2), ({0x28: "3"}, 1, 1),
+                                                 ({0x48: "1"}, 0, 2)])
+def test_org_alignment_items(chart, items, text, amount):
+    # Item 0x28 aligns the text (0 left, 2 right, else centred); item 0x48 right-aligns the amounts.
+    _, saved = _org_import(chart, {0x41: "1", **items}, [orgfile.record({1: 1}, ["Ann"], ["5"])], raw=True)
+    styles = _org_styles(saved, 7)
+    assert (styles["Ann"], styles["5"]) == (text, amount)
+
+
+@pytest.mark.parametrize("item, text, amount", [(0x49, 1, None), (0x47, None, 1)])
+def test_org_label_items(chart, item, text, amount):
+    # Item 0x49 shows the field labels of the text lines, 0x47 those of the amounts (text-style property 5).
+    _, saved = _org_import(chart, {0x41: "1", item: "1"}, [orgfile.record({1: 1}, ["Ann"], ["5"])], raw=True)
+    styles = _org_styles(saved, 5)
+    assert (styles["Ann"], styles["5"]) == (text, amount)
+
+
+@pytest.mark.parametrize("value, size, bold", [("", 14, None), ("1", 14, 1), ("2", 18, 1), ("3", 14, None)])
+def test_org_title_style(chart, value, size, bold):
+    _, saved = _org_import(chart, {0x7B: "Org", 0x4C: value}, _ORG_TREE, raw=True)
+    assert (_org_styles(saved, 9)["Org"], _org_styles(saved, 1).get("Org")) == (size, bold)
+
+
+def _org_drawn(chart, items, records, version="400", raw=True):
+    """Each box's texts as the program prints the imported chart, top to bottom, joined by "," and sorted.
+
+    raw skips the conversion after the import, to show the importer's own templates."""
+    from orgharness.scene import Scene
+
+    data = orgfile.build({0x2E: "1", **items}, records, version)
+    verdict = chart.open(data, name=ORG_NAME, probes=[_SkipConversion()] if raw else [])
+    assert verdict.error is None
+    start = len(chart.emu.gdi_log)
+    metafiles = chart.render_metafile()
+
+    class _Drawn:
+        drawing = {"metafile": [call for call in chart.emu.gdi_log[start:] if call[1] in metafiles]}
+
+    scene = Scene.of(_Drawn)
+    boxes = []
+    for left, top, right, bottom in scene.boxes:
+        inside = sorted((t.y, t.x, t.text.strip()) for t in scene.texts
+                        if left <= t.x <= right and top <= t.y <= bottom and t.text.strip())
+        boxes.append(",".join(text for _, _, text in inside))
+    return sorted(boxes)
+
+
+def _org_lines(name, *fields):
+    """Text lines that fill fields 0-5 with name.field."""
+    lines = [""] * 12
+    for field in fields:
+        lines[2 * field] = f"{name}.{field}"
+    return lines
+
+
+_ORG_ONLY_NAME = {7: "1"}  # the ordinary template shows field 0 alone
+
+
+@pytest.mark.parametrize("subordinates, shown", [(0, "1.0"), (4, "1.1"), (5, "1.1"), (6, "1.1"), (2, "1.0"), (3, "1.0")])
+def test_org_template_sets(chart, subordinates, shown):
+    # The ordinary set (items 7...) shows field 0, the second (0x15-0x1A) field 1 and the third (0x1B-0x20) field 2.
+    # Boxes in a column, pairs or fours group take the second set; assistants the third; boxes in a text list or a
+    # stack, and every box below them, a template of field 0 alone whatever the sets show.
+    rec = orgfile.record
+    records = [rec({1: 1}, _org_lines("t", 0, 1, 2)), rec({1: 2, 2: 1, 5: 2}, _org_lines("a", 0, 1, 2)),
+               rec({1: 3, 2: 1, 12: subordinates, 13: 1}, _org_lines("m", 0, 1, 2)),
+               rec({1: 4, 2: 3}, _org_lines("1", 0, 1, 2))]
+    drawn = _org_drawn(chart, {**_ORG_ONLY_NAME, 0x12: "1", 0x16: "1", 0x1D: "1"}, records)
+    # A text list draws its boxes without an outline, so its text is outside every box.
+    assert drawn == sorted(["a.2", "m.0", "t.0"] + ([] if subordinates == 2 else [shown]))
+
+
+def test_org_text_list_branch_shows_only_names(chart):
+    rec = orgfile.record
+    records = [rec({1: 1}, ["T", "", "t"]), rec({1: 2, 2: 1, 12: 2, 13: 1}, ["M", "", "m"]),
+               rec({1: 3, 2: 2}, ["L", "", "l"]), rec({1: 4, 2: 3}, ["X", "", "x"])]
+    _, saved = _org_import(chart, {8: "1", 9: "0", 0x12: "0"}, records)
+    texts = _org_texts(saved)
+    assert {"T", "t", "M", "m", "L", "X"} <= set(texts) and "l" not in texts and "x" not in texts
+
+
+@pytest.mark.parametrize("code, styles", [(14, [0, 2, 2, 6]), (15, [0, 3, 2, 6])])
+def test_org_lowest_level_codes_style_three_levels(chart, code, styles):
+    # Codes 14 and 15 style the three lowest levels: a column or pairs, then a column, then a stack.
+    rec = orgfile.record
+    tree = [rec({1: 1}), rec({1: 2, 2: 1}), rec({1: 3, 2: 2}), rec({1: 4, 2: 2}), rec({1: 5, 2: 3}), rec({1: 6, 2: 3})]
+    _, saved = _org_import(chart, {0x0F: str(code)}, tree, raw=True)
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == styles
+
+
+@pytest.mark.parametrize("items, order", [({8: "1"}, ["a.0", "a.1", "a.10"]), ({8: "1", 0x2C: "1"}, ["a.1", "a.10", "a.0"])])
+def test_org_item_2c_puts_the_name_last(chart, items, order):
+    lines = _org_lines("a", 0, 1)
+    lines[10] = "a.10"  # line 10 fills field 5; item 0x2A shows field 10, which line 9 fills
+    lines[9] = "a.10"
+    drawn = _org_drawn(chart, {**_ORG_ONLY_NAME, 0x2A: "1", **items}, [orgfile.record({1: 1}, lines)])
+    assert drawn == [",".join(order)]
+
+
+_ORG_PAID = [orgfile.record({1: 1}, ["t"], ["1"]), orgfile.record({1: 2, 2: 1, 5: 2}, ["a"], ["2"]),
+             orgfile.record({1: 3, 2: 1}, ["m"], ["3"]), orgfile.record({1: 4, 2: 3}, ["l"], ["4"])]
+
+
+@pytest.mark.parametrize("level, hidden", [("1", {"t"}), ("2", {"a", "l"}), ("3", set()), ("0", set())])
+def test_org_amount_levels(chart, level, hidden):
+    # Items 0x75-0x7A: 1 leaves the amount out of the top box (id 1), 2 out of the lowest level's boxes and the
+    # assistants; any other value out of none.
+    items = {**_ORG_ONLY_NAME, 0x1B: "1", 0x41: "1", 0x75: level}
+    drawn = _org_drawn(chart, items, _ORG_PAID)
+    shown = {box.split(",")[0] for box in drawn if "," in box}
+    assert shown == {"t", "a", "m", "l"} - hidden
+
+
+def test_org_field_17_hides_amounts_but_not_at_the_top_or_the_lowest_level(chart):
+    records = [r[:16] + ["1"] + r[17:] for r in _ORG_PAID]
+    drawn = _org_drawn(chart, {**_ORG_ONLY_NAME, 0x1B: "1", 0x41: "1"}, records)
+    assert drawn == ["a", "l,4", "m", "t,1"]
+    # With field 9 (amounts only) the box shows nothing.
+    records[2] = records[2][:8] + ["1"] + records[2][9:]
+    assert "" in _org_drawn(chart, {**_ORG_ONLY_NAME, 0x1B: "1", 0x41: "1"}, records)
+
+
+@pytest.mark.parametrize("version, name, shown", [("499", "Name", "J. Q. Public, Jr."), ("499", "<NAME>", "J. Q. Public, Jr."),
+                                                  ("499", "Who", "John Quincy Public, Jr."),
+                                                  ("400", "Name", "John Quincy Public, Jr.")])
+def test_org_item_55_is_the_name_format(chart, version, name, shown):
+    # Version 499 only: item 0x55 is field 0's name format when field 0 is named Name. The conversion drops it.
+    record = [orgfile.record({1: 1}, ["John Quincy Public, Jr."])]
+    items = {**_ORG_ONLY_NAME, 0x55: "4", 0xB4: name}
+    assert _org_drawn(chart, items, record, version) == [shown]
+    assert _org_drawn(chart, items, record, version, raw=False) == ["John Quincy Public, Jr."]
+
+
+def test_org_fields_no_record_fills_are_deleted(chart):
+    # Field 1 is shown but empty in every record: the importer deletes it, so field 2 is the second field.
+    records = [orgfile.record({1: 1}, ["a0", "", "", "", "a2"])]
+    _, saved = _org_import(chart, {7: "1", 8: "1", 9: "1", 0x12: "0"}, records, raw=True)
+    assert _org_texts(saved)[:2] == ["Untitled1", "Untitled3"]
+
+
+@pytest.mark.parametrize("items, drawn", [
+    # The top box shows field 0 and amount 1, then template 0's fields 1 and 2 fill the four: amount 0 is lost.
+    ({0x75: "1"}, ["a,3", "l,5", "m,4", "t,2"]),
+    # The top box's template holds four text fields, which fill the four the conversion keeps: no amounts survive.
+    ({8: "1", 9: "1", 0x12: "1"}, ["a", "l,l1,l2,l3", "m,m1,m2,m3", "t,t1,t2,t3"]),
+    # With only field 0 filled, the amounts survive, the top box's amount 1 picked before amount 0.
+    ({0x75: "1", "names_only": True}, ["a,3,2", "l,5,4", "m,4,3", "t,2"]),
+])
+def test_org_conversion_keeps_four_fields_the_top_box_first(chart, items, drawn):
+    items = dict(items)
+    names_only = items.pop("names_only", False)
+    records = [orgfile.record({1: i, 2: m, 5: k}, [n] if names_only else [n, "", n + "1", "", n + "2", "", n + "3"],
+                              [str(i), str(i + 1)])
+               for n, i, m, k in [("t", 1, 0, 0), ("a", 2, 1, 2), ("m", 3, 1, 0), ("l", 4, 3, 0)]]
+    base = {**_ORG_ONLY_NAME, 0x1B: "1", 0x41: "1", 0x42: "1"}
+    assert _org_drawn(chart, {**base, **items}, records, raw=False) == drawn
+
+
+class _PrinterSettings:
+    """Reads the DEVMODE's orientation and paper size as soon as the .ORG reader has set them (0x4858F9)."""
+
+    def start(self, emu):
+        from unicorn import UC_HOOK_CODE
+        from unicorn.x86_const import UC_X86_REG_ECX
+
+        self.seen = []
+
+        def read(uc, address, size, _):
+            devmode = uc.reg_read(UC_X86_REG_ECX)
+            self.seen.append((devmode, struct.unpack("<hh", emu.read(devmode + 0x2C, 4))))
+
+        self.hook = emu.uc.hook_add(UC_HOOK_CODE, read, begin=0x4858F9, end=0x4858F9)
+
+    def stop(self, emu):
+        emu.uc.hook_del(self.hook)
+
+
+@pytest.mark.parametrize("orientation, expected", [("2", 1), ("1", 2), ("", 2)])
+def test_org_paper_and_orientation_reach_the_printer_settings_only_while_reading(chart, orientation, expected):
+    # Item 0x6C = 2 is A4 (DEVMODE paper 9); item 0x6B = 2 is portrait (1), any other value landscape (2). The
+    # program puts landscape Letter back before the open ends.
+    probe = _PrinterSettings()
+    data = orgfile.build({0x2E: "1", 7: "1", 0x6B: orientation, 0x6C: "2"}, [orgfile.record({1: 1}, ["A"])])
+    assert chart.open(data, name=ORG_NAME, probes=[probe]).error is None
+    devmode, set_while_reading = probe.seen[0]
+    assert set_while_reading == (expected, 9)
+    assert struct.unpack("<hh", chart.emu.read(devmode + 0x2C, 4)) == (2, 1)
+
+
+
+def _org_spec(spec):
+    """Records from "name:id:manager:kind:drop,..." (empty parts are left out)."""
+    records = []
+    for part in spec.split(","):
+        name, ident, manager, kind, drop = (part.split(":") + [""] * 4)[:5]
+        fields = {1: ident, 2: manager, 5: kind, 6: drop}
+        records.append(orgfile.record({k: v for k, v in fields.items() if v}, [name]))
+    return records
+
+
+def _org_groups(saved):
+    """Each group's box names (first text of each box) and its line records {segment: style}, in file order."""
+    groups, box = [], False
+    for item, depth in saved.root.walk():
+        if item.id == 0x0041:
+            groups.append(([], {}))
+        elif item.id == 0x0051:
+            box = True
+        elif item.id == 0x0060 and box and groups:
+            groups[-1][0].append(bytes(item.payload[:-1]).decode("cp1252"))
+            box = False
+        elif item.id == 0x0056 and depth > 4 and groups:
+            groups[-1][1][_u16(item, 6)] = _u16(item, 2)
+    return [(" ".join(names), lines) for names, lines in groups]
+
+
+_ORG_NAMES_EVERYWHERE = {0x15: "1", 0x1B: "1"}  # the grouped and assistant templates show field 0 too
+
+
+@pytest.mark.parametrize("items, spec, expected", [
+    # A row moves the group below's lines down over the assistants (0x426956 from the split, 0x417E0C).
+    ({}, "A:1::0:0,S:2:1:2:2,C:3:1:0:0,D:4:1:0:1", [("A", {}), ("S", {1: 3}), ("C D", {1: 0})]),
+    # Branches below make no difference: each side keeps its own boxes' lines (the box delete, 0x4294D2, shrinks the
+    # group's block, and Windows shrinks it where it is).
+    ({}, "A:1::0:0,S:2:1:2:2,C:3:1:0:0,D:4:1:0:1,X:9:2:0:1",
+     [("A", {}), ("S", {1: 3}), ("X", {}), ("C D", {1: 0})]),
+    ({}, "A:1::0:0,C:3:1:0:2,D:4:1:0:0,S:2:1:2:1,X:9:3:0:1",
+     [("A", {}), ("S", {}), ("C D", {1: 3, 2: 0}), ("X", {})]),
+    # A stack (item 0x0F = 3) moves nothing.
+    ({0x0F: "3"}, "A:1::0:0,B:7:1:0:1,S:2:7:2:2,C:3:7:0:0,D:4:7:0:1",
+     [("A", {}), ("B", {}), ("S", {1: 3}), ("C D", {1: 3, 2: 0})]),
+    ({0x0F: "3"}, "A:1::0:0,B:7:1:0:1,C:3:7:0:2,D:4:7:0:0,S:2:7:2:1",
+     [("A", {}), ("B", {}), ("S", {1: 3}), ("C D", {1: 3, 2: 0})]),
+    # Pairs (item 0x0F = 5) lay out 1 + k + (k - 1) / 2 segments, so the lines past those stay where they were.
+    ({0x0F: "5"}, "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0", [("A", {}), ("M", {}), ("S", {1: 0}), ("B", {1: 3, 2: 0})]),
+    ({0x0F: "5"}, "A:1::0:1,M:2:1:0:1,S:4:2:2:0,B:3:2:0:2", [("A", {}), ("M", {}), ("S", {1: 0}), ("B", {1: 3, 2: 3})]),
+    ({0x0F: "5"}, "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0,T:5:2:2:2,U:6:2:2:0",
+     [("A", {}), ("M", {}), ("S T U", {1: 0, 2: 3, 3: 0}), ("B", {1: 3, 3: 3, 4: 0})]),
+    ({0x0F: "5"}, "A:1::0:1,M:2:1:0:1,B:3:2:0:2,S:4:2:2:0,C:5:2:0:0",
+     [("A", {}), ("M", {}), ("S", {1: 0}), ("B C", {1: 3, 2: 0})]),
+])
+def test_org_assistant_split_lines(chart, items, spec, expected):
+    _, saved = _org_import(chart, {**_ORG_NAMES_EVERYWHERE, **items}, _org_spec(spec))
+    assert sorted(_org_groups(saved)) == sorted(expected)
+
+
+@pytest.mark.parametrize("items, spec, expected", [
+    # An only subordinate takes the hidden box's place with no line of its own.
+    ({}, "A:1::0:1,H:4:1:1:0,C:6:1:0:0,O:8:4:0:0,P:9:4:0:2", [("A", {}), ("O P C", {1: 0, 2: 3, 3: 0})]),
+    ({}, "A:1::0:1,C:6:1:0:0,H:4:1:1:0,O:8:4:0:0", [("A", {}), ("C O", {1: 0})]),
+    # A stack keeps a hidden box's line, and the others' places.
+    ({0x0F: "3"}, "A:1::0:1,B:2:1:0:1,H:3:2:1:0,C:4:2:0:0,D:5:2:0:2",
+     [("A", {}), ("B", {}), ("C D", {1: 0, 2: 0, 3: 3})]),
+    # A hidden box alone below assistants: its assistant joins them, with no line of its own.
+    ({}, "A:1::0:1,S:2:1:2:0,H:3:1:1:0,T:4:3:2:2", [("A", {}), ("S T", {1: 0})]),
+])
+def test_org_hidden_box_subordinates(chart, items, spec, expected):
+    _, saved = _org_import(chart, {**_ORG_NAMES_EVERYWHERE, **items}, _org_spec(spec))
+    assert sorted(_org_groups(saved)) == sorted(expected)
+
+
+@pytest.mark.parametrize("spec, expected", [
+    # A hidden box's subordinates go in after it and take the lines their own group's layout gave them (0x426956 from
+    # 0x4194BA): a row of two lays out both, so E and F keep theirs; the deletes come after.
+    ("A:2,B:3:2,C:4:3,D:5:3:1,E:6:5,F:7:5", [("A", {}), ("B", {1: 0}), ("C E F", {1: 0, 2: 0, 3: 0})]),
+    # In a group whose boxes are all hidden, the first hidden box's subordinates' group takes the group's place with
+    # its own lines, and the later ones go in at its end: J's place 2 is past H's group's laid-out count, so J has the
+    # default line.
+    ("A:1,C:3:1,D:4:3:1,E:5:3:1,H:8:4,J:9:5", [("A", {}), ("C", {1: 0}), ("H J", {1: 0})]),
+    ("A:1,C:3:1,D:4:3:1,E:5:3:1,H:8:4,K:7:4,J:9:5,L:10:5", [("A", {}), ("C", {1: 0}), ("H K J L", {1: 0, 2: 0, 3: 0, 4: 0})]),
+    # ... when that group is an assistant group, other boxes go below its silent position ...
+    ("A:2,B:3:2,C:5:3:1,D:6:5:2,E:8:3:1,F:9:8,H:10:8", [("A", {}), ("B", {1: 0}), ("D", {1: 0}), ("F H", {1: 0, 2: 0})]),
+    ("A:2,B:3:2,C:5:3:1,D:6:5:2,G:7:5,E:8:3:1,F:9:8,K:4:3:1,L:11:4",
+     [("A", {}), ("B", {1: 0}), ("D", {1: 0}), ("G F L", {1: 0})]),
+    # ... and when it isn't, the program loses later assistants.
+    ("A:2,B:3:2,E:8:3:1,F:9:8,H:10:8,C:5:3:1,D:6:5:2", [("A", {}), ("B", {1: 0}), ("F H", {1: 0, 2: 0})]),
+    # Assistants joining the assistants above go in after them and take the lines of their own group's laid-out
+    # count (pairs over its assistants): the first two of E F H keep theirs.
+    ("A:2,B:3:2,C:4:3:2,G:9:3:2,D:5:3:1,E:6:5:2,F:7:5:2,H:8:5:2",
+     [("A", {}), ("B", {1: 0}), ("C G E F H", {1: 0, 2: 0, 3: 0, 4: 0})]),
+    # The hidden boxes are deleted before the assistants move, so the boxes that go below the silent position have
+    # their lines moved already: G is alone there and loses its line when D goes in ahead of it.
+    ("A:2,B:3:2,C:4:3:2,D:5:3:1,E:7:5,F:8:5:2,G:9:3", [("A", {}), ("B", {1: 0}), ("C F", {1: 0}), ("G E", {1: 0})]),
+    # Ordinary subordinates go in before the assistants of another hidden box move: G is past F's group's count.
+    ("A:2,B:3:2:1,C:4:3:2,D:10:2,E:13:2:1,F:14:13,G:18:13", [("A", {}), ("C", {1: 0}), ("D F G", {1: 0, 2: 0})]),
+    # A hidden box has assistants when its subordinates are assistants once the branches below it are done: E's only
+    # subordinate F is hidden and has the assistant G, so E goes with the hidden boxes that have assistants, after B.
+    ("A:2,B:3:2:1,C:4:3:2,D:10:2,E:13:2:1,F:14:13:1,G:15:14:2", [("A", {}), ("C G", {1: 0}), ("D", {1: 0})]),
+])
+def test_org_hidden_box_lines(chart, spec, expected):
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    assert _org_groups(saved) == expected
+
+
+@pytest.mark.parametrize("spec, expected", [
+    # In a group whose boxes are all hidden and whose target (B's subordinates) isn't an assistant group, the program
+    # loses the whole branch when the first later hidden box with assistants (D) has other subordinates too (and A,
+    # which isn't hidden, then stops the pass) ...
+    ("A:2,B:3:2:1,C:4:3,D:12:2:1,E:13:12:2,F:15:12", [("A", {})]),
+    # ... but once it has lost an assistant alone (H's O), it loses only D's assistant and F joins the target.
+    ("A:2,B:3:2:1,C:4:3,H:8:2:1,O:10:8:2,D:12:2:1,E:13:12:2,F:15:12", [("A", {}), ("C F", {1: 0})]),
+    # Below an assistant group's silent position, the target (D's subordinates, the assistant E) gathers the later
+    # hidden boxes' boxes, G's H at the end of those below its silent position ...
+    ("A:2,B:3:2,C:4:3:2,D:5:3:1,E:6:5:2,F:7:5,G:8:3:1,H:9:8",
+     [("A", {}), ("B", {1: 0}), ("C E", {1: 0}), ("F H", {1: 0})]),
+    # ... and their assistants, before it joins the assistants above with the lines of its own group after those
+    # inserts: O keeps its line and so does E, inside the count; E2 is past it.
+    ("A:2,B:4:2:1,O:6:4:2,X:10:2:2,D:16:2:1,E:18:16:2,E2:19:16:2", [("A", {}), ("X O E E2", {1: 0, 2: 0, 3: 0})]),
+])
+def test_org_hidden_boxes_all_hidden(chart, spec, expected):
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    assert _org_groups(saved) == expected
+
+
+@pytest.mark.parametrize("spec, expected", [
+    # In a group not all hidden, the first hidden box with assistants (B, whose assistant is S) makes its subordinates
+    # the target: H's assistant T joins S, and H's U goes at the end of the boxes below S's silent position, after C.
+    # Then the target takes the group's place and K goes in ahead of C, taking a line as the group's boxes do ...
+    ("A:2,B:3:2:1,C:4:3,S:8:3:2,K:14:2,H:15:2:1,T:16:15:2,U:17:15",
+     [("A", {}), ("S T", {1: 0}), ("K C U", {1: 0, 2: 0})]),
+    # ... and C keeps its own group's line (a dashed group, style 2 in field 13 of B's record).
+    ("A:2,B:3:2:1:1,C:4:3:0:2,S:8:3:2:1,K:14:2:0:1,H:15:2:1:1,T:16:15:2:1,U:17:15:0:1",
+     [("A", {}), ("S T", {}), ("K C U", {2: 3})]),
+])
+def test_org_hidden_box_assistants_are_the_target(chart, spec, expected):
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    assert _org_groups(saved) == expected
+
+
+# Corpus chart 001-0029 reduced: B's "@Flo" line takes a field out of its template, whose copy has no rows.
+_EMPTY_TEMPLATE_ITEMS = {8: "0", 9: "0", 12: "1", 14: "0", 15: "1", 18: "0", 21: "1", 22: "1", 25: "1", 26: "0", 29: "0",
+                         31: "0", 32: "0", 34: "6", 40: "2", 42: "0", 43: "0", 44: "1", 46: "1", 71: "0", 73: "0",
+                         75: "1", 76: "3", 107: "1", 108: "2", 112: "123", 118: "0", 122: "0"}
+_EMPTY_TEMPLATE_RECORDS = [
+    orgfile.record({1: 1, 6: 1}, ["Flo"] + [""] * 11, ["56466", "670.218", "", "-12.5", "", "-12.5"]),
+    orgfile.record({1: 5, 2: 1, 5: 0, 6: 1, 7: 3, 8: 1}, ["Manager"] + [""] * 6 + ["Clerk"],
+                   ["", "-12.5", "-12.5", "80719", "3534.907", "4466.875"]),
+    orgfile.record({1: 3, 2: 1, 5: 0, 6: 2}, ["Di", "", "", "Gus", "", "Planning and budgets", "", "", "@Flo", "Gus"],
+                   ["-12.5", "8980", "-12.5", "790.354", "1492.512", "-12.5"]),
+]
+_EMPTY_TEMPLATE_ASSISTANT = orgfile.record({1: 4, 2: 3, 5: 2, 6: 1}, ["Flo", "Ivy", "", "", "", "Ann", "", "", "", "",
+                                                                      "Gus"],
+                                           ["-12.5", "61550", "486.054", "42627", "-12.5", "2941.230"])
+
+
+@pytest.mark.parametrize("spec, refused", [
+    # A row of 31 subordinates is 2861 units wide; with 32, the row's width so far reaches 2883 and the layout stops.
+    ("A:1," + ",".join(f"B{i}:{i}:1" for i in range(2, 33)), False),
+    ("A:1," + ",".join(f"B{i}:{i}:1" for i in range(2, 34)), True),
+    # A chain of 22 boxes is 2134 units high; 23 are 2231.
+    ("A:1," + ",".join(f"B{i}:{i}:{i - 1}" for i in range(2, 23)), False),
+    ("A:1," + ",".join(f"B{i}:{i}:{i - 1}" for i in range(2, 24)), True),
+])
+def test_org_too_large_is_refused(chart, spec, refused):
+    verdict = chart.open(orgfile.build(ORG_SHOWN, _org_spec(spec)), name=ORG_NAME)
+    assert verdict.error is None
+    message = "Your chart cannot exceed the MS Organization Chart size limit (22 x 17 inches)."
+    assert any(m.startswith(message) for m in verdict.shown) == refused
+    assert (chart.save() is None) == refused
+
+
+def test_org_marker_line_on_an_empty_template_reads_the_item_store(chart):
+    # The box's own copy of its template has no rows, so 0x42AA07 reads the copy's header as the row table: its +4 is
+    # partly the store position of the next item. With the assistant the position's low word is 0x8000 or more, the
+    # first row is negative, and the program reads far outside the template at 0x42AB41; without it, it imports.
+    crashed = chart.open(orgfile.build(_EMPTY_TEMPLATE_ITEMS, _EMPTY_TEMPLATE_RECORDS + [_EMPTY_TEMPLATE_ASSISTANT]),
+                         name=ORG_NAME)
+    assert crashed.error is not None and "0x0042AB41" in str(crashed.error)
+    imported = chart.open(orgfile.build(_EMPTY_TEMPLATE_ITEMS, _EMPTY_TEMPLATE_RECORDS), name=ORG_NAME)
+    assert imported.error is None and chart.save() is not None
+
+
+_LOST = "H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6"   # P's group, all hidden: D has an assistant and F, so the branch is lost
+
+
+@pytest.mark.parametrize("spec, expected", [
+    # When a box that isn't hidden loses its subordinates' group with the branch, the pass stops: the hidden Q stays
+    # with its subordinate Z, ...
+    (f"A:2,P:3:2,{_LOST},Q:9:2:1,Z:10:9", [("A", {}), ("P Q", {1: 0, 2: 0}), ("Z", {1: 0})]),
+    # ... at any depth, ...
+    (f"A:2,R:11:2,P:3:11,{_LOST},Q:9:11:1", [("A", {}), ("R", {1: 0}), ("P Q", {1: 0, 2: 0})]),
+    # ... and below a silent position, which is never hidden: H1 and its assistant S stay.
+    ("A:2,H1:18:2:1,H2:19:18:1,X:20:19,S:21:18:2,H3:25:18:1,T:26:25:2,U:27:25",
+     [("A", {}), ("H1", {1: 0}), ("S", {1: 0})]),
+    # A hidden box in a finished branch before P's has gone, and so has one earlier in P's own group, K, with the branch.
+    (f"A:2,R:11:2,Q:9:11:1,Z:10:9,P:3:2,{_LOST}", [("A", {}), ("R P", {1: 0, 2: 0}), ("Z", {1: 0})]),
+    (f"A:2,P:3:2,K:13:3:1,M:14:13,{_LOST}", [("A", {}), ("P", {1: 0})]),
+    # When P is hidden, it has no subordinates left and the pass goes on: Q's Z takes the place of A's group, ...
+    (f"A:2,P:3:2:1,{_LOST},Q:9:2:1,Z:10:9", [("A", {}), ("Z", {1: 0})]),
+    (f"A:2,Q:9:2:1,Z:10:9,P:3:2:1,{_LOST},W:30:2:1,V:31:30", [("A", {}), ("Z V", {1: 0})]),
+    # ... or R loses its only subordinate and goes in after Z.
+    (f"A:2,Q:9:2:1,Z:10:9,R:11:2,P:3:11:1,{_LOST}", [("A", {}), ("Z R", {2: 0})]),
+    # When a group the pass stops in had come to a hidden box, with subordinates or none, the program refuses the
+    # chart: Q before P, ...
+    (f"A:2,Q:9:2:1,Z:10:9,P:3:2,{_LOST}", None),
+    (f"A:2,Q:9:2:1,P:3:2,{_LOST}", None),
+    # ... or before P's manager R, ...
+    (f"A:2,Q:9:2:1,Z:10:9,R:11:2,P:3:11,{_LOST}", None),
+    # ... even when R is hidden too.
+    (f"A:2,Q:9:2:1,Z:10:9,R:11:2:1,P:3:11,{_LOST}", None),
+])
+def test_org_lost_branch_stops_the_hidden_pass(chart, spec, expected):
+    if expected is None:
+        verdict = chart.open(orgfile.build({**ORG_SHOWN, **_ORG_NAMES_EVERYWHERE}, _org_spec(spec)), name=ORG_NAME)
+        assert verdict.error is None
+        assert verdict.shown[-1].startswith("To open the chart you have selected")
+        assert chart.save() is None
+        return
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    assert _org_groups(saved) == expected
+
+
+@pytest.mark.parametrize("spec, expected, parents", [
+    # Orphans make a group for each missing manager id, and the groups go in one at a time, each under the first box
+    # without subordinates then: C under the assistant orphan B (box 2), ...
+    ("A:2::0:0,B:6:5:2:0,C:18:16:2:0", [("A", {}), ("B", {1: 0}), ("C", {1: 0})], [0, 1, 2]),
+    # ... B under X and C under Y, ...
+    ("A:2::0:0,X:3:2:0:0,Y:4:2:0:0,B:6:5:0:0,C:18:16:0:0",
+     [("A", {}), ("X Y", {1: 0, 2: 0}), ("B", {1: 0}), ("C", {1: 0})], [0, 1, 2, 3]),
+    # ... orphans with one missing manager id in one group, ...
+    ("A:2::0:0,B:6:5:2:0,C:18:16:0:0,D:20:16:0:0", [("A", {}), ("B", {1: 0}), ("C D", {1: 0, 2: 0})], [0, 1, 2]),
+    # ... an assistant orphan keeping its own subordinate, ...
+    ("A:2::0:0,B:21:18:2:0,C:30:21:0:0", [("A", {}), ("B", {1: 0}), ("C", {1: 0})], [0, 1, 2]),
+    # ... and B under C, the subordinate of the orphan D not yet placed (boxes are numbered as the file has them).
+    ("A:2::0:0,C:30:21:0:0,X:3:2:0:0,B:6:5:2:0,D:21:18:2:0",
+     [("A", {}), ("X", {1: 0}), ("D", {1: 0}), ("C", {1: 0}), ("B", {1: 0})], [0, 1, 2, 3, 5]),
+])
+def test_org_orphan_groups_go_in_one_at_a_time(chart, spec, expected, parents):
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    assert _org_groups(saved) == expected
+    assert [_u16(g, 8) for g in saved.find(0x0041)] == parents
+
+
+@pytest.mark.parametrize("spec, message", [
+    # An orphan group with a box that isn't an assistant ends up with subordinates: the later orphan C under B ...
+    ("A:2::0:0,B:6:5:0:0,C:18:16:0:0", "Unable to complete operation."),
+    # ... or under the assistant B, whose group has the ordinary E.
+    ("A:2::0:0,B:6:5:2:0,E:7:5:0:0,C:18:16:0:0", "Unable to complete operation."),
+    # The first box without subordinates is the orphan itself, its group coming before X's ...
+    ("A:2::0:0,B:6:5:2:0,X:3:2:0:0", "\nPress F1 for Help."),
+    # ... or C, the first of the orphan groups to go in.
+    ("A:2::0:0,X:3:2:0:0,C:18:16:2:0,Y:4:3:0:0,B:6:5:2:0", "\nPress F1 for Help."),
+    # An orphan B sharing N's id 21: C's manager is N, the first in group order, but B's group comes before C's, so B
+    # is the first box without subordinates; ...
+    ("A:1::0:0,N:21:1:0:0,B:21:18:0:0,C:30:21:0:0", "\nPress F1 for Help."),
+    # ... with B's record first, C's manager is B, and B's group isn't all assistants.
+    ("A:1::0:0,B:21:18:0:0,N:21:1:0:0,C:30:21:0:0", "Unable to complete operation."),
+])
+def test_org_orphan_groups_refused(chart, spec, message):
+    verdict = chart.open(orgfile.build(ORG_SHOWN, _org_spec(spec)), name=ORG_NAME)
+    assert verdict.error is None
+    assert verdict.shown[-1].startswith(message)
+    assert chart.save() is None
+
+
+@pytest.mark.parametrize("spec, expected, parent", [
+    # Under the first box without subordinates in the reader's group order: the top group, then each manager's group
+    # at its first subordinate's record. The orphan D goes under B (box 2), or under X (box 4) when X's record comes
+    # first and so C's group, X's, comes before B's.
+    ("A:1::0:1,B:2:1:0:1,C:3:1:0:1,X:5:3:0:1,D:4:9:0:1", [("A", {}), ("B C", {}), ("D", {}), ("X", {})], 2),
+    ("A:1::0:1,X:5:3:0:1,B:2:1:0:1,C:3:1:0:1,D:4:9:0:1", [("A", {}), ("B C", {}), ("X", {}), ("D", {})], 4),
+])
+def test_org_orphans_go_under_the_first_leaf(chart, spec, expected, parent):
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, _org_spec(spec))
+    groups = _org_groups(saved)
+    assert groups == expected
+    parents = {name: _u16(g, 8) for (name, _), g in zip(groups, saved.find(0x0041))}
+    assert parents["D"] == parent
+
+
+@pytest.mark.parametrize("items, fields, styles", [
+    # The top box's fields 12 and 13 make its subordinates a stack, but the orphan under it is in a row.
+    ({}, {12: 3, 13: 1}, [0, 0]),
+    # Item 0x0F = 2 makes the lowest level a text list, but the orphan's group is a row ...
+    ({0x0F: "2"}, {}, [0, 0]),
+])
+def test_org_orphans_group_is_a_row(chart, items, fields, styles):
+    records = [orgfile.record({1: 1, **fields}, ["A"]), orgfile.record({1: 9, 2: 3}, ["O"])]
+    _, saved = _org_import(chart, items, records)
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == styles  # rows, not 6 (a stack) or 5 (a text list)
+
+
+def test_org_orphans_count_for_the_levels_above_them(chart):
+    # ... and still counts as a level: B's group, above it, is not the lowest, so it is a row too.
+    records = [orgfile.record({1: 1}, ["A"]), orgfile.record({1: 2, 2: 1}, ["B"]), orgfile.record({1: 9, 2: 3}, ["O"])]
+    _, saved = _org_import(chart, {0x0F: "2"}, records)
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == [0, 0, 0]
+
+
+@pytest.mark.parametrize("order, styles", [
+    ([1, 2, 3, 4], [0, 0, 5, 5]),
+    ([1, 4, 2, 3], [0, 0, 5, 5]),  # a box before its manager is still in the branch ...
+    ([1, 4, 3, 2], [0, 0, 5, 0]),  # ... but a box before its manager passes it on to nobody: 3 comes before 2
+    ([1, 8, 7, 2, 3, 4, 5, 6], [0, 0, 5, 5, 5, 5, 5, 0]),  # 7 before 6
+    ([1, 8, 7, 6, 5, 4, 3, 2], [0, 0, 5, 0, 0, 0, 0, 0]),
+    ([1, 3, 2, 4], [0, 0, 5, 0]),  # 3 comes before 2: the text list is made before 2 is read, so it starts no branch
+    ([1, 3, 2, 4, 5], [0, 0, 5, 0, 0]),
+])
+def test_org_text_list_branch_follows_record_order(chart, order, styles):
+    # Box 2 makes its subordinates' group a text list; each box below is under the one before. The reader decides whether
+    # a box's subordinates' group is in a branch once it has read the box and made the group: it is in the branch the
+    # box's group is in by then, and box 2's own text list starts one only if 2 was read first. Groups are listed top down.
+    records = {1: orgfile.record({1: 1}, ["A"]), 2: orgfile.record({1: 2, 2: 1, 12: 2, 13: 1}, ["B"])}
+    for i in range(3, len(order) + 1):
+        records[i] = orgfile.record({1: i, 2: i - 1}, ["N%d" % i])
+    _, saved = _org_import(chart, {}, [records[i] for i in order])
+    assert [_u16(g, 12) for g in saved.find(0x0042)] == styles
+
+
+@pytest.mark.parametrize("order, message", [
+    ("XBC", "Unable to complete operation."),  # the orphan B, then its subordinate C
+    ("XCB", "Unable to complete operation."),  # C before B
+    ("BC", "Unable to complete operation."),   # B would go under A
+    ("CBX", "\nPress F1 for Help."),          # C is the first box without subordinates, so B would go under C
+])
+def test_org_orphan_with_subordinates_is_refused(chart, order, message):
+    # An orphan (B: no record has its manager, 18) with a subordinate of its own stops the import with a message,
+    # and the program opens nothing; an orphan alone goes under the first box without subordinates.
+    named = {"X": orgfile.record({1: 2, 2: 1}, ["X"]), "B": orgfile.record({1: 21, 2: 18}, ["B"]),
+             "C": orgfile.record({1: 30, 2: 21}, ["C"])}
+    records = [orgfile.record({1: 1}, ["A"])] + [named[n] for n in order]
+    verdict = chart.open(orgfile.build(ORG_SHOWN, records), name=ORG_NAME)
+    assert verdict.error is None
+    assert verdict.shown[-1].startswith(message)
+    assert chart.save() is None
+
+
+@pytest.mark.parametrize("default, styles, lines", [
+    ("0", [0, 2, 0, 1, 0], [1, 4, 1, 1, 1]),  # after a dashed box, a plain one is solid
+    ("0", [0, 2, 7, 0, 3, 0], [1, 4, 4, 1, 1, 1]),  # its own style 7 keeps the dash
+    ("7", [0, 2, 0, 6, 0], [1, 4, 4, 1, 1]),  # the chart's style 7 keeps it; a drop shadow clears it
+])
+def test_org_no_border_keeps_the_dashed_line(chart, default, styles, lines):
+    records = [orgfile.record({1: i + 1, 2: i and 1, 7: s, 8: 1 if s else 0}, ["B%d" % i]) for i, s in enumerate(styles)]
+    _, saved = _org_import(chart, {0x22: default}, records)
+    drawn = [_u16(b, 8) for b in saved.find(0x0053)][-len(styles):]
+    assert drawn == lines
+
+
+def test_org_alignment_outside_the_markers(chart):
+    # Item 0x29 puts fields 6 and 7 on a line before the others: 6 starts it on the left, 7 ends it on the right.
+    _, saved = _org_import(chart, {0x29: "1", 0x28: "1"}, [orgfile.record({1: 1}, ["Ann", "Six", "", "Seven"])])
+    styles = _org_styles(saved, 7)
+    assert (styles["Six"], styles["Seven"], styles["Ann"]) == (0, 2, 1)
+
+
+def _org_boxes(saved):
+    """Each box's texts as (text, alignment, size), in file order; size None when the text keeps the default."""
+    boxes, text = [], None
+    for item, depth in saved.root.walk():
+        if item.id == 0x0051:
+            boxes.append([])
+        elif item.id == 0x0060 and boxes and depth > 6:
+            text = [bytes(item.payload[:-1]).decode("cp1252"), None, None]
+            boxes[-1].append(text)
+        elif item.id == 0x0061 and text is not None and _u16(item, 0) in (7, 9):
+            text[1 if _u16(item, 0) == 7 else 2] = struct.unpack_from("<I", item.payload, 2)[0]
+    return [[tuple(t) for t in box] for box in boxes]
+
+
+@pytest.mark.parametrize("lines, kept, gone", [
+    # An @ line on the frame's first line keeps its text, its @ (or @@) made spaces, at font size code 1.
+    (["@at", "", "Ti"], [(" at", 1), ("Ti", None)], []),
+    (["@@at", "", "Ti"], [("  at", 1)], []),
+    # Any other @ line, and every ] line, takes its field out of the box; a ^ line is emptied.
+    (["Ann", "", "@at"], [("Ann", None)], ["@at", " at"]),
+    (["Ann", "", "]x"], [("Ann", None)], ["]x", "x"]),
+    (["^c", "", "Ti"], [("Ti", None)], ["^c", "c"]),
+])
+def test_org_marker_lines_in_a_box(chart, lines, kept, gone):
+    # The box is below the top box, whose text gives the chart its default size.
+    _, saved = _org_import(chart, records=[orgfile.record({1: 1}, ["Top"]), orgfile.record({1: 2, 2: 1}, lines)])
+    texts = {text: size for text, _, size in _org_boxes(saved)[1]}
+    assert [(text, texts.get(text, "missing")) for text, _ in kept] == kept
+    assert not set(gone) & set(texts)
+
+
+@pytest.mark.parametrize("fields, lines, kept", [
+    ({}, ["C"], True),  # no box at its level fills field 1, so field 0 is the frame's first line
+    ({}, ["C", "", "T"], False),  # another box at its level fills field 1, the frame's first line
+    ({5: 2}, ["C", "", "T"], True),  # assistants count apart from the other boxes at their level
+    ({}, ["C", "", "^T"], True),  # a ^ line's text doesn't count
+])
+def test_org_at_line_on_the_first_line_its_level_uses(chart, fields, lines, kept):
+    # Item 0x2C puts field 0 last: the frame shows fields 1, 2, 3 and 0. The top box, a level up, fills field 1.
+    records = [orgfile.record({1: 1}, ["Top", "", "t1"]), orgfile.record({1: 2, 2: 1}, ["@x"]),
+               orgfile.record({1: 3, 2: 1, **fields}, lines)]
+    _, saved = _org_import(chart, {0x2C: "1"}, records)
+    assert (" x" in _org_texts(saved)) == kept
+
+
+def test_org_greater_than_lines_make_a_text_list(chart):
+    # B has no subordinates: its > line, and each later line that starts with >, become boxes of a text list below
+    # it, each showing its line's text with the > moved to the end. C has subordinates, so its > line stays text.
+    rec = orgfile.record
+    records = [rec({1: 1}, ["A"]), rec({1: 2, 2: 1}, ["B", "", ">x", "", "y", "", ">z"]), rec({1: 3, 2: 1}, [">w"]),
+               rec({1: 4, 2: 3}, ["D"])]
+    _, saved = _org_import(chart, records=records)
+    texts = _org_texts(saved)
+    assert {"B", "y", "x ", "z ", ">w", "D"} <= set(texts) and ">x" not in texts and ">z" not in texts
+    styles = {name: _u16(g, 12) for (name, _), g in zip(_org_groups(saved), saved.find(0x0042))}
+    assert styles["x  z "] == 5  # a text list
+
+
+def test_org_close_bracket_lines_never_hide_a_box(chart):
+    # A ) line is emptied unless the line before was one too, and the box stays: C is still below B.
+    rec = orgfile.record
+    records = [rec({1: 1}, ["A"]), rec({1: 2, 2: 1}, [")p", ")q"]), rec({1: 3, 2: 2}, ["C"])]
+    _, saved = _org_import(chart, records=records)
+    assert len(saved.find(0x0041)) == 3
+
+
+@pytest.mark.parametrize("spec, parent", [
+    # A manager id names the first box with that id, taking the groups in the order their manager ids first appear
+    # and each group's boxes in record order: Shallow's group (manager 1) comes before Deep's (manager 5) ...
+    ("Top:1::0:0,X:5:1:0:0,Deep:6:5:0:0,Shallow:6:1:0:0,W:9:6:0:0", "Shallow"),
+    # ... unless Deep's record comes before any record managed by 1.
+    ("Top:1::0:0,Deep:6:5:0:0,W:9:6:0:0,X:5:1:0:0,Shallow:6:1:0:0", "Deep"),
+])
+def test_org_shared_ids_name_the_first_box_in_group_order(chart, spec, parent):
+    _, saved = _org_import(chart, {7: "1"}, _org_spec(spec))
+    names = [name for names, _ in _org_groups(saved) for name in names.split(" ")]
+    parents = {names_.split(" ")[0]: _u16(g, 8) for (names_, _), g in zip(_org_groups(saved), saved.find(0x0041))}
+    assert names[parents["W"] - 1] == parent
+
+
+def test_org_amount_levels_count_from_the_charts_deepest_level(chart):
+    # Item 0x75 = 2 leaves amount 0 out at the lowest level: the chart's deepest (b2), not the bottom of a branch (a1).
+    rec = orgfile.record
+    records = [rec({1: 1}, ["t"], ["1"]), rec({1: 2, 2: 1}, ["a"], ["2"]), rec({1: 3, 2: 2}, ["a1"], ["3"]),
+               rec({1: 4, 2: 1}, ["b"], ["4"]), rec({1: 5, 2: 4}, ["b1"], ["5"]), rec({1: 6, 2: 5}, ["b2"], ["6"])]
+    drawn = _org_drawn(chart, {**_ORG_ONLY_NAME, 0x41: "1", 0x75: "2"}, records)
+    assert drawn == sorted(["t,1", "a,2", "a1,3", "b,4", "b1,5", "b2"])
+
+
+@pytest.mark.parametrize("style, shown", [
+    (None, "l,4"),  # at the chart's deepest level field 17 hides nothing ...
+    ("0", "l"),  # ... unless the manager's field 13 sets the group's style ...
+    ("4", "l,4"),  # ... to one that isn't a column, pairs or fours: those take the deepest level's template regardless.
+])
+def test_org_field_17_at_the_deepest_level(chart, style, shown):
+    records = [r[:16] + ["1"] + r[17:] for r in _ORG_PAID]
+    if style is not None:
+        records[2] = records[2][:11] + [style, "1"] + records[2][13:]
+    drawn = _org_drawn(chart, {**_ORG_ONLY_NAME, 0x15: "1", 0x1B: "1", 0x41: "1"}, records)
+    assert shown in drawn
+
+
+@pytest.mark.parametrize("other, aligns", [
+    (["C", "", "c"], [1, 2, 1, 1]),  # beside an assistant that shows text
+    (["C"], [1, 1, 1, 1]),  # beside one that shows nothing
+    (None, [1, 1, 1, 1]),  # alone
+])
+def test_org_empty_assistant_in_a_text_list(chart, other, aligns):
+    # Item 0x0F = 2 makes the group a text list. Assistant x shows none of the fields kept (Name, Title and two new
+    # ones). Beside another assistant that shows text, the empty text of the field its template shows (item 0x1C:
+    # field 1, the Title) is right-aligned, as in a text list; otherwise, and for its other empty texts, they are
+    # centred, as in the assistant group it is written in.
+    records = [orgfile.record({1: 1}, ["Top"]), orgfile.record({1: 2, 2: 1, 5: 2}, ["x"]),
+               orgfile.record({1: 3, 2: 1}, ["B", "", "b"])]
+    if other is not None:
+        records.append(orgfile.record({1: 4, 2: 1, 5: 2}, other))
+    _, saved = _org_import(chart, {7: "1", 8: "1", 0x0F: "2", 0x1C: "1"}, records)
+    assert [align for _, align, _ in _org_boxes(saved)[1]] == aligns
+
+
+def test_org_hidden_boxes_go_after_the_boxes_below_them(chart):
+    # H1 and H2 are hidden, H2 below H1 though H1's record comes first. H2 goes first, so the group C's group moves
+    # into keeps its number, 2; in record order it would be a new group, 5.
+    rec = orgfile.record
+    records = [rec({1: 1}, ["A"]), rec({1: 6, 2: 2, 5: 1}, ["H1"]), rec({1: 7, 2: 6, 5: 2, 6: 2}, ["S"]),
+               rec({1: 2, 2: 1}, ["B"]), rec({1: 11, 2: 6, 5: 1}, ["H2"]), rec({1: 9, 2: 2, 6: 0}, ["C"])]
+    _, saved = _org_import(chart, _ORG_NAMES_EVERYWHERE, records)
+    groups = [(name, _u16(g, 2)) for (name, _), g in zip(_org_groups(saved), saved.find(0x0041))]
+    assert groups == [("A", 1), ("B", 4), ("S", 3), ("C", 2)]

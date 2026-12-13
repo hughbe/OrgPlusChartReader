@@ -9,7 +9,8 @@ What catches a reader out, and where it can be more forgiving than the original 
 - [`0x0001`](records/0x0001-password.md) holds the banner text when a banner was written;
 - [`0x0FFD`](records/0x0ffd-global-info.md) bytes 26–29 hold "r Bl" in the style file;
 - a box's [`0x0088`](records/0x0088-selected.md) holds `0x24`;
-- `PurpleBackground.opx` has garbage [font names](records/0x0025-0x009c-fonts.md).
+- `PurpleBackground.opx` has garbage [font names](records/0x0025-0x009c-fonts.md);
+- a group's [line segments](org.md#moving-lines) grown by the program keep old pen bytes, so an imported chart can have a line record no box set.
 
 Don't treat non-zero reserved bytes as errors, and don't assume strings are printable.
 
@@ -69,7 +70,7 @@ The program refuses a chart that lays out larger than about **20 × 15 inches**:
 - A row 2878 units wide opens; one of 3066 doesn't.
 - A chart reaching 2159 units below its top opens; one unit more doesn't, at any depth.
 
-The sizes are measured on the drawn outlines.
+The sizes are measured on the drawn outlines. The row layout makes both tests: on each group's rectangle once the group is laid out, and on a row's width so far as it places the row's boxes, so a row stops as soon as its boxes pass 2880.
 
 A short record can trip this. A 3-byte [`0x0042`](records/0x0042-group-layout.md), say, has its missing bytes read from the buffer as large distances. A reader of files from other editions shouldn't assume the limit holds.
 

@@ -30,6 +30,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
 | `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
+| `0x46D162` | writes a `0x0056` from a line segment: flag `0x400` dotted, `0x1000` dashed, `0x800` no line, else solid | [`0x0056`](../format/records/0x0056-line.md) |
+| `0x46B95B` | the group writer's loop over its line segments (count `+0x9C`, offset `+0xA0`, 20 bytes each), writing those `0x46F6D2` finds differ from the default | [`.ORG`](../format/org.md#assistants) |
 | `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
 | `0x51C8B1` | the embedding save | [`0x0091`](../format/records/0x0091-embedded-size.md) |
 | `0x51EFD5` | `IOleObject::SetExtent` | `0x0091` |
@@ -47,10 +49,43 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4911BF` | the `0x0085` reader | [`0x0085`](../format/records/0x0085-picture-data.md) |
 | `0x44803B` | the shape loader's minimum-size check | [`0x0083`](../format/records/0x0083-shape.md#minimum-size) |
 | `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
+| `0x4997F1` | picks the four fields the conversion keeps | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x499657` | appends a template's fields to the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x4999DF` | writes the conversion's new template 0, adding new fields to make four | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x499E67` | empties the texts of the fields a box's own template didn't show | [`.ORG`](../format/org.md#importing) |
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
 | `0x49C6F9` | the message helper | `0x0FFC` |
 | `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |
-| `0x4852E0` | splits the `.ORG` header | older formats |
+| `0x485460` | `IOPSetUp`: the `.ORG` reader's state and default field table | [`.ORG`](../format/org.md) |
+| `0x485922` | `IOPInit`: reads the `.ORG` header and items | `.ORG` |
+| `0x4852E0` | splits the `.ORG` header | `.ORG` |
+| `0x485699` | copies a `.ORG` field name without `<` and `>` | `.ORG` |
+| `0x485720` | the `.ORG` paper-size table | `.ORG` |
+| `0x4853DF` | maps `.ORG` font-style digits | `.ORG` |
+| `0x4873B8` | `IOPGetRec`: reads a `.ORG` record | `.ORG` |
+| `0x486DC7` | formats a `.ORG` amount | `.ORG` |
+| `0x489243` | `IOPBuildTree`: links `.ORG` records into the tree | `.ORG` |
+| `0x489423` | `IOPTerm` | `.ORG` |
+| `0x4898C8` | builds a template from the `.ORG` field settings | `.ORG` |
+| `0x48A1E0` | `IOPLayout`: makes the `.ORG` templates | `.ORG` |
+| `0x48A181` | clears from a `.ORG` template's amounts those items `0x75`–`0x7A` leave out at a level | [`.ORG`](../format/org.md#templates) |
+| `0x48B10D` | walks the imported tree giving each box its `.ORG` template by its group's style and depth | [`.ORG`](../format/org.md#templates) |
+| `0x48B565` | `IOP_GetLevel`: a group's level (`+0x3C`), whose largest is the chart's deepest level | [`.ORG`](../format/org.md#templates) |
+| `0x48B595` | `IOPCleanup`: drives the template walk `0x48B10D` with the deepest level | `.ORG` |
+| `0x488D6B` | the `.ORG` tree builder, called from `0x48933B`; gives boxes a template by their group's set style at `0x489049` | [`.ORG`](../format/org.md#templates) |
+| `0x4BD2D2` | walks an imported chart's groups, each after the groups below its boxes, acting on marker lines | [`.ORG`](../format/org.md#marker-lines) |
+| `0x4BCCE0` | an `@` or `]` marker line: keeps the frame's first line, else takes the field out | `.ORG` |
+| `0x4BCEA4`, `0x4BCF76` | a `>` marker line: makes the text list of boxes below the box | `.ORG` |
+| `0x4BDBF0` | the table of fields used at each level, assistants apart | `.ORG` |
+| `0x4BE013` | makes each level's templates from that table | `.ORG` |
+| `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
+| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
+| `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
+| `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
+| `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
+| `0x426956` | moves a group's line segments for boxes taken out or put in, copying a source group's | [`.ORG`](../format/org.md#moving-lines) |
+| `0x42799D` | resizes a group's line segments to 4*k* + *k*/2 + 4; when the count changes the layout counts them all. A grow sets only the new segments' flags | [`.ORG`](../format/org.md#moving-lines) |
+| `0x46F6D2` | whether a line segment differs from the default: its style bits `0x1C00` and its pen | [`.ORG`](../format/org.md#evidence) |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 
 ### Sizing and layout
@@ -77,9 +112,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4374AB` | whether any level in the table of levels changed | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
-| `0x42AA07` | builds the template that is actually laid out, without hidden rows | [`0x0023`](../format/records/0x0023-box-template.md) |
+| `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |
 | `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
-| `0x421E72` | the row layout routine (`CHBHorizHandler`) | [rows](../rendering/rows.md) |
+| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880 | [rows](../rendering/rows.md) |
 | `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |

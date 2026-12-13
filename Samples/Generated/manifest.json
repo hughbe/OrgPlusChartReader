@@ -2958,6 +2958,2270 @@
     "file": "Lines/ThicknessNone.opx"
   },
   {
+    "name": "Org/AmountLevels",
+    "base": "",
+    "note": "items 0x41, 0x42 show two amounts; 0x75 = 1 leaves amount 0 out of the top box and 0x76 = 2 amount 1 out of the lowest level's boxes and the assistant",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x1B": "1",
+        "0x2E": "1",
+        "0x41": "1",
+        "0x42": "1",
+        "0x75": "1",
+        "0x76": "2"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "34": "100",
+          "35": "200"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "2",
+          "22": "Asst",
+          "34": "10",
+          "35": "20"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Mid",
+          "34": "30",
+          "35": "40"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Low",
+          "34": "50",
+          "35": "60"
+        }
+      ]
+    },
+    "source": "Org/AmountLevels.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/AmountLevels.opx"
+  },
+  {
+    "name": "Org/Assistant",
+    "base": "",
+    "note": "record field 5 = 2: an assistant",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "2",
+          "22": "Assistant"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Staff"
+        }
+      ]
+    },
+    "source": "Org/Assistant.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Assistant.opx"
+  },
+  {
+    "name": "Org/AtLineLevel",
+    "base": "",
+    "note": "item 0x2C = 1 puts field 0 last; no ordinary box at its level fills fields 1-3, so an @ line in field 0 is the frame's first line and keeps its text",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2C": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "24": "Chief"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "@at"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "5": "2",
+          "22": "Asst",
+          "24": "Helper"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "22": "Staff",
+          "24": "^gone"
+        }
+      ]
+    },
+    "source": "Org/AtLineLevel.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/AtLineLevel.opx"
+  },
+  {
+    "name": "Org/BoxStyles",
+    "base": "",
+    "note": "record fields 7 and 8: box styles 2 to 7, one box each",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "7": "2",
+          "8": "1",
+          "22": "Style 2"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "7": "3",
+          "8": "1",
+          "22": "Style 3"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "7": "4",
+          "8": "1",
+          "22": "Style 4"
+        },
+        {
+          "1": "5",
+          "2": "1",
+          "7": "5",
+          "8": "1",
+          "22": "Style 5"
+        },
+        {
+          "1": "6",
+          "2": "1",
+          "7": "6",
+          "8": "1",
+          "22": "Style 6"
+        },
+        {
+          "1": "7",
+          "2": "1",
+          "7": "7",
+          "8": "1",
+          "22": "Style 7"
+        }
+      ]
+    },
+    "source": "Org/BoxStyles.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/BoxStyles.opx"
+  },
+  {
+    "name": "Org/BranchOrder",
+    "base": "",
+    "note": "B makes its subordinates' group a text list; Low's record comes before its manager Mid's, so Low passes the branch on to nobody and Below's group is a row",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "2",
+          "13": "1",
+          "22": "B"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "22": "Below"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Low"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Mid"
+        }
+      ]
+    },
+    "source": "Org/BranchOrder.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/BranchOrder.opx"
+  },
+  {
+    "name": "Org/DeepestLevel",
+    "base": "",
+    "note": "item 0x75 = 2 leaves amount 0 out at the chart's deepest level only: A1, at the bottom of a shorter branch, keeps it",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x2E": "1",
+        "0x41": "1",
+        "0x75": "2"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "T",
+          "34": "1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "A",
+          "34": "2"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "A1",
+          "34": "3"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "22": "B",
+          "34": "4"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "22": "B1",
+          "34": "5"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "22": "B2",
+          "34": "6"
+        }
+      ]
+    },
+    "source": "Org/DeepestLevel.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/DeepestLevel.opx"
+  },
+  {
+    "name": "Org/DefaultBoxStyle",
+    "base": "",
+    "note": "item 0x22 = 2: every box dashed",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x22": "2",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/DefaultBoxStyle.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/DefaultBoxStyle.opx"
+  },
+  {
+    "name": "Org/LostBranch",
+    "base": "",
+    "note": "P's boxes are all hidden and H2 has the assistant E and F, so the branch is lost; P isn't hidden, so the hidden-box pass then stops: the hidden Q stays with Z below it",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "P"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "22": "C"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "7",
+          "2": "6",
+          "5": "2",
+          "22": "E"
+        },
+        {
+          "1": "8",
+          "2": "6",
+          "22": "F"
+        },
+        {
+          "1": "9",
+          "2": "2",
+          "5": "1",
+          "22": "Q"
+        },
+        {
+          "1": "10",
+          "2": "9",
+          "22": "Z"
+        }
+      ]
+    },
+    "source": "Org/LostBranch.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LostBranch.opx"
+  },
+  {
+    "name": "Org/EmptyAssistant",
+    "base": "",
+    "note": "item 0xF = 2: an assistant in a text list that shows none of the kept fields, beside another assistant that shows text, right-aligns the empty text of the field its template shows (item 0x1C: field 1)",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "0",
+        "0x0F": "2",
+        "0x12": "0",
+        "0x1C": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "2",
+          "22": "x"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "B",
+          "24": "b"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "5": "2",
+          "22": "C",
+          "24": "c"
+        }
+      ]
+    },
+    "source": "Org/EmptyAssistant.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/EmptyAssistant.opx"
+  },
+  {
+    "name": "Org/Field17DeepestLevel",
+    "base": "",
+    "note": "record field 17 at the deepest level: Low A, whose manager sets its group's style with field 13, shows no amount; Low B, in a group styled by item 0x0F, does",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x2E": "1",
+        "0x41": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "34": "1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "0",
+          "13": "1",
+          "22": "Mid A",
+          "34": "2"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "17": "1",
+          "22": "Low A",
+          "34": "3"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "22": "Mid B",
+          "34": "4"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "17": "1",
+          "22": "Low B",
+          "34": "5"
+        }
+      ]
+    },
+    "source": "Org/Field17DeepestLevel.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Field17DeepestLevel.opx"
+  },
+  {
+    "name": "Org/FiveFields",
+    "base": "",
+    "note": "items 7, 8, 9, 0x12 and 0x41: the boxes show four text fields and an amount, and the conversion keeps the first four",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1",
+        "0x41": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Room 1",
+          "28": "Ext 1",
+          "34": "5"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales",
+          "26": "Room 2",
+          "28": "Ext 2",
+          "34": "6"
+        }
+      ]
+    },
+    "source": "Org/FiveFields.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude some of the fields in your chart\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/FiveFields.opx"
+  },
+  {
+    "name": "Org/FontStyles",
+    "base": "",
+    "note": "item 0x70 = 132: the name field bold, the title italic, the other fields underlined (the conversion drops the underline)",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1",
+        "0x70": "132"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/FontStyles.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\nChange the style of some of your text\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/FontStyles.opx"
+  },
+  {
+    "name": "Org/GreaterThanLines",
+    "base": "",
+    "note": "> lines: a box without subordinates gets a text list below it, a box for each > line; a box with subordinates keeps its > line as text",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Mid",
+          "24": ">One",
+          "26": "Room",
+          "28": ">Two"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": ">Kept"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Low"
+        }
+      ]
+    },
+    "source": "Org/GreaterThanLines.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GreaterThanLines.opx"
+  },
+  {
+    "name": "Org/GroupStyle1",
+    "base": "",
+    "note": "record fields 12 and 13: style code 1 for the middle box's subordinates (the conversion makes style 1 a row)",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "1",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle1.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle1.opx"
+  },
+  {
+    "name": "Org/GroupStyle2",
+    "base": "",
+    "note": "record fields 12 and 13: style code 2 for the middle box's subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "2",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle2.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle2.opx"
+  },
+  {
+    "name": "Org/GroupStyle3",
+    "base": "",
+    "note": "record fields 12 and 13: style code 3 for the middle box's subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "3",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle3.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle3.opx"
+  },
+  {
+    "name": "Org/GroupStyle4",
+    "base": "",
+    "note": "record fields 12 and 13: style code 4 for the middle box's subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "4",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle4.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle4.opx"
+  },
+  {
+    "name": "Org/GroupStyle5",
+    "base": "",
+    "note": "record fields 12 and 13: style code 5 for the middle box's subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "5",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle5.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle5.opx"
+  },
+  {
+    "name": "Org/GroupStyle6",
+    "base": "",
+    "note": "record fields 12 and 13: style code 6 for the middle box's subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "6",
+          "13": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low A"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Low B"
+        }
+      ]
+    },
+    "source": "Org/GroupStyle6.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/GroupStyle6.opx"
+  },
+  {
+    "name": "Org/HiddenBox",
+    "base": "",
+    "note": "record field 5 = 1: a hidden box, which the conversion after the import removes",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "1",
+          "22": "Hidden"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Shown"
+        }
+      ]
+    },
+    "source": "Org/HiddenBox.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HiddenBox.opx"
+  },
+  {
+    "name": "Org/HiddenLines",
+    "base": "",
+    "note": "a hidden box's assistants join the assistants above, going in after them with the lines their own group laid out: E and F keep their dotted drops, H, past the pairs layout of three assistants, has the default line",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Mid"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "5": "2",
+          "22": "Asst C"
+        },
+        {
+          "1": "9",
+          "2": "3",
+          "5": "2",
+          "22": "Asst G"
+        },
+        {
+          "1": "5",
+          "2": "3",
+          "5": "1",
+          "22": "Hidden"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "5": "2",
+          "6": "2",
+          "22": "E"
+        },
+        {
+          "1": "7",
+          "2": "5",
+          "5": "2",
+          "6": "2",
+          "22": "F"
+        },
+        {
+          "1": "8",
+          "2": "5",
+          "5": "2",
+          "6": "2",
+          "22": "H"
+        }
+      ]
+    },
+    "source": "Org/HiddenLines.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HiddenLines.opx"
+  },
+  {
+    "name": "Org/HiddenOrder",
+    "base": "",
+    "note": "two hidden boxes, H2 below H1 though H1's record comes first: H2 goes first, so the group C's group moves into keeps its number",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "A"
+        },
+        {
+          "1": "6",
+          "2": "2",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "7",
+          "2": "6",
+          "5": "2",
+          "6": "2",
+          "22": "S"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "B"
+        },
+        {
+          "1": "11",
+          "2": "6",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "9",
+          "2": "2",
+          "6": "0",
+          "22": "C"
+        }
+      ]
+    },
+    "source": "Org/HiddenOrder.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HiddenOrder.opx"
+  },
+  {
+    "name": "Org/HiddenTarget",
+    "base": "",
+    "note": "in a group whose boxes are all hidden, H1's subordinate C is the target; the program loses H2's assistant O, and after that only H3's assistant E, so F joins C",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "C"
+        },
+        {
+          "1": "8",
+          "2": "2",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "10",
+          "2": "8",
+          "5": "2",
+          "22": "O"
+        },
+        {
+          "1": "12",
+          "2": "2",
+          "5": "1",
+          "22": "H3"
+        },
+        {
+          "1": "13",
+          "2": "12",
+          "5": "2",
+          "22": "E"
+        },
+        {
+          "1": "15",
+          "2": "12",
+          "22": "F"
+        }
+      ]
+    },
+    "source": "Org/HiddenTarget.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HiddenTarget.opx"
+  },
+  {
+    "name": "Org/HidesAmounts",
+    "base": "",
+    "note": "record field 17 = 1 on the middle box: it shows no amounts",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x1B": "1",
+        "0x2E": "1",
+        "0x41": "1",
+        "0x42": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "34": "100",
+          "35": "200"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "2",
+          "22": "Asst",
+          "34": "10",
+          "35": "20"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "17": "1",
+          "22": "Mid",
+          "34": "30",
+          "35": "40"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Low",
+          "34": "50",
+          "35": "60"
+        }
+      ]
+    },
+    "source": "Org/HidesAmounts.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HidesAmounts.opx"
+  },
+  {
+    "name": "Org/LineStyles",
+    "base": "",
+    "note": "record field 6: 0 no drop line to the box, 2 a dotted one, 1 the group's line",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "6": "0",
+          "22": "No line"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "6": "2",
+          "22": "Dotted"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "6": "1",
+          "22": "Solid"
+        }
+      ]
+    },
+    "source": "Org/LineStyles.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LineStyles.opx"
+  },
+  {
+    "name": "Org/LowestLevelStyle",
+    "base": "",
+    "note": "item 0xF = 8: the lowest level as a text list, the level above as a column",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x0F": "8",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/LowestLevelStyle.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LowestLevelStyle.opx"
+  },
+  {
+    "name": "Org/LowestLevelStyle14",
+    "base": "",
+    "note": "item 0xF = 14 on four levels: the three lowest a column, a column and a stack",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x0F": "14",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "L1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "L2"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "L3a"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "L3b"
+        },
+        {
+          "1": "5",
+          "2": "3",
+          "22": "L4a"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "L4b"
+        }
+      ]
+    },
+    "source": "Org/LowestLevelStyle14.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LowestLevelStyle14.opx"
+  },
+  {
+    "name": "Org/MarkerLines",
+    "base": "",
+    "note": "marker lines: an @ line on the frame's first line keeps its text at font size code 1, a later @ line and a ] line lose their field, a ^ line is emptied, and a ) line hides nothing",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "@at",
+          "24": "Title"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Ann",
+          "24": "@at",
+          "26": "]x"
+        },
+        {
+          "1": "4",
+          "2": "1",
+          "22": "^c",
+          "24": "Clerk"
+        },
+        {
+          "1": "5",
+          "2": "1",
+          "22": ")p",
+          "23": ")q"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "22": "Below"
+        }
+      ]
+    },
+    "source": "Org/MarkerLines.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/MarkerLines.opx"
+  },
+  {
+    "name": "Org/NameFormat",
+    "base": "",
+    "note": "version 499, item 0x55 = 4 and field 0 named Name: the import shows \"J. Q. Public, Jr.\", but the conversion drops the name format",
+    "commands": [],
+    "org": {
+      "version": "499",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1",
+        "0x55": "4",
+        "0xB4": "Name"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "John Quincy Public, Jr.",
+          "24": "President"
+        }
+      ]
+    },
+    "source": "Org/NameFormat.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude name-formatting of your fields\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/NameFormat.opx"
+  },
+  {
+    "name": "Org/NameLast",
+    "base": "",
+    "note": "item 0x2C = 1: the title comes before the name, and the conversion makes the title its Name field",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "0",
+        "0x12": "0",
+        "0x2C": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/NameLast.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/NameLast.opx"
+  },
+  {
+    "name": "Org/OemText",
+    "base": "",
+    "note": "text in code page 437: bytes 0x82, 0x81 and 0x9C for \u00e9, \u00fc and \u00a3",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Caf\u00e9 M\u00fcller",
+          "24": "\u00a35"
+        }
+      ]
+    },
+    "source": "Org/OemText.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/OemText.opx"
+  },
+  {
+    "name": "Org/OrphanGroups",
+    "base": "",
+    "note": "orphans make a group for each missing manager id, and the groups go in one at a time under the first box without subordinates then: the assistant B under Top, then C and D under B; an orphan group of assistants alone may have subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "5": "2",
+          "22": "B"
+        },
+        {
+          "1": "18",
+          "2": "16",
+          "5": "2",
+          "22": "C"
+        },
+        {
+          "1": "20",
+          "2": "16",
+          "22": "D"
+        }
+      ]
+    },
+    "source": "Org/OrphanGroups.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/OrphanGroups.opx"
+  },
+  {
+    "name": "Org/OrphanRow",
+    "base": "",
+    "note": "item 0xF = 2 makes the lowest level a text list, but the orphan's group is a row, and the group above it is no longer the lowest",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x0F": "2",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "9",
+          "2": "7",
+          "22": "Orphan"
+        }
+      ]
+    },
+    "source": "Org/OrphanRow.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/OrphanRow.opx"
+  },
+  {
+    "name": "Org/PairsSplit",
+    "base": "",
+    "note": "item 0xF = 5: pairs with an ordinary box first and three assistants; the group below keeps the whole group's lines past its first places",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x0F": "5",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Mid"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "6": "2",
+          "22": "Staff"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "5": "2",
+          "6": "0",
+          "22": "Asst 1"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "5": "2",
+          "6": "2",
+          "22": "Asst 2"
+        },
+        {
+          "1": "6",
+          "2": "2",
+          "5": "2",
+          "6": "0",
+          "22": "Asst 3"
+        }
+      ]
+    },
+    "source": "Org/PairsSplit.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/PairsSplit.opx"
+  },
+  {
+    "name": "Org/PrinterEdge",
+    "base": "",
+    "note": "item 0xE = 1: a printer edge allowance of 36",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x0E": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/PrinterEdge.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/PrinterEdge.opx"
+  },
+  {
+    "name": "Org/SharedIds",
+    "base": "",
+    "note": "two records with id 6: W's manager is Shallow, the first in group order (manager 1's group before manager 5's), though Deep's record comes first",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top"
+        },
+        {
+          "1": "5",
+          "2": "1",
+          "22": "X"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "22": "Deep"
+        },
+        {
+          "1": "6",
+          "2": "1",
+          "22": "Shallow"
+        },
+        {
+          "1": "9",
+          "2": "6",
+          "22": "W"
+        }
+      ]
+    },
+    "source": "Org/SharedIds.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/SharedIds.opx"
+  },
+  {
+    "name": "Org/TemplateSets",
+    "base": "",
+    "note": "items 7, 0x16 and 0x1D: ordinary boxes show field 0, boxes in a column (the middle box's subordinates, field 12 = 4) field 1, assistants field 2",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x16": "1",
+        "0x1D": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "24": "President",
+          "26": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "5": "2",
+          "22": "Asst",
+          "24": "Helper",
+          "26": "Desk"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "12": "4",
+          "13": "1",
+          "22": "Mid",
+          "24": "Manager",
+          "26": "Room 2"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Low A",
+          "24": "Clerk",
+          "26": "Room 3"
+        },
+        {
+          "1": "5",
+          "2": "3",
+          "22": "Low B",
+          "24": "Typist",
+          "26": "Room 4"
+        }
+      ]
+    },
+    "source": "Org/TemplateSets.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/TemplateSets.opx"
+  },
+  {
+    "name": "Org/TextListBranch",
+    "base": "",
+    "note": "record field 12 = 2: the middle box's branch is a text list, whose boxes show field 0 alone though the ordinary template shows fields 0 and 1",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "0",
+        "0x12": "0",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Top",
+          "24": "President"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "12": "2",
+          "13": "1",
+          "22": "Mid",
+          "24": "Manager"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "Low",
+          "24": "Clerk"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "Lower",
+          "24": "Typist"
+        }
+      ]
+    },
+    "source": "Org/TextListBranch.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/TextListBranch.opx"
+  },
+  {
+    "name": "Org/Title",
+    "base": "",
+    "note": "items 0x7B-0x7D: the chart title's three lines",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1",
+        "0x7B": "Company",
+        "0x7C": "Organization",
+        "0x7D": "1995"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/Title.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Title.opx"
+  },
+  {
+    "name": "Org/Tree",
+    "base": "",
+    "note": "a .ORG chart of six boxes on three levels, with field names",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1",
+        "0xB4": "<Name>",
+        "0xB5": "<Phone>",
+        "0xB6": "<Title>",
+        "0xB7": "<Room>"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/Tree.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Tree.opx"
+  },
+  {
+    "name": "Org/Version300",
+    "base": "",
+    "note": "a version 300 .ORG chart",
+    "commands": [],
+    "org": {
+      "version": "300",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/Version300.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Version300.opx"
+  },
+  {
+    "name": "Org/Version499",
+    "base": "",
+    "note": "a version 499 .ORG chart",
+    "commands": [],
+    "org": {
+      "version": "499",
+      "items": {
+        "0x07": "1",
+        "0x08": "1",
+        "0x09": "1",
+        "0x12": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "1",
+          "22": "Ann",
+          "24": "President",
+          "26": "Head office",
+          "28": "Room 1"
+        },
+        {
+          "1": "2",
+          "2": "1",
+          "22": "Bob",
+          "24": "Sales"
+        },
+        {
+          "1": "3",
+          "2": "1",
+          "22": "Cy",
+          "24": "Finance"
+        },
+        {
+          "1": "4",
+          "2": "2",
+          "22": "Di"
+        },
+        {
+          "1": "5",
+          "2": "2",
+          "22": "Ed"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "22": "Flo"
+        }
+      ]
+    },
+    "source": "Org/Version499.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/Version499.opx"
+  },
+  {
     "name": "Palette/FirstSwatch",
     "base": "Samples/Layout/OneBox.opx",
     "note": "a 16-colour palette whose first entry is 12 34 56; the box filled with the first swatch",

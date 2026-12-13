@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json;
 using OrgPlusChartReader.Rendering;
 
 namespace OrgPlusChartReader.Tests;
@@ -2879,5 +2880,270 @@ public class GeneratedSampleTests
         var (chart, layout) = Laid("Style", "StackOverColumnThroughRowBorder14");
         var lowest = layout.Boxes.OrderBy(b => b.Bottom).Last();
         Assert.Equal(4, FrameOf(layout, chart.RootGroup).Right - lowest.OutlineRight);
+    }
+
+    // .ORG imports (docs/format/org.md): each Org/ sample keeps the .ORG file orgharness.orgfile built beside the chart
+    // the program saved after importing it.
+
+    private static OrgPlusChart Org(string name) =>
+        new(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Org", name + ".org")));
+
+    public static IEnumerable<object[]> OrgSamples()
+    {
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Generated", "manifest.json")));
+        foreach (var entry in manifest.RootElement.EnumerateArray())
+        {
+            if (entry.TryGetProperty("org", out _))
+            {
+                yield return new object[] { entry.GetProperty("name").GetString()! };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(OrgSamples))]
+    public void OrgSample_ReadsAsTheManifestBuiltIt(string name)
+    {
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Generated", "manifest.json")));
+        var org = manifest.RootElement.EnumerateArray().Single(e => e.GetProperty("name").GetString() == name).GetProperty("org");
+        var chart = Org(name.Substring("Org/".Length));
+        Assert.Equal(org.GetProperty("version").GetString(), chart.Version);
+        var items = org.GetProperty("items").EnumerateObject().ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString());
+        for (int n = OrgPlusChart.FirstItem; n <= OrgPlusChart.LastItem; n++)
+        {
+            Assert.Equal(items.TryGetValue(n, out var value) ? value : "", chart.GetItem(n));
+        }
+
+        var records = org.GetProperty("records").EnumerateArray().ToList();
+        Assert.Equal(records.Count, chart.Records.Count);
+        for (int i = 0; i < records.Count; i++)
+        {
+            var fields = records[i].EnumerateObject().ToDictionary(p => int.Parse(p.Name), p => p.Value.GetString());
+            for (int f = 1; f <= OrgPlusChart.FieldsPerRecord; f++)
+            {
+                Assert.Equal(fields.TryGetValue(f, out var value) ? value : "", chart.Records[i].GetField(f));
+            }
+        }
+    }
+
+    private static List<string> Texts(string name) =>
+        Records(name).OfType<TextRecord>().Select(t => t.Value).Where(v => v.Length != 0).ToList();
+
+    [Theory]
+    [InlineData("Tree")]
+    [InlineData("Version300")]
+    [InlineData("Version499")]
+    public void OrgImport_KeepsTheTreeAndTheTextOfTheFieldsShown(string name)
+    {
+        // docs/format/org.md#importing: items 7, 8, 9 and 0x12 show fields 0-3, which lines 0, 2, 4 and 6 fill, and the
+        // program builds the tree from the manager ids.
+        var org = Org(name);
+        Assert.Equal(new[] { 0, 1, 1, 2, 2, 3 }, org.Records.Select(r => r.ManagerId));
+        var texts = Texts("Org/" + name);
+        foreach (var record in org.Records)
+        {
+            foreach (int line in new[] { 0, 2, 4, 6 })
+            {
+                string text = record.GetLine(line);
+                if (text.Length != 0)
+                {
+                    Assert.Contains(text, texts);
+                }
+            }
+        }
+
+        var groups = Records("Org/" + name).OfType<GroupRecord>().ToList();
+        Assert.Equal(new[] { 1, 2, 2, 1 }, groups.Select(g => (int)g.Count));
+    }
+
+    [Fact]
+    public void OrgText_IsCodePage437()
+    {
+        Assert.Equal("Café Müller", Org("OemText").Records[0].GetLine(0));
+        Assert.Contains("Café Müller", Texts("Org/OemText"));
+        Assert.Contains("£5", Texts("Org/OemText"));
+    }
+
+    [Fact]
+    public void OrgBoxKinds_BecomeHiddenBoxesAndAssistants()
+    {
+        // docs/format/org.md#importing: the importer makes the box hidden, and the conversion after it removes the box.
+        Assert.Equal(OrgPlusBoxKind.Hidden, Org("HiddenBox").Records[1].Kind);
+        Assert.Equal(2, Records("Org/HiddenBox").OfType<BoxRecord>().Count());
+        Assert.DoesNotContain("Hidden", Texts("Org/HiddenBox"));
+        Assert.Equal(OrgPlusBoxKind.Assistant, Org("Assistant").Records[1].Kind);
+        Assert.Single(Records("Org/Assistant").OfType<BoxRecord>(), b => b.Type == BoxRecord.BoxType.Assistant);
+    }
+
+    [Fact]
+    public void OrgLineStyles_GiveEachBoxsDrop()
+    {
+        // docs/format/org.md#records: field 6 = 0 saves the box's drop as a segment of style 0, no line; 1 leaves the
+        // drop to the group's line, so it has no segment record; 2 saves it dotted. The drops are segments 1 to 3.
+        var org = Org("LineStyles");
+        Assert.Equal(new[] { OrgPlusLineStyle.None, OrgPlusLineStyle.None, OrgPlusLineStyle.Dotted, OrgPlusLineStyle.Solid },
+            org.Records.Select(r => r.LineStyle));
+        var drops = Records("Org/LineStyles").OfType<LineRecord>().Where(l => l.ItemIndex is >= 1 and <= 3)
+            .ToDictionary(l => (int)l.ItemIndex, l => l.Style);
+        Assert.Equal(new Dictionary<int, LineStyle> { [1] = LineStyle.None, [2] = LineStyle.Dotted }, drops);
+    }
+
+    [Fact]
+    public void OrgBoxStyles_BecomeBordersAndShadows()
+    {
+        var org = Org("BoxStyles");
+        Assert.All(org.Records.Skip(1), r => Assert.True(r.HasOwnBoxStyle));
+        Assert.Equal(Enumerable.Range(2, 6).Select(n => (OrgPlusBoxStyle)n), org.Records.Skip(1).Select(r => r.BoxStyle));
+        var records = Records("Org/BoxStyles");
+        var borders = records.OfType<BorderRecord>().Where(b => b.Id == OrganizationChartRecordId.Border).ToList();
+        Assert.Single(borders, b => b.LineStyle == LineStyle.Dashed);
+        Assert.Equal(2, borders.Count(b => b.Style == BorderRecord.BorderStyle.Double1));
+        Assert.Single(borders, b => b.Style == BorderRecord.BorderStyle.None);
+        var shadows = records.OfType<ShadowRecord>().Select(s => s.Type).ToList();
+        Assert.Contains(ShadowRecord.ShadowType.Block, shadows);
+        Assert.Contains(ShadowRecord.ShadowType.Drop, shadows);
+    }
+
+    [Fact]
+    public void OrgDefaultBoxStyle_IsEveryBoxsStyle()
+    {
+        Assert.Equal(OrgPlusBoxStyle.Dashed, Org("DefaultBoxStyle").DefaultBoxStyle);
+        var borders = Records("Org/DefaultBoxStyle").OfType<BorderRecord>().Where(b => b.Id == OrganizationChartRecordId.Border).ToList();
+        Assert.Equal(7, borders.Count);
+        Assert.All(borders, b => Assert.Equal(LineStyle.Dashed, b.LineStyle));
+    }
+
+    [Fact]
+    public void OrgFontStyles_StyleTheTitleField()
+    {
+        // docs/format/org.md#font-styles: 132 makes names bold, titles italic and other fields underlined; the conversion
+        // after the import keeps the title's italic and drops the underline.
+        var org = Org("FontStyles");
+        Assert.Equal((TextStyleRecord.FontStyleFlags.Bold, TextStyleRecord.FontStyleFlags.Italic, TextStyleRecord.FontStyleFlags.Underline),
+            (org.NameFontStyle, org.TitleFontStyle, org.OtherFontStyle));
+        var records = Records("Org/FontStyles");
+        int president = records.FindIndex(r => r is TextRecord { Value: "President" });
+        var style = records.Skip(president + 1).TakeWhile(r => r is not TextRecord).OfType<TextStyleRecord>()
+            .Single(s => s.Property == TextStyleRecord.TextStyleProperty.FontStyle);
+        Assert.Equal((uint)TextStyleRecord.FontStyleFlags.Italic, style.Value);
+    }
+
+    [Fact]
+    public void OrgTitle_IsOneTextOfThreeLines()
+    {
+        var org = Org("Title");
+        Assert.Equal(new[] { "Company", "Organization", "1995" }, Enumerable.Range(0, 3).Select(org.GetTitleLine));
+        Assert.Contains("Company\rOrganization\r1995", Texts("Org/Title"));
+    }
+
+    [Fact]
+    public void OrgPrinterEdge_Is36()
+    {
+        Assert.True(Org("PrinterEdge").HasPrinterEdgeAllowance);
+        Assert.Equal(36u, Records("Org/PrinterEdge").OfType<PageSetupRecord>().Single().PrinterEdgeAllowance);
+        Assert.Equal(0u, Records("Org/Tree").OfType<PageSetupRecord>().Single().PrinterEdgeAllowance);
+    }
+
+    [Fact]
+    public void OrgLowestLevelStyle_StylesTheTwoLowestLevels()
+    {
+        Assert.Equal(new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.TextList }, Org("LowestLevelStyle").LowestLevelStyles);
+        // Groups: the root, the second level, then the third level's two.
+        var styles = Records("Org/LowestLevelStyle").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
+        Assert.Equal(new[] { 0, 2, 5, 5 }, styles);
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 5)]
+    [InlineData(3, 6)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(6, 4)]
+    public void OrgSubordinateStyle_StylesTheBoxsGroup(int code, int saved)
+    {
+        // docs/format/org.md#group-styles: the conversion after the import makes a staggered row (1) a plain row.
+        var style = Org($"GroupStyle{code}").Records[1].SubordinateStyle;
+        Assert.Equal((OrgPlusGroupStyle)code, style);
+        Assert.Equal(code == 1 ? 1 : saved, OrgPlusCodes.ToGroupLayoutStyle(style!.Value));
+        var styles = Records($"Org/GroupStyle{code}").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
+        Assert.Equal(new[] { 0, 0, saved }, styles);
+    }
+
+    // Each box's texts as the converted chart is laid out, top to bottom and left to right, joined by "|" and sorted;
+    // boxes with none are left out.
+    private static string[] OrgBoxTexts(string name)
+    {
+        var (_, layout) = Laid("Org", name);
+        return layout.Texts.Where(t => t.Box >= 0 && t.Text.Trim().Length != 0).GroupBy(t => t.Box)
+            .Select(g => string.Join("|", g.OrderBy(t => t.Y).ThenBy(t => t.X).Select(t => t.Text.Trim())))
+            .OrderBy(t => t, StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public void OrgTemplateSets_GiveColumnsAndAssistantsTheirOwnFields()
+    {
+        // docs/format/org.md#templates: ordinary boxes show field 0, boxes in a column field 1, assistants field 2.
+        var org = Org("TemplateSets");
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Ordinary, 0));
+        Assert.False(org.ShowsField(OrgPlusTemplateSet.Ordinary, 1));
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Grouped, 1));
+        Assert.True(org.ShowsField(OrgPlusTemplateSet.Assistant, 2));
+        Assert.Equal(new[] { "Clerk", "Desk", "Mid", "Top", "Typist" }, OrgBoxTexts("TemplateSets"));
+    }
+
+    [Fact]
+    public void OrgTextListBranch_ShowsOnlyTheName()
+    {
+        Assert.Equal(OrgPlusGroupStyle.TextList, Org("TextListBranch").Records[1].SubordinateStyle);
+        Assert.Equal(new[] { "Low", "Lower", "Mid|Manager", "Top|President" }, OrgBoxTexts("TextListBranch"));
+    }
+
+    [Fact]
+    public void OrgNameLast_PutsTheTitleFirst()
+    {
+        Assert.True(Org("NameLast").ShowsNameLast);
+        Assert.Equal(new[] { "Di", "Ed", "Finance|Cy", "Flo", "President|Ann", "Sales|Bob" }, OrgBoxTexts("NameLast"));
+    }
+
+    [Fact]
+    public void OrgAmountLevels_LeaveAmountsOutOfTheTopBoxAndTheLowestLevel()
+    {
+        // docs/format/org.md#amounts. The conversion keeps the fields in the order it picked them: the top box's first,
+        // so amount 1 comes before amount 0 in the middle box.
+        var org = Org("AmountLevels");
+        Assert.Equal(OrgPlusAmountLevel.TopBox, org.GetAmountHiddenAt(0));
+        Assert.Equal(OrgPlusAmountLevel.LowestLevel, org.GetAmountHiddenAt(1));
+        Assert.Equal(new[] { "Asst|10", "Low|50", "Mid|40|30", "Top|200" }, OrgBoxTexts("AmountLevels"));
+    }
+
+    [Fact]
+    public void OrgHidesAmounts_LeavesTheBoxsAmountsOut()
+    {
+        Assert.True(Org("HidesAmounts").Records[2].HidesAmounts);
+        Assert.Equal(new[] { "Asst|10|20", "Low|50|60", "Mid", "Top|100|200" }, OrgBoxTexts("HidesAmounts"));
+    }
+
+    [Fact]
+    public void OrgFiveFields_KeepsTheFirstFour()
+    {
+        // docs/format/org.md#importing: the top box's four text fields fill the four the conversion keeps.
+        Assert.Equal(new[] { "Ann|President|Room 1|Ext 1", "Bob|Sales|Room 2|Ext 2" }, OrgBoxTexts("FiveFields"));
+    }
+
+    [Fact]
+    public void OrgNameFormat_IsDroppedByTheConversion()
+    {
+        Assert.Equal(4, Org("NameFormat").NameFormat);
+        Assert.Equal(new[] { "John Quincy Public, Jr.|President" }, OrgBoxTexts("NameFormat"));
+    }
+
+    [Fact]
+    public void OrgLowestLevelStyle14_StylesTheThreeLowestLevels()
+    {
+        Assert.Equal(new[] { OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Column, OrgPlusGroupStyle.Stack },
+            Org("LowestLevelStyle14").LowestLevelStyles);
+        var styles = Records("Org/LowestLevelStyle14").OfType<GroupLayoutRecord>().Select(g => (int)g.Style);
+        Assert.Equal(new[] { 0, 2, 2, 6 }, styles);
     }
 }

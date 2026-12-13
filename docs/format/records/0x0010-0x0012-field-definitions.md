@@ -68,7 +68,7 @@ After the definitions are read, each Name field is given a spare field slot, one
 | `Samples/OPS/3DGOLD.OPS` | 2: Name, Title |
 | Org Plus | up to 30, of all four kinds |
 
-When the program opens a chart from another edition it keeps only four fields ("Exclude some of the fields in your chart") and drops picture fields ("Exclude pictures in boxes"). Microsoft's edition has no amount fields in any file it opens.
+When the program opens a chart from another edition it keeps only four fields ("Exclude some of the fields in your chart"; [which four](../versions.md#the-four-fields-kept)) and drops picture fields ("Exclude pictures in boxes"). Microsoft's edition has no amount fields in any file it opens.
 
 ## Evidence
 

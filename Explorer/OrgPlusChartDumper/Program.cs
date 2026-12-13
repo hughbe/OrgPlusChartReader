@@ -6,16 +6,41 @@ using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx> [--png <out.png> [--dpi <n>]]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org> [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
     return 1;
 }
 
 try
 {
-    using var stream = File.OpenRead(args[0]);
-    var chart = new OrganizationChart(stream);
-
+    byte[] data = File.ReadAllBytes(args[0]);
     int png = Array.IndexOf(args, "--png");
+    OrganizationChart chart;
+    if (OrgPlusChart.IsOrgPlusChart(data))
+    {
+        // A .ORG chart is printed as it is, or converted to the chart the program makes of it (docs/format/org.md#importing)
+        // to be written as an OPX file or drawn.
+        var org = new OrgPlusChart(data);
+        int opx = Array.IndexOf(args, "--opx");
+        if (opx > 0 && opx + 1 < args.Length)
+        {
+            File.WriteAllBytes(args[opx + 1], OrgPlusImport.ToOpx(org));
+            Console.WriteLine($"Wrote the imported chart to {args[opx + 1]}");
+            return 0;
+        }
+
+        if (png < 0)
+        {
+            DumpOrg(org);
+            return 0;
+        }
+
+        chart = OrgPlusImport.ToChart(org);
+    }
+    else
+    {
+        chart = new OrganizationChart(data);
+    }
+
     if (png > 0 && png + 1 < args.Length)
     {
         // Lay the chart out and draw it as GDI would (docs/library.md), with the fonts macOS has.
@@ -51,6 +76,71 @@ catch (Exception e) when (e is InvalidDataException or IOException or Unauthoriz
 {
     Console.Error.WriteLine($"Could not read '{args[0]}': {e.Message}");
     return 1;
+}
+
+// A .ORG chart (docs/format/org.md): its non-empty header items by number, the settings they name, then each record's
+// non-empty fields.
+static void DumpOrg(OrgPlusChart chart)
+{
+    Console.WriteLine($"ORG version {chart.Version}");
+    for (int n = OrgPlusChart.FirstItem; n <= OrgPlusChart.LastItem; n++)
+    {
+        string item = chart.GetItem(n);
+        if (item.Length != 0)
+        {
+            Console.WriteLine($"  Item 0x{n:X2}: {item}");
+        }
+    }
+
+    Console.WriteLine($"  DefaultBoxStyle={chart.DefaultBoxStyle}, LowestLevelStyle={chart.LowestLevelStyle} " +
+                      $"[{string.Join(", ", chart.LowestLevelStyles)}], " +
+                      $"HalvesGaps={chart.HalvesGaps}, HasPrinterEdgeAllowance={chart.HasPrinterEdgeAllowance}, " +
+                      $"AmountsNeedRecalculating={chart.AmountsNeedRecalculating}, PaperSize={chart.PaperSize}, IsPortrait={chart.IsPortrait}, " +
+                      $"FontStyles=[{chart.NameFontStyle}, {chart.TitleFontStyle}, {chart.OtherFontStyle}], " +
+                      $"UsesThousandsSeparators={chart.UsesThousandsSeparators}, TextAlignment={chart.TextAlignment}, " +
+                      $"AmountAlignment={chart.AmountAlignment}, ShowsTextLabels={chart.ShowsTextLabels}, " +
+                      $"ShowsAmountLabels={chart.ShowsAmountLabels}, TitleStyle={chart.TitleStyle}, " +
+                      $"ShowsNameLast={chart.ShowsNameLast}, NameFormat={chart.NameFormat}");
+    foreach (var set in new[] { OrgPlusTemplateSet.Ordinary, OrgPlusTemplateSet.Grouped, OrgPlusTemplateSet.Assistant })
+    {
+        var shown = Enumerable.Range(0, 6).Where(f => chart.ShowsField(set, f));
+        Console.WriteLine($"  {set} template: fields [{string.Join(", ", shown)}]");
+    }
+
+    Console.WriteLine($"  Every template: ShowsFieldsSixToNine={chart.ShowsFieldsSixToNine}, ShowsFieldTen={chart.ShowsFieldTen}, " +
+                      $"ShowsFieldEleven={chart.ShowsFieldEleven}");
+    for (int a = 0; a < OrgPlusRecord.AmountCount; a++)
+    {
+        if (chart.ShowsAmount(a) || chart.IsAmountConsolidated(a))
+        {
+            Console.WriteLine($"  Amount {a}: Shown={chart.ShowsAmount(a)}, Consolidated={chart.IsAmountConsolidated(a)}, " +
+                              $"CurrencySign={chart.HasCurrencySign(a)}, DecimalPlaces={chart.GetDecimalPlaces(a)}, " +
+                              $"HiddenAt={chart.GetAmountHiddenAt(a)}");
+        }
+    }
+
+    Console.WriteLine($"  Kept fields: {string.Join(", ", OrgPlusImport.GetKeptFields(chart))}");
+    for (int i = 0; i < chart.Records.Count; i++)
+    {
+        var record = chart.Records[i];
+        Console.WriteLine($"Record {i}: Id={record.Id}, ManagerId={record.ManagerId}, Kind={record.Kind}, LineStyle={record.LineStyle}, " +
+                          $"BoxStyle={(record.HasOwnBoxStyle ? record.BoxStyle.ToString() : "chart's")}, " +
+                          $"ShowsOnlyAmounts={record.ShowsOnlyAmounts}, HidesAmounts={record.HidesAmounts}, " +
+                          $"SubordinateStyle={record.SubordinateStyle}");
+        for (int f = 1; f <= OrgPlusChart.FieldsPerRecord; f++)
+        {
+            string field = record.GetField(f);
+            if (field.Length == 0)
+            {
+                continue;
+            }
+
+            string what = f >= OrgPlusRecord.FirstAmountField ? $"amount {f - OrgPlusRecord.FirstAmountField}"
+                : f >= OrgPlusRecord.FirstLineField ? $"line {f - OrgPlusRecord.FirstLineField}"
+                : "";
+            Console.WriteLine($"  Field {f}{(what.Length != 0 ? " (" + what + ")" : "")}: {field}");
+        }
+    }
 }
 
 static void Dump(OrganizationChartRecord record, int indent)
