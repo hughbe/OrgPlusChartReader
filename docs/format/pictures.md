@@ -80,8 +80,15 @@ See [pictures](../rendering/shapes.md#pictures).
 | pictures in boxes | read and drawn; no way to make one | `_PGShowPic` |
 | picture fields in another edition's chart | dropped on open: "Exclude pictures in boxes" | supported |
 
+**Org Plus for Windows 3.0** imports a picture file (File > Import Picture...) through IMAGEMAN, a library with a driver for each format (`IMG*.DIL`, found in the current directory, its own and the `PATH`; its disc has only `IMGBMP.DIL`). A `.BMP` becomes a picture shape stored as the 1995 build stores a pasted bitmap, not as it stores a `.BMP`:
+
+- `0x0083` of type 8, `0x0053`, `0x0092`, then `0x0085` chunks of kind 0, `0x0080` and `0x0088`;
+- the chunks hold the file less its 14-byte `BITMAPFILEHEADER`, with `biSizeImage` set to 0: the `BITMAPINFOHEADER`, the colour table and the rows, unscaled, in chunks of up to 65 000 bytes. The 1995 build opens such a chart, and refuses one with a chunk of 32 768 bytes or more as it refuses its own;
+- the size follows the same rule as a paste (one pixel one view unit, the shape the picture plus 8, `0x0080` the picture plus 20), but a larger picture is scaled to fit **720 × 720** view units (5 × 5 inches), keeping its proportions.
+
 ## Evidence
 
 - The bitmap importer is at `0x461A24`.
 - `Samples/Generated/Picture` has pasted bitmaps of 1, 4, 8 and 24 bits, one large enough for two chunks and one the program scales down.
 - A picture is a program object of class `0x6A` or `0x6C` (a bitmap with a palette) or of class `0x6D` or `0x6E` (plain data).
+- Org Plus for Windows 3.0, run with its DLLs (`orgharness.opw`, `OrgPlus.import_picture`): `test_org_plus_3_imports_a_bitmap_as_a_packed_dib` imports 40 × 20 bitmaps of 1, 4, 8 and 24 bits into `SAMPLE3.OPX` (shape 48 × 28, `0x0080` 60 × 40); `test_org_plus_3_fits_an_imported_picture_in_five_inches_square` imports 800 × 100 (shown 720 × 90) and 300 × 1000 (216 × 720, a 301 064-byte DIB in five chunks). The 1995 build opened the 336 × 110 `ORGPLUSW.BMP` imported this way and saved the same six records.
