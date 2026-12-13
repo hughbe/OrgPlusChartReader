@@ -57,6 +57,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x49A861` | whether a field is defined and of kind 0, for the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x4999DF` | writes the conversion's new template 0, adding new fields to make four | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x499E67` | empties the texts of the fields a box's own template didn't show | [`.ORG`](../format/org.md#importing) |
+| `0x49B1F1` | the conversion's spacing check: a group's spacing against the defaults | [versions](../format/versions.md#the-spacing) |
+| `0x42A1AF` | sets a group's spacing to the defaults, with a stacking gap of 0 | [versions](../format/versions.md#the-spacing) |
+| `0x4D34C8` | the pagination, which stores a centred chart's anchor y | [page](../rendering/page.md#the-saved-anchor-y) |
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
 | `0x49C6F9` | the message helper | `0x0FFC` |
 | `0x4BF56D` | installs the table of seven `IOP*` and `IA*` readers | [older formats](../format/versions.md#older-formats) |
@@ -105,7 +108,7 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
 | `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
 | `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
-| `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
+| `0x40C548` | takes an imported or converted chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
 | `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
 | `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
 | `0x426956` | moves a group's line segments for boxes taken out or put in, copying a source group's | [`.ORG`](../format/org.md#moving-lines) |

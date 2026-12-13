@@ -40,6 +40,26 @@ try
     else if (data.Length >= 4 && data[0] == (byte)'U' && data[1] == (byte)'O' && data[2] == (byte)'C' && data[3] == (byte)'F')
     {
         chart = new OrganizationChart(data);
+        int opx = Array.IndexOf(args, "--opx");
+        if (opx > 0 && opx + 1 < args.Length)
+        {
+            // A chart from another Org Plus edition is converted as Microsoft's edition converts it when it opens it
+            // (docs/format/versions.md#opening-a-chart-from-another-edition).
+            if (!OtherEditionConversion.Applies(chart))
+            {
+                Console.Error.WriteLine("The chart was written by Microsoft's edition: the program doesn't convert it.");
+                return 1;
+            }
+
+            File.WriteAllBytes(args[opx + 1], OtherEditionConversion.ToOpx(chart, out var changes));
+            foreach (var line in OtherEditionConversion.Messages(changes))
+            {
+                Console.WriteLine(line);
+            }
+
+            Console.WriteLine($"Wrote the converted chart to {args[opx + 1]}");
+            return 0;
+        }
     }
     else
     {

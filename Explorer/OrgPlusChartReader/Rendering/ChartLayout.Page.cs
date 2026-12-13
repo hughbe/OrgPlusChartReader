@@ -61,10 +61,16 @@ public sealed partial class ChartLayout
             // A chart wider than the space between the margins is centred across as many pages as it needs: between
             // the left margin and that many pages less the right margin. The outline is one wider each side than min
             // and max, which centres the same but counts towards the pages.
-            int extent = max - min;
-            int pages = Math.Max(1, (extent + 2 + (int)page.LeftMargin + (int)page.RightMargin + _pageWidth - 1) / _pageWidth);
+            // Pages overlap by twice the printer edge allowance (0x0022 offset 28), so n pages span n page widths less
+            // that for each page after the first.
+            int extent = max - min, pages = 1;
+            while (extent + 2 + (int)page.LeftMargin + (int)page.RightMargin > PagesSpan(pages))
+            {
+                pages++;
+            }
+
             _pagesAcross = pages;
-            offset = FloorHalf((int)page.LeftMargin + pages * _pageWidth - (int)page.RightMargin - extent) - min;
+            offset = FloorHalf((int)page.LeftMargin + PagesSpan(pages) - (int)page.RightMargin - extent) - min;
         }
         else
         {
@@ -95,6 +101,12 @@ public sealed partial class ChartLayout
 
         return offset;
     }
+
+    /// <summary>
+    /// How wide <paramref name="pages"/> pages side by side are: each page after the first overlaps the one before by
+    /// twice the printer edge allowance (docs/rendering/page.md#centred).
+    /// </summary>
+    private int PagesSpan(int pages) => pages * _pageWidth - 2 * (int)_chart.PageSetup.PrinterEdgeAllowance * (pages - 1);
 
     /// <summary>Moves a group's lines and frame across by dx, those it has.</summary>
     private void MoveGroupAcross(int g, int dx)
