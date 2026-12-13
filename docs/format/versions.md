@@ -8,12 +8,11 @@ The format has had several writers. This page says which are known, how to tell 
 |---|---|---|---|
 | **The 1995 build** | `ORGCHART.EXE` of Microsoft Organization Chart 2.0. Internal name `MSOCht32.EXE`, built 17 October 1995. Extracted from `Samples/msoc2.exe`. | Disassembled, and run in the harness. Wrote everything in `Samples/Generated`. | 4 |
 | **The later build** | A later build of Microsoft Organization Chart. Which one isn't known. | Only from its files: the charts in `Samples`. | 4 |
-| **Org Plus** | Banner Blue's full product, in several editions: Org Plus for Windows, Org Plus Advanced. | From the Org Plus code the 1995 build still carries, the messages it shows when it converts a chart, and one style file. | not 4 |
+| **Org Plus for Windows 3.0** | Banner Blue's `OPW.EXE`, "Version 3.00, December 16, 1994", from which Microsoft's edition was cut: its messages and dialogs are the same. | A 16-bit program, so the harness can't run it. Its resources and help are read by `orgharness.orgplus3`, and its six sample files are in `Samples/OrgPlus3` and `Samples/OPS`. | 2 |
+| **Other Org Plus editions** | Earlier Org Plus for Windows, and Org Plus Advanced (for DOS). | From the Org Plus code the 1995 build still carries, and the messages it shows when it converts a chart. | not 4 |
+| **OrgPlus 4 and 5** | HumanConcepts' successors (2002 and 2004). | Their installers: OrgPlus 5's charts use the same container with records of their own (`0x0004` first, instead of the banner), which this reader doesn't read. | |
 
-Two more files don't fit neatly:
-
-- **`TEMPLATE.MSO`** ships with the 1995 build and is the chart new charts start from. It has the banner and 4 at `0x0FFD` offset 0, like the 1995 build's own files.
-- **`Samples/OPS/3DGOLD.OPS`** is a style file with writer id 2. 🟡 Org Plus saved it: it has two fields, a preserved record, a shadow type Microsoft's menu doesn't offer, and no font character sets.
+**`TEMPLATE.MSO`** ships with the 1995 build and is the chart new charts start from. It has the banner and 4 at `0x0FFD` offset 0, like the 1995 build's own files.
 
 **The 1995 build is the only ground truth.** Every statement in these pages about what "the program" does was read from its code or measured by running it. What the later build and Org Plus do is inferred.
 
@@ -21,9 +20,9 @@ Two more files don't fit neatly:
 
 | Check | 1995 build | Later build | Org Plus |
 |---|---|---|---|
-| [`0x0002`](records/0x0002-0x0003-version.md) offset 2, the writer id | 4 | 4 | not 4 (2 in the one file) |
-| [`0x0D0A`](records/0x0d0a-banner.md) banner | present | absent | present in the one file |
-| [`0x0FFD`](records/0x0ffd-global-info.md) offset 0 | 4 | 8 | 4 in the one file |
+| [`0x0002`](records/0x0002-0x0003-version.md) offset 2, the writer id | 4 | 4 | 2 in Org Plus for Windows 3.0's files |
+| [`0x0D0A`](records/0x0d0a-banner.md) banner | present | absent | present in Org Plus for Windows 3.0's |
+| [`0x0FFD`](records/0x0ffd-global-info.md) offset 0 | 4 | 8 | 4 in Org Plus for Windows 3.0's, 34 in OrgPlus 5's |
 | [`0x0089`](records/0x0089-dev-mode.md) DevMode | always | only when a printer has been set up | |
 
 The file extension matters too: the program picks its reader by it ([older formats](#older-formats)).
@@ -128,7 +127,7 @@ A file with a [`0x0FFC`](records/0x0ffc-print-time-code.md) record in its global
 - an all-assistant group doesn't store its silent position, so the reader adds one;
 - a connector's segment offsets of 0 are replaced by 10.
 
-❓ Which Org Plus versions write this form.
+❓ Which Org Plus versions write this form. Org Plus for Windows 3.0 doesn't: none of its files has the record.
 
 ### Format version
 
@@ -153,7 +152,7 @@ What little is known of the others:
 
 **Text.** Each line, up to a carriage return, is a record. Commas separate the fields of a `.TXT` file, outside quotes, and tabs those of a `.TAB` file. The importer asks "Does each text record contain the name of its manager?" On Yes it shows a dialog ("Drag data up to match:") where the user drags columns up to make the employee's name and the manager's name. Each record then goes below the box whose employee's name is its manager's name. Without both, the boxes fill the chart a level at a time. [Text files](text.md) has it all, and what the program makes of it.
 
-**`.OPW`.** ❓ Nothing is known beyond the reader's existence.
+**`.OPW`.** The extension of Org Plus for Windows before 3.0. Org Plus for Windows 3.0 opens `.OPW` and `.OPX` files from the same entry of its Open dialog, "Organization Chart (OPX) (*.OPX;*.OPW)", and OrgPlus 4's readme says an `.OPW` chart must be opened in Org Plus for Windows 2.0 or 3.0 and saved as `.OPX`. ❓ The format itself: no `.OPW` file has been seen.
 
 ## Analysing another version
 
@@ -175,3 +174,5 @@ The questions a new version would most likely answer are listed in [open questio
 - The older readers are installed as a table of seven function pointers at `0x4BF56D`: `IOP*` routines for the old Org Plus formats and `IA*` routines for text. The `.ORG` reader's evidence is on [its page](org.md#evidence).
 - The text importer's dialog is `PASTEDLG`, with a custom `OPWPASTELIST` control. Its evidence is on [its page](text.md#evidence). Fields no box fills are kept: `test_text_conversion_keeps_four_fields`.
 - The help file, decompressed from `ORGCHART.HLP`, describes Microsoft's cut-down edition and lists what it drops from an Org Plus chart.
+- Org Plus for Windows 3.0: the disc `ORGPLUS3` (`orgharness.orgplus3`, set `ORGPLUS3_ISO`) holds `OPW.EXE`, its help, `SAMPLES.LIB` (`SAMPLE2.OPX`, `SAMPLE3.OPX`), `TUTORIAL.LIB` (`TUTOR1.OPX`, `TUTOR2.OPX`) and `STYLES.LIB` (`3DGOLD.OPS`, `3DGRAY.OPS`). All six files have writer id 2, versions 1001 and 1010 with the same date as Microsoft's, the banner, and 4 at `0x0FFD` offset 0. Its readme says Microsoft Organization Chart 1.0 can open its charts. `OPW.EXE` has the password refusal, the print-time-code message and the "OPX opcodes" messages of the 1995 build word for word.
+- OrgPlus 4.0 (build 127) and OrgPlus 5 come from HumanConcepts' installers; OrgPlus 5's 16 sample charts all parse as records to a valid footer.

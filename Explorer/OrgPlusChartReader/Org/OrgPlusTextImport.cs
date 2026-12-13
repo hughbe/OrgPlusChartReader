@@ -577,7 +577,7 @@ public static class OrgPlusTextImport
                 templates |= 1 << TemplateOf(_mask[record]);
             }
 
-            w.Begin((OrganizationChartRecordId)0x400A);
+            w.Begin(OrganizationChartRecordId.BoxTemplateSection);
             for (int id = 0; id < 16; id++)
             {
                 if ((templates & (1 << id)) != 0)
@@ -586,7 +586,7 @@ public static class OrgPlusTextImport
                 }
             }
 
-            w.End((OrganizationChartRecordId)0x400A);
+            w.End(OrganizationChartRecordId.BoxTemplateSection);
             WriteFonts(w);
 
             // The chart's default text is the top box's first text, or an empty text's when it has none.

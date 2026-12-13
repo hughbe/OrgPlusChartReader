@@ -116,7 +116,7 @@ foreach (var embedded in EmbeddedChart.Find(File.ReadAllBytes("report.doc")))
 | `Path` | Where the chart was: storages and streams separated by `/`, a package part or PowerPoint record holding a storage before a `!`, such as `ObjectPool/_1001/CONTENTS` or `ppt/embeddings/oleObject1.bin!CONTENTS`. |
 | `Stream`, `StorageClass` | Which stream held it (`CONTENTS`, `\x01Ole10Native`, the clipboard block or a file), and its storage's class id. |
 | `Data`, `IsOpx`, `Open()` | The chart's bytes, whether they are a chart of this format, and the chart read from them. Version 1.0's data is given whole, with `IsOpx` false. |
-| `ClassId`, `Version1ClassId` | The class ids of Microsoft Organization Chart 2.0 and 1.0. |
+| `ClassId`, `Version1ClassId`, `OrgPlus5ClassId` | The class ids of Microsoft Organization Chart 2.0 and 1.0, and of OrgPlus 5, whose charts `Open()` can't read yet. |
 
 The compound-file reader behind it is internal, and reads only what it is asked for: a stream's bytes are copied once.
 

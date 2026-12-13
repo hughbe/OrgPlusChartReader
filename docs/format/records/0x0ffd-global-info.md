@@ -69,11 +69,11 @@ If the record comes after the first canvas section: "The GLOBALINFO section of t
 
 ## Versions
 
-| | The 1995 build, `TEMPLATE.MSO`, `3DGOLD.OPS` | The later build |
-|---|---|---|
-| offset 0 | 4 | 8 |
+| | Org Plus for Windows 3.0, the 1995 build, `TEMPLATE.MSO` | The later build | OrgPlus 5 (HumanConcepts, 2004) |
+|---|---|---|---|
+| offset 0 | 4 | 8 | 34 |
 
-🟡 Offset 0 is a record version that later builds raised to 8. The 1995 build ignores it, so the difference has no effect there: no value from 0 to 16 changes the open, the drawing or the save.
+Offset 0 is the record's version, raised by later programs. The 1995 build ignores it, so the difference has no effect there: no value from 0 to 16 changes the open, the drawing or the save.
 
 When the program opens a chart from another edition it sets the default styles to 0 and 25.
 
@@ -82,6 +82,7 @@ When the program opens a chart from another edition it sets the default styles t
 ## Evidence
 
 - The writer is at `0x469770`.
+- Offset 0 in other programs' files: 4 in all six of Org Plus for Windows 3.0's (`Samples/OrgPlus3`, `Samples/OPS`), 34 in all 16 charts OrgPlus 5 installs. `Ctor_OrgPlus3Samples_AreOrgPlusForWindowsFiles`.
 - After an import the current box is the top box: offset 20 is the root group's id, which a [text import](../text.md#the-chart) need not number 1 (sample `Generated/TextImport/TopGroup`, root group 3).
 - In memory: branch markers shown is document flag `0x02000000` **clear**; page breaks shown is `0x04000000` clear; offset 6 is document flag `0x00100000`.
 - The only code that reads offset 6 is property `0x74` of the program's [property interface](../../reverse-engineering/program.md#the-property-interface), which nothing in this build asks for.

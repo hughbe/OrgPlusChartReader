@@ -6,7 +6,10 @@ namespace OrgPlusChartReader.Embedding;
 /// <summary>Where an embedded chart's bytes were kept (docs/format/embedding.md).</summary>
 public enum EmbeddedChartStream
 {
-    /// <summary>The program's own stream, <c>CONTENTS</c>: a <c>u32</c> length, then the chart.</summary>
+    /// <summary>
+    /// The object's <c>CONTENTS</c> stream: a <c>u32</c> length, then the chart, as Microsoft Organization Chart writes
+    /// it, or the chart alone, as OrgPlus 5 writes it.
+    /// </summary>
     Contents,
 
     /// <summary>An OLE 1 object's <c>\x01Ole10Native</c> stream: its size, then the same length and chart.</summary>
@@ -30,6 +33,9 @@ public sealed class EmbeddedChart
 
     /// <summary>The class id of Microsoft Organization Chart 1.0, <c>MSOrgChart.1</c>, which 2.0 converts.</summary>
     public static readonly Guid Version1ClassId = new("00041943-0000-0000-C000-000000000046");
+
+    /// <summary>The class id of HumanConcepts' OrgPlus 5, <c>OrgPlus5.Chart</c>.</summary>
+    public static readonly Guid OrgPlus5ClassId = new("F1846B8F-7D4B-4451-A35A-23800C29D2E0");
 
     private const int MinimumLength = 12; // what the program's load accepts (0x51C746)
     private static readonly byte[] Signature = { (byte)'U', (byte)'O', (byte)'C', (byte)'F' };
@@ -58,11 +64,14 @@ public sealed class EmbeddedChart
     /// <summary>The chart's bytes, as a file of it would hold them.</summary>
     public byte[] Data { get; }
 
-    /// <summary>Whether <see cref="Data"/> is a chart in this program's format, which <see cref="Open"/> reads.</summary>
+    /// <summary>
+    /// Whether <see cref="Data"/> starts as a chart in this format does. OrgPlus 5's charts do too, but have records
+    /// <see cref="Open"/> can't read yet.
+    /// </summary>
     public bool IsOpx => Data.Length >= 4 && Data.AsSpan(0, 4).SequenceEqual(Signature);
 
     /// <summary>Reads the chart.</summary>
-    /// <exception cref="InvalidDataException">The data isn't a well-formed chart.</exception>
+    /// <exception cref="InvalidDataException">The data isn't a well-formed chart, or is one of OrgPlus 5's.</exception>
     public OrganizationChart Open() => new(Data);
 
     /// <summary>
@@ -117,7 +126,7 @@ public sealed class EmbeddedChart
     {
         var children = file.ChildrenOf(storage);
         Guid storageClass = file.ClassOf(storage);
-        bool ours = storageClass == ClassId || storageClass == Version1ClassId;
+        bool ours = storageClass == ClassId || storageClass == Version1ClassId || storageClass == OrgPlus5ClassId;
         foreach (int child in children)
         {
             string name = file.NameOf(child), at = Join(path, name);
@@ -139,13 +148,18 @@ public sealed class EmbeddedChart
         }
     }
 
-    // The program's block, after `skip` bytes: a u32 length, at least 12, then that many bytes of chart (0x51C6D4).
+    // The program's block, after `skip` bytes: a u32 length, at least 12, then that many bytes of chart (0x51C6D4); or,
+    // as OrgPlus 5 writes it, the chart alone.
     private static void Add(byte[] stream, int skip, string path, EmbeddedChartStream kind, Guid storageClass, bool ours,
         List<EmbeddedChart> found)
     {
         if (Block(stream, skip) is { } chart)
         {
             found.Add(new EmbeddedChart(path, kind, storageClass, chart));
+        }
+        else if (stream.AsSpan(skip).StartsWith(Signature))
+        {
+            found.Add(new EmbeddedChart(path, kind, storageClass, stream.AsSpan(skip).ToArray()));
         }
         else if (ours && stream.Length > skip)
         {
