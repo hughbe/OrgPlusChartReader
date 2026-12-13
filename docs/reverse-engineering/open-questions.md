@@ -49,11 +49,7 @@ Every sample, the whole corpus and every probe set match the C# layout. The only
 
 ## Importing `.ORG`
 
-The C# importer matches the 1995 build on every generated sample and on all 390 random charts the program imports (`OrgImportTests`).
-
-| Question | Where | What would settle it |
-|---|---|---|
-| ❓ Refusing imports that are too large in C# | [importing](../format/org.md#importing) | The program lays the chart out before the conversion and refuses one past 2880 × 2160 view units; the C# importer writes only the converted chart. Laying out the chart as it stands before the conversion (its templates, staggered rows and all fields) with `ChartLayout`, and taking each group's rectangle as the row routine does, would let it refuse the 8 corpus charts the program refuses. |
+The C# importer matches the 1995 build on every generated sample and on all 390 random charts the program imports (`OrgImportTests`), and on about 460 random trees with hidden boxes, assistants and orphans. No question about the import is open.
 
 ## The harness
 
