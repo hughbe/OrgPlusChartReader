@@ -27,7 +27,7 @@ Prefer the program's own behaviour as ground truth: make samples with its menus,
 ## Writing the docs
 
 - A statement is confirmed unless it is marked 🟡 (probable) or ❓ (unknown). There is no mark for confirmed.
-- Say which program a statement is about when it isn't the 1995 build: "the 1995 build" (the emulated `ORGCHART.EXE`, the only one ever run), "the later build" (which saved most of `Samples`) or "Org Plus" (Banner Blue's full product).
+- Say which program a statement is about when it isn't the 1995 build: "the 1995 build" (the emulated `ORGCHART.EXE`), "the later build" (which saved most of `Samples`, and has never been run), "Org Plus for Windows 3.0" (Banner Blue's `OPW.EXE`, which the harness also runs: `orgharness.opw`) or "Org Plus" (Banner Blue's full product in general).
 - A record page keeps the fixed order: summary table, Layout, what the fields mean, Reading, Versions, Evidence.
 - Keep the body to the rule. Addresses, traces and measurements go under Evidence; routines are also indexed in `docs/reverse-engineering/program.md`.
 - Code comments cite a page by path, such as `docs/rendering/columns.md`.
@@ -70,6 +70,7 @@ Details and evidence are in `docs/format`.
 ## The harness
 
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
+- `orgharness.win16` runs 16-bit programs the same way: `orgharness.opw` boots Org Plus for Windows 3.0's `OPW.EXE` from its disc, opens and saves charts in it, and drives its menus and dialogs (Define Labels and its formula options, for instance).
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
 - `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `orgharness.disasm` disassembles the program with its imports and exports named.
 - `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`docs/rendering`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample, every page of it, as the renderer's test data. `emu.watch_writes` finds the code that sets a field, including through stubs such as `SetRect`.
