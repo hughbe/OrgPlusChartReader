@@ -3,6 +3,8 @@ import os
 
 import pytest
 
+import orgharness  # noqa: F401  (finds the WindowsHarness library)
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -19,7 +21,7 @@ def read(path):
 
 @pytest.fixture(scope="session")
 def emulator():
-    from orgharness.emu import Emulator
+    from windowsharness.emu import Emulator
 
     return Emulator()
 

@@ -10,7 +10,7 @@ Everything here serves three aims:
 2. read and write files ourselves, fast, in C# (`Explorer/OrgPlusChartReader`);
 3. eventually display charts.
 
-The harness (`Harness/`, an emulation of the 1995 `ORGCHART.EXE`) exists to make these easier. Prioritise work by what it does for them.
+The harness (`Harness/`, which runs the 1995 `ORGCHART.EXE` on the WindowsHarness library in `../WindowsHarness`) exists to make these easier. Prioritise work by what it does for them.
 
 ## A finding isn't finished until it reaches every layer
 
@@ -51,7 +51,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
 | `Sources`, `Tests` | The original Swift reader and its tests. Not kept in step with the C# reader |
-| `Harness` | Python tools that emulate the original program to run experiments; see `Harness/README.md` |
+| `Harness` | Python tools (`orgharness`) that run the original program to run experiments, on the WindowsHarness library; see `Harness/README.md` |
 | `Samples` | Sample charts. Most were saved by a later build than the emulated one; `Samples/OPS` holds a style file |
 | `Samples/Generated` | Charts written by the emulated 1995 program, one feature each, with `manifest.json` saying how |
 | `Samples/msoc2.exe` | The installer the harness extracts `ORGCHART.EXE` and `TEMPLATE.MSO` from |
@@ -69,10 +69,11 @@ Details and evidence are in `docs/format`.
 
 ## The harness
 
+- The emulator and its Windows (Win32 and Win16 stubs, GDI, fonts, dialogs, MAPI, COM) are a library of their own, WindowsHarness (the `windowsharness` package), in the repository next to this one. `Harness/orgharness` holds what is about Org Chart: the driver (`app`), the sample generator, the probes, Org Plus 3.0, and the findings tests. A change to the emulation goes in WindowsHarness, with its own tests there.
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
-- `orgharness.win16` runs 16-bit programs the same way: `orgharness.opw` boots Org Plus for Windows 3.0's `OPW.EXE` from its disc, opens and saves charts in it, and drives its menus and dialogs (Define Labels and its formula options, for instance).
+- `windowsharness.win16` runs 16-bit programs the same way: `orgharness.opw` boots Org Plus for Windows 3.0's `OPW.EXE` from its disc, opens and saves charts in it, and drives its menus and dialogs (Define Labels and its formula options, for instance).
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
-- `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `orgharness.disasm` disassembles the program with its imports and exports named.
+- `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `windowsharness.disasm` disassembles the program with its imports and exports named.
 - `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`docs/rendering`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample, every page of it, as the renderer's test data. `emu.watch_writes` finds the code that sets a field, including through stubs such as `SetRect`.
 - Each emulated call has an instruction budget (200 million by default, shared by nested calls), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging.
 
@@ -94,4 +95,4 @@ cd Harness && .venv/bin/python -m orgharness.generate ../Samples/Generated --onl
 cd Harness && .venv/bin/python -m orgharness.run open ../Samples/Lots.opx
 ```
 
-Harness setup is in `Harness/README.md`: `brew install cabextract`, a venv with `requirements.txt`, then the first run extracts the program into `Harness/.cache`.
+Harness setup is in `Harness/README.md`: `brew install cabextract`, WindowsHarness cloned next to this repository, a venv with `requirements.txt` (which installs WindowsHarness from `../../WindowsHarness`); the first run extracts the program into WindowsHarness's `.cache`.

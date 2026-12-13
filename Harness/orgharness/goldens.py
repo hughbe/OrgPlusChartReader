@@ -36,7 +36,7 @@ from typing import Dict, List, Sequence
 
 from . import trees
 from .app import WHOLE_CHART, OrgChart
-from .binary import REPO_DIR
+from . import REPO_DIR
 from .scene import Scene
 
 SAMPLES = os.path.join(REPO_DIR, "Samples")

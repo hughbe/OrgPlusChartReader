@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
-from . import user32
+from windowsharness import user32
 from .app import OrgChart
 
 WM_COMMAND = 0x0111
@@ -157,7 +157,7 @@ class UI:
     def box_rects(self) -> List[tuple]:
         """The boxes' rectangles (left, top, right, bottom) in the chart window's
         client coordinates, from the filled rectangles the painter draws, at actual size."""
-        from .gdi32 import to_device
+        from windowsharness.gdi32 import to_device
 
         self.actual_size()
         start = len(self.emu.gdi_log)
@@ -205,7 +205,7 @@ class UI:
         the block's bytes, or None when the object refuses."""
         import struct
 
-        from . import winapi
+        from windowsharness import winapi
 
         obj = self.emu.state.get("ole_clipboard")
         if not obj:

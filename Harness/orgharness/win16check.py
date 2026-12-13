@@ -20,7 +20,7 @@ def pushed_bytes(ne, handlers) -> Dict[str, collections.Counter]:
     """Import name -> Counter of the bytes pushed before each call to it. The scan looks past calls whose result is
     an argument: an import with a declared size (its arguments are subtracted) and an internal cdecl call (its
     `add sp, n` cancels its pushes); it stops at any other call, a jump, a return or a label."""
-    from .win16 import SIZES
+    from windowsharness.win16 import SIZES
 
     def size(name):
         handler = handlers.get(name)
@@ -96,7 +96,7 @@ REVIEWED = {
 
 def mismatches(ne, handlers, reviewed=frozenset()) -> List[Tuple[str, int, collections.Counter]]:
     """Imports none of whose calls pushes the declared size, leaving out those reviewed."""
-    from .win16 import SIZES
+    from windowsharness.win16 import SIZES
 
     out = []
     for name, counts in sorted(pushed_bytes(ne, handlers).items()):
@@ -110,8 +110,10 @@ def mismatches(ne, handlers, reviewed=frozenset()) -> List[Tuple[str, int, colle
 
 
 def main(argv=None) -> int:
-    from . import orgplus3, win16
-    from . import gdi16, kernel16, opw16, user16  # noqa: F401
+    from windowsharness import win16
+    from . import orgplus3
+    from windowsharness import gdi16, kernel16, user16
+    from . import opw16  # noqa: F401
 
     disc = orgplus3.files()
     bad = []

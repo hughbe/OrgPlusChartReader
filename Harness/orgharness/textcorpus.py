@@ -22,7 +22,7 @@ import random
 import struct
 from typing import Dict, List, Optional, Sequence
 
-from . import user32
+from windowsharness import user32
 
 LIST = 204  # the OPWPASTELIST control
 # The control's state: +0 its DC, +0x10 the slot count, +0x14 an item's height, +0x24 and +0x2C the left and right of
@@ -69,7 +69,7 @@ def _slots(d) -> List[tuple]:
 
 def _top(d) -> int:
     """How far the list is scrolled: the top of its client area in the DC's logical coordinates."""
-    from . import gdi32
+    from windowsharness import gdi32
 
     return -gdi32.dc(d.emu, _i32(d.emu, _i32(d.emu, STATE))).viewport_org[1]
 

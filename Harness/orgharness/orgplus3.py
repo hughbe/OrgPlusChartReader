@@ -23,7 +23,7 @@ import struct
 import sys
 from typing import Dict, List, Optional, Tuple
 
-from .binary import CACHE_DIR
+from . import CACHE_DIR
 
 ISO = os.environ.get(
     "ORGPLUS3_ISO",
@@ -176,8 +176,8 @@ def files() -> Dict[str, bytes]:
     return result
 
 
-# Resources and code of a 16-bit (NE) executable: orgharness.ne
-from .ne import _CLASSES, _ORDINALS, NE, Control, Dialog, _string, dialog, resources, strings  # noqa: E402,F401
+# Resources and code of a 16-bit (NE) executable: windowsharness.ne
+from windowsharness.ne import _CLASSES, _ORDINALS, NE, Control, Dialog, _string, dialog, resources, strings  # noqa: E402,F401
 
 
 _program: Optional[NE] = None

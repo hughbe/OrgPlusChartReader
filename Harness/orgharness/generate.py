@@ -25,8 +25,8 @@ from typing import Callable, Dict, List, Optional, Sequence
 
 from . import mutate, opx, orgfile, trees
 from .app import OrgChart
-from .binary import REPO_DIR
-from .emu import EmuError
+from . import REPO_DIR
+from windowsharness.emu import EmuError
 from .ui import UI, CommandDisabled
 
 SELECT_ALL = 1101
@@ -94,7 +94,7 @@ DEFAULT_SWATCH = (1, 8)
 def swatch_grid(dialog):
     """The colour dialog's swatch grid as the control paints it, from the rectangles it fills after its background:
     the left of each column, the top of each row, and a swatch's size."""
-    from . import user32
+    from windowsharness import user32
 
     emu = dialog.emu
     control = user32.GetDlgItem(emu, dialog.hwnd, 1023)

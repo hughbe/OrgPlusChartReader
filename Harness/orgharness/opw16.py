@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import struct
 
-from .kernel16 import copy_out, current_dir, full_path
-from .win16 import Win16, api16, const16
+from windowsharness.kernel16 import copy_out, current_dir, full_path
+from windowsharness.win16 import Win16, api16, const16
 
 # ----- the floating-point emulator ------------------------------------------------------
 # OPW.EXE's x87 instructions run as they are; __fpMath is the run-time's entry for set-up and for the few things it

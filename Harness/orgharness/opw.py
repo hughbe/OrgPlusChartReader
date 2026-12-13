@@ -26,10 +26,12 @@ from __future__ import annotations
 
 from typing import Callable, Dict, Optional
 
-from . import opw16, orgplus3, user16  # noqa: F401  (opw16 registers the stand-ins for OPW's own DLLs)
+from windowsharness import user16
+
+from . import opw16, orgplus3  # noqa: F401  (opw16 registers the stand-ins for OPW's own DLLs)
 from .app import Verdict
-from .emu import EmuError
-from .win16 import Win16
+from windowsharness.emu import EmuError
+from windowsharness.win16 import Win16
 
 DIRECTORY = "C:\\OPW\\"
 SYSTEM_DIRECTORY = "C:\\WINDOWS\\SYSTEM\\"

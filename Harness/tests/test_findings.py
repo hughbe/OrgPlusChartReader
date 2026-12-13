@@ -212,7 +212,7 @@ def test_palette_gives_the_colour_dialogs_first_swatch(chart):
 def test_palette_comes_first_in_the_colour_dialog(chart):
     # The swatch control fits its grid to its size: nine to a row, the palette's entries first, then the standard
     # colours (whose first is dark red, 0x000080 as GDI gives it).
-    from orgharness import user32
+    from windowsharness import user32
 
     entries = [bytes([0x80, 0, 0, 0])] * 16
     entries[8], entries[15] = bytes([0x12, 0x34, 0x56, 0]), bytes([0x65, 0x43, 0x21, 0])
@@ -354,7 +354,7 @@ def test_box_height_is_16_plus_33_per_line(chart, lines, height):
 
 
 def _sized_picture(chart, height, width, distort=False):
-    from orgharness.gdi32 import to_device
+    from windowsharness.gdi32 import to_device
 
     assert chart.open(read(ONE_BOX)).accepted
     ui = UI(chart)
@@ -741,7 +741,8 @@ def test_wrapping_puts_each_word_on_its_own_line(chart):
 
 @pytest.mark.parametrize("ops, centre, baseline", [([], 611.5, 29), (["set=0x0022:12:u32=100"], 661.5, 29), (["set=0x0022:20:u32=100"], 611.5, 129)])
 def test_title_is_centred_between_the_margins(chart, ops, centre, baseline):
-    from orgharness import fonts, trees
+    from windowsharness import fonts
+    from orgharness import trees
 
     scene = Scene.of(chart.open(mutate.edit(trees.build([[]]), ops), metafile=True))
     (title,) = scene.text_at("Organization Chart Title")
@@ -814,7 +815,8 @@ def test_style_19_stacks_without_lines(chart):
 
 
 def test_hidden_style_command_applies_an_org_plus_style(chart):
-    from orgharness import trees, user32
+    from windowsharness import user32
+    from orgharness import trees
 
     chart.open(trees.build([[], [], []]))
     ui = UI(chart)
@@ -829,7 +831,7 @@ def test_hidden_style_command_applies_an_org_plus_style(chart):
 
 
 def _after_command(chart, ident):
-    from orgharness import user32
+    from windowsharness import user32
 
     chart.open(read(LOTS))
     ui = UI(chart)
@@ -1025,7 +1027,7 @@ def test_head_count_open_returns_release_captures_result():
 
 
 def test_recalculation_is_disabled():
-    from orgharness import disasm
+    from windowsharness import disasm
 
     body = [line.split(": ", 1)[1] for line in disasm.lines(0x50763A, 10)][6:10]
     # After the prologue: clear the output, return 0, and jump straight to the exit, skipping the whole routine.
@@ -2855,7 +2857,7 @@ def test_a_silent_positions_groups_hang_below_the_assistants(chart):
 
 
 def test_a_missing_face_is_replaced_by_the_last_family_offered(chart):
-    from orgharness import fonts
+    from windowsharness import fonts
 
     data = read(os.path.join(REPO, "Samples", "Plus", "Level2.opx"))  # font 0's name is garbage
     order = dict(fonts.FAMILIES)
@@ -6571,7 +6573,7 @@ def test_text_names_compare_as_windows_compares_them(chart):
     (b"\xc6", b"AE", 0, 2), (b"ABC\xee", b"ABC\xff", 0, 1),
 ])
 def test_compare_string_matches_windows(a, b, flags, result):
-    from orgharness import collation
+    from windowsharness import collation
 
     assert collation.compare(a, b, flags) == result
 
@@ -6579,7 +6581,7 @@ def test_compare_string_matches_windows(a, b, flags, result):
 def test_char_upper_maps_a_character_to_one():
     # CharUpperA and CharLowerA change no string's length: ß has no one-letter capital and stays, and the bytes code
     # page 1252 leaves undefined stay.
-    from orgharness.user32 import _case_bytes
+    from windowsharness.user32 import _case_bytes
 
     assert _case_bytes(b"Stra\xdfe \xff\x9a\xe9\x81", True) == b"STRA\xdfE \x9f\x8a\xc9\x81"
     assert _case_bytes(b"\x9f\x8a\xc9ABC\x81", False) == b"\xff\x9a\xe9abc\x81"
@@ -6627,7 +6629,7 @@ def test_text_dialog_drag_goes_to_the_window_with_the_capture(chart):
     seen = {}
 
     def script(d):
-        from orgharness import user32
+        from windowsharness import user32
 
         emu = d.emu
         listbox, label = (user32.GetDlgItem(emu, d.hwnd, i) for i in (textcorpus.LIST, 203))
@@ -6659,7 +6661,7 @@ def test_text_dialog_list_scrolls_to_the_columns_below(chart):
     # DC's viewport origin and its scroll bar, whose range it sets to its height (SetScrollInfo); a click on the
     # arrow moves it 16 pixels. A column further down is matched by scrolling to it, and dragged above the list,
     # which scrolls back, to its slot (textcorpus.drag_column).
-    from orgharness import user32
+    from windowsharness import user32
 
     seen = {}
     rows = []
@@ -6823,7 +6825,7 @@ def test_org_plus_3_formula_functions_are_numbered_from_1_and_named():
 
 def test_the_1995_build_numbers_formula_functions_from_1():
     # docs/format/records/0x0013-formula.md: the accumulator decrements before its jump table
-    from orgharness import disasm
+    from windowsharness import disasm
     lines = [line.split(": ", 1)[1] for line in disasm.lines(0x502E7B, 5)]
     assert lines[0] == "dec dword ptr [ebp - 0x10]" and lines[1] == "cmp dword ptr [ebp - 0x10], 9"
     # docs/format/records/0x0ffc-print-time-code.md: the head-count fields are @cnt(brn) and @cnt(bre)
@@ -6902,7 +6904,7 @@ def test_the_1995_build_refuses_an_opw_file_that_is_not_a_store(chart):
     assert "probably not an Org Plus file" in " ".join(verdict.shown)
 
 
-# Org Plus for Windows 3.0's OPW.EXE, run by orgharness.win16 (docs/reverse-engineering/program.md#org-plus-for-windows-30)
+# Org Plus for Windows 3.0's OPW.EXE, run by windowsharness.win16 (docs/reverse-engineering/program.md#org-plus-for-windows-30)
 
 _NO_OPW = pytest.mark.skipif(not orgplus3.available(), reason="the Org Plus 3.0 disc isn't here: set ORGPLUS3_ISO")
 _OPW = []
@@ -7104,7 +7106,7 @@ def test_org_plus_3_runs_the_dlls_on_its_disc():
     # IMAGEMAN's start-up loads each IMG*.DIL in the current directory, its own and the PATH (here only IMGBMP.DIL)
     # to ask its extension, and frees it again; CTL3D finds SetWindowsHookEx in USER. CTL3D's CBT hook then
     # subclasses every dialog and its controls as they are made
-    from orgharness import user16
+    from windowsharness import user16
     from orgharness.opw import DEFINE_LABELS
 
     opw = _opw_app()
