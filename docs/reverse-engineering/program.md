@@ -33,7 +33,10 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x46D162` | writes a `0x0056` from a line segment: flag `0x400` dotted, `0x1000` dashed, `0x800` no line, else solid | [`0x0056`](../format/records/0x0056-line.md) |
 | `0x46B95B` | the group writer's loop over its line segments (count `+0x9C`, offset `+0xA0`, 20 bytes each), writing those `0x46F6D2` finds differ from the default | [`.ORG`](../format/org.md#assistants) |
 | `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
-| `0x51C8B1` | the embedding save | [`0x0091`](../format/records/0x0091-embedded-size.md) |
+| `0x51C8B1` | the embedding save: writes the `ORGPLUS.4` block into a `CONTENTS` stream | [`0x0091`](../format/records/0x0091-embedded-size.md), [embedded charts](../format/embedding.md) |
+| `0x51C6D4` | reads an embedded chart from a stream: drops 4 bytes for an OLE 1 object, then a length of at least 12 and the chart | [embedded charts](../format/embedding.md) |
+| `0x51D02E` | `Embed Source`: saves the chart into a host's storage as `CONTENTS`, with the class and user type | [embedded charts](../format/embedding.md) |
+| `0x51DCC8`, `0x51DD83`, `0x51DE7C` | the object's `IPersistStorage::InitNew`, `Load` (from `CONTENTS`, or else `\x01Ole10Native`) and `Save` | [embedded charts](../format/embedding.md) |
 | `0x51EFD5` | `IOleObject::SetExtent` | `0x0091` |
 
 ### Opening
