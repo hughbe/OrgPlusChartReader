@@ -51,8 +51,9 @@ public class LayoutTests
     [Fact]
     public void AChartFromAnotherEdition_IsMarkedAndHasItsLineShadow()
     {
-        // OPS/3DGOLD.OPS was written by another Org Plus edition (0x0002 offset 2 is 2), so the program resets its
-        // template insets to 8 (docs/format/versions.md); its groups' lines have a raised-frame shadow of 1 (docs/rendering/connecting-lines.md).
+        // OPS/3DGOLD.OPS was written by another Org Plus edition (0x0002 offset 2 is 2), so the chart is the program's
+        // conversion of it (docs/format/versions.md#opening-a-chart-from-another-edition); its groups' lines keep a
+        // raised-frame shadow of 1 (docs/rendering/connecting-lines.md).
         var gold = Load("OPS/3DGOLD.OPS");
         Assert.True(gold.FromOtherEdition);
         Assert.All(gold.Groups, g => Assert.Equal(ShadowRecord.ShadowType.RaisedFrame, g.LineShadow?.Type));

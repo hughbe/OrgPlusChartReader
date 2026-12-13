@@ -14,7 +14,7 @@ Chart-wide settings: the character set, the background colour, a default number 
 | Offset | Type | Field | |
 |---|---|---|---|
 | 0 | u16 | cb | 34 |
-| 2 | u16 | box count | The number of `0x0050` records in the chart. Ignored on read. |
+| 2 | u16 | box count | The boxes the program numbers: the `0x0050` records in the chart, and one for each [co-manager group](0x0041-group.md), whose silent position is numbered but never written. Ignored on read. |
 | 4 | char[4] | default currency symbol | The writer stores `"$"` and a NUL. The last two bytes are never written, so they hold leftover data. Ignored on read. |
 | 8 | char | default decimal separator | Always `.`. Ignored on read. |
 | 9 | char | default thousands separator | Always `,`. Ignored on read. |
@@ -50,3 +50,7 @@ A character set other than 0 or 1 refuses the file: "MS Organization Chart does 
 ## Versions
 
 No difference is known between the builds. The junk in the last two bytes of offset 4 is 0 in the later build's charts and non-zero in `3DGOLD.OPS` and `TEMPLATE.MSO`.
+
+## Evidence
+
+- Offset 2 is the number of `0x0050` records plus the number of co-manager groups in all 796 samples, 687 of them written by the 1995 build; `Generated/Structure/CoManagers` holds three boxes and says 4.

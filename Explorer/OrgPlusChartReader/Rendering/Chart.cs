@@ -34,10 +34,16 @@ public sealed class Chart
 
     /// <summary>
     /// Whether another Org Plus edition wrote the file (<see cref="VersionBRecord.Writer"/> isn't
-    /// <see cref="VersionBRecord.WriterId.MicrosoftOrganizationChart"/>). The program converts such a chart when it opens it: among
-    /// other things, every template's insets become 8 (docs/format/versions.md).
+    /// <see cref="VersionBRecord.WriterId.MicrosoftOrganizationChart"/>). The program converts such a chart when it opens it,
+    /// and the chart is what <see cref="OtherEditionConversion.ToOpx(OrganizationChart)"/> makes of it (docs/format/versions.md).
     /// </summary>
     public bool FromOtherEdition { get; }
+
+    /// <summary>
+    /// For a chart from another edition that was centred down the page, the chart as it was before the program
+    /// converted it, which the program centred to find the anchor y it keeps.
+    /// </summary>
+    internal Chart? Unconverted { get; private init; }
 
     public PageSetupRecord PageSetup { get; }
 
@@ -83,6 +89,22 @@ public sealed class Chart
             throw new ArgumentNullException(nameof(file));
         }
 
+        // A chart from another edition is drawn as the program converts it when it opens it
+        // (docs/format/versions.md#opening-a-chart-from-another-edition).
+        if (!OtherEditionConversion.Applies(file))
+        {
+            return Build(file, fromOtherEdition: false, unconverted: null);
+        }
+
+        // The conversion clears centring down the page, but the program centred the chart once before converting it
+        // and keeps the anchor it saved then: the layout finds it by laying out the chart as it was.
+        var original = Build(file, fromOtherEdition: false, unconverted: null);
+        var converted = new OrganizationChart(OtherEditionConversion.ToOpx(file));
+        return Build(converted, fromOtherEdition: true, original.PageSetup.CenterVertically ? original : null);
+    }
+
+    private static Chart Build(OrganizationChart file, bool fromOtherEdition, Chart? unconverted)
+    {
         var canvas = FindSection(file.Records, OrganizationChartRecordId.CanvasSection)
             ?? throw new InvalidDataException("The chart has no canvas section (0x4003).");
 
@@ -238,10 +260,11 @@ public sealed class Chart
             }
         }
 
-        bool fromOtherEdition = file.Records.OfType<VersionBRecord>()
-            .Any(x => x.Writer != VersionBRecord.WriterId.MicrosoftOrganizationChart);
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
-            fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition);
+            fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition)
+        {
+            Unconverted = unconverted,
+        };
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,

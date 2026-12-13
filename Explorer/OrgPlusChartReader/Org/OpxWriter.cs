@@ -78,7 +78,17 @@ internal sealed class OpxWriter
     public void Record(OrganizationChartRecordId id, ReadOnlySpan<byte> payload)
     {
         U16((ushort)id);
-        U16(payload.Length);
+        if (payload.Length >= 0xFFFF)
+        {
+            // A long record: a length of 0xFFFF, then the length as a u32 (docs/format/container.md).
+            U16(0xFFFF);
+            U32(payload.Length);
+        }
+        else
+        {
+            U16(payload.Length);
+        }
+
         Bytes(payload);
     }
 
