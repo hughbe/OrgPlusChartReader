@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using static OrgPlusChartReader.ImportWriter;
 
 namespace OrgPlusChartReader;
 
@@ -21,9 +20,6 @@ public readonly record struct OrgPlusKeptField(int Field, string Name, bool IsNe
 /// </summary>
 public static class OrgPlusImport
 {
-    /// <summary>The names the conversion gives the four fields it keeps, in the order it picks them.</summary>
-    private static readonly string[] s_keptNames = ["Name", "Title", "Comment 1", "Comment 2"];
-
     /// <summary>The chart the program makes of <paramref name="chart"/>, as the OPX file it saves.</summary>
     /// <exception cref="InvalidDataException">The program refuses the chart (docs/format/org.md#the-tree).</exception>
     public static byte[] ToOpx(OrgPlusChart chart) => new Import(chart).Write();
@@ -44,7 +40,7 @@ public static class OrgPlusImport
         for (int p = 0; p < 4; p++)
         {
             int field = import.Picks[p];
-            kept[p] = new OrgPlusKeptField(field, s_keptNames[p], !import.IsRawField(field));
+            kept[p] = new OrgPlusKeptField(field, KeptNames[p], !import.IsRawField(field));
         }
 
         return kept;
@@ -1977,18 +1973,11 @@ public static class OrgPlusImport
         {
             // About 300 bytes a box, most of them its four texts' styles.
             var w = new OpxWriter(4096 + 320 * _allBoxes.Count);
-            w.Record(OrganizationChartRecordId.Copyright, s_banner);
-            w.Start();
-            w.U16(0x90);
-            w.U16(0);
-            w.Bytes(s_banner.AsSpan(4, 140));
-            w.Close(OrganizationChartRecordId.Password);
-            w.Record(OrganizationChartRecordId.VersionA, [8, 0, 0xE9, 3, 26, 12, 92, 0]);
-            w.Record(OrganizationChartRecordId.VersionB, [10, 0, 4, 0, 0xF2, 3, 26, 12, 92, 0]);
+            WriteHeader(w);
 
             w.Begin(OrganizationChartRecordId.ParentSection);
             w.Begin(OrganizationChartRecordId.ContainerSection);
-            WriteGlobalInfo(w);
+            WriteGlobalInfo(w, _pickOfPart, rootGroup: 1);
             var groups = BuildGroups(out var root);
             int boxCount = 0;
             foreach (var group in groups)
@@ -2002,40 +1991,10 @@ public static class OrgPlusImport
             return w.Finish();
         }
 
-        private void WriteGlobalInfo(OpxWriter w)
-        {
-            w.Begin(OrganizationChartRecordId.GlobalInfoSection);
-            w.Record16(OrganizationChartRecordId.BoxTextPartCount, 4);
-            w.Begin(OrganizationChartRecordId.BoxTextPartsSection);
-            for (int i = 0; i < 4; i++)
-            {
-                w.Record16(OrganizationChartRecordId.BoxTextPartIndex, i);
-                w.Record16(OrganizationChartRecordId.BoxTextPartType, 2);
-                w.Text(OrganizationChartRecordId.Text, s_keptNames[_pickOfPart[i]]);
-            }
-
-            w.End(OrganizationChartRecordId.BoxTextPartsSection);
-            w.Record(OrganizationChartRecordId.GlobalInfo, s_globalInfo);
-            w.End(OrganizationChartRecordId.GlobalInfoSection);
-        }
-
         private void WriteCanvas(OpxWriter w, Group? root, int boxCount)
         {
             w.Begin(OrganizationChartRecordId.CanvasSection);
-            w.Record(OrganizationChartRecordId.ViewUnits, [8, 0, 0, 0, 0x90, 0, 100, 0]);
-            w.Start();
-            w.Bytes(s_bodyInfo.AsSpan(0, 2));
-            w.U16(boxCount);
-            w.Bytes(s_bodyInfo.AsSpan(4));
-            w.Close(OrganizationChartRecordId.BodyInfo);
-            w.Record(OrganizationChartRecordId.Recalculation, [4, 0, 1, 0]);
-            w.Start();
-            w.Bytes(s_pageSetup.AsSpan(0, 28));
-            w.U8(_chart.HasPrinterEdgeAllowance ? 36 : s_pageSetup[28]);
-            w.Bytes(s_pageSetup.AsSpan(29));
-            w.Close(OrganizationChartRecordId.PageSetup);
-            w.Record(OrganizationChartRecordId.DevMode, s_devMode);
-            w.Record(OrganizationChartRecordId.FitToPages, [10, 0, 0, 0, 0, 0, 1, 0, 1, 0]);
+            WriteCanvasStart(w, boxCount, _chart.HasPrinterEdgeAllowance);
 
             // The templates the boxes use, as bits of their ids (0 to 15), in order.
             int templates = 1;
@@ -2052,46 +2011,26 @@ public static class OrgPlusImport
             {
                 if ((templates & (1 << id)) != 0)
                 {
-                    WriteTemplate(w, id);
+                    WriteTemplate(w, id, _finalIndex);
                 }
             }
 
             w.End((OrganizationChartRecordId)0x400A);
 
-            w.Begin(OrganizationChartRecordId.FontSection);
-            w.Record(OrganizationChartRecordId.FontIndex, [0, 0, 0, 0]);
-            w.Start();
-            w.U16(0);
-            w.Bytes("Arial\0"u8);
-            w.Close(OrganizationChartRecordId.FontName);
-            w.End(OrganizationChartRecordId.FontSection);
+            WriteFonts(w);
 
             _default = DefaultStyle(root);
-            w.Begin(OrganizationChartRecordId.TextStyleSection);
-            Style(w, 6, 1);
-            Style(w, 8, 0);
-            Style(w, 7, 6);
-            Style(w, 5, 0);
-            Style(w, 2, 0);
-            Style(w, 9, _default.Size);
-            WriteFill(w, _default.Fill);
-            Style(w, 1, _default.Font);
-            Style(w, 3, 0);
-            w.End(OrganizationChartRecordId.TextStyleSection);
+            WriteDefaultTextStyle(w, _default);
 
             WriteTitle(w);
 
             w.Record16(OrganizationChartRecordId.RootGroup, 1);
-            WriteTemplate(w, _top == null ? 0 : TemplateOf(_top));
+            WriteTemplate(w, _top == null ? 0 : TemplateOf(_top), _finalIndex);
             w.Record16(OrganizationChartRecordId.StartGroupStyle, 0);
             // The chart's default border and shadow are the first box's (docs/format/org.md#importing).
             var first = root is { Boxes.Count: > 0 } ? root.Boxes[0] : null;
             WriteBoxStyle(w, first == null ? _defaultBoxStyle : StyleOfBox(first), first?.HasDashedBorder ?? false);
-            w.Record(OrganizationChartRecordId.BoxLayout, s_boxLayout);
-            w.Record(OrganizationChartRecordId.Line, [14, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-            w.Record(OrganizationChartRecordId.LineShadow, s_noShadow);
-            w.Record(OrganizationChartRecordId.ChartFrameBorder, [16, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
-            w.Record(OrganizationChartRecordId.ChartFrameShadow, s_noShadow);
+            WriteChartLines(w);
 
             w.Begin(OrganizationChartRecordId.GroupsSection);
             int number = 0;
@@ -2112,36 +2051,6 @@ public static class OrgPlusImport
 
         // A box that shows none of the kept fields gets template 1, with its texts emptied.
         private static int TemplateOf(Box box) => box.Mask == 0 ? 1 : box.Mask;
-
-        // Template `id` shows the kept fields whose pick positions are its bits, in the order they were picked; template
-        // 0 shows all four.
-        private void WriteTemplate(OpxWriter w, int id)
-        {
-            int fields = id == 0 ? 0xF : id;
-            w.Start();
-            w.U16(id);
-            for (int i = 0; i < 4; i++)
-            {
-                w.U16(8);
-            }
-
-            w.U8(4);
-            for (int p = 0; p < 4; p++)
-            {
-                if ((fields & (1 << p)) != 0)
-                {
-                    w.U8(1);
-                    w.U8(_finalIndex[p]);
-                    w.U8(6);
-                }
-            }
-
-            w.U8(0);
-            w.Close(OrganizationChartRecordId.BoxTemplate);
-        }
-
-        // A text's style as the conversion leaves it: what the program writes is how it differs from the chart's default.
-        private readonly record struct TextLook(int Align, int Size, int Fill, int Font);
 
         private TextLook _default;
 
@@ -2210,51 +2119,6 @@ public static class OrgPlusImport
             return false;
         }
 
-        // The style records of a text: alignment always, then the size, fill and font style where they differ from the
-        // chart's default.
-        private void WriteLook(OpxWriter w, TextLook look, bool box)
-        {
-            if (box)
-            {
-                Style(w, 6, 0);
-            }
-
-            Style(w, 7, look.Align);
-            if (look.Size != _default.Size)
-            {
-                Style(w, 9, look.Size);
-            }
-
-            if (look.Fill != _default.Fill)
-            {
-                WriteFill(w, look.Fill);
-            }
-
-            if (look.Font != _default.Font)
-            {
-                Style(w, 1, look.Font);
-            }
-        }
-
-        // Properties 0x0E, 0x0A-0x0D go together.
-        private static void WriteFill(OpxWriter w, int fill)
-        {
-            Style(w, 0x0E, 0);
-            Style(w, 0x0A, 0);
-            Style(w, 0x0B, fill);
-            Style(w, 0x0C, 0);
-            Style(w, 0x0D, 0);
-        }
-
-        private static void Style(OpxWriter w, int property, int value)
-        {
-            w.Start();
-            w.U16(property);
-            w.U32(value);
-            w.U16(0);
-            w.Close(OrganizationChartRecordId.TextStyle);
-        }
-
         private void WriteTitle(OpxWriter w)
         {
             w.Begin(OrganizationChartRecordId.TitleSection);
@@ -2281,7 +2145,7 @@ public static class OrgPlusImport
                 int align = part is 1 or 4 ? 1 : part == 2 ? 2 : 0;
                 WriteLook(w, part == 1
                     ? new TextLook(align, font == 2 ? 18 : 14, 0, font is 1 or 2 ? 1 : 0)
-                    : new TextLook(align, 14, 0, 0), box: false);
+                    : new TextLook(align, 14, 0, 0), _default, box: false);
                 w.End(OrganizationChartRecordId.TextStyleSection);
             }
 
@@ -2396,12 +2260,7 @@ public static class OrgPlusImport
 
             if (groupStyle is 5 or 6 && (box.MadeBy == null || _chart.HalvesGaps))
             {
-                // A text list's boxes carry the group's spacing, with no gap between boxes.
-                w.Start();
-                w.Bytes(s_boxLayout.AsSpan(0, 16));
-                w.U16(0);
-                w.Bytes(s_boxLayout.AsSpan(18));
-                w.Close(OrganizationChartRecordId.BoxLayout);
+                WriteTextListBoxLayout(w);
             }
 
             // An empty text goes by the group the box is written in, except that in an assistant that shows none of the
@@ -2438,7 +2297,7 @@ public static class OrgPlusImport
                 bool templated = besideText && entry >= 0 && box.Template[entry].InFrame && (usedHere & (1 << field)) != 0;
                 var look = box.MadeBy != null && text.Length > 0 ? LookOfMade(box, text)
                     : Look(field, text, !sided, templated ? unsplit : groupStyle, unsplit, field >= 0 && (box.SmallFields & (1 << field)) != 0);
-                WriteLook(w, look, box: true);
+                WriteLook(w, look, _default, box: true);
                 w.End(OrganizationChartRecordId.TextStyleSection);
             }
 
@@ -2464,93 +2323,5 @@ public static class OrgPlusImport
             WriteBoxStyle(w, OrgPlusBoxStyle.Plain, false);
             w.Record(OrganizationChartRecordId.BoxLayout, [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 22, 0, 22, 0, 14, 0, 22, 0]);
         }
-
-        // docs/format/org.md#box-styles: a box's border and shadow records.
-        private static void WriteBoxStyle(OpxWriter w, OrgPlusBoxStyle style, bool dashed)
-        {
-            byte borderStyle = 1, edges = 0, line = dashed ? (byte)4 : (byte)1, shadowType = 0, offset = 0;
-            switch (style)
-            {
-                case OrgPlusBoxStyle.Dashed:
-                    break;
-                case OrgPlusBoxStyle.Double:
-                case OrgPlusBoxStyle.Double4:
-                    borderStyle = 0x1F;
-                    break;
-                case OrgPlusBoxStyle.BlockShadow:
-                    edges = 0x65;
-                    shadowType = 2;
-                    offset = 4;
-                    break;
-                case OrgPlusBoxStyle.DropShadow:
-                    edges = 0x66;
-                    shadowType = 1;
-                    offset = 4;
-                    break;
-                case OrgPlusBoxStyle.NoBorder:
-                    borderStyle = 0;
-                    break;
-            }
-
-            w.Start();
-            w.U16(16);
-            w.U16(borderStyle);
-            w.U16(0);
-            w.U16(edges);
-            w.U16(line);
-            w.Bytes([0, 0, 0, 0, 0, 0]);
-            w.Close(OrganizationChartRecordId.Border);
-            w.Start();
-            w.U16(16);
-            w.U16(shadowType);
-            w.U16(offset);
-            w.U16(offset);
-            w.Bytes([0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0]);
-            w.Close(OrganizationChartRecordId.Shadow);
-        }
     }
-
-    private static readonly byte[] s_banner = Banner();
-
-    private static byte[] Banner()
-    {
-        const string text = "(c) Copyright 1992 Banner Blue Software Incorporated.\r\nAll rights reserved.\r\n" +
-            "The OPX file format is the confidential and proprietary property of\r\n" +
-            "Banner Blue.  Banner Blue requires prior written consent and advanced\r\n" +
-            "royalty payment to use this format.  A violation of these rights is\r\n" +
-            "against the law and Banner Blue will aggressively pursue prosecution.\r\n\x1A";
-        var bytes = new byte[text.Length + 3];
-        bytes[0] = 8;
-        bytes[1] = 8;
-        Encoding.ASCII.GetBytes(text, 0, text.Length, bytes, 2);
-        return bytes;
-    }
-
-    private static byte[] Hex(string hex)
-    {
-        var bytes = new byte[hex.Length / 2];
-        for (int i = 0; i < bytes.Length; i++)
-        {
-            bytes[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        }
-
-        return bytes;
-    }
-
-    // What the 1995 build writes after an import; offsets 26-29 of the global info hold leftover bytes.
-    private static readonly byte[] s_globalInfo = Hex("04000000000000000100010000000000000019000100000001007220426c00000000");
-
-    private static readonly byte[] s_bodyInfo = Hex("22000600240000002e2c010002000100ffffff01160000000000000000000000ff00");
-
-    private static readonly byte[] s_pageSetup = Hex("2c0000000100000000000100000000000000000000000000000000000000000001000100640200005702000000");
-
-    private static readonly byte[] s_devMode = Hex(
-        "000000000000000000000000000000000000000000000000000000000000000000040000940000001307000002000100" +
-        "ea0a6f08640001000800fcff010001000000000000000000000000000000000000000000000000000000000000000000" +
-        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
-        "00000000");
-
-    private static readonly byte[] s_boxLayout = Hex("140000000000b40024001600160016000e001600");
-
-    private static readonly byte[] s_noShadow = Hex("100000000000000000000000ffffff00");
 }

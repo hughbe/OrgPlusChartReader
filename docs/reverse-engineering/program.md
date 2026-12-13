@@ -50,7 +50,8 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x44803B` | the shape loader's minimum-size check | [`0x0083`](../format/records/0x0083-shape.md#minimum-size) |
 | `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
 | `0x4997F1` | picks the four fields the conversion keeps | [versions](../format/versions.md#the-four-fields-kept) |
-| `0x499657` | appends a template's fields to the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x499657` | appends a template's fields to the conversion's four, those `0x49A861` passes | [versions](../format/versions.md#the-four-fields-kept) |
+| `0x49A861` | whether a field is defined and of kind 0, for the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x4999DF` | writes the conversion's new template 0, adding new fields to make four | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x499E67` | empties the texts of the fields a box's own template didn't show | [`.ORG`](../format/org.md#importing) |
 | `0x498AE4` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
@@ -78,6 +79,27 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4BCEA4`, `0x4BCF76` | a `>` marker line: makes the text list of boxes below the box | `.ORG` |
 | `0x4BDBF0` | the table of fields used at each level, assistants apart | `.ORG` |
 | `0x4BE013` | makes each level's templates from that table | `.ORG` |
+| `0x4BF66D` | drives an import through the reader table; shows its errors | [text](../format/text.md) |
+| `0x482880` | `IAuserSetUp`: asks whether records name their managers, and shows `PASTEDLG` | [text](../format/text.md#matching-columns) |
+| `0x482A83` | `IAinit`: counts each record's fields, quote-aware | [text](../format/text.md#the-number-of-fields) |
+| `0x483712` | `IAgetRec`: reads a text record, its quotes, NULs and 3000 bytes; a 32nd field overruns its table of offsets | [text](../format/text.md#columns) |
+| `0x483CD2`, `0x483EC5` | keep and check a text record's 3000-byte count | [text](../format/text.md#the-3000-bytes) |
+| `0x483628` | composes a field's or name's text from its columns, with a cap | [text](../format/text.md#the-fields) |
+| `0x483484` | finds a text record's group: the first of its manager's name with fewer than 100 boxes | [text](../format/text.md#the-tree) |
+| `0x48463B` | `IAbuildTree`: places the text import's groups | [text](../format/text.md#the-tree) |
+| `0x4843FB` | gives each box the first unplaced group of its name | [text](../format/text.md#the-tree) |
+| `0x4D8725` | the `OPWPASTELIST` control's window procedure: button down `0x4D763F`, move `0x4D8030`, up `0x4D869A`, `WM_VSCROLL` `0x4D8942` | [text](../format/text.md#matching-columns) |
+| `0x4E4CE0` | scrolls a window by its scroll bar through its DC's viewport origin | [text](../format/text.md#matching-columns) |
+| `0x523F8A` | the entry point (the C runtime's `WinMainCRTStartup`); its exception filter `0x527273` (`_XcptFilter`) leaves an access violation to `UnhandledExceptionFilter`, and its handler `0x5240CB` ends the process | [text](../format/text.md#columns) |
+| `0x4BF3F5` | finds the first box with no subordinates | [text](../format/text.md#the-tree) |
+| `0x4281FA` | attaches a group below a box | [text](../format/text.md#the-tree) |
+| `0x484776` | `IAterm` | text |
+| `0x484904` | `IALayout`: defines the text import's fields | [text](../format/text.md#the-fields) |
+| `0x47566D`, `0x474064`, `0x474282` | resize a block; refuse more than `0xFFDC` bytes with error `0x1F` | [text](../format/text.md#the-programs-limits) |
+| `0x4E74BD` | how many characters of a text fit a width, for the wrapping loop at `0x4E8390` | [text](../format/text.md#evidence) |
+| `0x484F1A` | gives the text import's groups their styles by depth | [text](../format/text.md#styles) |
+| `0x485060` | `IACleanup`: removes the manager's fields | [text](../format/text.md#the-fields) |
+| `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
 | `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
 | `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
 | `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
@@ -311,7 +333,8 @@ None of the 4,803 menu command ids sets the [stored-but-unused values](open-ques
 | strings `0x60F`–`0x615` | the banner text |
 | strings `0x2CEC`–`0x2CFC` | the conversion messages |
 | dialog `PICTSIZE` | Picture Sizing |
-| dialog `PASTEDLG`, control `OPWPASTELIST` | the text importer's column matching |
+| dialog `PASTEDLG`, control `OPWPASTELIST` | the text importer's column matching, headed "Drag data up to match:" (control 203) |
+| strings `0x228`, `0x229` | the text importer's question about a record with another number of fields |
 | dialog `CHARTINFO` | Help > Chart Info |
 | dialog `IDD_EXCLAMOUNTS` | exclude amounts. Its template doesn't survive in this build. |
 

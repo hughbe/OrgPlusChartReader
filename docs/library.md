@@ -69,6 +69,30 @@ foreach (var field in OrgPlusImport.GetKeptFields(org))
 
 The bytes match what the program saves, but for the values it works out when it lays the chart out, marker lines (`@ ^ ] > )` at the start of a line, [marker lines](format/org.md#marker-lines)) included. Where the program refuses a chart because an orphan has subordinates ([the tree](format/org.md#the-tree)), `ToOpx`, `ToChart` and `GetKeptFields` throw `InvalidDataException`; ❓ the charts it refuses as too large are still imported ([open questions](reverse-engineering/open-questions.md#importing-org)). An import takes about 15 µs and 20 KiB for a chart of a dozen boxes, and grows in step with the boxes.
 
+### Text files
+
+`OrgPlusText` reads a `.TXT` or `.TAB` file as the program's text importer does ([text files](format/text.md)): records up to each carriage return, fields split at commas outside quotes or at tabs, at most 30 fields and 3000 bytes a record, and only the records before the first with another number of fields. `OrgPlusTextImport` builds the chart the program saves, given the columns dragged up to make the employee's name and the manager's name.
+
+```csharp
+var text = OrgPlusText.Load("staff.txt");   // the extension picks the separator
+var chart = OrgPlusTextImport.ToChart(text, employee: [1, 0], manager: [2]);
+foreach (var field in OrgPlusTextImport.GetKeptFields(text, [1, 0], [2]))
+{
+    Console.WriteLine($"{field.Name}: column {field.Field}{(field.IsNew ? " (new)" : "")}");
+}
+```
+
+| Member | |
+|---|---|
+| `OrgPlusText(byte[], OrgPlusTextSeparator)`, `Load(path)`, `SeparatorOf(path)` | Reads a file. With no carriage return it throws `InvalidDataException`, as the program refuses it. |
+| `RecordCount`, `FieldCount`, `ColumnCount` | The records read, the first record's number of fields, and the columns read (at most 30). |
+| `DifferentRecord`, `AsksBeforeImporting` | The first record with another number of fields (−1 for none), and whether the program asks before importing the records before it. |
+| `HasField`, `GetField`, `GetFieldBytes` | A field's text, as a string or as bytes in code page 1252; `HasField` is false for one the 3000 bytes lost. |
+| `OrgPlusTextImport.ToOpx`, `ToChart`, `GetKeptFields` | The chart, as the program saves it, and the four fields the conversion keeps. With no employee's or no manager's columns the boxes fill the chart a level at a time. They throw `InvalidDataException` when the managers make a loop, and `ArgumentException` for a column out of range or given twice. |
+| `WindowsCollation.Compare`, `SortKey`, `MaxKeyLength` | Compares code page 1252 strings as Windows NT's `lstrcmpA` and, ignoring case, `lstrcmpiA` do, which is how the importer matches names ([names](format/text.md#with-names)). |
+
+The bytes match what the program saves. Unlike the program, the importer takes more than 2000 records, more than 146 groups and charts past the size limit ([the program's limits](format/text.md#the-programs-limits)). On 2,000 records (`TextImportBenchmarks`), reading takes 0.17 to 0.25 ms and 140 KB, about twice the file's size. Importing takes 1.1 to 1.6 ms, and allocates 25 KB beyond the 670 KB file it returns.
+
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
 ## Rendering
@@ -182,6 +206,8 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
+| `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |
 | `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 

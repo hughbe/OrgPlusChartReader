@@ -52,6 +52,11 @@ internal sealed class ChartsColumn : IColumn
 
     public static int Count(BenchmarkCase benchmarkCase)
     {
+        if (!benchmarkCase.Parameters.Items.Any(p => p.Name == "Input"))
+        {
+            return 1; // a benchmark of something other than the pipeline's inputs
+        }
+
         string input = (string)benchmarkCase.Parameters["Input"];
         var prepared = s_prepared.GetOrAdd(input, name => Prepared.For(name, Prepared.Step.Drawing));
         var step = benchmarkCase.Descriptor.WorkloadMethod.Name switch

@@ -376,7 +376,13 @@ public class OrgImportTests
     /// </summary>
     internal static List<string> Differences(byte[] org, byte[] saved)
     {
-        var ours = new OrganizationChart(OrgPlusImport.ToOpx(new OrgPlusChart(org)));
+        return CompareCharts(OrgPlusImport.ToOpx(new OrgPlusChart(org)), saved);
+    }
+
+    /// <summary>Our chart against the program's, record by record, less what the program leaves to chance.</summary>
+    internal static List<string> CompareCharts(byte[] opx, byte[] saved)
+    {
+        var ours = new OrganizationChart(opx);
         Assert.True(ours.IsChecksumValid);
         var theirs = new OrganizationChart(saved);
         var differences = new List<string>();
@@ -445,6 +451,11 @@ public class OrgImportTests
                 break;
             case OrganizationChartRecordId.GroupLayout:
                 Clear(10, 2);
+                break;
+            case OrganizationChartRecordId.GlobalInfo:
+                // 26-29 are never written, and 30-33 are where the program's window is scrolled, which depends on the
+                // window's size (docs/format/records/0x0ffd-global-info.md).
+                Clear(26, 8);
                 break;
             case OrganizationChartRecordId.BoxLayout when index > 2 && siblings[index - 3] is BoxRecord { Type: BoxRecord.BoxType.SilentPosition }:
                 Clear(6, 4);
