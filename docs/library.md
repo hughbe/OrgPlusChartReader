@@ -182,7 +182,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
-| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 38 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
+| `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.

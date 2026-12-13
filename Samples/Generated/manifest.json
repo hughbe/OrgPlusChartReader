@@ -3349,6 +3349,81 @@
     "file": "Org/DefaultBoxStyle.opx"
   },
   {
+    "name": "Org/LostBranch",
+    "base": "",
+    "note": "P's boxes are all hidden and H2 has the assistant E and F, so the branch is lost; P isn't hidden, so the hidden-box pass then stops: the hidden Q stays with Z below it",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "22": "P"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "5",
+          "2": "4",
+          "22": "C"
+        },
+        {
+          "1": "6",
+          "2": "3",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "7",
+          "2": "6",
+          "5": "2",
+          "22": "E"
+        },
+        {
+          "1": "8",
+          "2": "6",
+          "22": "F"
+        },
+        {
+          "1": "9",
+          "2": "2",
+          "5": "1",
+          "22": "Q"
+        },
+        {
+          "1": "10",
+          "2": "9",
+          "22": "Z"
+        }
+      ]
+    },
+    "source": "Org/LostBranch.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/LostBranch.opx"
+  },
+  {
     "name": "Org/EmptyAssistant",
     "base": "",
     "note": "item 0xF = 2: an assistant in a text list that shows none of the kept fields, beside another assistant that shows text, right-aligns the empty text of the field its template shows (item 0x1C: field 1)",
@@ -4060,6 +4135,77 @@
     "file": "Org/HiddenOrder.opx"
   },
   {
+    "name": "Org/HiddenTarget",
+    "base": "",
+    "note": "in a group whose boxes are all hidden, H1's subordinate C is the target; the program loses H2's assistant O, and after that only H3's assistant E, so F joins C",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "3",
+          "2": "2",
+          "5": "1",
+          "22": "H1"
+        },
+        {
+          "1": "4",
+          "2": "3",
+          "22": "C"
+        },
+        {
+          "1": "8",
+          "2": "2",
+          "5": "1",
+          "22": "H2"
+        },
+        {
+          "1": "10",
+          "2": "8",
+          "5": "2",
+          "22": "O"
+        },
+        {
+          "1": "12",
+          "2": "2",
+          "5": "1",
+          "22": "H3"
+        },
+        {
+          "1": "13",
+          "2": "12",
+          "5": "2",
+          "22": "E"
+        },
+        {
+          "1": "15",
+          "2": "12",
+          "22": "F"
+        }
+      ]
+    },
+    "source": "Org/HiddenTarget.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/HiddenTarget.opx"
+  },
+  {
     "name": "Org/HidesAmounts",
     "base": "",
     "note": "record field 17 = 1 on the middle box: it shows no amounts",
@@ -4458,6 +4604,54 @@
     ],
     "dialogs": [],
     "file": "Org/OemText.opx"
+  },
+  {
+    "name": "Org/OrphanGroups",
+    "base": "",
+    "note": "orphans make a group for each missing manager id, and the groups go in one at a time under the first box without subordinates then: the assistant B under Top, then C and D under B; an orphan group of assistants alone may have subordinates",
+    "commands": [],
+    "org": {
+      "version": "400",
+      "items": {
+        "0x07": "1",
+        "0x08": "0",
+        "0x09": "0",
+        "0x12": "0",
+        "0x15": "1",
+        "0x1B": "1",
+        "0x2E": "1"
+      },
+      "records": [
+        {
+          "1": "2",
+          "22": "Top"
+        },
+        {
+          "1": "6",
+          "2": "5",
+          "5": "2",
+          "22": "B"
+        },
+        {
+          "1": "18",
+          "2": "16",
+          "5": "2",
+          "22": "C"
+        },
+        {
+          "1": "20",
+          "2": "16",
+          "22": "D"
+        }
+      ]
+    },
+    "source": "Org/OrphanGroups.org",
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange some of the chart styles\nChange the spacing between boxes\nChange the arrangement of fields in boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Org/OrphanGroups.opx"
   },
   {
     "name": "Org/OrphanRow",

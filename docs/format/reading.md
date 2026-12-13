@@ -9,7 +9,8 @@ What catches a reader out, and where it can be more forgiving than the original 
 - [`0x0001`](records/0x0001-password.md) holds the banner text when a banner was written;
 - [`0x0FFD`](records/0x0ffd-global-info.md) bytes 26–29 hold "r Bl" in the style file;
 - a box's [`0x0088`](records/0x0088-selected.md) holds `0x24`;
-- `PurpleBackground.opx` has garbage [font names](records/0x0025-0x009c-fonts.md).
+- `PurpleBackground.opx` has garbage [font names](records/0x0025-0x009c-fonts.md);
+- a group's [line segments](org.md#moving-lines) grown by the program keep old pen bytes, so an imported chart can have a line record no box set.
 
 Don't treat non-zero reserved bytes as errors, and don't assume strings are printable.
 

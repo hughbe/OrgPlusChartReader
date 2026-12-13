@@ -183,8 +183,39 @@ public class OrgImportTests
     [InlineData("", "A:2,B:3:2,C:4:3:2,D:5:3:1,E:7:5,F:8:5:2,G:9:3", "A;B | 1=0;C F | 1=0;G E | 1=0")]
     // Ordinary subordinates go in before another hidden box's assistants move.
     [InlineData("", "A:2,B:3:2:1,C:4:3:2,D:10:2,E:13:2:1,F:14:13,G:18:13", "A;C | 1=0;D F G | 1=0 2=0")]
-    // docs/format/org.md#the-tree: orphans go under the first box without subordinates in the reader's group order.
+    // A hidden box has assistants when its subordinates are assistants once the branches below it are done.
+    [InlineData("", "A:2,B:3:2:1,C:4:3:2,D:10:2,E:13:2:1,F:14:13:1,G:15:14:2", "A;C G | 1=0;D | 1=0")]
+    // In a group whose boxes are all hidden with a target that isn't an assistant group, the branch is lost when the
+    // first later hidden box with assistants has other subordinates too; when the group's manager isn't hidden, or is a
+    // silent position, the pass then stops, ...
+    [InlineData("", "A:2,B:3:2:1,C:4:3,D:12:2:1,E:13:12:2,F:15:12", "A")]
+    [InlineData("", "A:2,P:3:2,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6,Q:9:2:1,Z:10:9", "A;P Q | 1=0 2=0;Z | 1=0")]
+    [InlineData("", "A:2,R:11:2,P:3:11,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6,Q:9:11:1", "A;R | 1=0;P Q | 1=0 2=0")]
+    [InlineData("", "A:2,R:11:2,Q:9:11:1,Z:10:9,P:3:2,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6", "A;R P | 1=0 2=0;Z | 1=0")]
+    [InlineData("", "A:2,P:3:2,K:13:3:1,M:14:13,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6", "A;P | 1=0")]
+    [InlineData("", "A:2,H1:18:2:1,H2:19:18:1,X:20:19,S:21:18:2,H3:25:18:1,T:26:25:2,U:27:25", "A;H1 | 1=0;S | 1=0")]
+    // ... and when it is hidden the pass goes on, the manager having no subordinates.
+    [InlineData("", "A:2,P:3:2:1,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6,Q:9:2:1,Z:10:9", "A;Z | 1=0")]
+    [InlineData("", "A:2,Q:9:2:1,Z:10:9,P:3:2:1,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6,W:30:2:1,V:31:30", "A;Z V | 1=0")]
+    [InlineData("", "A:2,Q:9:2:1,Z:10:9,R:11:2,P:3:11:1,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6", "A;Z R | 2=0")]
+    // ... but only that box's assistants once it has lost assistants alone.
+    [InlineData("", "A:2,B:3:2:1,C:4:3,H:8:2:1,O:10:8:2,D:12:2:1,E:13:12:2,F:15:12", "A;C F | 1=0")]
+    // Below an assistant group's silent position, the target gathers the later hidden boxes' subordinates before it
+    // joins the assistants above.
+    [InlineData("", "A:2,B:3:2,C:4:3:2,D:5:3:1,E:6:5:2,F:7:5,G:8:3:1,H:9:8", "A;B | 1=0;C E | 1=0;F H | 1=0")]
+    [InlineData("", "A:2,B:4:2:1,O:6:4:2,X:10:2:2,D:16:2:1,E:18:16:2,E2:19:16:2", "A;X O E E2 | 1=0 2=0 3=0")]
+    // In a group not all hidden, the first hidden box with assistants makes its subordinates the target for the later
+    // ones'; the group's other boxes go in ahead of those below the target's silent position.
+    [InlineData("", "A:2,B:3:2:1,C:4:3,S:8:3:2,K:14:2,H:15:2:1,T:16:15:2,U:17:15", "A;S T | 1=0;K C U | 1=0 2=0")]
+    [InlineData("", "A:2,B:3:2:1:1,C:4:3:0:2,S:8:3:2:1,K:14:2:0:1,H:15:2:1:1,T:16:15:2:1,U:17:15:0:1", "A;S T;K C U | 2=3")]
+    // docs/format/org.md#the-tree: orphans go under the first box without subordinates in the reader's group order ...
     [InlineData("", "A:1::0:1,B:2:1:0:1,C:3:1:0:1,X:5:3:0:1,D:4:9:0:1", "A;B C;D;X")]
+    // ... a group for each missing manager id, one at a time, so a later one can go under an earlier one.
+    [InlineData("", "A:2::0:0,B:6:5:2:0,C:18:16:2:0", "A;B | 1=0;C | 1=0")]
+    [InlineData("", "A:2::0:0,X:3:2:0:0,Y:4:2:0:0,B:6:5:0:0,C:18:16:0:0", "A;B | 1=0;C | 1=0;X Y | 1=0 2=0")]
+    [InlineData("", "A:2::0:0,B:6:5:2:0,C:18:16:0:0,D:20:16:0:0", "A;B | 1=0;C D | 1=0 2=0")]
+    [InlineData("", "A:2::0:0,B:21:18:2:0,C:30:21:0:0", "A;B | 1=0;C | 1=0")]
+    [InlineData("", "A:2::0:0,C:30:21:0:0,X:3:2:0:0,B:6:5:2:0,D:21:18:2:0", "A;B | 1=0;C | 1=0;D | 1=0;X | 1=0")]
     public void Import_GroupsAndLines(string lowest, string spec, string expected)
     {
         var items = lowest.Length > 0 ? new Dictionary<int, string> { [0x0F] = lowest } : null;
@@ -233,6 +264,30 @@ public class OrgImportTests
         var records = new List<string[]> { OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "1" }, new[] { "A" }) };
         records.AddRange(order.Select(n => named[n]));
         Assert.Throws<InvalidDataException>(() => Import(records));
+    }
+
+    [Theory]
+    // docs/format/org.md#the-tree: the program refuses a chart in which an orphan group with any box but assistants gets
+    // subordinates from a later orphan group, or in which the first box without subordinates is the orphan's own.
+    [InlineData("A:2::0:0,B:6:5:0:0,C:18:16:0:0")]
+    [InlineData("A:2::0:0,B:6:5:2:0,E:7:5:0:0,C:18:16:0:0")]
+    [InlineData("A:2::0:0,B:6:5:2:0,X:3:2:0:0")]
+    [InlineData("A:2::0:0,X:3:2:0:0,C:18:16:2:0,Y:4:3:0:0,B:6:5:2:0")]
+    public void Import_OrphanGroupIsRefused(string spec)
+    {
+        Assert.Throws<InvalidDataException>(() => Import(spec, null));
+    }
+
+    [Theory]
+    // docs/format/org.md#a-lost-branch: the program refuses a chart whose hidden-box pass stops in a group that had
+    // already come to a hidden box.
+    [InlineData("A:2,Q:9:2:1,Z:10:9,P:3:2,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6")]
+    [InlineData("A:2,Q:9:2:1,P:3:2,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6")]
+    [InlineData("A:2,Q:9:2:1,Z:10:9,R:11:2,P:3:11,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6")]
+    [InlineData("A:2,Q:9:2:1,Z:10:9,R:11:2:1,P:3:11,H:4:3:1,C:5:4,D:6:3:1,E:7:6:2,F:8:6")]
+    public void Import_StoppedPassIsRefused(string spec)
+    {
+        Assert.Throws<InvalidDataException>(() => Import(spec, null));
     }
 
     [Theory]

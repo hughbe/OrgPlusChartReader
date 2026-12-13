@@ -80,11 +80,11 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x4BE013` | makes each level's templates from that table | `.ORG` |
 | `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
 | `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
-| `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes | [`.ORG`](../format/org.md#hidden-boxes) |
+| `0x40C548` | takes an imported chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
 | `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
 | `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
 | `0x426956` | moves a group's line segments for boxes taken out or put in, copying a source group's | [`.ORG`](../format/org.md#moving-lines) |
-| `0x42799D` | resizes a group's line segments to 4*k* + *k*/2 + 4; when the count changes the layout counts them all | [`.ORG`](../format/org.md#moving-lines) |
+| `0x42799D` | resizes a group's line segments to 4*k* + *k*/2 + 4; when the count changes the layout counts them all. A grow sets only the new segments' flags | [`.ORG`](../format/org.md#moving-lines) |
 | `0x46F6D2` | whether a line segment differs from the default: its style bits `0x1C00` and its pen | [`.ORG`](../format/org.md#evidence) |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 

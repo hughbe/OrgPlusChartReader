@@ -196,6 +196,10 @@ public static class OrgPlusImport
 
         public bool IsAssistantGroup { get; set; }
 
+        // Whether the group's box count has changed since the program last laid it out, so that it counts all its
+        // segments as laid out (docs/format/org.md#moving-lines): the group the split leaves below the silent position.
+        public bool CountsAll { get; set; }
+
         public int Style { get; set; }
 
         public List<Group> Children { get; } = [];
@@ -309,22 +313,9 @@ public static class OrgPlusImport
                 }
             }
 
-            // An orphan with subordinates of its own stops the import (and could go under one of them).
-            if (orphans.Find(static o => o.Children.Count > 0) is { } parent)
-            {
-                throw new InvalidDataException(
-                    $"The program refuses this chart: record {parent.Order + 1} (id {parent.Id}) has subordinates, but no record has its manager id {parent.ManagerId}.");
-            }
-
             if (orphans.Count > 0)
             {
-                var leaf = FirstLeaf();
-                foreach (var orphan in orphans)
-                {
-                    orphan.Manager = leaf;
-                    leaf.Children.Add(orphan);
-                    orphan.IsOrphan = true;
-                }
+                PlaceOrphans(orphans, groupOrder);
             }
 
             foreach (var root in _roots)
@@ -657,7 +648,61 @@ public static class OrgPlusImport
 
         // The first box without subordinates, taking the groups in the order the reader makes them (the top group, then
         // each manager's group at its first subordinate's record) and each group's boxes in order.
-        private Box FirstLeaf()
+        // docs/format/org.md#the-tree: the orphans whose manager no record has, a group for each manager id, in the order
+        // the reader makes the groups. Each group in turn goes under the first box without subordinates, which can be an
+        // orphan placed before it. The program refuses the chart when that box is one of the group's own boxes or below
+        // them, and when a group with any box but assistants ends up with subordinates.
+        private void PlaceOrphans(List<Box> orphans, Dictionary<int, int> groupOrder)
+        {
+            var groupsOf = new Dictionary<int, List<Box>>();
+            foreach (var orphan in orphans)
+            {
+                if (!groupsOf.TryGetValue(orphan.ManagerId, out var group))
+                {
+                    groupsOf[orphan.ManagerId] = group = [];
+                }
+
+                group.Add(orphan);
+            }
+
+            var groups = new List<List<Box>>(groupsOf.Values);
+            groups.Sort((a, b) => groupOrder[a[0].ManagerId].CompareTo(groupOrder[b[0].ManagerId]));
+            foreach (var group in groups)
+            {
+                var leaf = FirstLeaf(groupsOf);
+                for (var above = leaf; above != null; above = above.Manager)
+                {
+                    if (above.Manager == null && groupsOf.TryGetValue(above.ManagerId, out var own) && own == group)
+                    {
+                        throw new InvalidDataException(
+                            $"The program refuses this chart: the first box without subordinates for the orphan in record {group[0].Order + 1} (manager id {group[0].ManagerId}) is the orphan or below it.");
+                    }
+                }
+
+                foreach (var orphan in group)
+                {
+                    orphan.Manager = leaf;
+                    leaf.Children.Add(orphan);
+                    orphan.IsOrphan = true;
+                }
+
+                groupsOf.Remove(group[0].ManagerId);
+            }
+
+            foreach (var group in groups)
+            {
+                if (group.Exists(static b => b.Children.Count > 0) && !group.TrueForAll(static b => b.IsAssistant))
+                {
+                    var parent = group.Find(static b => b.Children.Count > 0)!;
+                    throw new InvalidDataException(
+                        $"The program refuses this chart: record {parent.Order + 1} (id {parent.Id}) has subordinates, but no record has its manager id {parent.ManagerId} and its group isn't all assistants.");
+                }
+            }
+        }
+
+        // The first box without subordinates: the top group's boxes, then each group's in the order the reader makes the
+        // groups, a group of orphans not yet placed included.
+        private Box FirstLeaf(Dictionary<int, List<Box>> unplaced)
         {
             static Box? Leaf(List<Box> group) => group.Find(static b => b.Children.Count == 0);
 
@@ -666,10 +711,12 @@ public static class OrgPlusImport
                 return leaf;
             }
 
-            var seen = new HashSet<Box>();
+            var seen = new HashSet<List<Box>>();
             foreach (var box in _boxes)
             {
-                if (box.Manager != null && seen.Add(box.Manager) && Leaf(box.Manager.Children) is { } found)
+                var group = box.Manager?.Children
+                    ?? (box.Manager == null && unplaced.TryGetValue(box.ManagerId, out var orphans) && orphans.Contains(box) ? orphans : null);
+                if (group != null && seen.Add(group) && Leaf(group) is { } found)
                 {
                     return found;
                 }
@@ -692,12 +739,12 @@ public static class OrgPlusImport
             private Box?[] _segments;
             private int _boxes, _total, _laidOut;
 
-            public MovedSegments(int style, List<Box> boxes, List<Box?>? lines, bool assistants = false)
+            public MovedSegments(int style, List<Box> boxes, List<Box?>? lines, bool assistants = false, bool countsAll = false)
             {
                 _moves = assistants || Moves(style);
                 _boxes = boxes.Count + (assistants ? 1 : 0);
                 _total = Count(_boxes);
-                _laidOut = assistants ? LaidOut(3, boxes.Count) : LaidOut(style, _boxes);
+                _laidOut = countsAll ? _total : assistants ? LaidOut(3, boxes.Count) : LaidOut(style, _boxes);
                 _segments = new Box?[_total];
                 if (lines != null)
                 {
@@ -1425,12 +1472,41 @@ public static class OrgPlusImport
                     foreach (var child in box.Children)
                     {
                         if (child.IsAssistant == assistants && child.IsHidden &&
-                            (all ? pass == 0 : child.Children.Exists(static c => c.IsAssistant) == (pass == 1)))
+                            (all ? pass == 0 : EndsWithAssistants(child) == (pass == 1)))
                         {
                             hiddenBoxes.Add(child);
                         }
                     }
                 }
+            }
+
+            // Whether a box's subordinates are assistants once the boxes below it are done with: its own assistants, or
+            // a hidden subordinate's that take its group's place (the first with subordinates when they are all hidden).
+            static bool EndsWithAssistants(Box box)
+            {
+                if (box.Children.Exists(static c => c.IsAssistant))
+                {
+                    return true;
+                }
+
+                bool all = box.Children.TrueForAll(static c => c.IsHidden);
+                foreach (var child in box.Children)
+                {
+                    if (child.IsHidden && child.Children.Count > 0)
+                    {
+                        if (EndsWithAssistants(child))
+                        {
+                            return true;
+                        }
+
+                        if (all)
+                        {
+                            return false;
+                        }
+                    }
+                }
+
+                return false;
             }
 
             void PostOrder(Box box)
@@ -1453,6 +1529,8 @@ public static class OrgPlusImport
                 var segmentsOf = new Dictionary<Group, MovedSegments>();
                 var leaving = new Dictionary<Group, List<Box>>();
                 var replacing = new Dictionary<Group, Group>();
+                Box? aborted = null;
+                var droppedAssistants = new HashSet<Group>();
 
                 // Whether all of a group's boxes were hidden when the pass reached it (0x40C548 looks once, before it changes
                 // the group).
@@ -1470,7 +1548,7 @@ public static class OrgPlusImport
                 {
                     if (!segmentsOf.TryGetValue(group, out var segments))
                     {
-                        segmentsOf[group] = segments = new MovedSegments(group.Style, group.Boxes, group.LineBoxes, group.IsAssistantGroup);
+                        segmentsOf[group] = segments = new MovedSegments(group.Style, group.Boxes, group.LineBoxes, group.IsAssistantGroup, group.CountsAll);
                     }
 
                     return segments;
@@ -1484,19 +1562,6 @@ public static class OrgPlusImport
                     }
 
                     boxes.Add(hidden);
-                }
-
-                // The program deletes all of a group's hidden boxes before it moves its assistants (0x408ED3), so the
-                // hidden boxes without subordinates after this one go with it.
-                void LeaveWithLeaves(Group group, Box hidden)
-                {
-                    foreach (var box in group.Boxes)
-                    {
-                        if (box == hidden || (box.IsHidden && Below(groups, box) == null && !(leaving.TryGetValue(group, out var l) && l.Contains(box))))
-                        {
-                            Leave(group, box);
-                        }
-                    }
                 }
 
                 // A group, and every group below it, leaves the chart.
@@ -1545,9 +1610,86 @@ public static class OrgPlusImport
                     }
                 }
 
+                // A group's assistants join those above them, after the others; the boxes below their silent position join
+                // the others below theirs. They take lines as any inserted boxes do.
+                void JoinAssistants(Group group, Group above)
+                {
+                    var aboveSegments = SegmentsOf(above);
+                    aboveSegments.Insert(above.Boxes.Count, group.Boxes.Count, SegmentsOf(group));
+                    above.Boxes.AddRange(group.Boxes);
+                    above.LineBoxes = aboveSegments.Lines();
+                    groups.Remove(group);
+                    MoveBelowSilent(groups, group, above);
+                }
+
+                (Group Group, Group? Above)? joining = null;
+                void Join()
+                {
+                    if (joining is not { } join)
+                    {
+                        return;
+                    }
+
+                    joining = null;
+                    var group = join.Group;
+                    if (!replacing.TryGetValue(group, out var target) || !groups.Contains(target))
+                    {
+                        return;
+                    }
+
+                    TakeOut(group);
+                    if (join.Above is { } above)
+                    {
+                        // The target's assistants go in after those above, and the group's other boxes ahead of those
+                        // below the target's silent position.
+                        var lowerOfTarget = BelowSilent(groups, target, null);
+                        JoinAssistants(target, above);
+                        if (lowerOfTarget != null && group.Boxes.Count > 0)
+                        {
+                            JoinAhead(group, lowerOfTarget);
+                            group.Boxes.Clear();
+                            MoveBelowSilent(groups, group, lowerOfTarget);
+                        }
+
+                        if (group.Boxes.Count == 0)
+                        {
+                            groups.Remove(group);
+                        }
+                    }
+                    else
+                    {
+                        // The target takes the group's place, and the group's other boxes go below its silent position,
+                        // ahead of the boxes already there.
+                        target.ParentBox = group.ParentBox;
+                        target.FromSilent = group.FromSilent;
+                        MoveBelowSilent(groups, group, target);
+                        var lower = BelowSilent(groups, target, group);
+                        if (group.Boxes.Count == 0)
+                        {
+                            groups.Remove(group);
+                        }
+                        else if (lower != null)
+                        {
+                            JoinAhead(group, lower);
+                            groups.Remove(group);
+                        }
+                        else
+                        {
+                            group.ParentBox = null;
+                            group.FromSilent = target;
+                        }
+                    }
+                }
+
                 foreach (var hidden in hiddenBoxes)
                 {
                     var group = Containing(groups, hidden);
+                    if (joining is { } pending && pending.Group != group)
+                    {
+                        Join();
+                        group = Containing(groups, hidden);
+                    }
+
                     if (group == null || group == root)
                     {
                         continue;
@@ -1587,78 +1729,74 @@ public static class OrgPlusImport
                             Leave(group, hidden);
                         }
                     }
-                    else if (subordinates.IsAssistantGroup && group.FromSilent is { IsAssistantGroup: true } above && !replacing.ContainsKey(group))
+                    else if (subordinates.IsAssistantGroup && !group.IsAssistantGroup && !replacing.ContainsKey(group) &&
+                             (group.FromSilent is { IsAssistantGroup: true } || !AllHidden(group)))
                     {
-                        // The hidden boxes leave first (0x40C548 joins the assistants, at 0x408ED3, after its deletes). Then
-                        // the assistants of a hidden box below assistants join them, and the boxes below the hidden box's
-                        // silent position join the others below theirs. The assistants go in after the others, taking lines
-                        // as any inserted boxes do.
-                        LeaveWithLeaves(group, hidden);
-                        TakeOut(group);
-                        var aboveSegments = SegmentsOf(above);
-                        aboveSegments.Insert(above.Boxes.Count, subordinates.Boxes.Count, SegmentsOf(subordinates));
-                        above.Boxes.AddRange(subordinates.Boxes);
-                        above.LineBoxes = aboveSegments.Lines();
-                        groups.Remove(subordinates);
-                        var lowerOfHidden = BelowSilent(groups, subordinates, null);
-                        if (lowerOfHidden != null && group.Boxes.Count > 0)
-                        {
-                            JoinAhead(group, lowerOfHidden);
-                            group.Boxes.Clear();
-                            MoveBelowSilent(groups, group, lowerOfHidden);
-                        }
-
-                        if (group.Boxes.Count == 0)
-                        {
-                            groups.Remove(group);
-                        }
-
-                        MoveBelowSilent(groups, subordinates, above);
+                        // The first hidden box with assistants makes its subordinates the target for the later ones' (as in a
+                        // group whose boxes are all hidden, below; 0x40CAD4 when [ebp-0xc] is set). Once the program is done
+                        // with the group's boxes and has deleted its hidden ones, the target takes the group's place, or joins
+                        // the assistants above when the group is below an assistant group's silent position (Join, below).
+                        replacing[group] = subordinates;
+                        joining = (group, group.FromSilent is { IsAssistantGroup: true } above ? above : null);
+                        subordinates.ParentBox = null;
+                        subordinates.FromSilent = null;
+                        Leave(group, hidden);
                     }
-                    else if (subordinates.IsAssistantGroup && !group.IsAssistantGroup && !AllHidden(group))
-                    {
-                        // The group's hidden boxes leave first. Then the assistants take the group's place, and its other
-                        // boxes go below their silent position, ahead of the boxes already there.
-                        LeaveWithLeaves(group, hidden);
-                        TakeOut(group);
-                        subordinates.ParentBox = group.ParentBox;
-                        subordinates.FromSilent = group.FromSilent;
-                        MoveBelowSilent(groups, group, subordinates);
-                        var lower = BelowSilent(groups, subordinates, group);
-                        if (group.Boxes.Count == 0)
-                        {
-                            groups.Remove(group);
-                        }
-                        else if (lower != null)
-                        {
-                            JoinAhead(group, lower);
-                            groups.Remove(group);
-                        }
-                        else
-                        {
-                            group.ParentBox = null;
-                            group.FromSilent = subordinates;
-                        }
-                    }
-                    else if (!group.IsAssistantGroup && AllHidden(group))
+                    else if (!group.IsAssistantGroup && (AllHidden(group) || replacing.ContainsKey(group)))
                     {
                         // In a group whose boxes are all hidden, the first hidden box's subordinates' group takes the group's
                         // place with its own lines, and the later ones' subordinates go in at its end (0x4191F5, from
                         // 0x40CAD4). When it is an assistant group, assistants join its assistants and other boxes go at the
-                        // end of those below its silent position. The program loses assistants that come after other boxes.
+                        // end of those below its silent position. When it is not, the program loses the later hidden
+                        // boxes' assistants. When the first of them to have assistants has other subordinates too, it loses
+                        // the whole branch: the target, what joined it, and the later hidden boxes' subordinates, so the
+                        // group goes; when its manager isn't hidden, the pass then stops (below). Once it has lost
+                        // assistants alone, a later hidden box's other subordinates join the target.
                         if (replacing.TryGetValue(group, out var target))
                         {
                             if (!target.IsAssistantGroup)
                             {
-                                if (!subordinates.IsAssistantGroup)
+                                if (subordinates.IsAssistantGroup)
+                                {
+                                    var others = BelowSilent(groups, subordinates, null);
+                                    if (others != null && !droppedAssistants.Contains(group))
+                                    {
+                                        Drop(subordinates);
+                                        Drop(target);
+                                        Drop(group);
+                                        // A silent position is never hidden: below one, the pass stops at the group above.
+                                        var above = group;
+                                        while (above.ParentBox == null && above.FromSilent != null)
+                                        {
+                                            above = above.FromSilent;
+                                        }
+
+                                        if (above != group || above.ParentBox is { IsHidden: false })
+                                        {
+                                            aborted = above.ParentBox;
+                                            break;
+                                        }
+
+                                        continue;
+                                    }
+                                    else
+                                    {
+                                        if (others != null)
+                                        {
+                                            groups.Remove(others);
+                                            Append(target, others);
+                                            MoveBelowSilent(groups, others, target);
+                                        }
+
+                                        Drop(subordinates);
+                                        droppedAssistants.Add(group);
+                                    }
+                                }
+                                else
                                 {
                                     groups.Remove(subordinates);
                                     Append(target, subordinates);
                                     MoveBelowSilent(groups, subordinates, target);
-                                }
-                                else
-                                {
-                                    Drop(subordinates);
                                 }
                             }
                             else
@@ -1709,6 +1847,31 @@ public static class OrgPlusImport
                     }
                 }
 
+                // When a box that isn't hidden has lost its subordinates' group that way, looking the group up fails
+                // (0x476B89 from 0x40CC22) and every group the pass is in returns at once, without its deletes
+                // (0x40C548 checks [ebp-0x34] after each call). The program refuses the chart if one of those groups had
+                // come to a hidden box, and otherwise leaves the hidden boxes it hasn't come to where they are.
+                if (aborted != null)
+                {
+                    for (var box = aborted; box != null; box = box.Manager)
+                    {
+                        foreach (var before in box.Manager?.Children ?? _roots)
+                        {
+                            if (before == box)
+                            {
+                                break;
+                            }
+
+                            if (before.IsHidden && !box.IsAssistant)
+                            {
+                                throw new InvalidDataException(
+                                    $"The program refuses this chart: taking out the hidden boxes stops at record {aborted.Order + 1} (id {aborted.Id}), after the hidden box in record {before.Order + 1}.");
+                            }
+                        }
+                    }
+                }
+
+                Join();
                 foreach (var group in new List<Group>(leaving.Keys))
                 {
                     TakeOut(group);
@@ -2202,7 +2365,7 @@ public static class OrgPlusImport
             w.U16(36);
             w.U16(box.IsAssistant ? 2 : 0);
             w.U16(0);
-            w.U16(0);
+            w.U16(box.IsHidden ? 1 : 0); // a hidden box the pass never took out (docs/format/org.md#a-lost-branch)
             w.U16(0);
             w.U16(1);
             w.U16(1);
