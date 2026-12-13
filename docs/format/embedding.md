@@ -33,6 +33,18 @@ The program registers version 1.0's class, `{00041943-0000-0000-C000-00000000004
 
 The program also registers a third class, `{654C2A40-71B6-11CE-A850-444553540000}`, named `OPWNoLink`, with the same data formats but no link formats.
 
+## OrgPlus 5
+
+HumanConcepts' OrgPlus 5 embeds its charts as `OrgPlus5.Chart` objects, class `{F1846B8F-7D4B-4451-A35A-23800C29D2E0}`. The object's storage holds:
+
+| Stream | What |
+|---|---|
+| `Contents` | the chart file alone, with no length before it. It is in OrgPlus 5's version of the format, which this reader doesn't read yet ([versions](versions.md#the-writers)). |
+| `PRINT` | a picture of the chart |
+| `ObjInfo`, `Ole` | OLE's own |
+
+OrgPlus 5 puts a chart in a PowerPoint slide as drawn shapes, not as an object.
+
 ## Where hosts keep objects
 
 | Host | Where an object's storage is |
@@ -44,7 +56,7 @@ The program also registers a third class, `{654C2A40-71B6-11CE-A850-444553540000
 
 ## Reading
 
-To find a document's charts, walk every storage and look for a `CONTENTS` stream whose first 4 bytes are a length of at least 12 that fits the stream, followed by `UOCF`. Don't rely on the class id alone: an object converted from another class, or copied by a host that doesn't keep it, still holds a chart. Look in `\x01Ole10Native` too, after its 4-byte size. A stream of either class that doesn't hold this format's chart is version 1.0's native data.
+To find a document's charts, walk every storage and look for a `CONTENTS` stream whose first 4 bytes are a length of at least 12 that fits the stream, followed by `UOCF`, or, for OrgPlus 5, a stream that starts with `UOCF` itself. Stream names are compared ignoring case. Don't rely on the class id alone: an object converted from another class, or copied by a host that doesn't keep it, still holds a chart. Look in `\x01Ole10Native` too, after its 4-byte size. A stream of either class that doesn't hold this format's chart is version 1.0's native data.
 
 `EmbeddedChart.Find` does this for a compound file, an Office Open XML package, the clipboard block and a chart file, opening PowerPoint's `ExOleObjStg` records and package parts as compound files in turn.
 
@@ -53,5 +65,6 @@ To find a document's charts, walk every storage and look for a `CONTENTS` stream
 - Saving into a storage: `0x51D02E`, the save behind the `Embed Source` format, takes the host's `IStorage`. Given one built in the harness (`test_an_embedded_chart_is_a_contents_stream_holding_the_clipboard_block`), after Select All and Copy in `Lots.opx`, it calls `CreateStream("CONTENTS", 0x1011)` (`STGM_CREATE | STGM_SHARE_EXCLUSIVE | STGM_WRITE`), writes 3,078 bytes into it, a length of 3,074 and the chart, the same bytes `GetData` gives as `ORGPLUS.4`, then `WriteClassStg` with `{E4C18D40-…}` (at `0x530320`) and `WriteFmtUserTypeStg` with the `ORGPLUS.4` format and `OrgPlus.4`.
 - The object's `IPersistStorage`: `InitNew` at `0x51DCC8` creates `CONTENTS` (mode `0x1012`) and writes the class and user type; `Load` at `0x51DD83` opens `CONTENTS` (`0x12`, `0x51DDCB`) or else `\x01Ole10Native` (`0x51DDF2`), setting `+0x40` for the latter, and reads with `0x51C6D4`; `Save` at `0x51DE7C` writes `CONTENTS` through `0x51C8B1` and, when `+0x40` is set, calls `IStorage::DestroyElement` on `\x01Ole10Native` (`0x51DF9B`). `0x51C6D4` reads 4 bytes and drops them when `+0x40` is set, reads the length, refuses one under 12 (`0x51C746`) and reads the chart into a global block of length + 4.
 - The registry entries the program writes are strings at `0x52C538` to `0x52D448`: the 2.0 class with `ProgID`, `VersionIndependentProgID` `OrgChart`, `InProcHandler` `OLE2.DLL`, `DataFormats\GetSet` (`OrgPlus.4`, `Embed Source`, metafile, `Object Descriptor`, `Link Source`, `Link Source Descriptor`); `MSOrgChart.1` with `NotInsertable` and `AutoConvertTo` the 2.0 class; `OPWNoLink`.
-- Where hosts keep objects is from Microsoft's specifications: [MS-DOC] (the `ObjectPool` storage), [MS-XLS] (`MBD` storages), [MS-PPT] 2.10.34 (`ExOleObjStg` and its compressed form) and ECMA-376 (package parts under `embeddings/`). No host document holding a chart has been seen.
+- Where hosts keep objects is from Microsoft's specifications: [MS-DOC] (the `ObjectPool` storage), [MS-XLS] (`MBD` storages), [MS-PPT] 2.10.34 (`ExOleObjStg` and its compressed form) and ECMA-376 (package parts under `embeddings/`). A real Word document, OrgPlus 5's `Acme_Computers.doc`, keeps its charts in `ObjectPool` as [MS-DOC] says; no host document holding a Microsoft Organization Chart object has been seen.
+- OrgPlus 5's own sample `Acme_Computers.doc`, from its installer, holds four objects, in storages `ObjectPool/_1151754419` to `_1151754443`, each of class `{F1846B8F-…}` with `PRINT`, `ObjInfo`, `Contents` (54,641 to 55,625 bytes, starting `UOCF`) and `Ole`; its field codes say `EMBED OrgPlus5.Chart`. Its `Design_Leaders.ppt` has no `ExOleObjStg` record. `AnOrgPlus5Object_KeepsTheChartAloneInContents` builds the same layout.
 - The C# reader was checked against compound files written by an independent implementation of [MS-CFB] (the harness's, in progress), with charts in the mini stream and in ordinary sectors, an OLE 1 object, a package part and compressed and uncompressed PowerPoint records; `EmbeddingTests` builds the same cases.

@@ -34,8 +34,9 @@ The bit is cleared, box by box and field by field, by Org Plus's "exclude amount
 
 Only a file from Org Plus can have one. Microsoft's edition never reads it.
 
-❓ The labels of the two lists in the exclude-amounts dialog. Its template, `IDD_EXCLAMOUNTS`, doesn't survive in the 1995 build.
+Org Plus's "Exclude Amounts" dialog has two lists of boxes, **Include in Computations** and **Exclude from Computations**, with buttons to move boxes between them (Exclude All, Exclude, Include, Include All). A box in the second list has the bit cleared on its fields. Below them an **Exclude from counts** check box sets [`0x009A`](0x009a-exclude-from-calculations.md). The dialog's template, `IDD_EXCLAMOUNTS`, doesn't survive in the 1995 build.
 
 ## Evidence
 
-Bit `0x02` is the program's field property `0x6C` ([the property interface](../../reverse-engineering/program.md#the-property-interface)).
+- The dialog is resource `IDD_EXCLAMOUNTS` of Org Plus for Windows 3.0's `OPW.EXE` (`orgharness.orgplus3.dialog`): static texts "I&nclude in Computations:" and "E&xclude from Computations:" over list boxes 1002 and 1007, buttons 1003–1006, and check box 1001, "Exclude from &counts". `test_org_plus_3_exclude_amounts_dialog_has_two_lists`.
+- Bit `0x02` is the program's field property `0x6C` ([the property interface](../../reverse-engineering/program.md#the-property-interface)).

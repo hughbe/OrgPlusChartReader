@@ -33,8 +33,8 @@ public sealed class Chart
     public IReadOnlyDictionary<int, BoxTemplateRecord> Templates { get; }
 
     /// <summary>
-    /// Whether another Org Plus edition wrote the file (<see cref="VersionBRecord.Kind"/> isn't
-    /// <see cref="VersionBRecord.DocumentKind.Chart"/>). The program converts such a chart when it opens it: among
+    /// Whether another Org Plus edition wrote the file (<see cref="VersionBRecord.Writer"/> isn't
+    /// <see cref="VersionBRecord.WriterId.MicrosoftOrganizationChart"/>). The program converts such a chart when it opens it: among
     /// other things, every template's insets become 8 (docs/format/versions.md).
     /// </summary>
     public bool FromOtherEdition { get; }
@@ -140,7 +140,7 @@ public sealed class Chart
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.ConnectorsSection } section:
                     connectorsSection = section;
                     break;
-                case OrganizationChartSubstream { Id: (OrganizationChartRecordId)0x400A } templateSection:
+                case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTemplateSection } templateSection:
                     foreach (var template in templateSection.Records)
                     {
                         if (template is BoxTemplateRecord t)
@@ -239,7 +239,7 @@ public sealed class Chart
         }
 
         bool fromOtherEdition = file.Records.OfType<VersionBRecord>()
-            .Any(x => x.Kind != VersionBRecord.DocumentKind.Chart);
+            .Any(x => x.Writer != VersionBRecord.WriterId.MicrosoftOrganizationChart);
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
             fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition);
     }

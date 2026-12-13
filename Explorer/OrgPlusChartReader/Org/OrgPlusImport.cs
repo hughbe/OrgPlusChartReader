@@ -2006,7 +2006,7 @@ public static class OrgPlusImport
                 }
             }
 
-            w.Begin((OrganizationChartRecordId)0x400A);
+            w.Begin(OrganizationChartRecordId.BoxTemplateSection);
             for (int id = 0; id < 16; id++)
             {
                 if ((templates & (1 << id)) != 0)
@@ -2015,7 +2015,7 @@ public static class OrgPlusImport
                 }
             }
 
-            w.End((OrganizationChartRecordId)0x400A);
+            w.End(OrganizationChartRecordId.BoxTemplateSection);
 
             WriteFonts(w);
 

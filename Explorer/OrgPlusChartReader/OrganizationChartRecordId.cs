@@ -81,6 +81,7 @@ public enum OrganizationChartRecordId : ushort
     BoxesSection = 0x4007,
     BoxTextPartsSection = 0x4008,
     TitleSection = 0x4009,
+    BoxTemplateSection = 0x400A,
     FontSection = 0x400B,
     LinesSection = 0x400C,
     ShapesSection = 0x400E,

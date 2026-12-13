@@ -3,8 +3,8 @@ using System.ComponentModel;
 namespace OrgPlusChartReader;
 
 /// <summary>
-/// The second version record (0x0002, VersionB). The program writes version 1010 and the date 26 December 1992.
-/// Only <see cref="Kind"/> is read; the version and date aren't checked.
+/// The second version record (0x0002, VersionB): the writer id, then version 1010 and the date 26 December 1992.
+/// Only <see cref="Writer"/> is read; the version and date aren't checked (docs/format/records/0x0002-0x0003-version.md).
 /// </summary>
 public class VersionBRecord : OrganizationChartRecord
 {
@@ -12,10 +12,10 @@ public class VersionBRecord : OrganizationChartRecord
     public ushort Size { get; set; }
 
     /// <summary>
-    /// Which program wrote the file. Microsoft Organization Chart always writes 4. Any other value (the
-    /// style file sample has 2) makes it treat the chart as one from another Org Plus edition and convert it.
+    /// Which program wrote the file. Microsoft Organization Chart writes 4, Org Plus for Windows 3.0 writes 2. Any
+    /// value but 4 makes Microsoft's program treat the chart as one from another Org Plus edition and convert it.
     /// </summary>
-    public DocumentKind Kind { get; set; }
+    public WriterId Writer { get; set; }
 
     public ushort Version { get; set; }
 
@@ -29,16 +29,16 @@ public class VersionBRecord : OrganizationChartRecord
     internal VersionBRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
     {
         Size = ReadUInt16(0);
-        Kind = (DocumentKind)ReadUInt16(2);
+        Writer = (WriterId)ReadUInt16(2);
         Version = ReadUInt16(4);
         Day = ReadByte(6);
         Month = ReadByte(7);
         Year = ReadUInt16(8);
     }
 
-    public enum DocumentKind : ushort
+    public enum WriterId : ushort
     {
-        Style = 0x02,
-        Chart = 0x04,
+        OrgPlusForWindows = 0x02,
+        MicrosoftOrganizationChart = 0x04,
     }
 }

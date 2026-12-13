@@ -22,4 +22,4 @@ A non-zero flag refuses the file: "A password is required to open this file. MS 
 
 ## Versions
 
-❓ In a protected file from Org Plus, offset 4 probably holds the password data. How it is stored can't be found from the 1995 build, whose only password code is the check that refuses the file. It needs a protected file, or an Org Plus program.
+❓ In a protected file from Org Plus, offset 4 probably holds the password data. How it is stored can't be found from the 1995 build, whose only password code is the check that refuses the file. Org Plus for Windows 3.0 refuses such a file with the same message, so the protected files came from another edition. It needs a protected file, or that edition's program.

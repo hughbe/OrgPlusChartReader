@@ -411,13 +411,47 @@ public class OrganizationChartTests
     }
 
     [Fact]
-    public void Ctor_StyleFile_IsIdentified()
+    public void Ctor_WriterId_SaysWhichProgramWroteTheFile()
     {
-        var style = new OrganizationChart(ReadSample("OPS/3DGOLD.OPS"));
-        Assert.Equal(VersionBRecord.DocumentKind.Style, Flatten(style.Records).OfType<VersionBRecord>().Single().Kind);
+        // docs/format/records/0x0002-0x0003-version.md: Org Plus for Windows 3.0 writes 2, Microsoft's program 4.
+        var orgPlus = new OrganizationChart(ReadSample("OrgPlus3/TUTOR1.OPX"));
+        Assert.Equal(VersionBRecord.WriterId.OrgPlusForWindows, Flatten(orgPlus.Records).OfType<VersionBRecord>().Single().Writer);
 
         var chart = new OrganizationChart(ReadSample("Lots.opx"));
-        Assert.Equal(VersionBRecord.DocumentKind.Chart, Flatten(chart.Records).OfType<VersionBRecord>().Single().Kind);
+        Assert.Equal(VersionBRecord.WriterId.MicrosoftOrganizationChart, Flatten(chart.Records).OfType<VersionBRecord>().Single().Writer);
+    }
+
+    [Theory]
+    [InlineData("OrgPlus3/SAMPLE2.OPX", false)]
+    [InlineData("OrgPlus3/SAMPLE3.OPX", false)]
+    [InlineData("OrgPlus3/TUTOR1.OPX", false)]
+    [InlineData("OrgPlus3/TUTOR2.OPX", false)]
+    [InlineData("OPS/3DGOLD.OPS", true)]
+    [InlineData("OPS/3DGRAY.OPS", true)]
+    public void Ctor_OrgPlus3Samples_AreOrgPlusForWindowsFiles(string path, bool hasPreservedRecord)
+    {
+        // The six files on Org Plus for Windows 3.0's disc (docs/format/versions.md#the-writers): writer id 2, the
+        // same format versions and banner as Microsoft's edition, 0x0FFD version 4, and in the style files one
+        // preserved record of a u16, 1860 bytes of FF and a u16 1 (docs/format/records/0x1000-preserved.md).
+        var chart = new OrganizationChart(ReadSample(path));
+        var records = Flatten(chart.Records).ToList();
+        Assert.True(chart.IsChecksumValid);
+        var writer = records.OfType<VersionBRecord>().Single();
+        Assert.Equal((VersionBRecord.WriterId.OrgPlusForWindows, (ushort)1010, (byte)26, (byte)12, (ushort)92),
+            (writer.Writer, writer.Version, writer.Day, writer.Month, writer.Year));
+        Assert.Equal(1001, records.OfType<VersionARecord>().Single().Version);
+        Assert.Single(records, r => r.Id == OrganizationChartRecordId.Copyright);
+        Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
+        Assert.DoesNotContain(records, r => r.Id == OrganizationChartRecordId.PrintTimeCode);
+        var preserved = records.Where(r => r.Id == OrganizationChartRecordId.PreservedObject).ToList();
+        Assert.Equal(hasPreservedRecord ? 1 : 0, preserved.Count);
+        foreach (var record in preserved)
+        {
+            byte[] body = record.Bytes;
+            Assert.Equal(1864, body.Length);
+            Assert.All(body[2..1862], b => Assert.Equal(0xFF, b));
+            Assert.Equal(new byte[] { 1, 0 }, body[1862..]);
+        }
     }
 
     [Fact]

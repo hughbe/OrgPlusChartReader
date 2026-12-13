@@ -47,6 +47,23 @@ public class EmbeddingTests
     }
 
     [Fact]
+    public void AnOrgPlus5Object_KeepsTheChartAloneInContents()
+    {
+        // As in OrgPlus 5's Acme_Computers.doc: Contents holds the chart file with no length before it, beside a PRINT
+        // picture, ObjInfo and Ole.
+        byte[] doc = Build(Guid.Empty, Stream("WordDocument", new byte[600]),
+            Storage("ObjectPool", Guid.Empty, Storage("_1151754419", EmbeddedChart.OrgPlus5ClassId,
+                Stream("PRINT", new byte[5000]), Stream("ObjInfo", new byte[6]), Stream("Contents", Small), Stream("Ole", new byte[20]))));
+
+        var chart = Assert.Single(EmbeddedChart.Find(doc));
+
+        Assert.Equal(("ObjectPool/_1151754419/Contents", EmbeddedChartStream.Contents, EmbeddedChart.OrgPlus5ClassId),
+            (chart.Path, chart.Stream, chart.StorageClass));
+        Assert.Equal(Small, chart.Data);
+        Assert.True(chart.IsOpx);
+    }
+
+    [Fact]
     public void AnOle1Object_IsReadFromItsNativeStream()
     {
         byte[] block = Block(Small);

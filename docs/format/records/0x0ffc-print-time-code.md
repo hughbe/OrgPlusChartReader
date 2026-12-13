@@ -50,12 +50,14 @@ Two things stop them.
 
 ## Versions
 
-| | Org Plus Advanced | Microsoft's edition (1995 build) |
-|---|---|---|
-| writes `0x0FFC` | yes | never |
-| head-count codes | shown as counts | converted, but the counts never appear |
+| | Org Plus Advanced | Org Plus for Windows 3.0 | Microsoft's edition (1995 build) |
+|---|---|---|---|
+| writes `0x0FFC` | yes | 🟡 no | never |
+| head-count codes | shown as counts | converted to count fields | converted, but the counts never appear |
 
-❓ Org Plus may store print time codes other than `#`. Microsoft's edition ignores them, so it can't tell us what they are.
+Print time codes are a feature of Org Plus Advanced alone. Org Plus for Windows 3.0 has the same conversion as Microsoft's edition, and its help says an Advanced chart's counts "will not be updated" there.
+
+❓ Org Plus Advanced may have print time codes other than `#`. Org Plus for Windows 3.0's help names only `#`, which counts a box's subordinates, and both Windows programs act on no other.
 
 ## Evidence
 
@@ -63,3 +65,4 @@ Two things stop them.
 - The reader sets a program-wide flag for a `#` code, then text flag `0x400` if the second character is `S` or `s`, and `0x800` otherwise. `OPACountFn` clears both.
 - The same routine handles box flag `0x800` ([`0x0051`](0x0051-box.md) offset 14), and also runs when any box had that offset set.
 - The recalculation routine is at `0x50763A`.
+- Org Plus for Windows 3.0's `OPW.EXE` has the same message, and its help (`OPW.HLP`) says: in Org Plus Advanced "#" is a print-time code that counts a box's subordinates, and an Advanced chart's numbers stay in its boxes in Org Plus for Windows but aren't updated. None of its six files has a `0x0FFC`.
