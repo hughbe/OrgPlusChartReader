@@ -1,6 +1,6 @@
 # The program
 
-Internals of the 1995 build of `ORGCHART.EXE`, gathered in one place: where its routines are, and the flags, classes, properties and commands the other pages refer to.
+Internals of the 1995 build of `ORGCHART.EXE`, gathered in one place: where its routines are, and the flags, classes, properties and commands the other pages refer to. [The last section](#org-plus-for-windows-30) does the same for Org Plus for Windows 3.0's `OPW.EXE`.
 
 The executable is mapped at its preferred base, `0x400000`, in the harness, so these addresses can be used as they are:
 
@@ -282,7 +282,7 @@ The program keeps its objects in a store (a paged file in `C:\TEMP`), each ident
 | `0x68` | a picture used as a box's template |
 | `0x6A`, `0x6C` | a picture stored as a bitmap with a palette |
 | `0x6D`, `0x6E` | a picture stored as plain data: kinds 1 and 0 |
-| `0x6F` | a preserved object, written back as `0x1000 + n` |
+| `0x6F` | a preserved object, written back as `0x1000 + n`; in Org Plus for Windows 3.0, object 0 is the formulas' calculation order |
 
 Internal object types of the drawing list are the [shape types](../format/records/0x0083-shape.md#shape-type); a connector is type 7. Field objects of internal type 1 are pictures and type 2 amounts.
 
@@ -342,3 +342,84 @@ None of the 4,803 menu command ids sets the [stored-but-unused values](open-ques
 | dialog `IDD_EXCLAMOUNTS` | exclude amounts. Its template doesn't survive in this build. |
 
 The build carries Org Plus's calculation code but no interface text for it: the string resources its formula code would load don't exist. It reads `OrgPlus.ini`, section `[AMOUNTEDIT]`.
+
+## Org Plus for Windows 3.0
+
+`OPW.EXE`, "Version 3.00, December 16, 1994", is a 16-bit (NE) program, so the harness reads its code rather than running it. Addresses are *segment*:*offset*, with segments numbered from 1 as the NE header lists them; segment 26 is the data segment (`DS`).
+
+```bash
+cd Harness && .venv/bin/python -m orgharness.orgplus3 --disasm 24:199E -n 80
+```
+
+```bash
+cd Harness && .venv/bin/python -m orgharness.orgplus3 --callers 24:0974
+```
+
+`orgharness.orgplus3.program()` gives the parsed executable: its 26 segments, relocations, 174 named entry points and the ordinals of its imports from KERNEL, USER, GDI, COMMDLG, OLESVR, SHELL, KEYBOARD and WIN87EM. `1:02F4` is the compiler's stack check, called first by most routines.
+
+| | |
+|---|---|
+| File | `OPW.EXE` |
+| Segments | 25 code, 1 data |
+| Imports | 12 modules, among them `OPWFEN`, `IMAGEMAN`, `IMGX`, `CTL3DV2` and `OLESVR` |
+| Exports | 174, including `OEMOPENCHART` (`16:4880`), `OEMSAVECHART` (`16:5EEE`), `OLES_GETDATA` (`18:97EE`), `OLES_SETDATA` (`18:9A4E`) and `OPACOUNTFN` (`12:CEC4`) |
+
+### The object store
+
+The chart lives in a store of objects keyed by class and id ([the `.OPW` format](../format/opw.md)). Arguments are (store, class, id, …).
+
+| Address | Routine |
+|---|---|
+| `10:6C36` | get an object's memory block |
+| `10:5424` | put an object; its size includes the 16-byte block header |
+| `10:5332` | delete every object of a class |
+| `10:AE98`, `10:AFAA` | count a class's objects; the id of the *n*th |
+| `10:7E70` | create a store |
+| `10:7F26` → `10:793C` | open a store: reads and checks the 202-byte header |
+| `10:7F68` | flush a store |
+| `10:98FE`, `10:9B84` | free a block; copy one |
+
+### Opening and saving
+
+| Address | Routine | Page |
+|---|---|---|
+| `16:446A` | the reader for an extension | [`.OPW`](../format/opw.md) |
+| `16:329E` | open a document: a new store for OPX, the file itself for `.OPW` | [`.OPW`](../format/opw.md) |
+| `16:1A4C` | read OPX into a store | |
+| `16:0E5C` | load the document from its store, upgrading its version to 5 | [`.OPW`](../format/opw.md) |
+| `12:1108` | the OPX reader's top-level loop | |
+| `12:0FC2` | read a preserved record back into a class `0x6F` object | [`0x1000`](../format/records/0x1000-preserved.md) |
+| `12:D2F2` | the print-time-code conversion | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) |
+| `9:5100` | save as OPX | |
+| `9:5545` | write the version records: writer id 2 | [`0x0002`](../format/records/0x0002-0x0003-version.md) |
+| `9:5E92` | write the preserved records | [`0x1000`](../format/records/0x1000-preserved.md) |
+| `9:AAB0` | write a record | |
+| `18:7062` | the OLE native data: a `u32` length and the chart as OPX | [embedding](../format/embedding.md#microsoft-organization-chart-10) |
+| `18:6D2A` | take native data: OPX if bytes 4–7 are `UOCF`, else a store (`16:7CB0`) | [embedding](../format/embedding.md#microsoft-organization-chart-10) |
+
+### Calculation
+
+| Address | Routine | Page |
+|---|---|---|
+| `24:0974`, `24:0A52` | lock and unlock the calculation order (class `0x6F` object 0) | [`0x1000`](../format/records/0x1000-preserved.md) |
+| `24:0A78` | reset the calculation order | [`0x1000`](../format/records/0x1000-preserved.md) |
+| `25:A8C2` | work out the calculation order; `25:AB50` reports a circular reference | [`0x1000`](../format/records/0x1000-preserved.md) |
+| `24:644E` | recalculate, if there is an order | [`0x0013`](../format/records/0x0013-formula.md) |
+| `24:6F98` | work out one field, by scope (jump table `24:7542`) | [`0x0013`](../format/records/0x0013-formula.md) |
+| `24:199E` | the accumulator (jump table `24:1C2C`, by function − 1) | [`0x0013`](../format/records/0x0013-formula.md) |
+| `24:21E0` | reset an accumulator | |
+| `24:5E08` | compose a formula string | [`0x0013`](../format/records/0x0013-formula.md) |
+| `24:50B0` | build a `0x0013` record | [`0x0013`](../format/records/0x0013-formula.md) |
+| `23:0098` | an amount field's 22-byte formula settings: function, scope, flags, source field | |
+| `23:E192` | the Formula dialog | [`0x0013`](../format/records/0x0013-formula.md) |
+
+### Resources
+
+| Resource | Holds |
+|---|---|
+| strings 9001–9010 | the functions' names |
+| strings 9016–9026 | the scopes' names |
+| string 9041 | the circular-reference message |
+| strings 1560, 1561 | "CntBrnMgr", "CntBrnNoMgr", the head-count fields' labels |
+| string 131 | the print-time-code message |
+| string 2036 | the Open dialog's filter, "Organization Chart (OPX) (*.OPX;*.OPW)" |

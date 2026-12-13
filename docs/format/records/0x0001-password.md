@@ -22,4 +22,10 @@ A non-zero flag refuses the file: "A password is required to open this file. MS 
 
 ## Versions
 
-❓ In a protected file from Org Plus, offset 4 probably holds the password data. How it is stored can't be found from the 1995 build, whose only password code is the check that refuses the file. Org Plus for Windows 3.0 refuses such a file with the same message, so the protected files came from another edition. It needs a protected file, or that edition's program.
+Org Plus for Windows 3.0 writes the record as the 1995 build does: the flag 0, and offset 4 left as its scratch buffer, which holds the banner text it has just written. It has no password code but the refusal, with the same message.
+
+❓ In a protected file, offset 4 probably holds the password data. Neither program can show how it is stored, so the protected files came from another edition. It needs a protected file, or that edition's program.
+
+## Evidence
+
+- Org Plus for Windows 3.0's writer (`OPW.EXE` `9:550D`) sets offsets 0 and 2 of its buffer (`DS:0x0388`) to 144 and 0 and writes 144 bytes as record `0x0001` (`9:552B`), just after writing the banner from the same buffer (`9:54E3`).

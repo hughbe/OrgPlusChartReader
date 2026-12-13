@@ -189,6 +189,11 @@ static void Dump(OrganizationChartRecord record, int indent)
     Console.WriteLine($"{padding}{record.Id}: {Describe(record)}");
 }
 
+// A value, with lists (and lists of lists) in brackets.
+static string Format(object? value) => value is System.Collections.IEnumerable items and not string
+    ? "[" + string.Join(", ", items.Cast<object?>().Select(Format)) + "]"
+    : value?.ToString() ?? "null";
+
 // Records are plain property bags, so describe them by reflection.
 static string Describe(OrganizationChartRecord record)
 {
@@ -206,9 +211,7 @@ static string Describe(OrganizationChartRecord record)
             ? TypeDescriptor.GetProperties(record)[property.Name]!.Converter.ConvertToString(value)!
             : value is byte[] data
                 ? $"{data.Length} bytes: {Convert.ToHexString(data, 0, Math.Min(data.Length, 16))}{(data.Length > 16 ? "..." : "")}"
-            : value is System.Collections.IEnumerable items and not string
-                ? "[" + string.Join(", ", items.Cast<object>()) + "]"
-                : value?.ToString() ?? "null";
+            : Format(value);
 
         if (builder.Length != 0)
         {

@@ -68,10 +68,10 @@ public enum OrganizationChartRecordId : ushort
     GlobalInfo = 0x0FFD,
     Footer = 0x0FFF,
     /// <summary>
-    /// The first preserved record. Records 0x1000 to 0x13E7 are written back unchanged by Org Plus;
-    /// Microsoft Organization Chart drops them.
+    /// The order in which Org Plus works out the formulas: the first preserved record. Records 0x1000 to 0x13E7 are
+    /// Org Plus's objects written as they stand; Microsoft Organization Chart drops them.
     /// </summary>
-    PreservedObject = 0x1000,
+    CalculationOrder = 0x1000,
 
     ParentSection = 0x4001,
     ContainerSection = 0x4002,
