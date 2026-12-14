@@ -69,7 +69,7 @@ Details and evidence are in `docs/format`.
 
 ## The harness
 
-- The emulator and its Windows (Win32 and Win16 stubs, GDI, fonts, dialogs, MAPI, COM) are a library of their own, WindowsHarness (the `windowsharness` package), in the repository next to this one. `Harness/orgharness` holds what is about Org Chart: the driver (`app`), the sample generator, the probes, Org Plus 3.0, and the findings tests. A change to the emulation goes in WindowsHarness, with its own tests there.
+- The emulator and its Windows (Win32 and Win16 stubs, GDI, fonts, dialogs, MAPI, COM) are a library of their own, [WindowsHarness](https://github.com/hughbe/WindowsHarness) (the `windowsharness` package), cloned next to this repository. `Harness/orgharness` holds what is about Org Chart: the driver (`app`), the sample generator, the probes, Org Plus 3.0, and the findings tests. A change to the emulation goes in WindowsHarness, with its own tests there.
 - It runs `ORGCHART.EXE` in Unicorn with Python stubs for every Win32 import, so it can open, draw, print (to a metafile) and save charts headless, and be driven through its menus, dialogs, mouse and clipboard.
 - `windowsharness.win16` runs 16-bit programs the same way: `orgharness.opw` boots Org Plus for Windows 3.0's `OPW.EXE` from its disc, opens and saves charts in it, and drives its menus and dialogs (Define Labels and its formula options, for instance).
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
@@ -95,4 +95,4 @@ cd Harness && .venv/bin/python -m orgharness.generate ../Samples/Generated --onl
 cd Harness && .venv/bin/python -m orgharness.run open ../Samples/Lots.opx
 ```
 
-Harness setup is in `Harness/README.md`: `brew install cabextract`, WindowsHarness cloned next to this repository, a venv with `requirements.txt` (which installs WindowsHarness from `../../WindowsHarness`); the first run extracts the program into WindowsHarness's `.cache`.
+Harness setup is in `Harness/README.md`: `brew install cabextract`, [WindowsHarness](https://github.com/hughbe/WindowsHarness) cloned next to this repository, a venv with `requirements.txt` (which installs WindowsHarness from `../../WindowsHarness`); the first run extracts the program into WindowsHarness's `.cache`.

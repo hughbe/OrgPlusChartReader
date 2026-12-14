@@ -24,9 +24,10 @@ The parts:
 
 ## Setup
 
-WindowsHarness must be cloned next to this repository (`../../WindowsHarness` from here).
+The emulator is [WindowsHarness](https://github.com/hughbe/WindowsHarness), which must be cloned next to this repository (`../../WindowsHarness` from here).
 
 ```bash
+git clone https://github.com/hughbe/WindowsHarness ../../WindowsHarness
 brew install cabextract
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
