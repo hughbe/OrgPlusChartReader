@@ -984,7 +984,7 @@ public sealed partial class ChartLayout
                 // A box with groups below clears the whole subtree beside it in its row, as a bounding box
                 // (docs/rendering/columns.md); a childless one only what is at its own height.
                 var (beside, at) = left[i / 2];
-                cleared = Math.Max(cleared, at + RightBeside(beside, shapes[i], own) + Spacing(boxes[i]) - own.Left);
+                cleared = Math.Max(cleared, at + RightBeside(beside, BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
             }
 
             if (i == boxes.Count - 1 && boxes.Count > 2)
@@ -1092,7 +1092,7 @@ public sealed partial class ChartLayout
                         if (right && HasGroups(boxes[i]) && beside >= 0)
                         {
                             // A box with groups below clears the whole subtree beside it in its row, as in pairs.
-                            at = Math.Max(at, _centre[boxes[beside]] + RightBeside(shapes[beside], shapes[i], own) + Spacing(boxes[i]));
+                            at = Math.Max(at, _centre[boxes[beside]] + RightBeside(shapes[beside], shapes[i].Bottom, own) + Spacing(boxes[i]));
                         }
                     }
                     else
@@ -1219,13 +1219,38 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// How far right the subtree beside a box right of a line reaches, for the box to clear it as a bounding box: over
-    /// the heights from the box's top down to the bottom of its own subtree. What hangs lower, beneath where the box's
-    /// subtree ends, doesn't count (docs/rendering/columns.md#packing-against-other-columns).
+    /// How far down a pairs or fours box right of its line clears the subtree beside it as a bounding box: to the
+    /// bottom of its own subtree when any group below it is a column or other style the column routine outlines down
+    /// to its bottom; over rows alone, only to the bottom of those rows' boxes. Below that, the box's subtree packs by
+    /// its outline (docs/rendering/columns.md#packing-against-other-columns).
     /// </summary>
-    private static int RightBeside(Contour beside, Contour shape, Band own)
+    private int BlockBottom(int box, Contour shape)
     {
-        var span = new Band(own.Top, shape.Bottom, 0, 0);
+        int bottom = OwnBand(box).Bottom;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Row)
+            {
+                return shape.Bottom;
+            }
+
+            foreach (int b in BoxesOf(g))
+            {
+                bottom = Math.Max(bottom, OwnBand(b).Bottom);
+            }
+        }
+
+        return bottom;
+    }
+
+    /// <summary>
+    /// How far right the subtree beside a box right of a line reaches, for the box to clear it as a bounding box: over
+    /// the heights from the box's top down to <paramref name="bottom"/>. What hangs lower doesn't count
+    /// (docs/rendering/columns.md#packing-against-other-columns).
+    /// </summary>
+    private static int RightBeside(Contour beside, int bottom, Band own)
+    {
+        var span = new Band(own.Top, bottom, 0, 0);
         int right = int.MinValue;
         bool all = true;
         foreach (var band in beside.Bands)
@@ -1488,7 +1513,7 @@ public sealed partial class ChartLayout
                     {
                         // The box beside counts where it would be without its own column's push.
                         int beside = i - 1;
-                        bounded = Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], shapes[i], own) + Spacing(boxes[i]) - own.Left);
+                        bounded = Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
                     }
                     if (i >= 4 && i == boxes.Count - 1)
                     {
