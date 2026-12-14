@@ -104,7 +104,7 @@ def test_flag_helper_carries_the_value(painted):
 
 
 def test_stub_copies_carry_marks():
-    from orgharness.emu import Emulator
+    from windowsharness.emu import Emulator
 
     emu = Emulator()
     trace = ReadTrace()

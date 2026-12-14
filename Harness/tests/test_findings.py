@@ -194,19 +194,45 @@ def _fill_after_top_left_swatch(chart, data):
     assert chart.open(data).accepted
     ui = UI(chart)
     ui.command(1101)  # select all
-    ui.answer("ColorDlgName", generate._pick(generate.SWATCH_X[0], generate.SWATCH_Y[0]))
+    ui.answer("ColorDlgName", generate._pick(0, 0))
     ui.command(511)  # Boxes > Color...
     ui.restore_view()
     saved = opx.parse(chart.save())
     return bytes(saved.find(0x0051)[0].payload[28:31]), saved.find(0x0090)
 
 
-def test_palette_replaces_the_colour_dialogs_swatches(chart):
+def test_palette_gives_the_colour_dialogs_first_swatch(chart):
     entries = [bytes([0x12, 0x34, 0x56, 0])] + [bytes([0x80, 0, 0, 0])] * 15
     data = _with_canvas_record(0x0090, struct.pack("<HH", 4 + 4 * 16, 16) + b"".join(entries))
     fill, palette = _fill_after_top_left_swatch(chart, data)
     assert fill == bytes([0x12, 0x34, 0x56])
     assert len(palette) == 1 and bytes(palette[0].payload[4:8]) == entries[0]
+
+
+def test_palette_comes_first_in_the_colour_dialog(chart):
+    # The swatch control fits its grid to its size: nine to a row, the palette's entries first, then the standard
+    # colours (whose first is dark red, 0x000080 as GDI gives it).
+    from windowsharness import user32
+
+    entries = [bytes([0x80, 0, 0, 0])] * 16
+    entries[8], entries[15] = bytes([0x12, 0x34, 0x56, 0]), bytes([0x65, 0x43, 0x21, 0])
+    assert chart.open(_with_canvas_record(0x0090, struct.pack("<HH", 4 + 4 * 16, 16) + b"".join(entries))).accepted
+    seen = []
+
+    def script(d):
+        emu = d.emu
+        start = len(emu.gdi_log)
+        user32.send(emu, user32.GetDlgItem(emu, d.hwnd, 1023), 0x000F, 0, 0)
+        seen.extend((a[0], a[1]["colour"] & 0xFFFFFF) for name, _, a, _ in emu.gdi_log[start:] if name == "FillRect")
+        d.cancel()
+
+    ui = UI(chart)
+    ui.command(1101)
+    ui.answer("ColorDlgName", script)
+    ui.command(511)
+    swatches = seen[1:]
+    assert swatches[8] == ((155, 3, 169, 14), 0x345612) and swatches[15] == ((117, 19, 131, 30), 0x432165)  # RBG4
+    assert swatches[16] == ((3, 40, 17, 51), 0x000080) and len(swatches) == 33
 
 
 def test_palette_is_not_written_for_a_chart_without_one(chart):
@@ -279,7 +305,7 @@ def _titled(part, text):
 
 
 def test_text_in_a_side_title_part_hangs_the_open():
-    chart = OrgChart(budget=5_000_000)
+    chart = OrgChart(budget=1_000_000)
     assert chart.open(read(SUBORDINATE)).accepted  # a normal open fits the budget easily
     verdict = chart.open(_titled(0, "Left"))
     assert verdict.code is None and "budget" in str(verdict.error)
@@ -328,7 +354,7 @@ def test_box_height_is_16_plus_33_per_line(chart, lines, height):
 
 
 def _sized_picture(chart, height, width, distort=False):
-    from orgharness.gdi32 import to_device
+    from windowsharness.gdi32 import to_device
 
     assert chart.open(read(ONE_BOX)).accepted
     ui = UI(chart)
@@ -715,7 +741,8 @@ def test_wrapping_puts_each_word_on_its_own_line(chart):
 
 @pytest.mark.parametrize("ops, centre, baseline", [([], 611.5, 29), (["set=0x0022:12:u32=100"], 661.5, 29), (["set=0x0022:20:u32=100"], 611.5, 129)])
 def test_title_is_centred_between_the_margins(chart, ops, centre, baseline):
-    from orgharness import fonts, trees
+    from windowsharness import fonts
+    from orgharness import trees
 
     scene = Scene.of(chart.open(mutate.edit(trees.build([[]]), ops), metafile=True))
     (title,) = scene.text_at("Organization Chart Title")
@@ -788,7 +815,8 @@ def test_style_19_stacks_without_lines(chart):
 
 
 def test_hidden_style_command_applies_an_org_plus_style(chart):
-    from orgharness import trees, user32
+    from windowsharness import user32
+    from orgharness import trees
 
     chart.open(trees.build([[], [], []]))
     ui = UI(chart)
@@ -803,7 +831,7 @@ def test_hidden_style_command_applies_an_org_plus_style(chart):
 
 
 def _after_command(chart, ident):
-    from orgharness import user32
+    from windowsharness import user32
 
     chart.open(read(LOTS))
     ui = UI(chart)
@@ -999,7 +1027,7 @@ def test_head_count_open_returns_release_captures_result():
 
 
 def test_recalculation_is_disabled():
-    from orgharness import disasm
+    from windowsharness import disasm
 
     body = [line.split(": ", 1)[1] for line in disasm.lines(0x50763A, 10)][6:10]
     # After the prologue: clear the output, return 0, and jump straight to the exit, skipping the whole routine.
@@ -2829,7 +2857,7 @@ def test_a_silent_positions_groups_hang_below_the_assistants(chart):
 
 
 def test_a_missing_face_is_replaced_by_the_last_family_offered(chart):
-    from orgharness import fonts
+    from windowsharness import fonts
 
     data = read(os.path.join(REPO, "Samples", "Plus", "Level2.opx"))  # font 0's name is garbage
     order = dict(fonts.FAMILIES)
@@ -6378,6 +6406,332 @@ def test_org_hidden_boxes_go_after_the_boxes_below_them(chart):
     assert groups == [("A", 1), ("B", 4), ("S", 3), ("C", 2)]
 
 
+# Importing text (docs/format/text.md)
+
+
+from orgharness import textcorpus  # noqa: E402
+
+TEXT_REFUSED = "\nPress F1 for Help."
+
+
+def _text_import(chart, data, ext="TXT", employee=None, manager=None, raw=False, same_fields=6):
+    """Imports a text file, matching its columns in the dialog when employee or manager columns are given (else
+    answering that the records don't name their managers), with the size limit lifted. Returns the verdict and the
+    parsed chart the program saved, or None."""
+    matched = employee is not None or manager is not None
+    verdict = chart.open(data, name=f"C:\\CHART.{ext}",
+                         answers={"name of its manager": 6 if matched else 7, "same number of fields": same_fields},
+                         dialogs={"PASTEDLG": textcorpus.match(employee or [], manager or [])} if matched else {},
+                         probes=[textcorpus.NoSizeLimit()] + ([_SkipConversion()] if raw else []))
+    assert verdict.error is None
+    saved = chart.save()
+    return verdict, opx.parse(saved) if saved else None
+
+
+def _text_groups(saved):
+    """Each group as 'id<parent.box s<style>:' and its boxes' non-empty texts, in file order."""
+    groups = []
+    for item, depth in saved.root.walk():
+        if item.id == 0x0041:
+            parent = struct.unpack_from("<h", item.payload, 6)[0]
+            groups.append([f"{_u16(item, 2)}<{parent}.{_u16(item, 8)}", None, []])
+        elif item.id == 0x0042 and groups:
+            groups[-1][1] = _u16(item, 12)
+        elif item.id == 0x0051 and groups:
+            groups[-1][2].append([])
+        elif item.id == 0x0060 and groups and groups[-1][2]:
+            groups[-1][2][-1].append(bytes(item.payload[:-1]).decode("cp1252"))
+    return [f"{g} s{style}: " + " / ".join(",".join(t for t in texts if t) for texts in boxes)
+            for g, style, boxes in groups]
+
+
+def _text_boxes(saved):
+    """Each box's non-empty texts, in file order."""
+    return [box for group in _text_groups(saved) for box in group.split(": ", 1)[1].split(" / ")]
+
+
+@pytest.mark.parametrize("data, ext, boxes", [
+    # A quote quotes in a comma file and is dropped; "" inside quotes gives nothing.
+    (b'"Smith, John","B""C"\r\nab"c,d"e,f\r\n', "TXT", ["Smith, John,BC", "abc,de,f"]),
+    # A record ends at a carriage return; a line feed is dropped; the last line, without one, is no record.
+    (b"a\nb,c\rd,e\r\nlast,line", "TXT", ["ab,c", "d,e"]),
+    # A NUL ends the field's text; spaces are kept.
+    (b"a\x00b,c\r\n a , b \r\n", "TXT", ["a,c", " a , b "]),
+    # A tab is text in a comma file; in a tab file quotes and commas are.
+    (b"a\tb,c\r\n", "TXT", ["a\tb,c"]),
+    (b'"a,b"\t"c"\r\n', "TAB", ['"a,b","c"']),
+    # A quote left open takes in the separators after it; quoting ends with the record.
+    (b'a,"b,c\r\nd,e\r\n', "TXT", ["a,b,c", "d,e"]),
+])
+def test_text_records_and_fields(chart, data, ext, boxes):
+    _, saved = _text_import(chart, data, ext)
+    assert _text_boxes(saved) == boxes
+
+
+@pytest.mark.parametrize("data", [b"", b"a,b", b"a,b\nc,d\n"])
+def test_text_needs_a_carriage_return(chart, data):
+    verdict = chart.open(data, name="C:\\CHART.TXT")
+    assert verdict.shown == ["Unable to open file. It has no data records.\nPress F1 for Help."]
+    assert chart.save() is None
+
+
+def test_text_first_record_sets_the_field_count(chart):
+    # The records from the first with another number of fields on are not imported. The program asks first only when a
+    # later record has the first's number again; told no, it imports nothing.
+    question = ("Each record must contain the same number of fields before you can import into MS Organization Chart. "
+                "Record 2 of this file has a different number of fields.\nDo you want to import all records before this one?")
+    verdict, saved = _text_import(chart, b"Ann,x\r\nBob\r\nCy,y\r\n")
+    assert verdict.shown[0] == question
+    assert _text_boxes(saved) == ["Ann,x"]
+    verdict, saved = _text_import(chart, b"Ann,x\r\nBob\r\nCy,y\r\n", same_fields=7)
+    assert verdict.shown == [question] and saved is None
+    verdict, saved = _text_import(chart, b"Ann,x\r\nBob,y,z\r\nCy\r\n")
+    assert question not in verdict.shown
+    assert _text_boxes(saved) == ["Ann,x"]
+
+
+@pytest.mark.parametrize("length, kept", [(2993, True), (2994, False)])
+def test_text_record_keeps_its_fields_within_3000_bytes(chart, length, kept):
+    # A field is kept while the bytes of the record's fields up to it, one more at each field's end, are at most 3000.
+    # The long field here is the manager's, which shows in no box: "Ann" 4 + the field and 1 + "t" 2.
+    data = b"Boss,,z\r\nAnn," + b"x" * length + b",t\r\n"
+    _, saved = _text_import(chart, data, employee=[0], manager=[1])
+    assert _text_boxes(saved) == ["Boss,z", "Ann,t" if kept else "Ann"]
+
+
+def test_text_reads_30_columns(chart):
+    # The importer reads the first 30 fields of a record. A 32nd overruns its table of field offsets and replaces the
+    # record's pointer with its offset, so the next read is at a low address, which Windows never maps. No handler
+    # catches it: the C runtime's leaves an access violation (0xC0000005, its entry at 0x5350C0) to the system.
+    row = lambda n: ",".join(f"a{i}" for i in range(n)).encode() + b"\r\n"
+    _, saved = _text_import(chart, row(31), raw=True)
+    assert len([r for r in saved.find(0x0012)]) == 30
+    verdict = chart.open(row(32), name="C:\\CHART.TXT", answers={"name of its manager": 7})
+    assert verdict.error is not None and verdict.error.eip == 0x4836C7 and "to 0x00000072 " in str(verdict.error)
+    assert struct.unpack("<III", bytes(chart.emu.read(0x5350C0, 12))) == (0xC0000005, 11, 0)  # SIGSEGV, SIG_DFL
+
+
+def test_text_31_columns_with_only_a_manager_crash(chart):
+    # IALayout (0x484904) walks one row of the field table for each of the file's columns, though the table has 30:
+    # with 31 columns the 31st row is the next table's first, the manager's columns. A named import skips the
+    # manager's columns and a file with no manager has nothing there, so either gives 30 fields. A manager without an
+    # employee makes it a 31st field, and its entry in IALayout's 30-entry array (ebp-0x2D4, 24 bytes each) lands on
+    # the saved ebp (30) and the return address (1): the routine returns to address 1.
+    row = ",".join(f"a{i}" for i in range(31)).encode() + b"\r\n"
+    data = row + row.replace(b"a", b"b")
+    _, saved = _text_import(chart, data, employee=[4])
+    assert len(saved.find(0x0012)) == 4  # after the conversion's four fields
+    _, saved = _text_import(chart, data, employee=[4], manager=[7])
+    assert saved is not None
+    verdict = chart.open(data, name="C:\\CHART.TXT", answers={"name of its manager": 6},
+                         dialogs={"PASTEDLG": textcorpus.match([], [7])}, probes=[textcorpus.NoSizeLimit()])
+    assert verdict.error is not None and "access type 21 to 0x00000001 " in str(verdict.error)  # a fetch from 1
+    data = b"".join(b",".join(b"c%d" % i for i in range(30)) + b"\r\n" for _ in range(2))
+    _, saved = _text_import(chart, data, manager=[7])  # 30 columns: the 31st row isn't read
+    assert saved is not None
+
+
+def test_text_matches_names(chart):
+    # The employee's name is the employee's columns in the order they were dropped, joined by spaces, and so is the
+    # manager's; they match in any case, but a trailing space counts.
+    data = (b"Smith,John,,Boss\r\n"
+            b"Roe,Ann,JOHN SMITH,VP\r\n"
+            b"Day,Cy,john smith,VP\r\n"
+            b"Lee,Bo,Cy Day ,Clerk\r\n")
+    _, saved = _text_import(chart, data, employee=[1, 0], manager=[2])
+    assert _text_groups(saved) == ["1<-1.0 s0: John Smith,Boss", "2<1.1 s0: Ann Roe,VP / Cy Day,VP",
+                                   "3<2.2 s3: Bo Lee,Clerk"]
+
+
+def test_text_compares_30_characters_of_a_name(chart):
+    data = (b"Alexander Maximilian Worthington III,\r\n"
+            b"Bob,Alexander Maximilian WorthingtQQ\r\n"
+            b"Cat,Alexander Maximilian Worthing\r\n")
+    _, saved = _text_import(chart, data, employee=[0], manager=[1])
+    assert _text_groups(saved) == ["1<-1.0 s0: Alexander Maximilian Worthington III", "2<1.1 s0: Bob",
+                                   "3<2.2 s3: Cat"]
+
+
+def test_text_names_compare_as_windows_compares_them(chart):
+    # lstrcmpiA compares by Windows' sort keys (orgharness/collation.py): case is ignored in every letter of code page
+    # 1252, ß is ss and Þ is TH, but accents, hyphens, apostrophes and a superscript's case bits count (² is not 2,
+    # [MS-UCODEREF] CASE_UPPER_MASK). A manager's
+    # name that matches no one makes a group that goes below the first box with no subordinates.
+    data = ("Stra\u00dfe,\r\nAnn,STRASSE\r\n\u00c9mile,ann\r\nBob,\u00e9MILE\r\nCy,Emile\r\n"
+            "\u00deor,Anne-Marie\r\nDi,THOR\r\nEd,Jo\u00b2\r\nJo2,Ann\r\n").encode("cp1252")
+    _, saved = _text_import(chart, data, employee=[0], manager=[1])
+    assert _text_groups(saved) == ["1<-1.0 s0: Stra\u00dfe", "2<1.1 s0: Ann", "3<2.2 s3: \u00c9mile / Jo2",
+                                   "4<3.3 s2: Bob", "6<4.5 s2: \u00deor", "7<6.6 s2: Di", "5<3.4 s2: Cy",
+                                   "8<5.8 s2: Ed"]
+
+
+@pytest.mark.parametrize("a, b, flags, result", [
+    # CompareStringA's results on Windows, from Wine's tests (dlls/kernel32/tests/locale.c): under word sort a hyphen
+    # or apostrophe counts only after the letters; SORT_STRINGSORT (0x1000) sorts them as symbols.
+    (b"-o", b"/m", 0, 3), (b"/m", b"-o", 0, 1), (b"-o", b"/m", 0x1000, 1), (b"'o", b"/m", 0, 3), (b"'o", b"-o", 0, 1),
+    (b"a-", b"a", 0, 3), (b"`o", b"-m", 0, 1), (b"`o", b"-m", 0x1000, 3), (b"#", b".", 1, 1), (b"_", b".", 1, 3),
+    (b"\xc6", b"AE", 0, 2), (b"ABC\xee", b"ABC\xff", 0, 1),
+])
+def test_compare_string_matches_windows(a, b, flags, result):
+    from windowsharness import collation
+
+    assert collation.compare(a, b, flags) == result
+
+
+def test_char_upper_maps_a_character_to_one():
+    # CharUpperA and CharLowerA change no string's length: ß has no one-letter capital and stays, and the bytes code
+    # page 1252 leaves undefined stay.
+    from windowsharness.user32 import _case_bytes
+
+    assert _case_bytes(b"Stra\xdfe \xff\x9a\xe9\x81", True) == b"STRA\xdfE \x9f\x8a\xc9\x81"
+    assert _case_bytes(b"\x9f\x8a\xc9ABC\x81", False) == b"\xff\x9a\xe9abc\x81"
+
+
+@pytest.mark.parametrize("data, employee, manager, groups", [
+    # The top group is the first not placed below a box: here the one the record whose manager is empty makes.
+    (b"t,Ann,Z\r\nu,Bob,Ann\r\nv,Cy,Ann\r\nw,Z,\r\n", [1], [2],
+     ["3<-1.0 s0: w,Z", "1<3.1 s0: t,Ann", "2<1.2 s3: u,Bob / v,Cy"]),
+    # A group whose manager no record names goes below the first box with no subordinates, in the groups in the order
+    # they were made.
+    (b"R,\r\nA,R\r\nB,R\r\nC,Nobody\r\n", [0], [1], ["1<-1.0 s0: R", "2<1.1 s0: A / B", "3<2.2 s3: C"]),
+    # Duplicate names: the first box of the name takes its subordinates.
+    (b"R,\r\nA,R\r\nA,R\r\nC,A\r\n", [0], [1], ["1<-1.0 s0: R", "2<1.1 s0: A / A", "3<2.2 s3: C"]),
+    # With no names, the first group has one box and the others ten, each below the first box with no subordinates.
+    (b"".join(b"B%d\r\n" % i for i in range(25)), None, None,
+     ["1<-1.0 s0: B0", "2<1.1 s0: " + " / ".join(f"B{i}" for i in range(1, 11)),
+      "3<2.2 s3: " + " / ".join(f"B{i}" for i in range(11, 21)), "4<2.3 s3: " + " / ".join(f"B{i}" for i in range(21, 25))]),
+    # Matching only the employee's columns, or only the manager's, is the same as no names.
+    (b"A,x\r\nB,y\r\n", [0], [], ["1<-1.0 s0: A,x", "2<1.1 s0: B,y"]),
+    # A chain: a group's style goes by its depth: rows at the top two levels, then pairs, then columns.
+    (b"A,\r\nB,A\r\nC,B\r\nD,C\r\nE,D\r\n", [0], [1],
+     ["1<-1.0 s0: A", "2<1.1 s0: B", "3<2.2 s3: C", "4<3.3 s2: D", "5<4.4 s2: E"]),
+])
+def test_text_tree(chart, data, employee, manager, groups):
+    _, saved = _text_import(chart, data, employee=employee, manager=manager)
+    assert _text_groups(saved) == groups
+
+
+def test_text_groups_take_100_boxes(chart):
+    # A group takes 100 boxes; the 101st subordinate of a manager makes a new group, which no box takes and so goes
+    # below the first box with no subordinates.
+    data = b"Boss,\r\n" + b"".join(b"S%d,Boss\r\n" % i for i in range(150))
+    _, saved = _text_import(chart, data, employee=[0], manager=[1])
+    groups = [(g.split(": ")[0], len(g.split(": ")[1].split(" / "))) for g in _text_groups(saved)]
+    assert groups == [("1<-1.0 s0", 1), ("2<1.1 s0", 100), ("3<2.2 s3", 50)]
+
+
+def test_text_dialog_drag_goes_to_the_window_with_the_capture(chart):
+    # The column list captures the mouse when its button goes down (SetCapture, 0x4D7716) and lets it go when the
+    # button comes up (ReleaseCapture, 0x4D86ED), so the moves and the release go to it wherever the mouse is
+    # (user32.drag). Released above the list, over the dialog's label, the release still goes to the list, which drops
+    # the column into its top slot, the manager's; released to the dialog, it would have dropped nothing. Taken out of
+    # the list to the right and back, a column drops where the button comes up.
+    seen = {}
+
+    def script(d):
+        from windowsharness import user32
+
+        emu = d.emu
+        listbox, label = (user32.GetDlgItem(emu, d.hwnd, i) for i in (textcorpus.LIST, 203))
+        lx, ly = user32._screen_origin(emu, label)
+        under = user32.window_at(emu, lx + 2, ly + 2)  # a static control is transparent: the dialog
+        before = textcorpus._slots(d)
+        x = textcorpus._i32(emu, textcorpus._i32(emu, textcorpus.STATE) + 0x24) + 20  # within the items
+        d.drag(textcorpus.LIST, (x, before[2][1] + 8), (2, 2), to=203)
+        seen["over the label"] = (under == d.hwnd, user32.GetCapture(emu), [count for count, _ in textcorpus._slots(d)])
+        before = textcorpus._slots(d)
+        ox, oy = user32._screen_origin(emu, listbox)
+        width, _ = user32.windows(emu)[listbox].client_size
+        start, end = (ox + x, oy + before[2][1] + 8), (ox + x, oy + before[1][1] + 8)
+        user32.mouse_input(emu, [(*start, 0x0200, 0), (*start, 0x0201, 1), (ox + width + 20, start[1], 0x0200, 1),
+                                 (*end, 0x0200, 1), (*end, 0x0202, 0)])
+        seen["out and back"] = [count for count, _ in textcorpus._slots(d)]
+        d.ok()
+
+    chart.open(b"t,Ann,Z\r\nu,Bob,Ann\r\n", name="C:\\CHART.TXT", answers={"name of its manager": 6},
+               dialogs={"PASTEDLG": script})
+    assert seen["over the label"] == (True, 0, [1, 0, 1, 1, 0])  # column 0 is the manager's; its slot has gone
+    assert seen["out and back"] == [1, 1, 1, 0]  # and column 1 the employee's
+
+
+def test_text_dialog_list_scrolls_to_the_columns_below(chart):
+    # PASTEDLG is 200 x 135 dialog units in 8-point Helv, whose base units are 6 x 13: 300 x 219 pixels inside, with
+    # OK and Cancel at its foot. Its column list (10, 20, 180, 86) is 270 x 140 pixels with a border and both scroll
+    # bars (style 0x50B10000), so 252 x 122 inside: the two name slots and five columns. The list scrolls through its
+    # DC's viewport origin and its scroll bar, whose range it sets to its height (SetScrollInfo); a click on the
+    # arrow moves it 16 pixels. A column further down is matched by scrolling to it, and dragged above the list,
+    # which scrolls back, to its slot (textcorpus.drag_column).
+    from windowsharness import user32
+
+    seen = {}
+    rows = []
+    for k, (name, boss) in enumerate([("Ann", ""), ("Bob", "Ann"), ("Cy", "Bob"), ("Di", "Ann")]):
+        cells = [f"x{k}{i}" for i in range(30)]
+        cells[22], cells[27], cells[3] = name, boss, "Q" if boss else ""
+        rows.append(",".join(cells) + "\r\n")
+    match = textcorpus.match([22], [27, 3])
+
+    def script(d):
+        emu = d.emu
+        listbox = user32.GetDlgItem(emu, d.hwnd, textcorpus.LIST)
+        seen["sizes"] = (user32.windows(emu)[d.hwnd].client_size, user32.windows(emu)[listbox].client_size,
+                         user32.windows(emu)[user32.GetDlgItem(emu, d.hwnd, 1)].rect)
+        seen["range"] = user32._scroll_bar(emu, listbox, 1)[:3]
+        user32.send(emu, listbox, textcorpus.WM_VSCROLL, textcorpus.SB_LINEDOWN, 0)
+        seen["line"] = textcorpus._top(d)
+        user32.send(emu, listbox, textcorpus.WM_VSCROLL, textcorpus.SB_LINEUP, 0)
+        ok = d.ok
+        d.ok = lambda: (seen.setdefault("slots", [n for n, _ in textcorpus._slots(d)[:2]]), ok())
+        match(d)
+
+    verdict = chart.open("".join(rows).encode(), name="C:\\CHART.TXT", answers={"name of its manager": 6},
+                         dialogs={"PASTEDLG": script}, probes=[textcorpus.NoSizeLimit()])  # wide boxes
+    assert verdict.error is None
+    assert seen["sizes"] == ((300, 219), (252, 122), [225, 184, 60, 23])
+    assert seen["range"] == [0, 532, 124] and seen["line"] == 16  # its items reach 533; a page is 124
+    assert seen["slots"] == [2, 1]
+    assert _text_groups(opx.parse(chart.save())) == ["1<-1.0 s0: x00,x01,x02,x04", "2<1.1 s0: x10,x11,x12,x14 / x30,x31,x32,x34",
+                                                     "3<2.2 s3: x20,x21,x22,x24"]
+
+
+@pytest.mark.parametrize("data", [
+    b"A,A\r\n",  # its own manager
+    b"R,\r\nA,B\r\nB,A\r\n",  # a loop beside the top
+    b"R,\r\nB,Z\r\nA,R\r\n",  # B's group goes below the first box with no subordinates: B itself
+])
+def test_text_refuses_loops(chart, data):
+    verdict, saved = _text_import(chart, data, employee=[0], manager=[1])
+    assert verdict.shown[-1] == TEXT_REFUSED and saved is None
+
+
+@pytest.mark.parametrize("data, employee, manager, names, boxes", [
+    # The manager's column makes no field; the conversion keeps the first four fields defined, numbered by column, and
+    # adds new ones with the lowest numbers not taken: here 1.
+    (b"Ann,,Boss,x\r\nBob,Ann,Clerk,y\r\n", [0], [1], ["Name", "Comment 2", "Title", "Comment 1"],
+     [["Ann", "", "Boss", "x"], ["Bob", "", "Clerk", "y"]]),
+    # The employee's columns make one field, the first's; the others make none.
+    (b"John,Q,Smith,,T1\r\nAnn,B,Roe,John Q Smith,T2\r\n", [0, 1, 2], [3], ["Name", "Comment 1", "Comment 2", "Title"],
+     [["John Q Smith", "", "", "T1"], ["Ann B Roe", "", "", "T2"]]),
+    # A field no box fills is still kept.
+    (b"Ann,,Boss,p,q,r\r\nBob,,Clerk,s,t,u\r\n", None, None, ["Name", "Title", "Comment 1", "Comment 2"],
+     [["Ann", "", "Boss", "p"], ["Bob", "", "Clerk", "s"]]),
+    # With no employee's columns the records don't name their managers: the manager's column makes a field, with no text.
+    (b"A,x,p\r\nB,y,q\r\n", [], [1], ["Name", "Title", "Comment 1", "Comment 2"],
+     [["A", "", "p", ""], ["B", "", "q", ""]]),
+])
+def test_text_conversion_keeps_four_fields(chart, data, employee, manager, names, boxes):
+    _, saved = _text_import(chart, data, employee=employee, manager=manager)
+    parts = next(s for s, path in _sections(saved) if path[-1] == 0x4008 and 0x4005 in path)
+    assert [bytes(r.payload[:-1]).decode() for r in parts.children if r.id == 0x0060] == names
+    texts = []
+    for item, depth in saved.root.walk():
+        if item.id == 0x0051:
+            texts.append([])
+        elif item.id == 0x0060 and texts:
+            texts[-1].append(bytes(item.payload[:-1]).decode())
+    assert texts == boxes
+
+
 # docs/format/versions.md: Org Plus for Windows 3.0, read from its disc
 
 @pytest.mark.skipif(not orgplus3.available(), reason="the Org Plus 3.0 disc isn't here: set ORGPLUS3_ISO")
@@ -6471,7 +6825,7 @@ def test_org_plus_3_formula_functions_are_numbered_from_1_and_named():
 
 def test_the_1995_build_numbers_formula_functions_from_1():
     # docs/format/records/0x0013-formula.md: the accumulator decrements before its jump table
-    from orgharness import disasm
+    from windowsharness import disasm
     lines = [line.split(": ", 1)[1] for line in disasm.lines(0x502E7B, 5)]
     assert lines[0] == "dec dword ptr [ebp - 0x10]" and lines[1] == "cmp dword ptr [ebp - 0x10], 9"
     # docs/format/records/0x0ffc-print-time-code.md: the head-count fields are @cnt(brn) and @cnt(bre)
@@ -6548,3 +6902,284 @@ def test_the_1995_build_refuses_an_opw_file_that_is_not_a_store(chart):
     # docs/format/opw.md: .OPW goes to the store opener, not the OPX reader
     verdict = chart.open(b"UOCF" + bytes(200), name="C:\\CHART.OPW")
     assert "probably not an Org Plus file" in " ".join(verdict.shown)
+
+
+# Org Plus for Windows 3.0's OPW.EXE, run by windowsharness.win16 (docs/reverse-engineering/program.md#org-plus-for-windows-30)
+
+_NO_OPW = pytest.mark.skipif(not orgplus3.available(), reason="the Org Plus 3.0 disc isn't here: set ORGPLUS3_ISO")
+_OPW = []
+
+
+def _opw_app():
+    from orgharness.opw import OrgPlus
+
+    if not _OPW:
+        _OPW.append(OrgPlus())
+    return _OPW[0]
+
+
+@_NO_OPW
+def test_org_plus_3_import_calls_match_their_handlers():
+    from orgharness import win16check
+
+    assert win16check.main([]) == 0
+
+
+@_NO_OPW
+def test_org_plus_3_opens_and_saves_its_samples_as_its_style_files_are():
+    # OPW.EXE's save adds what its own style files hold and the disc's OPX samples lack: the chart frame (0x0095,
+    # 0x0096), 0x009B, 0x0098 = 0 (automatic recalculation) and a 0x1000 calculation order with no order
+    files = orgplus3.files()
+    style = opx.parse(files["3DGOLD.OPS"])
+    for name in ["SAMPLE2.OPX", "SAMPLE3.OPX", "TUTOR1.OPX", "TUTOR2.OPX"]:
+        verdict = _opw_app().open(files[name], save=True)
+        assert verdict.accepted and not verdict.shown, name
+        before, after = opx.parse(files[name]), opx.parse(verdict.saved)
+        for record_id in (0x0095, 0x0096, 0x0098, 0x009B, 0x1000):
+            assert not before.find(record_id) and len(after.find(record_id)) == 1 == len(style.find(record_id))
+        assert bytes(after.find(0x0098)[0].payload) == bytes(style.find(0x0098)[0].payload) == b"\x04\x00\x00\x00"
+        order = bytes(after.find(0x1000)[0].payload)
+        assert len(order) == 1864 and order[2:1862] == b"\xff" * 1860 and order[1862:] == b"\x01\x00"
+
+
+@_NO_OPW
+def test_org_plus_3_checks_the_footer():
+    # docs/format/container.md: a byte changed under the footer's checksums
+    data = bytearray(orgplus3.files()["SAMPLE3.OPX"])
+    data[len(data) // 2] ^= 0xFF
+    verdict = _opw_app().open(bytes(data))
+    assert verdict.code == 0x5EF and verdict.shown == ["File appears to be damaged (Bad CRC).\nPress F1 for Help."]
+    verdict = _opw_app().open(b"UOCF and nothing else")
+    assert verdict.code == 0x5DD and verdict.message.startswith("This file does not appear to be a properly formatted")
+
+
+_SALARY, _TEAM = 2, 3  # the fields Define Labels adds to SAMPLE3.OPX's Name and Title
+
+
+def _opw_formula_chart():
+    """SAMPLE3.OPX with two amount fields made through Edit > Define Labels...: Salary, and Team computed by the
+    Options... dialog as Total of Salary over Dir Subordinates. Returns the saved file and the lists the dialog
+    offered."""
+    from orgharness.opw import DEFINE_LABELS
+
+    offered = {}
+
+    def options(d):
+        d.click(1021)  # Computed number
+        offered.update({k: d.controls()[k]["items"] for k in (1023, 1024, 1025)})
+        d.select_text(1023, "Total")
+        d.select_text(1024, "Salary")
+        d.select_text(1025, "Dir Subordinates")
+        d.ok()
+
+    def define(d):
+        for name in ("Salary", "Team"):
+            d.set_text(107, name)
+            d.click(204)  # Amounts
+            d.click(100)  # Define
+        d.select(105, d.controls()[105]["items"].index("Team"))
+        d.click(210)  # Options...
+        d.ok()  # defines the label the selection put back in the edit box
+        d.ok()
+
+    opw = _opw_app()
+    assert opw.open(orgplus3.files()["SAMPLE3.OPX"]).accepted
+    opw.command(DEFINE_LABELS, {"DEFINEFIELDS": define, "AMOUNTSOPTIONS": options})
+    assert opw.w.messages == ["Add your new label(s) to all the boxes in your chart?\n\n(To add new labels to some "
+                              "but not all boxes, click No below, select the boxes, then choose Label Setup from "
+                              "the Edit menu.)"]
+    return opw.save(), offered
+
+
+@_NO_OPW
+def test_org_plus_3_formula_dialog_writes_the_formula_and_its_order():
+    # docs/format/records/0x0013-formula.md, 0x1000-preserved.md
+    saved, offered = _opw_formula_chart()
+    strings = orgplus3.strings(orgplus3.files()["OPW.EXE"])
+    assert offered[1023] == [strings[9000 + n] for n in range(1, 11)]
+    assert offered[1024] == ["Salary"]
+    assert offered[1025] == [strings[9016 + n] for n in range(11)]
+    chart = opx.parse(saved)
+    assert [bytes(r.payload) for r in chart.find(0x0013)] == [b"\x05\x00\x00\x00\xff@sum(sub,\x01\x02)\x00"]
+    order = bytes(chart.find(0x1000)[0].payload)
+    slots = struct.unpack_from("<30H", order, 2)
+    rows = [struct.unpack_from("<30H", order, 62 + 60 * f) for f in range(30)]
+    # field numbers count from 1 here, though the formula's reference counts from 0
+    assert slots[:2] == (_TEAM + 1, 0xFFFF) and order[1862:] == b"\x00\x00"
+    assert {f: row[0] for f, row in enumerate(rows) if row[0] != 0xFFFF} == {_SALARY + 1: _TEAM + 1}
+
+
+def _opw_boxes(chart):
+    """(group id, box number, parent (group, box), the box's 0x4008) for every box."""
+    out = []
+    for section, _ in chart.root.walk():
+        if section.id != 0x4006:
+            continue
+        for item in section.children:
+            if item.id == 0x0041:
+                group, _, parent_group, parent_box = struct.unpack_from("<HHhH", item.payload, 2)
+            elif item.id == 0x4007:
+                for child in item.children:
+                    if child.id == 0x0050:
+                        number = _u16(child, 0)
+                    elif child.id == 0x4008:
+                        out.append((group, number, (parent_group, parent_box), child))
+    return out
+
+
+def _opw_field(text, index):
+    records, current = [], None
+    for item in text.children:
+        if item.id == 0x0011:
+            current = _u16(item, 0)
+        elif current == index:
+            records.append(item)
+    return records
+
+
+@pytest.mark.parametrize("scope", ["sub", "sui", "ami", "all"])
+@_NO_OPW
+def test_org_plus_3_works_out_formulas_by_scope(scope):
+    # docs/format/records/0x0013-formula.md: each box's Salary is a different power of ten, so Team's value says
+    # which boxes each scope added
+    saved, _ = _opw_formula_chart()
+    chart = opx.parse(saved)
+    chart.find(0x0013)[0].payload[:] = chart.find(0x0013)[0].payload.replace(b"sub", scope.encode())
+    boxes = _opw_boxes(chart)
+    salary = {}
+    for k, (group, number, _, text) in enumerate(boxes):
+        salary[group, number] = 10 ** k
+        records = _opw_field(text, _SALARY)
+        next(r for r in records if r.id == 0x0099).payload[2] &= ~1  # a valid number
+        value = next(r for r in records if r.id == 0x0060)
+        value.payload[:] = str(10 ** k).encode() + b"\0"
+        text.children.insert(text.children.index(value), opx.Item(0x0070, 0, bytearray(struct.pack("<d", 10 ** k))))
+    parent = {(g, n): p for g, n, p, _ in boxes}
+    subordinates = {key: [k for k, p in parent.items() if p == key] for key in parent}
+
+    def managers(key):
+        while parent[key] in parent:
+            key = parent[key]
+            yield key
+
+    expected = {
+        "sub": lambda key: sum(salary[k] for k in subordinates[key]),
+        "sui": lambda key: salary[key] + sum(salary[k] for k in subordinates[key]),
+        "ami": lambda key: salary[key] + sum(salary[k] for k in managers(key)),
+        "all": lambda key: sum(salary.values()),
+    }[scope]
+    verdict = _opw_app().open(opx.fix_footer(opx.serialize(chart)), save=True)  # recalculated on opening
+    assert verdict.accepted
+    got = {}
+    for group, number, _, text in _opw_boxes(opx.parse(verdict.saved)):
+        records = _opw_field(text, _TEAM)
+        value = struct.unpack("<d", next(r for r in records if r.id == 0x0070).payload)[0]
+        shown = bytes(next(r for r in records if r.id == 0x0060).payload).rstrip(b"\0").decode()
+        assert shown == (f"{value:,.2f}" if value else ".00")  # Windows 3.1's US [intl]: no leading zero
+        got[group, number] = value
+    assert got == {key: expected(key) for key in parent} and len(got) == 9
+
+
+def _bmp(width, height, bits_per_pixel):
+    """A Windows bitmap file with a full colour table and a pattern in its rows, its biSizeImage filled in."""
+    colours = 1 << bits_per_pixel if bits_per_pixel <= 8 else 0
+    table = b"".join(struct.pack("<4B", i * 37 & 255, i * 91 & 255, i * 13 & 255, 0) for i in range(colours))
+    stride = (width * bits_per_pixel + 31) // 32 * 4
+    rows = bytes((x * 7 + y * 3) & 255 for y in range(height) for x in range(stride))
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, bits_per_pixel, 0, len(rows), 2835, 2835, 0, 0)
+    start = 14 + len(info) + len(table)
+    return struct.pack("<2sIHHI", b"BM", start + len(rows), 0, 0, start) + info + table + rows
+
+
+def _opw_import(data):
+    """SAMPLE3.OPX with `data` added by File > Import Picture..., saved."""
+    opw = _opw_app()
+    assert opw.open(orgplus3.files()["SAMPLE3.OPX"]).accepted
+    opw.import_picture(data)
+    assert not opw.w.messages
+    return opx.parse(opw.save())
+
+
+@_NO_OPW
+def test_org_plus_3_runs_the_dlls_on_its_disc():
+    # docs/reverse-engineering/program.md#org-plus-for-windows-30: CTL3DV2 and IMAGEMAN start with the program.
+    # IMAGEMAN's start-up loads each IMG*.DIL in the current directory, its own and the PATH (here only IMGBMP.DIL)
+    # to ask its extension, and frees it again; CTL3D finds SetWindowsHookEx in USER. CTL3D's CBT hook then
+    # subclasses every dialog and its controls as they are made
+    from windowsharness import user16
+    from orgharness.opw import DEFINE_LABELS
+
+    opw = _opw_app()
+    w = opw.w
+    loads = [(w.far_cstr(e[1][0]), e[3].split("!")[0]) for e in opw.boot_log if e[0] == "KERNEL.LoadLibrary"]
+    assert loads == [(b"IMGBMP.DIL", "IMAGEMAN"), (b"user.exe", "CTL3DV2")]
+    assert [e for e in opw.boot_events if e[0] in ("LibMain", "FreeModule")] == [
+        ("LibMain", "IMGBMP", 1), ("FreeModule", "IMGBMP"), ("LibMain", "IMAGEMAN", 1), ("LibMain", "CTL3DV2", 1)]
+    assert list(w.modules) == ["ORGPLUS", "IMAGEMAN", "CTL3DV2"]  # OPW.EXE names itself ORGPLUS
+    owners = {}
+
+    def define(d):
+        for hwnd in [d.hwnd] + user16.window(opw.w, d.hwnd).children:
+            proc = user16.window(opw.w, hwnd).wndproc
+            owners[user16.window(opw.w, hwnd).cls.name] = opw.w.segment_owner.get(proc >> 16, ("", 0))[0]
+        d.cancel()
+
+    assert opw.open(orgplus3.files()["SAMPLE3.OPX"]).accepted
+    opw.command(DEFINE_LABELS, {"DEFINEFIELDS": define})
+    assert owners == {"#32770": "CTL3DV2", "BUTTON": "CTL3DV2", "EDIT": "CTL3DV2", "LISTBOX": "CTL3DV2",
+                      "STATIC": "CTL3DV2"}
+
+
+@_NO_OPW
+@pytest.mark.parametrize("bits_per_pixel", [1, 4, 8, 24])
+def test_org_plus_3_imports_a_bitmap_as_a_packed_dib(bits_per_pixel):
+    # docs/format/pictures.md#versions: IMAGEMAN reads the .BMP with its driver IMGBMP.DIL; OPW stores a picture
+    # shape whose 0x0085 holds the file less its 14-byte header, with biSizeImage 0, at one view unit a pixel
+    data = _bmp(40, 20, bits_per_pixel)
+    chart = _opw_import(data)
+    events = [e[:2] for e in _opw_app().w.events if e[0] in ("LoadLibrary", "LibMain", "FreeModule")]
+    assert events == [("LibMain", "IMGBMP"), ("LoadLibrary", "IMGBMP.DIL"), ("FreeModule", "IMGBMP")]  # for the file
+    assert [item.id for item in chart.find(0x400E)[0].children] == [0x0083, 0x0053, 0x0092, 0x0085, 0x0080, 0x0088]
+    shape = struct.unpack_from("<HH4I", chart.find(0x0083)[0].payload)
+    assert shape[1] == 8 and (shape[4] - shape[3], shape[2] - shape[5]) == (48, -28)  # the picture plus 8
+    (chunk,) = chart.find(0x0085)
+    dib = bytearray(data[14:])
+    struct.pack_into("<I", dib, 20, 0)
+    assert struct.unpack_from("<4H4h", chunk.payload) == (1, len(dib), 1, 0, 0, 0, 0, 0)
+    assert bytes(chunk.payload[16:]) == bytes(dib)
+    size = struct.unpack_from("<H6I", chart.find(0x0080)[0].payload)
+    assert size[1:] == (60, 40, 60, 40, 0, 0)  # the picture plus 20
+
+
+@_NO_OPW
+def test_org_plus_3_fits_an_imported_picture_in_five_inches_square():
+    # docs/format/pictures.md#versions: scaled to 720 x 720 view units at most, keeping its proportions; the DIB is
+    # kept whole, in chunks of 65,000 bytes
+    for (width, height, bits_per_pixel), shown in [((800, 100, 1), (720, 90)), ((300, 1000, 8), (216, 720))]:
+        data = _bmp(width, height, bits_per_pixel)
+        chart = _opw_import(data)
+        size = struct.unpack_from("<H2I", chart.find(0x0080)[0].payload)
+        assert (size[1] - 20, size[2] - 20) == shown
+        chunks = [bytes(item.payload) for item in chart.find(0x0085)]
+        assert [struct.unpack_from("<H", c, 2)[0] for c in chunks[:-1]] == [65000] * (len(chunks) - 1)
+        assert struct.unpack_from("<H", chunks[0], 4)[0] == len(chunks)
+        dib = bytearray(data[14:])
+        struct.pack_into("<I", dib, 20, 0)
+        assert b"".join(c[16:] for c in chunks) == bytes(dib)
+
+
+@_NO_OPW
+def test_org_plus_3_installer_display_check_runs_from_bbdisp():
+    # docs/reverse-engineering/program.md#org-plus-for-windows-30: no program imports BBDISP.DLL; its installer's
+    # script calls BBISVGA to pick the screen fonts. It answers 0 when the screen has 120 pixels an inch both ways
+    # (the 8514 fonts), else 1 (VGA), and also writes the answer to the dword at +2 of its last argument
+    opw = _opw_app()
+    w = opw.w
+    w.restore(opw.booted)
+    module = w.load_library(b"BBDISP.DLL")
+    assert module.path == b"C:\\OPW\\BBDISP.DLL" and ("LibMain", "BBDISP", 1) in w.events
+    out = w.far_bytes(bytes(8))
+    assert w.call(w.export("BBISVGA", "BBDISP"), "wpp", (0, 0, out)) & 0xFFFF == 1  # the harness's screen: 96
+    assert w.read(w.lin(out), 8) == bytes([0, 0, 1, 0, 0, 0, 0, 0])
+    w.free_module(module)
+    assert "BBDISP" not in w.modules and ("FreeModule", "BBDISP") in w.events

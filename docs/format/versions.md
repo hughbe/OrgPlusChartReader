@@ -8,7 +8,7 @@ The format has had several writers. This page says which are known, how to tell 
 |---|---|---|---|
 | **The 1995 build** | `ORGCHART.EXE` of Microsoft Organization Chart 2.0. Internal name `MSOCht32.EXE`, built 17 October 1995. Extracted from `Samples/msoc2.exe`. | Disassembled, and run in the harness. Wrote everything in `Samples/Generated`. | 4 |
 | **The later build** | A later build of Microsoft Organization Chart. Which one isn't known. | Only from its files: the charts in `Samples`. | 4 |
-| **Org Plus for Windows 3.0** | Banner Blue's `OPW.EXE`, "Version 3.00, December 16, 1994", from which Microsoft's edition was cut: its messages and dialogs are the same. | A 16-bit program, so the harness can't run it. Its code is disassembled, and its resources and help read, by `orgharness.orgplus3`; its six sample files are in `Samples/OrgPlus3` and `Samples/OPS`. | 2 |
+| **Org Plus for Windows 3.0** | Banner Blue's `OPW.EXE`, "Version 3.00, December 16, 1994", from which Microsoft's edition was cut: its messages and dialogs are the same. | A 16-bit program. Its code is disassembled, and its resources and help read, by `orgharness.orgplus3`; the harness runs it with `windowsharness.win16` (`orgharness.opw`), which opens, saves and recalculates charts through its menus and dialogs. Its six sample files are in `Samples/OrgPlus3` and `Samples/OPS`. | 2 |
 | **Other Org Plus editions** | Earlier Org Plus for Windows, and Org Plus Advanced (for DOS). | From the Org Plus code the 1995 build still carries, and the messages it shows when it converts a chart. | not 4 |
 | **OrgPlus 4 and 5** | HumanConcepts' successors (2002 and 2004). | Their installers: OrgPlus 5's charts use the same container with records of their own (`0x0004` first, instead of the banner), which this reader doesn't read. | |
 
@@ -163,6 +163,10 @@ A file with a [`0x0FFC`](records/0x0ffc-print-time-code.md) record in its global
 - a connector's segment offsets of 0 are replaced by 10.
 
 ❓ Which Org Plus versions write this form. Org Plus for Windows 3.0 doesn't: it reads the record but has no code to write it.
+
+### Imported pictures
+
+Org Plus for Windows 3.0 stores a `.BMP` it imports as the 1995 build stores a pasted bitmap: `0x0085` chunks holding the file less its header, not the [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) the 1995 build writes for a `.BMP`. It scales a large picture to fit 720 × 720 view units, where the 1995 build fits a paste in 720 × 576 ([pictures](pictures.md#versions)).
 
 ### Format version
 
