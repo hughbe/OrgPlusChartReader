@@ -8315,6 +8315,164 @@
     "file": "Style/ColumnLineAboveOverhang.opx"
   },
   {
+    "name": "Style/ColumnLineBelowLastBoxOverColumn",
+    "base": null,
+    "note": "a column of one box over a column, beside a row two levels down: below the box the line counts x + 1, 23 from the row",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=2",
+      "set=0x0042#5:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnLineBelowLastBoxOverColumn.opx"
+  },
+  {
+    "name": "Style/ColumnLineBelowLastBoxOverRow",
+    "base": null,
+    "note": "a column of one box over a row, beside a row two levels down: below the box the line counts x + 1 - 2 half pens, 25 from the row",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnLineBelowLastBoxOverRow.opx"
+  },
+  {
+    "name": "Style/ColumnLineBelowLastBoxOverTextList",
+    "base": null,
+    "note": "a column of one box over a text list, beside a row two levels down: below the box the line counts x + 1, 23 from the row",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=2",
+      "set=0x0042#5:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnLineBelowLastBoxOverTextList.opx"
+  },
+  {
     "name": "Style/ColumnLineToLastBoxBottom",
     "base": null,
     "note": "a column of two beside a row that starts below its last box's middle: the row stays 24 from the line",
@@ -8635,6 +8793,65 @@
     "file": "Style/ColumnOverhangBesideFours.opx"
   },
   {
+    "name": "Style/ColumnRowsBesideRow",
+    "base": null,
+    "note": "a column of three whose second box has a row of three below, beside a box over one: that one stands 24 from the column's first box, not pushed by the row lower down",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          [],
+          [],
+          []
+        ],
+        []
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ColumnRowsBesideRow.opx"
+  },
+  {
     "name": "Style/ColumnUnderDropShadowLeft",
     "base": null,
     "note": "a column under a box with shadow type 1, -12 across and 0 down: the line moves an eighth of the shadow's room",
@@ -8720,6 +8937,31 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/ColumnUnderFlaredShadow.opx"
+  },
+  {
+    "name": "Style/EmptyTextListBesideColumn",
+    "base": null,
+    "note": "a row of a box over a column and a box over a text list, all empty: the list's line counts down to its empty box's middle",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {},
+    "edits": [
+      "set=0x0042#3:12:u16=2",
+      "set=0x0042#4:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EmptyTextListBesideColumn.opx"
   },
   {
     "name": "Style/EnclosedBoxesShareHairline",
@@ -9699,6 +9941,103 @@
     "file": "Style/FoursLastBoxOwnPush.opx"
   },
   {
+    "name": "Style/FoursLastRowClearsBeside",
+    "base": null,
+    "note": "fours of three, the first two over columns: the second clears the first's column as a bounding box, 24 from its box",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0042#3:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastRowClearsBeside.opx"
+  },
+  {
+    "name": "Style/FoursLastRowReachingBehind",
+    "base": null,
+    "note": "the same with a row of two below the second's column box, reaching behind it: it stands 46 from the first box, not clearing its column",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=2",
+      "set=0x0042#3:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursLastRowReachingBehind.opx"
+  },
+  {
     "name": "Style/FoursLastRowStandsOff",
     "base": null,
     "note": "fours of six with text lists under the fourth and sixth boxes: the sixth's column stands 27 from its line",
@@ -9942,6 +10281,64 @@
     "file": "Style/FoursOfThreeParentAfterPackedColumn.opx"
   },
   {
+    "name": "Style/FoursOfTwoOverColumnOverRow",
+    "base": null,
+    "note": "fours of two, the second over a column whose box is over a row: the right column stands off by the program's measure of what is below",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "3": [
+        "Product Manager"
+      ],
+      "5": [
+        "QA"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfTwoOverColumnOverRow.opx"
+  },
+  {
+    "name": "Style/FoursOfTwoTextListBesideRow",
+    "base": null,
+    "note": "fours of two, the first over a text list of two whose second box is wider, the second over a row: the list counts a row at a time",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "5": [
+        "Marketing Lead"
+      ]
+    },
+    "edits": [
+      "set=0x0042#1:12:u16=4",
+      "set=0x0042#2:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOfTwoTextListBesideRow.opx"
+  },
+  {
     "name": "Style/FoursOuterColumnClearsSecondLine",
     "base": "Samples/Generated/Connector/ColumnTopToBottom.opx",
     "note": "the column connector sample's groups made fours: a box right of the second line in the first row, its subtree reaching left, stands clear of that line down to where the first line runs",
@@ -9954,6 +10351,90 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/FoursOuterColumnClearsSecondLine.opx"
+  },
+  {
+    "name": "Style/FoursOverColumnBesideRow",
+    "base": null,
+    "note": "fours of one over a column, beside a row two levels down: the fours box stands 24 from the row's last box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=4",
+      "set=0x0042#5:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOverColumnBesideRow.opx"
+  },
+  {
+    "name": "Style/FoursOverRowBesideRow",
+    "base": null,
+    "note": "fours of one over a row of one, beside a wide box over a row of two, empty boxes: the fours group packs a row at a time",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "4": [
+        "Director of Finance"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/FoursOverRowBesideRow.opx"
   },
   {
     "name": "Style/FoursParentOverMiddleColumns",
@@ -15812,6 +16293,35 @@
     "file": "Style/SplitRowsAcrossTrunk.opx"
   },
   {
+    "name": "Style/StackMixingColumnsAndWiderBoxes",
+    "base": null,
+    "note": "a stack of a box wider than its row of one and an empty box over a column: framed as over columns, narrowed by the room the row leaves",
+    "commands": [],
+    "tree": [
+      [
+        [
+          []
+        ],
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "3": [
+        "Chief Executive"
+      ]
+    },
+    "edits": [
+      "set=0x0042#2:12:u16=6",
+      "set=0x0042#4:12:u16=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/StackMixingColumnsAndWiderBoxes.opx"
+  },
+  {
     "name": "Style/StackOverColumnOfColumns",
     "base": null,
     "note": "a stack over a column whose two boxes each have a column below, border 12: the column reaches half the pen inside its line, so the frame's left line is at the stacked box's left",
@@ -17548,6 +18058,59 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/TextListOverStyle18Border8.opx"
+  },
+  {
+    "name": "Style/TextListOverTextListBesideRow",
+    "base": null,
+    "note": "a text list whose box has a text list below, beside a row two levels down: the list's line counts x + 1 beside that box",
+    "commands": [],
+    "tree": [
+      [
+        [
+          [],
+          []
+        ]
+      ],
+      [
+        [
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "set=0x0042#4:12:u16=5",
+      "set=0x0042#5:12:u16=5"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/TextListOverTextListBesideRow.opx"
   },
   {
     "name": "Style/TextListUnderBoxNoBorder",

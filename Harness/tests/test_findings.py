@@ -2675,6 +2675,99 @@ def test_a_pairs_right_side_over_a_nearer_column_stands_off_from_where_its_boxes
     assert boxes[4][0] - boxes[3][0] == off + 22
 
 
+def _outlined(chart, tree, styles, texts=None):
+    """Lay out a tree whose boxes keep the texts given (the rest empty); return its outlines, top to bottom and left to
+    right, its vertical lines as (x, top, bottom), and the scene."""
+    from orgharness import trees
+
+    verdict = chart.open(trees.build(tree, texts=texts or {}, styles=styles), metafile=True)
+    assert verdict.accepted
+    scene = Scene.of(verdict)
+    lines = sorted({(l[0][0], min(l[0][1], l[1][1]), max(l[0][1], l[1][1])) for l in scene.lines
+                    if l[0][0] == l[1][0] and l[0][1] != l[1][1]})
+    return sorted(scene.boxes, key=lambda b: (b[1], b[0])), lines, scene
+
+
+_BESIDE_ROW = [[[[], []]], [[[]]]]  # a root row: B2 over B4 over B5 and B6, beside B3 over B7 over B8
+
+
+def test_a_column_is_outlined_a_row_at_a_time(chart):
+    # docs/rendering/columns.md#packing-against-other-columns: the row under the column's second box reaches past where
+    # B10 stands, but lower down; B10 stays 24 from the column's first box (Generated/Style/ColumnRowsBesideRow)
+    boxes, _ = _labelled(chart, [[[], [[], [], []], []], [[]]], {2: 2})
+    assert boxes[10][0] - boxes[4][2] == 24
+    assert boxes[9][2] > boxes[10][0]
+
+
+def test_fours_of_one_over_a_column_packs_beside_a_row_a_row_at_a_time(chart):
+    # docs/rendering/columns.md#packing-against-other-columns (Generated/Style/FoursOverColumnBesideRow)
+    boxes, _ = _labelled(chart, _BESIDE_ROW, {4: 4, 5: 2})
+    assert boxes[7][0] - boxes[6][2] == 24
+
+
+def test_fours_of_one_over_a_row_packs_beside_a_row_a_row_at_a_time(chart):
+    # docs/rendering/columns.md#packing-against-other-columns: empty boxes but a wide one over the row of two
+    # (Generated/Style/FoursOverRowBesideRow)
+    boxes, _, _ = _outlined(chart, _BESIDE_ROW, {4: 4}, {4: ["Director of Finance"]})
+    row, fours = [b for b in boxes if b[1] == boxes[-1][1]][:2], [b for b in boxes if b[1] == boxes[3][1]][1]
+    assert fours[0] - row[1][2] == 24
+
+
+@pytest.mark.parametrize("styles, gap, line", [({4: 2}, 47, 25), ({4: 2, 5: 2}, 45, 23), ({4: 2, 5: 5}, 45, 23)])
+def test_a_columns_line_counts_below_its_last_box_down_to_its_subtree(chart, styles, gap, line):
+    # docs/rendering/columns.md#how-far-a-line-reaches: the line ends at B7's middle, but beside B6, lower down, it
+    # counts x + 1 - 2 half pens over a row as wide as B7, x + 1 over a column or text list inside it
+    # (Generated/Style/ColumnLineBelowLastBoxOverRow, ...OverColumn, ...OverTextList)
+    boxes, scene = _labelled(chart, _BESIDE_ROW, styles)
+    x = _verticals(scene, boxes[3][3])[-1]
+    assert boxes[7][0] - boxes[6][2] == gap and x - boxes[6][2] == line
+
+
+def test_a_text_lists_line_counts_x_plus_1_beside_and_below_a_box_over_a_text_list(chart):
+    # docs/rendering/columns.md#how-far-a-line-reaches: B6 stands 23 from B3's list's line, which ends above it
+    # (Generated/Style/TextListOverTextListBesideRow)
+    boxes, scene = _labelled(chart, _BESIDE_ROW, {4: 5, 5: 5})
+    x, top, bottom = next(l for l in _outlined(chart, _BESIDE_ROW, {4: 5, 5: 5}, {b: [f"B{b}"] for b in range(1, 9)})[1]
+                          if l[1] == boxes[3][3] and l[0] > boxes[3][0])
+    assert x - boxes[6][2] == 23 and bottom < boxes[6][1]
+
+
+@pytest.mark.parametrize("tree, beside, gap", [([[[]], [[]], []], 5, 24), ([[[]], [[[], []]], []], 2, 46)])
+def test_a_fours_box_right_of_its_line_in_the_last_row_clears_the_subtree_beside_it(chart, tree, beside, gap):
+    # docs/rendering/columns.md#packing-against-other-columns: B3 clears B2's column as a bounding box, 24 from its box;
+    # with a row below B3's column box reaching behind B3 it doesn't, and stands 46 from B2
+    # (Generated/Style/FoursLastRowClearsBeside, FoursLastRowReachingBehind)
+    boxes, _ = _labelled(chart, tree, {1: 4, 2: 2, 3: 2})
+    assert boxes[3][0] - boxes[beside][2] == gap
+
+
+def test_a_fours_right_column_stands_off_by_the_programs_measure_of_what_is_below(chart):
+    # docs/rendering/columns.md#the-right-side-can-stand-off-further: fours of two, the second over a column whose box
+    # is over a row of one (Generated/Style/FoursOfTwoOverColumnOverRow)
+    boxes, lines, _ = _outlined(chart, [[], [[[]]]], {1: 4, 2: 2}, {3: ["Product Manager"], 5: ["QA"]})
+    line = next(x for x, top, bottom in lines if top < boxes[1][1] < bottom and boxes[1][2] < x < boxes[2][0])
+    assert boxes[2][0] - line == 29
+
+
+def test_an_empty_text_list_boxs_line_counts_down_to_its_middle(chart):
+    # docs/rendering/lists-and-stacks.md#lines: the line is drawn to the empty box's first line's top, above the
+    # column's box beside it, but counts to the box's middle: 25 from that box (Generated/Style/EmptyTextListBesideColumn)
+    boxes, lines, _ = _outlined(chart, [[[[]], [[]]]], {3: 2, 4: 5})
+    column = boxes[-1]
+    x, top, bottom = max(l for l in lines if l[1] == boxes[2][3])
+    assert x - column[2] == 25 and bottom < column[1]
+
+
+def test_a_stack_mixing_boxes_over_columns_with_wider_boxes_is_framed_as_over_columns(chart):
+    # docs/rendering/lists-and-stacks.md#exceptions: Chief Executive, wider than its row of one, and an empty box over
+    # a column: the frame's lines are 9 outside the wide box, the right one a unit past the column's box
+    # (Generated/Style/StackMixingColumnsAndWiderBoxes)
+    boxes, lines, _ = _outlined(chart, [[[[]], [[]]]], {2: 6, 4: 2}, {3: ["Chief Executive"]})
+    wide, column = boxes[2], boxes[-1]
+    frame = [x for x, top, bottom in lines if top < wide[1] and bottom > column[3]]
+    assert frame == [wide[0] - 9, wide[2] + 9] and frame[1] == column[2] + 1
+
+
 def test_a_right_box_clears_the_subtree_beside_it_only_down_to_its_own(chart):
     # docs/rendering/columns.md#packing-against-other-columns: the row two levels under the left box hangs below all of
     # the right box's subtree, so the right box stays the near gap from the line though the row reaches past it

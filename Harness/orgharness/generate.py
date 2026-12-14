@@ -977,6 +977,39 @@ def _edited_recipes() -> List[Recipe]:
         all_texts = {i: ["x"] for i in range(2, 12)}
         all_texts.update({1: ["Bo", "Manager"], **texts})
         out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=all_texts, edits=edits, note=note))
+    # The program outlines a column, pairs or fours group a row at a time; below a column's last box its line still
+    # counts; a fours box right of its line in the last row clears the subtree beside it; a plain stack mixing boxes
+    # over columns with boxes wider than their groups is framed as over columns (docs/rendering/columns.md,
+    # docs/rendering/lists-and-stacks.md). Boxes not named in texts are empty, as in the random trees that showed these.
+    beside_row = [[[[], []]], [[[]]]]  # a root row: a box over a row over a row of two, beside a box over one over one
+    for label, tree, edits, texts, note in (
+            ("ColumnRowsBesideRow", [[[], [[], [], []], []], [[]]], ["set=0x0042#2:12:u16=2"], _numbered(10),
+             "a column of three whose second box has a row of three below, beside a box over one: that one stands 24 from the column's first box, not pushed by the row lower down"),
+            ("FoursOverColumnBesideRow", beside_row, ["set=0x0042#4:12:u16=4", "set=0x0042#5:12:u16=2"], _numbered(8),
+             "fours of one over a column, beside a row two levels down: the fours box stands 24 from the row's last box"),
+            ("FoursOverRowBesideRow", beside_row, ["set=0x0042#4:12:u16=4"], {4: ["Director of Finance"]},
+             "fours of one over a row of one, beside a wide box over a row of two, empty boxes: the fours group packs a row at a time"),
+            ("TextListOverTextListBesideRow", beside_row, ["set=0x0042#4:12:u16=5", "set=0x0042#5:12:u16=5"], _numbered(8),
+             "a text list whose box has a text list below, beside a row two levels down: the list's line counts x + 1 beside that box"),
+            ("ColumnLineBelowLastBoxOverRow", beside_row, ["set=0x0042#4:12:u16=2"], _numbered(8),
+             "a column of one box over a row, beside a row two levels down: below the box the line counts x + 1 - 2 half pens, 25 from the row"),
+            ("ColumnLineBelowLastBoxOverColumn", beside_row, ["set=0x0042#4:12:u16=2", "set=0x0042#5:12:u16=2"], _numbered(8),
+             "a column of one box over a column, beside a row two levels down: below the box the line counts x + 1, 23 from the row"),
+            ("ColumnLineBelowLastBoxOverTextList", beside_row, ["set=0x0042#4:12:u16=2", "set=0x0042#5:12:u16=5"], _numbered(8),
+             "a column of one box over a text list, beside a row two levels down: below the box the line counts x + 1, 23 from the row"),
+            ("FoursLastRowClearsBeside", [[[]], [[]], []], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2", "set=0x0042#3:12:u16=2"],
+             _numbered(6), "fours of three, the first two over columns: the second clears the first's column as a bounding box, 24 from its box"),
+            ("FoursLastRowReachingBehind", [[[]], [[[], []]], []], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2", "set=0x0042#3:12:u16=2"],
+             _numbered(8), "the same with a row of two below the second's column box, reaching behind it: it stands 46 from the first box, not clearing its column"),
+            ("StackMixingColumnsAndWiderBoxes", [[[[]], [[]]]], ["set=0x0042#2:12:u16=6", "set=0x0042#4:12:u16=2"],
+             {3: ["Chief Executive"]}, "a stack of a box wider than its row of one and an empty box over a column: framed as over columns, narrowed by the room the row leaves"),
+            ("FoursOfTwoOverColumnOverRow", [[], [[[]]]], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2"],
+             {3: ["Product Manager"], 5: ["QA"]}, "fours of two, the second over a column whose box is over a row: the right column stands off by the program's measure of what is below"),
+            ("EmptyTextListBesideColumn", [[[[]], [[]]]], ["set=0x0042#3:12:u16=2", "set=0x0042#4:12:u16=5"], {},
+             "a row of a box over a column and a box over a text list, all empty: the list's line counts down to its empty box's middle"),
+            ("FoursOfTwoTextListBesideRow", [[[], []], [[]]], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=5"], {5: ["Marketing Lead"]},
+             "fours of two, the first over a text list of two whose second box is wider, the second over a row: the list counts a row at a time")):
+        out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=texts, edits=edits, note=note))
     # A top-level text list of several boxes: beside its line, what hangs below a box but the last clears it by its
     # outline, and the outline starts at the line's left half (docs/rendering/lists-and-stacks.md#a-top-level-text-list)
     top_list = ["set=0x0042#0:12:u16=5", "set=0x0042#0:14:u16=5", "delete=0x4012", "set=0x0041#1:8:u16=1"]
