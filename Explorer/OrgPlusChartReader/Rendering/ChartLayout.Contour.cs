@@ -121,6 +121,10 @@ public sealed partial class ChartLayout
         /// box starts: its boxes' left less the usual near gap (docs/rendering/columns.md#the-right-side-can-stand-off-further).</summary>
         Start,
 
+        /// <summary>Bands that what is packed beside the contour, in a row or beside a line, counts but a frame round
+        /// it doesn't: a column's line below its last box (docs/rendering/columns.md#how-far-a-line-reaches).</summary>
+        Below,
+
         /// <summary>A style 16 column's overhang at its line's heights, which what is packed beside its parent box
         /// doesn't keep clear of, but everything further up does (docs/rendering/columns.md#overhang).</summary>
         Overhang,
@@ -331,7 +335,26 @@ public sealed partial class ChartLayout
             int centre = RowClear(Bands, next.Bands, spacing);
             centre = Math.Max(centre, RowClear(Bands, nextRows, spacing));
             centre = Math.Max(centre, RowClear(rows, next.Bands, spacing));
-            return Math.Max(centre, RowClear(rows, nextRows, spacing));
+            centre = Math.Max(centre, RowClear(rows, nextRows, spacing));
+            return Math.Max(centre, ClearBelow(next, spacing));
+        }
+
+        /// <summary>
+        /// The least centre at which <paramref name="next"/> stands <paramref name="spacing"/> right of this contour
+        /// where the <see cref="Mark.Below"/> marks of either count; <see cref="int.MinValue"/> when it has none.
+        /// </summary>
+        private int ClearBelow(Contour next, int spacing)
+        {
+            ref var below = ref _marks[(int)Mark.Below];
+            ref var nextBelow = ref next._marks[(int)Mark.Below];
+            if (below.Count == 0 && nextBelow.Count == 0)
+            {
+                return int.MinValue;
+            }
+
+            int centre = RowClear(below, next.Bands, spacing);
+            centre = Math.Max(centre, RowClear(Bands, nextBelow, spacing));
+            return Math.Max(centre, RowClear(below, nextBelow, spacing));
         }
 
         /// <summary>
@@ -343,7 +366,7 @@ public sealed partial class ChartLayout
         /// </summary>
         public int ClearBeside(Contour next, int spacing, bool far)
         {
-            int centre = RowClear(Bands, next.Bands, spacing);
+            int centre = Math.Max(RowClear(Bands, next.Bands, spacing), ClearBelow(next, spacing));
             return far ? Math.Max(centre, RowClear(_marks[(int)Mark.Far], next._marks[(int)Mark.Parent], spacing)) : centre;
         }
 

@@ -850,6 +850,26 @@ public class GeneratedSampleTests
         Assert.All(boxes, b => Assert.Equal(25, b.Left - line));
     }
 
+    [Theory]
+    [InlineData("ColumnRowsBesideRow", 2, 1, 2, 0, 24)]
+    [InlineData("FoursOverColumnBesideRow", 2, 1, 3, 1, 24)]
+    [InlineData("FoursOverRowBesideRow", 2, 1, 3, 1, 24)]
+    [InlineData("ColumnLineBelowLastBoxOverRow", 2, 1, 3, 1, 47)]
+    [InlineData("ColumnLineBelowLastBoxOverColumn", 2, 1, 3, 1, 45)]
+    [InlineData("ColumnLineBelowLastBoxOverTextList", 2, 1, 4, 1, 45)]
+    [InlineData("FoursLastRowClearsBeside", 1, 1, 2, 0, 24)]
+    [InlineData("FoursLastRowReachingBehind", 1, 1, 1, 0, 46)]
+    public void Columns_PackARowAtATimeAndCountTheirLineBelowTheLastBox(string name, int level, int index, int besideLevel, int beside, int gap)
+    {
+        // docs/rendering/columns.md#packing-against-other-columns and #how-far-a-line-reaches: a column, pairs or fours
+        // group outlined a row at a time; a column's line counted below its last box, down to its subtree's bottom,
+        // x + 1 over a column or text list and x + 1 − 2⌊w/2⌋ over a row; a fours box of the last row clearing the
+        // subtree beside it unless what is below it reaches behind it.
+        var (_, layout) = Laid("Style", name);
+        var levels = Levels(layout).Values.ToList();
+        Assert.Equal(gap, levels[level][index].OutlineLeft - levels[besideLevel][beside].OutlineRight);
+    }
+
     /// <summary>The boxes' outlines level by level, each level's left to right, keyed by their top.</summary>
     private static SortedDictionary<int, List<BoxPlacement>> Levels(ChartLayout layout)
     {

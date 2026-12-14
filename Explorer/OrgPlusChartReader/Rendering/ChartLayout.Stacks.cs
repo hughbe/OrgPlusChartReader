@@ -341,11 +341,16 @@ public sealed partial class ChartLayout
     /// their border's whole width and the room their groups leave them on either side; 0 when any box has none, or
     /// has a column or text list below (docs/rendering/lists-and-stacks.md#exceptions).
     /// </summary>
-    private int WithinBoxes(List<int> boxes)
+    private int WithinBoxes(List<int> boxes, bool skipColumns = false)
     {
         int narrower = int.MaxValue;
         foreach (int b in boxes)
         {
+            if (skipColumns && OverColumn(b))
+            {
+                continue;
+            }
+
             var band = OwnBand(b);
             int belowLeft = StackedBelowLeft(b);
             if (!HasGroupsOutside(b) || OverPlainColumn(b) || belowLeft < band.Left || _belowRight[b] > band.Right)
@@ -491,8 +496,10 @@ public sealed partial class ChartLayout
     /// <summary>What a stack's layout across turns on: its style, and what its boxes are over.</summary>
     private readonly struct StackRules
     {
-        public StackRules(int group, int outer, bool plain, bool listed, bool leftOfLine, bool overColumns, bool overTextLists, bool listsPast)
+        public StackRules(int group, int outer, bool plain, bool listed, bool leftOfLine, bool overColumns, bool overTextLists, bool listsPast, int narrowing, bool mixed)
         {
+            Narrowing = narrowing;
+            Mixed = mixed;
             Group = group;
             Outer = outer;
             Plain = plain;
@@ -519,6 +526,15 @@ public sealed partial class ChartLayout
 
         /// <summary>Every box is over a column or text list (docs/rendering/lists-and-stacks.md#exceptions).</summary>
         public bool OverColumns { get; }
+
+        /// <summary>
+        /// When <see cref="OverColumns"/>, how much narrower in all each box and its groups count: the border's whole
+        /// width, or, when some boxes are instead wider than their groups, the least room those groups leave them.
+        /// </summary>
+        public int Narrowing { get; }
+
+        /// <summary>Some boxes are over columns or text lists and the rest wider than their groups below.</summary>
+        public bool Mixed { get; }
 
         /// <summary>Every box's groups are all text lists.</summary>
         public bool OverTextLists { get; }
@@ -588,8 +604,13 @@ public sealed partial class ChartLayout
         ShareStackWidth(boxes, shapes);
 
         bool listed = IsListStack(group), allColumns = true, allTextLists = true, allListsPast = true, allHung = true;
+        bool columnsOrWithin = true, anyColumn = false;
         foreach (int b in boxes)
         {
+            // A box wider than its groups below counts with boxes over columns as one over a column, when another is.
+            bool column = OverColumn(b) || parent >= 0 && Encloses(b);
+            anyColumn |= column;
+            columnsOrWithin &= column || HasGroupsOutside(b) && !OverPlainColumn(b) && GroupsWithin(b);
             // Under a box, a box enclosing a group counts as one over a column: the program measures the stack
             // (docs/rendering/lists-and-stacks.md#across).
             allColumns &= OverColumn(b) || parent >= 0 && Encloses(b);
@@ -599,7 +620,8 @@ public sealed partial class ChartLayout
         }
 
         int o = Outer(boxes[0]), hairline = HairlineUnit(o), style = StyleOf(group);
-        var stack = new StackRules(group, o, IsPlainStack(group), listed, BoxesLeftOfLine(group), allColumns, allTextLists, listed && allListsPast);
+        bool mixed = !allColumns && anyColumn && columnsOrWithin && IsPlainStack(group);
+        var stack = new StackRules(group, o, IsPlainStack(group), listed, BoxesLeftOfLine(group), allColumns || mixed, allTextLists, listed && allListsPast, mixed ? WithinBoxes(boxes, skipColumns: true) : WholeWidth(boxes[0]), mixed);
 
         // The width, and what sets its right side.
         var subtrees = _work.StackedSubtrees(boxes.Count);
@@ -1144,13 +1166,14 @@ public sealed partial class ChartLayout
             // centred in it as if they were narrowed by half its outer width (docs/rendering/lists-and-stacks.md#exceptions).
             // Outside style 6 the boxes count half the outer width narrower and the groups below half the outer
             // width throughout.
-            int narrower = stack.Plain ? 0 : o / 2, framed = stack.Plain ? (whole + 1) / 2 : o / 2;
-            var own = StackedBand(box, whole / 2);
+            int narrower = stack.Plain ? 0 : o / 2, framed = stack.Plain ? (stack.Narrowing + 1) / 2 : o / 2;
+            var own = StackedBand(box, stack.Narrowing / 2);
             subtree.Left = Math.Min(own.Left + narrower, _belowLeft[box] + framed);
-            subtree.Right = Math.Max(own.Right - narrower, _belowRight[box] - framed);
+            // Among boxes wider than their groups, a text list still counts its boxes' own border on the right.
+            subtree.Right = Math.Max(own.Right - narrower, (stack.Mixed ? right : _belowRight[box]) - framed);
             var outer = StackedBand(box, o / 2);
             subtree.PlaceLeft = Math.Min(outer.Left + narrower, _belowLeft[box] + o / 2);
-            subtree.PlaceRight = Math.Max(outer.Right - narrower, _belowRight[box] - o / 2);
+            subtree.PlaceRight = Math.Max(outer.Right - narrower, (stack.Mixed ? right : _belowRight[box]) - o / 2);
             if (stack.Plain && ColumnLineInside(box) is int line)
             {
                 // The frame stays clear of the column as far as the program counts it reaching: (W − o)/2 further
