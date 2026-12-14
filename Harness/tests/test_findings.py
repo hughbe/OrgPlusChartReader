@@ -1714,6 +1714,160 @@ def test_a_chart_from_another_edition_gets_insets_of_8(chart):
     assert saved_insets(["set=0x0002:2:u16=2"]) == {(8, 8, 8, 8)}
 
 
+def _as_another_edition(chart, data, ops=()):
+    """The program's save of a chart marked as another edition's (writer id 2), and the lines of its message."""
+    result = chart.open(mutate.edit(data, list(ops) + ["set=0x0002:2:u16=2"]), save=True)
+    lines = [line for message in result.shown or [] for line in message.split("\n")[1:] if line.strip()]
+    return opx.parse(result.saved), lines
+
+
+def _boxes_by_group_style(saved, record_id, read):
+    """Per box in file order: its group's style (0x0042 offset 12) and `read` of its record `record_id`, or None."""
+    out, style = [], None
+    for item, depth in saved.root.walk():
+        if item.is_section:
+            continue
+        if item.id == 0x0042:
+            style = _u16(item, 12)
+        elif item.id == 0x0051:
+            out.append([style, None, depth])
+        elif item.id == record_id and out and depth >= out[-1][2]:
+            out[-1][1] = read(item, out[-1][1])
+    return [(style, value) for style, value, _ in out]
+
+
+def test_another_editions_spacing_is_checked_per_group(chart):
+    """docs/format/versions.md#the-spacing: a group's spacing is its last box's 0x0054 offsets 10-16; when it isn't the
+    default, the group is reset (0x42A1AF from 0x49B1F1) and a text list's boxes keep a 0x0054 with a stacking gap of 0.
+    Other groups are left alone."""
+    data = trees.build([[[], []], [[], []]], styles={2: 5})
+    canvas = next(r for r in opx.parse(data).records() if r.id == 0x0054)
+    wide = bytearray(canvas.payload)
+    struct.pack_into("<H", wide, 10, 40)
+    spacing = lambda item, _: struct.unpack_from("<4H", item.payload, 10)  # noqa: E731
+
+    saved, message = _as_another_edition(chart, data)
+    assert "Change the spacing between boxes" not in message
+    assert all(value is None for _, value in _boxes_by_group_style(saved, 0x0054, spacing))
+
+    saved, message = _as_another_edition(chart, data, [f"insert=0x0092#4:0x0054:{wide.hex()}"])  # the text list's last box
+    assert "Change the spacing between boxes" in message
+    assert _boxes_by_group_style(saved, 0x0054, spacing) == [
+        (0, None), (0, None), (0, None), (5, (22, 22, 22, 0)), (5, (22, 22, 22, 0)), (0, None), (0, None)]
+
+
+def test_another_editions_new_texts_follow_the_text_list(chart):
+    """docs/format/versions.md#the-texts-made-anew: a field the conversion makes anew is aligned 2 (text-style property 7)
+    in a text list's box and 1 elsewhere (0x499E67)."""
+    tree = opx.parse(trees.build([[[], []]], styles={2: 5}))
+    for item, _ in list(tree.root.walk()):
+        if item.is_section and item.id == 0x4008:  # every box loses its last field
+            del item.children[max(i for i, c in enumerate(item.children) if c.id == 0x0011):]
+
+    def last_alignment(item, value):
+        return _u32(item, 2) if _u16(item, 0) == 7 else value
+
+    saved, _ = _as_another_edition(chart, opx.serialize(tree))
+    assert _boxes_by_group_style(saved, 0x0061, last_alignment) == [(0, 1), (0, 1), (5, 2), (5, 2)]
+
+
+def _named_groups(saved):
+    """Each group: its boxes' first texts, its parent box's, and its line records {segment: style}, in file order."""
+    groups, names, box = [], {}, None
+    for item, depth in saved.root.walk():
+        if item.id == 0x0041:
+            groups.append([[], _u16(item, 8), {}])
+        elif item.id == 0x0050:
+            box = _u16(item, 0)
+        elif item.id == 0x0060 and box is not None and groups:
+            names[box] = bytes(item.payload[:-1]).decode("cp1252")
+            groups[-1][0].append(names[box])
+            box = None
+        elif item.id == 0x0056 and depth > 4 and groups:
+            groups[-1][2][_u16(item, 6)] = _u16(item, 2)
+    return [(" ".join(boxes), names.get(parent), lines) for boxes, parent, lines in groups]
+
+
+def _named_tree(tree, names, **kwargs):
+    """A tree whose boxes, numbered as trees numbers them, show these names; "-" for a silent position."""
+    return trees.build(tree, texts={n + 1: name for n, name in enumerate(names) if name != "-"}, **kwargs)
+
+
+@pytest.mark.parametrize("tree, names, hide, expected", [
+    # An assistant group that loses its assistants goes, and the group below its silent position hangs from the manager.
+    ([[("A", []), []]], "R X A - C", [2], [("R", None, {}), ("X", "R", {}), ("C", "X", {})]),
+    # Co-managers whose box is hidden go in its place as ordinary boxes; their group's silent position isn't written,
+    # so the group below hangs from the first of them.
+    ([["M", "M", [], []], []], "R X Y M N C D", [1], [("R", None, {}), ("M N Y", "R", {}), ("C D", "M", {})]),
+])
+def test_another_editions_hidden_boxes(chart, tree, names, hide, expected):
+    """docs/format/versions.md#the-hidden-boxes: the hidden boxes go as in a .ORG import, from groups already split."""
+    saved, message = _as_another_edition(chart, _named_tree(tree, names.split()), [f"set=0x0051#{i}:6:u16=1" for i in hide])
+    assert "Exclude hidden boxes" in message
+    assert _named_groups(saved) == expected
+
+
+def test_another_editions_hidden_assistants_go_before_others_join_them(chart):
+    """docs/format/versions.md#the-hidden-boxes: a hidden manager's assistants join the assistants above only after
+    those have lost their hidden boxes. When that leaves none, the group they were in goes, and the hidden manager's
+    assistants' group takes its place with its own id."""
+    data = _named_tree(["A", [["A", []], []]], "R A - B C D A2 - E".split())  # groups 0 to 5, in that order
+    ids = lambda saved: [_u16(r, 2) for r in saved.records() if r.id == 0x0041]  # noqa: E731
+    saved, _ = _as_another_edition(chart, data, [f"set=0x0051#{i}:6:u16=1" for i in (1, 3, 4)])  # A, B and C
+    assert [g[0] for g in _named_groups(saved)] == ["R", "A2", "D E"]
+    assert ids(saved) == [0, 4, 5]
+    saved, _ = _as_another_edition(chart, data, [f"set=0x0051#{i}:6:u16=1" for i in (3, 4)])  # B and C
+    assert [g[0] for g in _named_groups(saved)] == ["R", "A A2", "D E"]
+    assert ids(saved) == [0, 1, 5]
+
+
+def test_another_editions_hidden_boxes_move_their_lines(chart):
+    """docs/format/org.md#moving-lines: a group of two loses its second box; the row laid out 5 segments, so those from 5
+    become default, segments 3 and 4 move down over 2, and the group is cut to 8 segments, keeping a copy of 4 at 4."""
+    tree = opx.parse(_named_tree([[], [[], []]], "R A B C D".split()))
+    groups = [s for s, path in _sections(tree) if path[-1] == 0x400C]
+    for segment in range(1, 8):
+        groups[2].children.append(opx.Item(id=0x0056, offset=0, payload=bytearray(
+            struct.pack("<4H6x", 14, 3 if segment % 2 else 0, 2, segment))))
+    saved, _ = _as_another_edition(chart, opx.serialize(tree), ["set=0x0051#4:6:u16=1"])
+    assert _named_groups(saved)[2] == ("C", "B", {1: 3, 2: 3, 3: 0, 4: 0})
+
+
+def test_another_editions_hidden_top_box_and_connectors(chart):
+    """docs/format/versions.md#the-hidden-boxes: a hidden top-level box's subordinates take its place among the top boxes,
+    and a connector to a box taken out goes with it."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Connector", "BottomToBottom.opx"))  # top boxes 1-3; 4, 5 below 2
+    counts = lambda saved: [_u16(r, 10) for r in saved.records() if r.id == 0x0041]  # noqa: E731
+    connectors = lambda saved: sum(r.id == 0x0055 for r in saved.records())  # noqa: E731
+    saved, _ = _as_another_edition(chart, data, ["set=0x0051#1:6:u16=1"])
+    assert (counts(saved), connectors(saved)) == ([4], 1)
+    saved, _ = _as_another_edition(chart, data, ["set=0x0051#3:6:u16=1"])
+    assert (counts(saved), connectors(saved)) == ([3, 1], 0)
+
+
+def test_another_editions_hidden_boxes_counts_and_selections(chart):
+    """docs/format/versions.md#the-hidden-boxes: segments that move are no longer selected, while a group whose segments
+    stay keeps its selection; and 0x0020 offset 2 counts the boxes numbered, a co-managers' unwritten silent position too
+    (docs/format/records/0x0020-page-info.md)."""
+    def selections(saved):  # per group, the 0x0088 records in its lines section
+        return [sum(r.id == 0x0088 for r in s.children) for s, path in _sections(saved) if path[-1] == 0x400C]
+
+    def box_count(saved):
+        return _u16(next(r for r in saved.records() if r.id == 0x0020), 2)
+
+    data = read(os.path.join(REPO, "Samples", "Generated", "Lines", "StyleDotted.opx"))  # every segment selected
+    assert selections(opx.parse(data)) == [7, 3]
+    saved, _ = _as_another_edition(chart, data, ["set=0x0051#3:6:u16=1"])  # in the second group
+    assert selections(saved) == [7, 0]
+    saved, _ = _as_another_edition(chart, data, ["set=0x0051#1:6:u16=1"])  # the middle top box
+    assert selections(saved) == [0]
+
+    data = read(os.path.join(REPO, "Samples", "Generated", "Structure", "CoManagers.opx"))  # a top box and two co-managers
+    assert box_count(opx.parse(data)) == 4
+    saved, _ = _as_another_edition(chart, data, ["set=0x0051#1:6:u16=1"])
+    assert (sum(r.id == 0x0050 for r in saved.records()), box_count(saved)) == (2, 3)
+
+
 def test_a_text_list_box_is_two_narrower_than_an_ordinary_one(chart):
     """docs/rendering/lists-and-stacks.md: a text-list box is its text + 14, so a row of one box under it reaches two left of it and
     pushes the column: its boxes stand 25 from the line when a box above the last has such a row, 23 otherwise."""
@@ -5405,6 +5559,10 @@ def _u16(item, offset):
     return struct.unpack_from("<H", item.payload, offset)[0]
 
 
+def _u32(item, offset):
+    return struct.unpack_from("<I", item.payload, offset)[0]
+
+
 _ORG_TREE = [orgfile.record({1: 1}, ["Ann", "", "Chief"]), orgfile.record({1: 2, 2: 1}, ["Bob"]),
              orgfile.record({1: 3, 2: 1}, ["Cy"]), orgfile.record({1: 4, 2: 2}, ["Di"])]
 
@@ -6564,3 +6722,151 @@ def test_the_1995_build_never_reads_a_writer_note(chart):
         if checked == 3:
             break
     assert checked == 3
+
+
+# docs/reverse-engineering/program.md#org-plus-for-windows-30: OPW.EXE's code, read statically
+
+_NO_DISC = pytest.mark.skipif(not orgplus3.available(), reason="the Org Plus 3.0 disc isn't here: set ORGPLUS3_ISO")
+
+
+def _opw(segment, offset, count):
+    """OPW.EXE's instructions from segment:offset, as (address, text) with the annotation dropped."""
+    lines = orgplus3.program().disassemble(segment, offset, count, stop=False)
+    return [(line.split()[0], " ".join(line.split(";")[0].split()[1:])) for line in lines]
+
+
+def _opw_text(segment, offset, count):
+    return [text for _, text in _opw(segment, offset, count)]
+
+
+@_NO_DISC
+def test_org_plus_3_writes_class_0x6f_objects_below_1000_as_records_0x1000_on():
+    # docs/format/records/0x1000-preserved.md: the writer counts class 0x6F, skips ids from 1000, adds 0x1000
+    code = _opw_text(9, 0x5E92, 120)
+    assert code.count("push 0x6f") == 3
+    assert "cmp word ptr [bp - 0x10], 0x3e8" in code
+    assert code[code.index("add ax, 0x1000") - 1] == "mov ax, word ptr [bp - 0x10]"
+    assert "lcall 9, 0xaab0" in code
+
+
+@_NO_DISC
+def test_org_plus_3_calculation_order_is_1864_bytes_reset_to_ffff_and_no_order():
+    # docs/format/records/0x1000-preserved.md: object 0's size, and its reset
+    assert "push 0x748" in _opw_text(24, 0x0974, 30)
+    reset = _opw_text(24, 0x0A78, 80)
+    assert "mov word ptr es:[bx + 0x746], 1" in reset
+    assert reset.count("mov word ptr es:[bx], 0xffff") == 2
+    strings = orgplus3.strings(orgplus3.files()["OPW.EXE"])
+    assert strings[9041].startswith("OPW has detected a circular reference among formulas")
+
+
+@_NO_DISC
+def test_org_plus_3_formula_functions_are_numbered_from_1_and_named():
+    # docs/format/records/0x0013-formula.md: 2 counts every box, 3 only non-zero values
+    strings = orgplus3.strings(orgplus3.files()["OPW.EXE"])
+    assert [strings[9000 + n] for n in range(1, 11)] == [
+        "Average", "Count", "Non-zero Count", "Fraction of Total", "Maximum", "Minimum", "Product",
+        "Standard Deviation", "Total", "Variance"]
+    assert [strings[9016 + n] for n in range(11)] == [
+        "All Mgrs Exclusive", "All Mgrs Inclusive", "Branch and Mgr", "Branch Excl. Mgr", "Co-workers",
+        "Current Mgr", "Dir Subordinates", "Dir Sub and Mgr", "Entire Chart", "Level", "Top of Chart"]
+    # the formula composer switches on function - 1 and on the scope to the names
+    ne = orgplus3.program()
+
+    def names(table, count):
+        targets = struct.unpack_from(f"<{count}H", ne.code(24), table)
+        return [ne.disassemble(24, target, 1)[0].split("'")[1] for target in targets]
+
+    assert _opw_text(24, 0x5F8D, 1) == ["sub ax, 1"]
+    assert names(0x5FA1, 10) == [
+        f"@{name}(" for name in ["avg", "cnt", "cmp", "fot", "max", "min", "prd", "std", "sum", "var"]]
+    assert names(0x60F9, 11) == [
+        f"{name}," for name in ["ame", "ami", "brn", "bre", "sib", "mgr", "sub", "sui", "all", "lvl", "top"]]
+    # the accumulator's jump table is indexed by function - 1; its count cases test 2 and 3
+    assert _opw_text(24, 0x1C18, 2) == ["sub ax, 1", "cmp ax, 9"]
+    count = dict(_opw(24, 0x1C63, 30))
+    assert count["24:1C66"] == "add word ptr [bx + 0x1e], 1"  # 2: every box
+    assert count["24:1C6E"] == "fld qword ptr [0x326e]"  # 3: compared with 0.0 first
+    assert count["24:1C8F"] == "cmp ax, 2" and count["24:1C97"] == "cmp ax, 3"
+    assert ne.code(26)[0x326E:0x3276] == bytes(8)
+
+
+def test_the_1995_build_numbers_formula_functions_from_1():
+    # docs/format/records/0x0013-formula.md: the accumulator decrements before its jump table
+    from orgharness import disasm
+    lines = [line.split(": ", 1)[1] for line in disasm.lines(0x502E7B, 5)]
+    assert lines[0] == "dec dword ptr [ebp - 0x10]" and lines[1] == "cmp dword ptr [ebp - 0x10], 9"
+    # docs/format/records/0x0ffc-print-time-code.md: the head-count fields are @cnt(brn) and @cnt(bre)
+    for address, scope in [(0x5074B7, 2), (0x5074F0, 3)]:
+        text = [line.split(": ", 1)[1] for line in disasm.lines(address, 30)]
+        assert "mov dword ptr [eax], 2" in text and f"mov dword ptr [eax + 4], {scope}" in text
+
+
+@_NO_DISC
+def test_org_plus_3_predefined_formulas_are_sum_and_average_of_branch_and_product_of_managers():
+    # docs/format/records/0x0013-formula.md: (function, scope) pairs stored as codes 2, 3, 4
+    code = _opw_text(24, 0x50B0, 60)
+    pairs, function, scope = [], None, None
+    for text in code:
+        if text.startswith("cmp word ptr [bp + 0xc], "):
+            function = int(text.rsplit(", ", 1)[1])
+        elif text.startswith("cmp word ptr [bp + 0xe], "):
+            scope = int(text.rsplit(", ", 1)[1])
+        elif text.startswith("mov word ptr es:[bx + 2], ") and text[-1] in "234":
+            pairs.append((int(text[-1]), function, scope))
+    assert pairs == [(2, 9, 2), (3, 1, 2), (4, 7, 1)]
+
+
+@_NO_DISC
+def test_org_plus_3_opens_opw_files_as_its_object_store():
+    # docs/format/opw.md: OPW is kind 3, and the store's header must start 2, -1
+    ne = orgplus3.program()
+    assert [ne.string(0xA63 + 4 * n) for n in range(4)] == ["OPW", "TAB", "OPS", "OPX"]
+    code = dict(_opw(16, 0x4573, 10))
+    assert code["16:4587"] == "mov word ptr [bp - 0x252], 3"
+    opener = _opw_text(10, 0x7A2E, 100)
+    assert "mov word ptr [bp - 6], 0xca" in opener
+    assert "cmp word ptr es:[bx], 2" in opener and "cmp ax, 0xffff" in opener
+    strings = orgplus3.strings(orgplus3.files()["OPW.EXE"])
+    assert strings[2036] == "Organization Chart (OPX) (*.OPX;*.OPW)|*.opx;*.opw|"
+    assert strings[88].startswith("This file will be saved in the OPX format")
+
+
+@_NO_DISC
+def test_org_plus_3_native_data_is_opx_when_bytes_4_to_7_are_uocf():
+    # docs/format/embedding.md#microsoft-organization-chart-10
+    ne = orgplus3.program()
+    assert ne.string(0x14D6) == "UOCF"
+    code = orgplus3.program().disassemble(18, 0x6D2A, 40, stop=False)
+    assert any("0x14d6" in line for line in code) and any("lstrcmpi" in line for line in code)
+
+
+@_NO_DISC
+def test_org_plus_3_writes_writer_id_2_no_password_and_no_print_time_code():
+    # docs/format/versions.md#what-org-plus-for-windows-30-writes
+    versions = dict(_opw(9, 0x55A5, 20))
+    assert versions["9:55B5"] == "mov word ptr es:[bx + 2], 2"
+    assert versions["9:55C6"] == "mov word ptr es:[bx + 4], 0x3f2"
+    password = dict(_opw(9, 0x54FD, 20))
+    assert password["9:550D"] == "mov word ptr es:[bx], 0x90"
+    assert password["9:5515"] == "mov word ptr es:[bx + 2], 0"
+    writer = orgplus3.program().listing(9)
+    assert not any("push   0xffc" in line for line in writer)
+    assert any("push   0xffd" in line for line in writer)
+
+
+@_NO_DISC
+def test_org_plus_3_converts_print_time_codes_to_count_formulas():
+    # docs/format/records/0x0ffc-print-time-code.md: @cnt(brn) and @cnt(bre), labelled CntBrnMgr and CntBrnNoMgr
+    for offset, scope in [(0x62CE, 2), (0x6322, 3)]:
+        code = _opw_text(24, offset, 30)
+        assert "mov word ptr es:[bx], 2" in code and f"mov word ptr es:[bx + 2], {scope}" in code
+    strings = orgplus3.strings(orgplus3.files()["OPW.EXE"])
+    assert (strings[1560], strings[1561]) == ("CntBrnMgr", "CntBrnNoMgr")
+    assert strings[131] == "Print time codes were encountered in your file, and their fields have been replaced by counts."
+
+
+def test_the_1995_build_refuses_an_opw_file_that_is_not_a_store(chart):
+    # docs/format/opw.md: .OPW goes to the store opener, not the OPX reader
+    verdict = chart.open(b"UOCF" + bytes(200), name="C:\\CHART.OPW")
+    assert "probably not an Org Plus file" in " ".join(verdict.shown)

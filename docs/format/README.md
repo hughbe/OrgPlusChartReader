@@ -39,6 +39,7 @@ A chart is a tree of **groups**. A group is a set of boxes that share a parent b
 | [The clipboard](clipboard.md) | The OPX file the program puts on the clipboard |
 | [Embedded charts](embedding.md) | A chart embedded in a Word, Excel or PowerPoint document, and where to find it |
 | [The `.ORG` format](org.md) | Org Plus's older format, which the program imports |
+| [The `.OPW` format](opw.md) | Org Plus for Windows's file before OPX: its object store |
 | [Text files](text.md) | The `.TXT` and `.TAB` files the program imports, and the chart it makes of them |
 | [Advice for readers](reading.md) | What to tolerate, and what catches readers out |
 | [Versions](versions.md) | Editions and builds, and what differs between them |

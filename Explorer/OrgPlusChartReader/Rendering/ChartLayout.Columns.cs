@@ -46,15 +46,17 @@ public sealed partial class ChartLayout
     /// <summary>
     /// Where a column's line leaves a rounded or octagonal parent (the program at <c>0x423619</c>), in the parent's
     /// own terms: from the left of its outline grown by half its outer width, rounded up, each side, that rectangle's
-    /// width / 8, or, when the shape's corner for that rectangle is larger, the corner + 3. A line with its boxes on
-    /// its left (style 16), <paramref name="mirrored"/>, is in from the right of the same rectangle by its width / 8
-    /// when the corner is at least that, and otherwise by the corner + 3 (docs/rendering/columns.md#style-16).
+    /// width / 8, or, when the shape's corner for that rectangle is larger, the corner + 3; the rectangle's width and
+    /// height also take in its shadow's room on each side. A line with its boxes on its left (style 16),
+    /// <paramref name="mirrored"/>, is in from the right of the same rectangle by its width / 8 when the corner is at
+    /// least that, and otherwise by the corner + 3 (docs/rendering/columns.md#style-16).
     /// </summary>
     private int ShapedColumnLine(int parent, int left, BorderRecord.BoxShape shape, bool mirrored)
     {
         var (el, et, er, eb) = BoxExtent(parent);
+        var (sl, st, sr, sb) = ShadowOf(parent);
         int grow = LargerHalf(Outer(parent));
-        int width = _width[parent] + el + er + 2 * grow, height = _height[parent] + et + eb + 2 * grow;
+        int width = _width[parent] + el + er + 2 * grow + sl + sr, height = _height[parent] + et + eb + 2 * grow + st + sb;
         int offset = width / 8, from = left - el - grow;
         int corner = ChartDrawing.Corner(width, height,
             shape == BorderRecord.BoxShape.Rounded ? ChartDrawing.RoundedCorner : ChartDrawing.OctagonCorner);
@@ -744,7 +746,7 @@ public sealed partial class ChartLayout
         {
             // A style 16 line to one box with groups below reaches twice as far for the boxes of pairs, fours and
             // trunks with groups below (docs/rendering/columns.md#how-far-a-line-reaches).
-            int clear = other.ClearBeside(shape, spacing, far);
+            int clear = other.ClearBeside(shape, spacing, SmallerHalf(Outer(box)), far);
             if (clear != int.MinValue)
             {
                 centre = Math.Max(centre, at + clear);
@@ -1101,7 +1103,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private int ClearMirrored(List<(Contour Contour, int Centre)> placed, Contour shape, int box)
     {
-        int spacing = Spacing(box), centre = int.MaxValue;
+        int spacing = Spacing(box), half = SmallerHalf(Outer(box)), centre = int.MaxValue;
         foreach (var (other, at) in placed)
         {
             foreach (var b in shape.Bands)
@@ -1110,7 +1112,7 @@ public sealed partial class ChartLayout
                 {
                     if (a.Overlaps(b))
                     {
-                        centre = Math.Min(centre, at + a.Left - b.Right - spacing);
+                        centre = Math.Min(centre, at + a.Left - b.Right - spacing - OwnHalf(a.HalfLeft, half) - OwnHalf(b.HalfRight, half));
                     }
                 }
             }

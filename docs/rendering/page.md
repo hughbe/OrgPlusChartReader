@@ -10,7 +10,7 @@ The program lays the chart out on the page its printer gives it. The harness's p
 
 A renderer takes the page size as an input.
 
-**Margins** are `0x0022` offsets 12–27: left, right, top, bottom. The printer edge allowance (offset 28) doesn't move the chart.
+**Margins** are `0x0022` offsets 12–27: left, right, top, bottom. The printer edge allowance (offset 28) moves the chart only when it is centred across more than one page ([below](#centred)).
 
 ## Across the page
 
@@ -30,11 +30,11 @@ What is centred is the chart's **outline**: how far the outline the program pack
 
 With the usual borders the outline is the [reach](reach.md) and one unit more each side. That centres the chart in the same place. It differs where one side of the chart is a box whose outer width *o* isn't 2 or 3 and the other side isn't: a box then counts ⌊*o*/2⌋ − 1 beyond its reach, one unit less without a border and one more with a 4-wide line.
 
-**A chart wider than the page** is centred across as many pages as it needs. With *W* the page width, *L* and *R* the margins, *E* the width of the chart's outline and *n* = ⌈(*L* + *E* + *R*) / *W*⌉ pages, as many as hold the chart and both margins:
+**A chart wider than the page** is centred across as many pages as it needs. Pages side by side overlap by twice the printer edge allowance *A*, so *n* pages of width *W* span *S*(*n*) = *n* × *W* − 2*A* × (*n* − 1). With *L* and *R* the margins, *E* the width of the chart's outline and *n* the fewest pages with *L* + *E* + *R* ≤ *S*(*n*):
 
-> outline's left = ⌊(*L* + *n* × *W* − *R* − *E*) / 2⌋
+> outline's left = ⌊(*L* + *S*(*n*) − *R* − *E*) / 2⌋
 
-So it is centred between the left margin and *n* pages less the right margin. A box whose outline is 56 wide (a 54-wide rectangle with the usual border) needs two pages when the margins leave 57 between them, and one when they leave 58.
+So it is centred between the left margin and *n* pages less the right margin. The title is wrapped to *S*(*n*) less both margins. A box whose outline is 56 wide (a 54-wide rectangle with the usual border) needs two pages when the margins leave 57 between them, and one when they leave 58.
 
 In the table, the widths and left edges are of the reach, one unit inside the outline:
 
@@ -71,9 +71,9 @@ The **anchor y** (`0x0022` offset 40) is a position on the page, measured from t
 
 But the chart never starts above the title's block:
 
-> top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2) + 4)
+> top = max(anchor y, top margin + 4 + the title's lines × (cell height + 2 + its text shadow's height) + 4)
 
-The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. Its lines are separated by carriage returns and then [wrapped to the pages' width](drawing.md#the-title), and an empty title still takes one line.
+The title is [part 1 of the chart title](../format/records/0x0026-title-part-index.md), in its own font. A [text shadow](text.md#text-shadows) on it adds the room it takes above and below to each line. Its lines are separated by carriage returns and then [wrapped to the pages' width](drawing.md#the-title), and an empty title still takes one line.
 
 So a chart with a one-line 14 point title can't start above 41 below the top margin, and a second title line moves that down by 33. The samples' anchor of 41 is exactly that limit.
 
@@ -95,6 +95,14 @@ which is 39 with the defaults. With *T* the title block's bottom, *B* the bottom
 
 > ⌈(*T* + *H* − *B* + *a* − *h*) / 2⌉
 
+### The saved anchor y
+
+The program stores an anchor y for a centred chart only when it [converts](../format/versions.md#opening-a-chart-from-another-edition) a chart from another edition, which clears centre vertically: the stored anchor keeps the chart about where centring put it. It measures the chart's height *h*′ from its top boxes' tops to its lowest box's bottom, each box with its whole border (outer + gap + inner) and its shadow's room on that side; a box with no border counts neither. Then
+
+> anchor y = *T* + (*H* − *B* − 4 − *T* − (*h*′ + *a* + 5)) / 2, the division rounding towards 0
+
+with *T*, *H*, *B* and *a* as above.
+
 ## What is printed
 
 The metafile holds what is in the area the host asks for.
@@ -109,6 +117,9 @@ The program refuses a chart larger than about 20 × 15 inches ([maximum chart si
 
 ## Evidence
 
+- **Pages that overlap:** Org Plus for Windows 3.0's `Samples/OrgPlus3/TUTOR1.OPX` and `TUTOR2.OPX`, landscape with margins of 72 and a printer edge allowance of 7, are wider than a page: the program centres them across pages that overlap by 14 and wraps their titles to that span, and the C# layout draws both as it does.
+- **The title's text shadow:** `Samples/OrgPlus3/SAMPLE2.OPX` has a title with a text shadow; its chart starts that much lower on each title line.
+- **The saved anchor y:** the pagination (`0x4D34C8`) runs as the chart opens, before the conversion (`0x49A311`) clears centre vertically, and writes the anchor y the conversion keeps. Measured on charts marked as another edition's and centred vertically: borders 0, 1, 2, 12 and 22 each with shadow types 0 to 9 (55 charts), the edge allowance, a line shadow, rounded boxes, styles 2 and 3 and a title text shadow (7 more), and a wider gap, a 300-wide box and four boxes in style 2 (4 more): the formula gives every anchor the program saved, as it does for `SAMPLE2.OPX`.
 - **A top-level text list of one box enclosing a stack** (styles 19 and 33) under borders 0, 1 and 12 is centred half a unit further left than a list of one box without: the enclosed box at 606 under border 12 (`th18_5_19_` cases, 12 charts, and `tg_TopToTop_5_19`). The sample is `Generated/Style/TopTextListOverEnclosure`.
 - **A top-level text list of one box on a narrow page:** a list of one box over a style 9 stack of one, no border, centred on pages 1,224 − *U* wide (`th21_5_9_d_b0` cases, 36 charts): its outline from the line runs 80 with the unit right, a column's 79, yet the program fits it on one page from *U* 80, the column from 81, so it counts 78 towards the pages. `Generated/Style/TopTextListOnANarrowPage` fits on one page, its title wrapped and the stacked box at 46, 294.
 - **A top-level text list of several boxes:** three top-level list boxes over hung columns (styles 12, 22, 2 and 16) and other styles under eight borders and three pens (`th2_` and `th3_` cases, 531 charts, of which 61 would be a unit off otherwise): the outline starts at the line's left half. `Generated/Style/TopTextListOverHungColumns` puts the line at 498.

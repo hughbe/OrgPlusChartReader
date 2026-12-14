@@ -2361,6 +2361,136 @@
     "file": "Draw/Rectangle.opx"
   },
   {
+    "name": "Edition/HiddenAssistant",
+    "base": "Samples/Generated/Structure/AssistantAndSubordinate.opx",
+    "note": "the only assistant hidden: its group goes, and the subordinate below its silent position hangs from the top box",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange the spacing between boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenAssistant.opx"
+  },
+  {
+    "name": "Edition/HiddenAssistantsAbove",
+    "base": "Samples/Generated/Structure/AssistantsBelowAssistants.opx",
+    "note": "A, B and C hidden: A's group loses its only assistant before A2 comes up, so A2's group takes its place",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:6:u16=1",
+      "set=0x0051#3:6:u16=1",
+      "set=0x0051#4:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\nChange the spacing between boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenAssistantsAbove.opx"
+  },
+  {
+    "name": "Edition/HiddenBranchConnected",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "a hidden branch below a top box, with a connector between its boxes: the branch and the connector go",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:8:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden branches\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenBranchConnected.opx"
+  },
+  {
+    "name": "Edition/HiddenCoManager",
+    "base": "Samples/Generated/Structure/CoManagers.opx",
+    "note": "the first of two co-managers hidden",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenCoManager.opx"
+  },
+  {
+    "name": "Edition/HiddenConnectedBox",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "a box a connector starts from hidden: the connector goes",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#3:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenConnectedBox.opx"
+  },
+  {
+    "name": "Edition/HiddenTopBox",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "a top box hidden: its subordinates take its place, and the connector between them is renumbered",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenTopBox.opx"
+  },
+  {
+    "name": "Edition/HiddenTopBoxLines",
+    "base": "Samples/Generated/Lines/StyleDotted.opx",
+    "note": "the middle top box hidden: its two subordinates take its place among the top boxes, and the dotted segments move",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0051#1:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nExclude hidden boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/HiddenTopBoxLines.opx"
+  },
+  {
+    "name": "Edition/Spacing",
+    "base": "Samples/Generated/Style/Style5.opx",
+    "note": "the canvas's spacing changed: every group is reset, and each text list's boxes keep a 0x0054 with a stacking gap of 0",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0054#0:10:u16=40"
+    ],
+    "refused": [],
+    "messages": [
+      "To open the chart you have selected, Microsoft Organization Chart has to do the following:\n\nChange the spacing between boxes\n\nThis may change the appearance of your chart."
+    ],
+    "dialogs": [],
+    "file": "Edition/Spacing.opx"
+  },
+  {
     "name": "Font/FaceArial",
     "base": "Samples/Layout/OneBox.opx",
     "note": "Text > Font: Arial 12",
@@ -6312,6 +6442,49 @@
     "messages": [],
     "dialogs": [],
     "file": "Structure/AssistantAndSubordinate.opx"
+  },
+  {
+    "name": "Structure/AssistantsBelowAssistants",
+    "base": "",
+    "note": "an assistant of the top box, and below its silent position a branch with assistants two levels down",
+    "commands": [],
+    "tree": [
+      "A",
+      [
+        [
+          "A",
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "R"
+      ],
+      "2": [
+        "A"
+      ],
+      "4": [
+        "B"
+      ],
+      "5": [
+        "C"
+      ],
+      "6": [
+        "D"
+      ],
+      "7": [
+        "A2"
+      ],
+      "9": [
+        "E"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/AssistantsBelowAssistants.opx"
   },
   {
     "name": "Structure/CoManagers",

@@ -8,19 +8,19 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 
 | Question | Where | What would settle it |
 |---|---|---|
-| ❓ How a password is stored | [`0x0001`](../format/records/0x0001-password.md) offset 4 | A protected file, or the program that wrote it. The 1995 build's only password code is the check that refuses the file, and Org Plus for Windows 3.0 refuses it the same way. |
+| ❓ How a password is stored | [`0x0001`](../format/records/0x0001-password.md) offset 4 | A protected file, or the program that wrote it. The 1995 build and Org Plus for Windows 3.0 both only refuse the file, and both always write the flag 0. |
+| ❓ Whether any edition writes preserved records other than object 0 | [`0x1000`](../format/records/0x1000-preserved.md) | Files from another Org Plus edition. Org Plus for Windows 3.0 and OrgPlus 4 save only object 0, the calculation order. |
 | ❓ Print time codes other than `#` | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Files from Org Plus Advanced, or its manual. Org Plus for Windows 3.0 names only `#`. |
-| ❓ Which Org Plus versions write the older form of OPX that `0x0FFC` marks | [versions](../format/versions.md#an-older-opx-format) | Files from them. Org Plus for Windows 3.0 doesn't. |
-| 🟡 How the formula scopes evaluate | [`0x0013`](../format/records/0x0013-formula.md) | Running Org Plus, or reading Org Plus for Windows 3.0's recalculation, which is switched on there. The expansions of the scope names come from reading the walkers, not running them. Re-enabling the recalculation routine in the harness wouldn't help: this build's reader never loads a formula, so no chart it opens has one. |
+| ❓ Which Org Plus versions write the older form of OPX that `0x0FFC` marks | [versions](../format/versions.md#an-older-opx-format) | Files from them. Org Plus for Windows 3.0 has no code to write it. |
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
-| ❓ The `.OPW` format | [older formats](../format/versions.md#older-formats) | Sample files, or reading Org Plus for Windows 3.0's code, which opens them. |
+| ❓ The objects inside an `.OPW` file, and the meaning of some of the store's header | [the `.OPW` format](../format/opw.md) | An `.OPW` file, from Org Plus for Windows 1.0 or 2.0. Org Plus for Windows 3.0's code shows that the file is its object store, but the objects are its internal structures. |
 | ❓ OrgPlus 5's property stream: the chart itself | [`0x4023`](../format/records/0x4023-embedded-document.md#the-property-stream) | Reading `OV5::CWriter` and each class's writer in `HCOpx5.dll`, against the stream of a chart whose contents are known. |
 | ❓ Offsets 8–31, 48–55 and the text of OrgPlus 5's document header | [`0x0004`](../format/records/0x0004-document-header.md) | The header writer `0x1010E390` in `HCOpx5.dll`, and the routine that writes `0x0004`, not yet found. |
 | ❓ What a background's box alignment, gradient type and variant, aspect ratio and pattern colour change | [`0x4016`](../format/records/0x4016-backgrounds.md) | Reading the drawing routine in OrgPlus 4's `Common.dll` (`0x10001530`). |
 | ❓ What the writer note's version and " Embeded ovx." say | [`0x0D0B`](../format/records/0x0d0b-writer-note.md) | Reading `OPX::CWriter`'s end routine (`0x1011CCD0`). |
 | ❓ Record `0x00A7`, which `HCOpx5.dll` writes (`0x10141FD8`) but no sample has | [OrgPlus 5](../format/versions.md#orgplus-4-and-orgplus-5) | Reading the routine that writes it. |
-| ❓ What Microsoft Organization Chart 1.0 keeps in an embedded object's `\x01Ole10Native` stream | [embedded charts](../format/embedding.md#microsoft-organization-chart-10) | A Word 6 or Office 4.x document holding a 1.0 chart. 2.0 reads the stream as a length and a chart file of its own format. |
+| ❓ What Microsoft Organization Chart 1.0 keeps in an embedded object's `\x01Ole10Native` stream | [embedded charts](../format/embedding.md#microsoft-organization-chart-10) | A Word 6 or Office 4.x document holding a 1.0 chart. Org Plus for Windows 3.0, which serves 1.0's class, accepts either a length and an OPX chart or an object store, so it is one of those. |
 
 ## Values the program stores but never uses
 
@@ -40,7 +40,7 @@ The harness's taint trace agrees: all four are saved but not used.
 | Question | Where | What would settle it |
 |---|---|---|
 | 🟡 Whether the rasteriser's pixels are Windows's | [rasterising](../rendering/rasterising.md) | Playing the program's recorded GDI calls through real GDI to make bitmap goldens. |
-| ❓ What `ReleaseCapture` returns during the print-time-code conversion on a real Windows 95, which decides whether such a chart opens | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Opening such a chart on Windows 95. |
+| ❓ What `ReleaseCapture` returns during the print-time-code conversion on a real Windows 95, which decides whether such a chart opens | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Opening such a chart on Windows 95. Org Plus for Windows 3.0 has the same flaw, under Windows 3.1, whose `ReleaseCapture` returns nothing. |
 | 🟡 Which face replaces a font that isn't installed | [text](../rendering/text.md#faces) | It depends on the machine's font list. |
 
 ## Layout and drawing

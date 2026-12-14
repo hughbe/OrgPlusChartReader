@@ -5,6 +5,9 @@ public sealed partial class ChartLayout
     // ----- vertical placement ------------------------------------------------------------------------------------
 
     private int[] _subtreeBottom = Array.Empty<int>(); // per box: the lowest reach of its subtree
+
+    /// <summary>The anchor y the program saves for a chart centred down the page (docs/rendering/page.md).</summary>
+    internal int CentredAnchorY { get; private set; }
     private int[] _secondLine = Array.Empty<int>(); // per co-manager group: the y of its second joining line
     private int[] _frameTop = Array.Empty<int>(); // per stacked group: the y of its frame's top and bottom lines
     private int[] _frameBottom = Array.Empty<int>();
@@ -21,8 +24,8 @@ public sealed partial class ChartLayout
         var spacing = SpacingOf(_chart.RootGroup);
         var root = _chart.Groups[_chart.RootGroup];
         int drop = (int)(root.Layout?.ExtraDrop ?? 0);
-        // The anchor is a position on the page, but the chart never starts above the title's block.
-        int anchor = Math.Max((int)_chart.PageSetup.AnchorY, TitleBottom());
+        // The anchor is a position on the page, but the chart never lineFrom above the title's block.
+        int anchor = Math.Max(_anchorY, TitleBottom());
         int line = anchor + spacing.ParentToLineGap + drop;
         _joining[_chart.RootGroup] = line;
         int bottom = PlaceGroupVertically(_chart.RootGroup, line);
@@ -48,6 +51,7 @@ public sealed partial class ChartLayout
         int area = TitleBottom() + _pageHeight - (int)_chart.PageSetup.BottomMargin;
         int wanted = area + above - (bottom - top);
         int shift = (wanted + 1 >> 1) - top; // halves round down the page
+        CentredAnchorY = SavedCentredAnchor(above + 5);
         for (int b = 0; b < _chart.Boxes.Length; b++)
         {
             _top[b] += shift;
@@ -78,6 +82,44 @@ public sealed partial class ChartLayout
         }
 
         return low;
+    }
+
+    /// <summary>
+    /// The anchor y the program saves for a chart it centres down the page: half the space the chart leaves between
+    /// the title's block and the bottom margin, less 4, rounded towards 0, below the title's block. It measures the
+    /// chart from <paramref name="above"/> (offset 10 + the root group's drop + offset 12) over its top boxes to its
+    /// lowest box, each with its whole border and its shadow's room; a box with no border has none
+    /// (docs/rendering/page.md#the-saved-anchor-y).
+    /// </summary>
+    private int SavedCentredAnchor(int above)
+    {
+        int top = int.MaxValue, bottom = int.MinValue;
+        foreach (int b in BoxesOf(_chart.RootGroup))
+        {
+            top = Math.Min(top, _top[b] - SavedRoom(b).Top);
+        }
+
+        for (int b = 0; b < _chart.Boxes.Length; b++)
+        {
+            bottom = Math.Max(bottom, _top[b] + _height[b] + SavedRoom(b).Bottom);
+        }
+
+        int title = TitleBottom();
+        int height = bottom - top + above;
+        return (_pageHeight - (int)_chart.PageSetup.BottomMargin - 4 - title - height) / 2 + title;
+    }
+
+    /// <summary>The room above and below a box that the saved anchor counts: its whole border and its shadow's room.</summary>
+    private (int Top, int Bottom) SavedRoom(int b)
+    {
+        var (outer, gap, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
+        if (outer == 0)
+        {
+            return (0, 0);
+        }
+
+        var shadow = ShadowOf(b);
+        return (outer + gap + inner + shadow.Top, outer + gap + inner + shadow.Bottom);
     }
 
     /// <summary>
@@ -184,27 +226,28 @@ public sealed partial class ChartLayout
             // row, which is lower than the others only when a box keeps a size of its own
             // (docs/rendering/box-size.md#the-sharing-flags) or has lines below its frame
             // (docs/rendering/text.md#lines-outside-the-markers).
-            // Their lines start below the run's lowest outline, a box counting its rectangle and its border's whole
-            // width, whatever the border of the box they hang from (docs/rendering/rows.md#levels). A silent
-            // position's groups hang from there too, or from the silent position itself when no box is lower
+            // Their joining lines hang from the lowest of those boxes' outlines, each counting the smaller half of its
+            // own border's outer width below its reach (docs/rendering/reach.md#what-it-counts-as-reaching), whatever
+            // the border of the box they hang from (docs/rendering/rows.md#levels). A silent position's groups hang
+            // from there too, or from the silent position itself when no box is lower
             // (docs/rendering/rows.md#silent-positions).
-            int from = int.MinValue, starts = int.MinValue;
+            int from = int.MinValue, lineFrom = int.MinValue;
             for (int i = start; i < end; i++)
             {
                 if (i == start || StartsRun(group, i, boxes.Count))
                 {
-                    from = starts = int.MinValue;
+                    from = lineFrom = int.MinValue;
                     for (int j = i; j < end && (j == i || !StartsRun(group, j, boxes.Count)); j++)
                     {
                         int c = boxes[j], low = _top[c] + _height[c] + Reach(c).Bottom;
                         from = Math.Max(from, low);
-                        starts = Math.Max(starts, StandsInRow(c) ? low : low + Outer(c) / 2);
+                        lineFrom = Math.Max(lineFrom, StandsInRow(c) ? low : low + Outer(c) / 2);
                     }
                 }
 
                 _runBottom[boxes[i]] = from;
                 bool pushed = !paired || arrangement == Arrangement.Fours && i - start is 1 or 2;
-                lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], StandsInRow(boxes[i]) ? starts : from, pushed ? edge : int.MinValue, starts));
+                lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], StandsInRow(boxes[i]) ? lineFrom : from, pushed ? edge : int.MinValue, lineFrom));
             }
 
             rowBottom = lowest;
@@ -332,7 +375,7 @@ public sealed partial class ChartLayout
     {
         var spacing = SpacingOf(group);
         var boxes = Placed(group);
-        int upper = int.MinValue, lower = int.MinValue, starts = int.MinValue;
+        int upper = int.MinValue, lower = int.MinValue, lineFrom = int.MinValue;
         for (int i = 0; i < boxes.Count; i += 2)
         {
             int b = boxes[i];
@@ -350,7 +393,7 @@ public sealed partial class ChartLayout
             // Below the upper boxes' outlines, each counting its border's whole width (docs/rendering/rows.md#staggered-rows).
             _top[b] = upper + spacing.VerticalGap + Outer(b) / 2 + et;
             lower = Math.Max(lower, _top[b] + _height[b] + eb);
-            starts = Math.Max(starts, _top[b] + _height[b] + eb + Outer(b) / 2);
+            lineFrom = Math.Max(lineFrom, _top[b] + _height[b] + eb + Outer(b) / 2);
         }
 
         // A box enclosing a group draws its hairline below the outlines of the upper and lower boxes alike
@@ -363,7 +406,7 @@ public sealed partial class ChartLayout
 
         foreach (int b in boxes)
         {
-            bottom = Math.Max(bottom, PlaceBoxSubtree(b, lower, edge, starts));
+            bottom = Math.Max(bottom, PlaceBoxSubtree(b, lower, edge, lineFrom));
         }
 
         return bottom;
@@ -373,7 +416,7 @@ public sealed partial class ChartLayout
     /// Places a box's groups below it, or below <paramref name="from"/> when that is lower, and returns the lowest
     /// reach of its subtree.
     /// </summary>
-    private int PlaceBoxSubtree(int box, int from = int.MinValue, int edge = int.MinValue, int starts = int.MinValue)
+    private int PlaceBoxSubtree(int box, int from = int.MinValue, int edge = int.MinValue, int lineFrom = int.MinValue)
     {
         var (_, _, _, eb) = Reach(box);
         foreach (int g in _chart.Boxes[box].ChildGroups)
@@ -407,7 +450,7 @@ public sealed partial class ChartLayout
             // So do a chain's silent position's, placed where its lines start.
             int line = IsStacked(box) || IsSilent(box) && ArrangementOf(GroupOf(box)) == Arrangement.Chain
                 ? _top[box] + _height[box] + gap + drop
-                : Math.Max(starts, bottom + (StandsInRow(box) ? 0 : Outer(box) / 2)) + gap + drop;
+                : Math.Max(lineFrom, bottom + (StandsInRow(box) ? 0 : Outer(box) / 2)) + gap + drop;
             _joining[g] = line;
             lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
         }
@@ -418,7 +461,8 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// The bottom of the chart title's block: the top margin, 4, a line per line of title part 1 (its font's cell
-    /// height + 2; an empty title still takes one), and 4.
+    /// height + 2, and the room its text shadow adds to a line; an empty title still takes one), and 4
+    /// (docs/rendering/page.md).
     /// </summary>
     private int TitleBottom()
     {
@@ -426,7 +470,8 @@ public sealed partial class ChartLayout
         int at = TitlePartOne();
         if (at >= 0)
         {
-            height = TitleLineCount() * (FontFor(_chart.TitleParts[at].Style).Height + 2);
+            var style = _chart.TitleParts[at].Style;
+            height = TitleLineCount() * (FontFor(style).Height + 2 + ShadowRoom(style).Height);
         }
 
         return (int)_chart.PageSetup.TopMargin + 4 + height + 4;

@@ -432,7 +432,7 @@ public class OrganizationChartTests
     {
         // The six files on Org Plus for Windows 3.0's disc (docs/format/versions.md#the-writers): writer id 2, the
         // same format versions and banner as Microsoft's edition, 0x0FFD version 4, and in the style files one
-        // preserved record of a u16, 1860 bytes of FF and a u16 1 (docs/format/records/0x1000-preserved.md).
+        // calculation order with no order: a handle, 1860 bytes of FF and a u16 1 (docs/format/records/0x1000-preserved.md).
         var chart = new OrganizationChart(ReadSample(path));
         var records = Flatten(chart.Records).ToList();
         Assert.True(chart.IsChecksumValid);
@@ -443,14 +443,18 @@ public class OrganizationChartTests
         Assert.Single(records, r => r.Id == OrganizationChartRecordId.Copyright);
         Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
         Assert.DoesNotContain(records, r => r.Id == OrganizationChartRecordId.PrintTimeCode);
-        // An empty formula order of 16-bit values (docs/format/records/0x1000-preserved.md).
-        var preserved = records.OfType<FormulaOrderRecord>().ToList();
-        Assert.Equal(hasPreservedRecord ? 1 : 0, preserved.Count);
-        foreach (var order in preserved)
+        // An empty calculation order of 16-bit values (docs/format/records/0x1000-preserved.md).
+        var orders = records.OfType<CalculationOrderRecord>().ToList();
+        Assert.Equal(hasPreservedRecord ? 1 : 0, orders.Count);
+        foreach (var order in orders)
         {
             Assert.False(order.Is32Bit);
-            Assert.True(order.IsEmpty);
-            Assert.All(order.CalculationOrder.Concat(order.Dependents.SelectMany(d => d)), v => Assert.Equal(-1, v));
+            Assert.Equal(1864, order.Bytes.Length);
+            Assert.All(order.Bytes[2..1862], b => Assert.Equal(0xFF, b));
+            Assert.False(order.HasOrder);
+            Assert.Empty(order.Order);
+            Assert.Equal(CalculationOrderRecord.FieldCount, order.Dependants.Count);
+            Assert.All(order.Dependants, Assert.Empty);
         }
     }
 
@@ -608,11 +612,65 @@ public class OrganizationChartTests
         byte[] text = { (byte)'@', (byte)'s', (byte)'u', (byte)'m', (byte)'(', (byte)'s', (byte)'u', (byte)'b', (byte)',', 0x01, 0x02, (byte)')', 0 };
         byte[] bytes = new byte[] { 0, 0, 0, 0, 0xFF }.Concat(text).ToArray();
         var formula = Assert.IsType<FormulaRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Formula, bytes));
-        Assert.Equal(("sum", "sub", (byte?)2), (formula.Function, formula.Scope, formula.FieldIndex));
+        Assert.Equal((FormulaRecord.FormulaFunction.Total, FormulaRecord.FormulaScope.DirectSubordinates, (byte?)2),
+            (formula.Function, formula.Scope, formula.FieldIndex));
 
         var predefined = Assert.IsType<FormulaRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.Formula, new byte[] { 0, 0, 3, 0, 1 }));
         Assert.Equal((3, 1), ((int)predefined.PredefinedCode, (int)predefined.PredefinedField));
         Assert.Null(predefined.Text);
+    }
+
+    [Theory]
+    // docs/format/records/0x0013-formula.md: functions numbered from 1, with cnt every box and cmp the non-zero ones
+    [InlineData("avg", "ame", FormulaRecord.FormulaFunction.Average, FormulaRecord.FormulaScope.AllManagersExclusive)]
+    [InlineData("cnt", "brn", FormulaRecord.FormulaFunction.Count, FormulaRecord.FormulaScope.BranchAndManager)]
+    [InlineData("cmp", "bre", FormulaRecord.FormulaFunction.NonZeroCount, FormulaRecord.FormulaScope.BranchExcludingManager)]
+    [InlineData("fot", "sib", FormulaRecord.FormulaFunction.FractionOfTotal, FormulaRecord.FormulaScope.CoWorkers)]
+    [InlineData("max", "mgr", FormulaRecord.FormulaFunction.Maximum, FormulaRecord.FormulaScope.CurrentManager)]
+    [InlineData("min", "sui", FormulaRecord.FormulaFunction.Minimum, FormulaRecord.FormulaScope.DirectSubordinatesAndManager)]
+    [InlineData("prd", "all", FormulaRecord.FormulaFunction.Product, FormulaRecord.FormulaScope.EntireChart)]
+    [InlineData("std", "lvl", FormulaRecord.FormulaFunction.StandardDeviation, FormulaRecord.FormulaScope.Level)]
+    [InlineData("var", "top", FormulaRecord.FormulaFunction.Variance, FormulaRecord.FormulaScope.TopOfChart)]
+    [InlineData("sum", "ami", FormulaRecord.FormulaFunction.Total, FormulaRecord.FormulaScope.AllManagersInclusive)]
+    public void Create_FormulaText_NamesItsFunctionAndScope(string function, string scope,
+        FormulaRecord.FormulaFunction expectedFunction, FormulaRecord.FormulaScope expectedScope)
+    {
+        byte[] text = System.Text.Encoding.ASCII.GetBytes($"@{function}({scope},").Concat(new byte[] { 0x01, 5, (byte)')', 0 }).ToArray();
+        var formula = (FormulaRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.Formula,
+            new byte[] { 5, 0, 0, 0, 0xFF }.Concat(text).ToArray());
+        Assert.Equal((expectedFunction, expectedScope, (byte?)5), (formula.Function, formula.Scope, formula.FieldIndex));
+    }
+
+    [Theory]
+    // docs/format/records/0x0013-formula.md#predefined-formulas
+    [InlineData(2, FormulaRecord.FormulaFunction.Total, FormulaRecord.FormulaScope.BranchAndManager)]
+    [InlineData(3, FormulaRecord.FormulaFunction.Average, FormulaRecord.FormulaScope.BranchAndManager)]
+    [InlineData(4, FormulaRecord.FormulaFunction.Product, FormulaRecord.FormulaScope.AllManagersInclusive)]
+    public void Create_PredefinedFormula_NamesItsFunctionAndScope(byte code,
+        FormulaRecord.FormulaFunction function, FormulaRecord.FormulaScope scope)
+    {
+        var formula = (FormulaRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.Formula, new byte[] { 5, 0, code, 0, 7 });
+        Assert.Equal((function, scope, (byte?)7), (formula.Function, formula.Scope, formula.FieldIndex));
+    }
+
+    [Fact]
+    public void Create_CalculationOrder_ReadsTheOrderAndEachFieldsDependants()
+    {
+        // docs/format/records/0x1000-preserved.md: a handle, 30 slots, 30 rows of 30, the "no order" flag
+        var bytes = Enumerable.Repeat((byte)0xFF, 1864).ToArray();
+        void Put(int offset, ushort value) => BitConverter.GetBytes(value).CopyTo(bytes, offset);
+        Put(0, 0x50DE);
+        Put(2, 5);
+        Put(4, 6);
+        Put(2 + 60 + 60 * 5, 6);
+        Put(1862, 0);
+        var order = Assert.IsType<CalculationOrderRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.CalculationOrder, bytes));
+        Assert.Equal(0x50DEu, order.Handle);
+        Assert.Equal(new ushort[] { 5, 6 }, order.Order);
+        Assert.Equal(new ushort[] { 6 }, order.Dependants[5]);
+        Assert.Empty(order.Dependants[6]);
+        Assert.True(order.HasOrder);
+        Assert.IsType<OrganizationChartRecord>(OrganizationChartRecord.Create((OrganizationChartRecordId)0x1001, new byte[4]));
     }
 
     [Fact]

@@ -99,8 +99,8 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.BackgroundLength => new BackgroundLengthRecord(id, bytes),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
-            OrganizationChartRecordId.FormulaOrder or OrganizationChartRecordId.FormulaOrder32 when FormulaOrderRecord.Fits(bytes.Length)
-                => new FormulaOrderRecord(id, bytes),
+            OrganizationChartRecordId.CalculationOrder or OrganizationChartRecordId.CalculationOrder32
+                when CalculationOrderRecord.Fits(bytes.Length) => new CalculationOrderRecord(id, bytes),
             // Any other known ID uses the base record.
             _ when Enum.IsDefined(typeof(OrganizationChartRecordId), id) => new OrganizationChartRecord(id, bytes),
             // Preserved records: Org Plus writes its object n (0 to 999) back as record 0x1000 + n, and OrgPlus 4 as

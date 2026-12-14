@@ -60,7 +60,7 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | [`0x0052`](0x0052-start-group-style.md) | StartGroupStyle | 2 | ignored on read |
 | [`0x0095`](0x0053-border.md) | ChartFrameBorder | 16 | same layout as `0x0053` |
 | [`0x0096`](0x0092-shadow.md) | ChartFrameShadow | 16 | same layout as `0x0092` |
-| [`0x1000`–`0x13E7`](0x1000-preserved.md) | Preserved record | var | written back unchanged by Org Plus; `0x1000` is the order formula fields are calculated in |
+| [`0x1000`–`0x13E7`](0x1000-preserved.md) | Preserved record | var | written back unchanged by Org Plus; `0x1000` is the formulas' calculation order |
 | [`0x2000`–`0x23E7`](0x1000-preserved.md) | Preserved record | var | OrgPlus 4's |
 | [`0x00A2`](0x4016-backgrounds.md) | ChartBackgroundKey | 4 | OrgPlus 4 only |
 | [`0x4016`](0x4016-backgrounds.md) | Backgrounds section | section | OrgPlus 4 only: `0x4020` sections of `0x00A4` and `0x00A3` |
@@ -166,8 +166,8 @@ The C# classes mostly share these names. A few differ:
 | `0x0084` Fill | `ShapeColor` |
 | `0x009C` FontInfo | `FontIndex` |
 | `0x0D0A` Banner | `Copyright` |
-| `0x1000` Preserved record 0 | `FormulaOrder`, read as `FormulaOrderRecord` |
-| `0x2000` Preserved record 0 | `FormulaOrder32`, read as `FormulaOrderRecord` |
+| `0x1000` Calculation order | `CalculationOrderRecord` |
+| `0x2000` Calculation order (OrgPlus 4) | `CalculationOrder32`, read as `CalculationOrderRecord` |
 | `0x0012` kind 6 | `BoxTextPartType.Link` |
 | `0x4001` Root section | `ParentSection` |
 | `0x4002` Document section | `ContainerSection` |

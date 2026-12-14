@@ -88,16 +88,16 @@ public enum OrganizationChartRecordId : ushort
     GlobalInfo = 0x0FFD,
     Footer = 0x0FFF,
     /// <summary>
-    /// Preserved object 0, the Amounts feature's formula order, as Org Plus for Windows 3.0 keeps it. Records 0x1000
-    /// to 0x13E7 are written back unchanged by Org Plus; Microsoft Organization Chart drops them
+    /// The order in which Org Plus works out the formulas: the first preserved record. Records 0x1000 to 0x13E7 are
+    /// Org Plus's objects written as they stand; Microsoft Organization Chart drops them
     /// (docs/format/records/0x1000-preserved.md).
     /// </summary>
-    FormulaOrder = 0x1000,
+    CalculationOrder = 0x1000,
     /// <summary>
-    /// The formula order as OrgPlus 4, a 32-bit program, keeps it: it writes its object n (0 to 999) as 0x2000 + n and
-    /// reads no other (docs/format/records/0x1000-preserved.md).
+    /// The calculation order as OrgPlus 4, a 32-bit program, keeps it: it writes its object n (0 to 999) as
+    /// 0x2000 + n and reads no other (docs/format/records/0x1000-preserved.md).
     /// </summary>
-    FormulaOrder32 = 0x2000,
+    CalculationOrder32 = 0x2000,
 
     ParentSection = 0x4001,
     ContainerSection = 0x4002,

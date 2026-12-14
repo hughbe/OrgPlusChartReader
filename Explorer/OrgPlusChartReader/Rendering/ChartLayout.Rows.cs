@@ -16,9 +16,9 @@ public sealed partial class ChartLayout
             // (docs/rendering/rows.md#staggered-rows).
             for (int i = 1; i < boxes.Count; i += 2)
             {
-                int b = boxes[i], o = Outer(b);
+                int b = boxes[i], o = Outer(b), x = TopOffset(b); // where the drop meets the box (TopX)
                 var (_, et, _, _) = Reach(b);
-                shapes[i].Pack(new Band(_joining[group], _top[b] - et, EvenOuter(b) - o / 2, o / 2 - EvenOuter(b)));
+                shapes[i].Pack(new Band(_joining[group], _top[b] - et, x + EvenOuter(b) - o / 2, x + o / 2 - EvenOuter(b)));
             }
 
             // So does an upper box's stem, down past the lower boxes to its groups' joining line. A column's own line
@@ -152,19 +152,25 @@ public sealed partial class ChartLayout
         int centre = int.MinValue;
         foreach (var b in bands)
         {
+            int right = OwnHalf(b.HalfLeft, half);
             foreach (var a in placed)
             {
                 if (a.Overlaps(b))
                 {
-                    int s = half < 0 ? spacing
-                        : spacing + (a.HalfRight >= 0 ? a.HalfRight - half : 0) + (b.HalfLeft >= 0 ? b.HalfLeft - half : 0);
-                    centre = Math.Max(centre, a.Right - b.Left + s);
+                    centre = Math.Max(centre, a.Right - b.Left + spacing + OwnHalf(a.HalfRight, half) + right);
                 }
             }
         }
 
         return centre;
     }
+
+    /// <summary>
+    /// How much further a band's end stands off than <paramref name="half"/>, the ⌊o/2⌋ a spacing counts for each
+    /// side: a box's band its own ⌊o/2⌋ instead, so that boxes are packed outline to outline whatever their borders
+    /// (docs/rendering/reach.md#what-it-counts-as-reaching).
+    /// </summary>
+    private static int OwnHalf(short own, int half) => own == Band.NoHalf ? 0 : own - half;
 
     /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
@@ -176,10 +182,13 @@ public sealed partial class ChartLayout
     {
         if (centres.Length == 1)
         {
-            return centres[0];
+            // A box alone hangs with where its line meets it under the stem (TopX).
+            return centres[0] + (ParentOf(group) >= 0 ? TopOffset(BoxesOf(group)[0]) : 0);
         }
 
-        int first = centres[0], last = centres[centres.Length - 1];
+        // The end boxes count where lines from above meet them (TopX).
+        var ends = BoxesOf(group);
+        int first = centres[0] + TopOffset(ends[0]), last = centres[centres.Length - 1] + TopOffset(ends[ends.Count - 1]);
         int stem = _chart.Groups[group].Layout?.StemPosition ?? 0;
         if (stem == 1)
         {
@@ -196,7 +205,7 @@ public sealed partial class ChartLayout
             // The stored position isn't used: the stem comes down 21 left of the last box's outline (docs/rendering/rows.md#stem-position).
             var boxes = BoxesOf(group);
             int lastBox = boxes[boxes.Count - 1];
-            return last - _width[lastBox] / 2 - BoxExtent(lastBox).Left - StoredStemInset;
+            return centres[centres.Length - 1] - _width[lastBox] / 2 - BoxExtent(lastBox).Left - StoredStemInset;
         }
 
         int min, max;

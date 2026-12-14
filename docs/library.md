@@ -93,6 +93,31 @@ foreach (var field in OrgPlusTextImport.GetKeptFields(text, [1, 0], [2]))
 
 The bytes match what the program saves. Unlike the program, the importer takes more than 2000 records, more than 146 groups and charts past the size limit ([the program's limits](format/text.md#the-programs-limits)). On 2,000 records (`TextImportBenchmarks`), reading takes 0.17 to 0.25 ms and 140 KB, about twice the file's size. Importing takes 1.1 to 1.6 ms, and allocates 25 KB beyond the 670 KB file it returns.
 
+### Charts from another edition
+
+A chart another Org Plus edition wrote (its [writer id](format/records/0x0002-0x0003-version.md) isn't 4) is converted by the program when it opens it ([opening a chart from another edition](format/versions.md#opening-a-chart-from-another-edition)). `OtherEditionConversion` makes the chart it then holds, as the file it would save, and the changes its message lists:
+
+```csharp
+var original = new OrganizationChart(File.ReadAllBytes("SAMPLE2.OPX"));
+if (OtherEditionConversion.Applies(original))
+{
+    byte[] opx = OtherEditionConversion.ToOpx(original, out var changes);
+    foreach (var line in OtherEditionConversion.Messages(changes))
+    {
+        Console.WriteLine(line);
+    }
+}
+```
+
+| Member | |
+|---|---|
+| `Applies(chart)` | Whether the program converts the chart: its writer id isn't 4. |
+| `ToOpx(chart)`, `ToOpx(chart, out changes)` | The converted chart as an OPX file with writer id 4, and the `OtherEditionChanges` flags, one for each line of the program's message. |
+| `Convert(chart)` | The chart as the program holds it once open: converted when `Applies`, else the chart itself. |
+| `Messages(changes)` | The message's lines, in the program's order. |
+
+`Chart.From` applies the conversion itself, so a chart from another edition is laid out and drawn as the program shows it, including where it was centred down the page before the conversion cleared that ([the saved anchor y](rendering/page.md#the-saved-anchor-y)). The bytes match what the program saves, but for field 0's kind, which the program sets to 1 when it reopens the file.
+
 ### Charts embedded in documents
 
 Most charts were made inside Word, Excel or PowerPoint, which keep them as embedded objects. `EmbeddedChart.Find` finds them ([embedded charts](format/embedding.md)):
@@ -227,7 +252,7 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png --dpi 144
 ```
 
-It describes records by reflection, so it follows the reader.
+It describes records by reflection, so it follows the reader. Given `--opx out.opx`, a chart from another edition is written as the program converts it, and the program's message printed.
 
 **`OrgPlusChartExplorer`** is a Windows Forms app that shows a file as a tree and diffs two files. Windows only.
 
@@ -247,6 +272,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
 | `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |
 | `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
+| `OtherEditionTests.cs` | `OtherEditionConversion` against the program, record by record: each sample in `Samples/Generated/Edition`, a program-written chart marked as another edition's and saved by the program, beside the conversion of the same bytes and its message |
 | `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.

@@ -97,7 +97,7 @@ public sealed partial class ChartLayout
 
         if (!top && boxes.Count == 1)
         {
-            int x = _centre[boxes[0]];
+            int x = TopX(boxes[0]);
             Add(lines, pens, g, 0, ConnectingLinePart.Single, x, stemTop, x, DrawnOutlineTop(boxes[0]));
             return;
         }
@@ -111,7 +111,7 @@ public sealed partial class ChartLayout
 
         for (int i = 0; i < boxes.Count; i++)
         {
-            int x = _centre[boxes[i]];
+            int x = TopX(boxes[i]);
             Add(lines, pens, g, 1 + i, ConnectingLinePart.Drop, x, y, x, DrawnOutlineTop(boxes[i]));
         }
 
@@ -124,6 +124,26 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// Where a line from above meets a box: its centre, but for a box with no border, whose shadow takes no room, half
+    /// the difference between the room its shadow would take on the left and on the right, rounded down, from it
+    /// (docs/rendering/reach.md#the-room-a-shadow-reserves).
+    /// </summary>
+    private int TopX(int box) => _centre[box] + TopOffset(box);
+
+    /// <summary>How far right of its centre a line from above meets a box (<see cref="TopX"/>).</summary>
+    private int TopOffset(int box)
+    {
+        var record = _chart.Boxes[box];
+        if (record.Border.Style != BorderRecord.BorderStyle.None || record.Shadow == null)
+        {
+            return 0;
+        }
+
+        var (sl, _, sr, _) = ShadowRoom(record.Shadow);
+        return FloorDiv(sl - sr, 2);
+    }
+
+    /// <summary>
     /// A joining line at <paramref name="y"/> across the boxes' centres, in pieces between neighbours, the piece the
     /// stem meets split in two at it.
     /// </summary>
@@ -133,7 +153,7 @@ public sealed partial class ChartLayout
         bool split = false;
         for (int i = 0; i + 1 < boxes.Count; i++)
         {
-            int left = _centre[boxes[i]], right = _centre[boxes[i + 1]];
+            int left = TopX(boxes[i]), right = TopX(boxes[i + 1]);
             if (!split && left <= stem && stem <= right)
             {
                 split = true;
@@ -261,7 +281,7 @@ public sealed partial class ChartLayout
             int count = 1;
             for (int i = r * perRow; i < Math.Min(boxes.Count, (r + 1) * perRow); i++)
             {
-                int x = _centre[boxes[i]];
+                int x = TopX(boxes[i]);
                 count = InsertSorted(xs, count, x);
                 Add(lines, pens, g, index++, ConnectingLinePart.Drop, x, rows[r], x, DrawnOutlineTop(boxes[i]));
             }

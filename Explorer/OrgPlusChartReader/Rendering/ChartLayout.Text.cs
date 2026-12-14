@@ -732,7 +732,7 @@ public sealed partial class ChartLayout
 
     /// <summary>The width title part 1 is centred in: the pages the chart is printed on, less the margins.</summary>
     private int TitleSpace() =>
-        _pagesAcross * _pageWidth - (int)_chart.PageSetup.LeftMargin - (int)_chart.PageSetup.RightMargin;
+        PagesSpan(_pagesAcross) - (int)_chart.PageSetup.LeftMargin - (int)_chart.PageSetup.RightMargin;
 
     /// <summary>
     /// Title part 1's lines: split at carriage returns, then word-wrapped to its space less an inset of 4 each side,

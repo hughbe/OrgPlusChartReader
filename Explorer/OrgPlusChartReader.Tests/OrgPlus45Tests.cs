@@ -200,15 +200,15 @@ public class OrgPlus45Tests
     {
         // docs/format/records/0x1000-preserved.md: OrgPlus 4 numbers its preserved objects from 0x2000.
         var chart = new OrganizationChart(File(Section(0x4001, Record(0x2000, new byte[] { 1, 2, 3, 4 }), Record(0x23E7, new byte[1]))));
-        var records = Flatten(chart.Records).Where(r => r.Id is OrganizationChartRecordId.FormulaOrder32 or (OrganizationChartRecordId)0x23E7).ToList();
+        var records = Flatten(chart.Records).Where(r => r.Id is OrganizationChartRecordId.CalculationOrder32 or (OrganizationChartRecordId)0x23E7).ToList();
         Assert.Equal(2, records.Count);
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, records[0].Bytes);
     }
 
     [Fact]
-    public void FormulaOrder_ReadsTheOrderAndTheDependents()
+    public void CalculationOrder32_ReadsTheOrderAndTheDependants()
     {
-        // docs/format/records/0x1000-preserved.md: a handle, 30 field numbers, 30 × 30 dependents, then the empty flag.
+        // docs/format/records/0x1000-preserved.md: a handle, 30 field numbers, 30 × 30 dependants, then the "no order" flag.
         var values = Enumerable.Repeat(-1, 932).ToArray();
         values[0] = 0x02230000;
         values[1] = 4; // field 4 is calculated first
@@ -218,13 +218,13 @@ public class OrgPlus45Tests
         values[931] = 0;
         var bytes = values.SelectMany(BitConverter.GetBytes).ToArray();
         var chart = new OrganizationChart(File(Section(0x4001, Record(0x2000, bytes))));
-        var order = Flatten(chart.Records).OfType<FormulaOrderRecord>().Single();
+        var order = Flatten(chart.Records).OfType<CalculationOrderRecord>().Single();
         Assert.True(order.Is32Bit);
         Assert.Equal(0x02230000u, order.Handle);
-        Assert.Equal(new[] { 4, 6, -1 }, order.CalculationOrder[..3]);
-        Assert.Equal(new[] { 4, 6, -1 }, order.Dependents[3][..3]);
-        Assert.All(order.Dependents[2], d => Assert.Equal(-1, d));
-        Assert.False(order.IsEmpty);
+        Assert.Equal(new ushort[] { 4, 6 }, order.Order);
+        Assert.Equal(new ushort[] { 4, 6 }, order.Dependants[3]);
+        Assert.Empty(order.Dependants[2]);
+        Assert.True(order.HasOrder);
     }
 
     private static byte[] Header(ushort kind, int positions, double created, string text)
@@ -471,11 +471,12 @@ public class OrgPlus45Tests
             Assert.All(records.OfType<LinkRecord>(), link => Assert.Contains(records.OfType<LinkLengthRecord>(),
                 length => length.Length == CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetByteCount(link.Value)));
 
-            // Every chart has a formula order, empty in all of them, as no sample has a formula field
+            // Every chart has a calculation order, empty in all of them, as no sample has a formula field
             // (docs/format/records/0x1000-preserved.md).
-            var order = Assert.Single(records.OfType<FormulaOrderRecord>());
-            Assert.True(order.Is32Bit && order.IsEmpty);
-            Assert.All(order.CalculationOrder.Concat(order.Dependents.SelectMany(d => d)), v => Assert.Equal(-1, v));
+            var order = Assert.Single(records.OfType<CalculationOrderRecord>());
+            Assert.True(order.Is32Bit && !order.HasOrder);
+            Assert.Empty(order.Order);
+            Assert.All(order.Dependants, Assert.Empty);
             Assert.DoesNotContain(records, r => (ushort)r.Id is > 0x2000 and <= 0x23E7 or >= 0x1000 and <= 0x13E7);
         }
     }

@@ -228,7 +228,7 @@ So a missing record means "the same as the default", not "none". A reader starts
 
 ## Preserved records
 
-After the drawing shapes the program writes back, unchanged, a kind of object it never creates itself. Object number *n* (0–999) becomes record `0x1000 + n`, so these have ids `0x1000`–`0x13E7`. See [`0x1000`](records/0x1000-preserved.md).
+After the drawing shapes the program writes back, unchanged, a kind of object it never creates itself. Object number *n* (0–999) becomes record `0x1000 + n`, so these have ids `0x1000`–`0x13E7`. Org Plus for Windows 3.0 makes one, the calculation order of its formulas, as `0x1000`. See [`0x1000`](records/0x1000-preserved.md).
 
 ## Partial files
 

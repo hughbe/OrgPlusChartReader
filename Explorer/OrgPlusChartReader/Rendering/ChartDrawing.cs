@@ -337,9 +337,9 @@ public sealed class ChartDrawing
         }
 
         int borderColour = ToColorRef(box.Border.Color);
-        if (!textList && !stacked)
+        if (!textList && !stacked && outer > 0)
         {
-            DrawShadow(b, p, outer);
+            DrawShadow(b, p, outer, gap, inner); // a box with no border has no shadow (docs/rendering/drawing.md#shadows)
         }
 
         // A text list's box is never filled, even one enclosing a group (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
@@ -348,10 +348,17 @@ public sealed class ChartDrawing
             // A box enclosing a style 19 group fills only its own part, down to the larger half of its outer width
             // above its own rectangle's bottom (docs/rendering/lists-and-stacks.md#enclosed-stacks).
             // A shadow's room below shortens it too.
-            int fillBottom = p.Divider != int.MinValue
-                ? p.OwnBottom - (outer - outer / 2) - ChartLayout.ShadowRoom(box.Shadow).Bottom
-                : p.OutlineBottom;
-            Fill(b, outer, p.OutlineLeft, p.OutlineTop, p.OutlineRight, fillBottom, ToColorRef(box.Record.FillColor));
+            var room = ChartLayout.ShadowRoom(box.Shadow);
+            int fillBottom = p.Divider != int.MinValue ? p.OwnBottom - (outer - outer / 2) - room.Bottom : p.OutlineBottom;
+            // One with no border, whose shadow takes no room in the layout, keeps that room inside its fill at the sides.
+            int fillLeft = p.OutlineLeft, fillRight = p.OutlineRight;
+            if (p.Divider != int.MinValue && outer == 0)
+            {
+                fillLeft += room.Left;
+                fillRight -= room.Right;
+            }
+
+            Fill(b, outer, fillLeft, p.OutlineTop, fillRight, fillBottom, ToColorRef(box.Record.FillColor));
         }
 
         // A box of a style 33 group shows no text (docs/rendering/lists-and-stacks.md#style-33).
@@ -503,9 +510,10 @@ public sealed class ChartDrawing
     /// The shadow under a box (docs/rendering/drawing.md): a drop shadow is a filled copy of the outline one unit further out
     /// than its offsets; a block, tapered or flared shadow is n stepped outlines in the shadow colour, nearest first.
     /// </summary>
-    private void DrawShadow(int b, BoxPlacement p, int outer) => DrawShadow(b, _chart.Boxes[b].Shadow, p, outer);
+    private void DrawShadow(int b, BoxPlacement p, int outer, int gap, int inner) =>
+        DrawShadow(b, _chart.Boxes[b].Shadow, p, outer, gap, inner);
 
-    private void DrawShadow(int b, ShadowRecord? shadow, BoxPlacement p, int outer)
+    private void DrawShadow(int b, ShadowRecord? shadow, BoxPlacement p, int outer, int gap = 0, int inner = 0)
     {
         if (shadow == null)
         {
@@ -557,8 +565,9 @@ public sealed class ChartDrawing
                 for (int k = 1; k <= n; k++)
                 {
                     int dx = k * h / n, dy = k * v / n;
-                    Loop(b, l + dx, t + dy, r + dx, bottom + dy, width, raised ? colour : highlight, LineStyle.Solid);
-                    Loop(b, l - dx, t - dy, r - dx, bottom - dy, width, raised ? highlight : colour, LineStyle.Solid);
+                    int towards = raised ? colour : highlight, away = raised ? highlight : colour;
+                    BorderOutline(b, l + dx, t + dy, r + dx, bottom + dy, width, gap, inner, towards, towards);
+                    BorderOutline(b, l - dx, t - dy, r - dx, bottom - dy, width, gap, inner, away, away);
                 }
 
                 break;
@@ -573,19 +582,46 @@ public sealed class ChartDrawing
                 for (int k = 1; k <= n; k++)
                 {
                     int dx = k * h / n, dy = k * v / n;
-                    Loop(b, l + Math.Min(dx, 0), t + Math.Min(dy, 0), r + Math.Max(dx, 0), bottom + Math.Max(dy, 0),
-                        width, raised ? colour : highlight, LineStyle.Solid);
-                    Loop(b, l - Math.Max(dx, 0), t - Math.Max(dy, 0), r - Math.Min(dx, 0), bottom - Math.Min(dy, 0),
-                        width, raised ? highlight : colour, LineStyle.Solid);
+                    int towards = raised ? colour : highlight, away = raised ? highlight : colour;
+                    BorderOutline(b, l + Math.Min(dx, 0), t + Math.Min(dy, 0), r + Math.Max(dx, 0), bottom + Math.Max(dy, 0),
+                        width, gap, inner, towards, towards);
+                    BorderOutline(b, l - Math.Max(dx, 0), t - Math.Max(dy, 0), r - Math.Min(dx, 0), bottom - Math.Min(dy, 0),
+                        width, gap, inner, away, away);
                 }
 
                 break;
             }
 
             case ShadowRecord.ShadowType.Outline:
-                Loop(b, l + h, t + v, r + h, bottom + v, width, colour, LineStyle.Solid);
+                BorderOutline(b, l + h, t + v, r + h, bottom + v, width, gap, inner, colour, ToColorRef(shadow.HighlightColor));
                 break;
         }
+    }
+
+    /// <summary>
+    /// One of a shadow's outlines as the box's border is drawn: for a double border, its inner line too, in
+    /// <paramref name="innerColour"/>, a rounded box's outer corners grown from the inner line's
+    /// (docs/rendering/drawing.md#shadows).
+    /// </summary>
+    private void BorderOutline(int b, int l, int t, int r, int bottom, int outer, int gap, int inner, int colour, int innerColour)
+    {
+        if (inner == 0)
+        {
+            Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid);
+            return;
+        }
+
+        int inset = outer / 2 + gap + inner / 2;
+        if (_boxShape == BorderRecord.BoxShape.Rounded)
+        {
+            int diameter = 2 * Corner(r - l - 2 * inset, bottom - t - 2 * inset, RoundedCorner);
+            Loop(b, l + inset, t + inset, r - inset, bottom - inset, inner, innerColour, LineStyle.Solid);
+            Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid, diameter + 2 * inset);
+            return;
+        }
+
+        Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid);
+        Loop(b, l + inset, t + inset, r - inset, bottom - inset, inner, innerColour, LineStyle.Solid);
     }
 
     /// <summary>
