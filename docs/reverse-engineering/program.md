@@ -5,11 +5,11 @@ Internals of the 1995 build of `ORGCHART.EXE`, gathered in one place: where its 
 The executable is mapped at its preferred base, `0x400000`, in the harness, so these addresses can be used as they are:
 
 ```bash
-cd Harness && .venv/bin/python -m orgharness.disasm 0x48B920 -n 100 --no-stop
+cd Harness && .venv/bin/python -m windowsharness.disasm 0x48B920 -n 100 --no-stop
 ```
 
 ```bash
-cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
+cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 ```
 
 | | |

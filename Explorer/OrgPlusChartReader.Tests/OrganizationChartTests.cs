@@ -683,6 +683,15 @@ public class OrganizationChartTests
     }
 
     [Fact]
+    public void Create_NumberFormat_EndsTheCurrencySymbolAtItsZero()
+    {
+        // As Org Plus for Windows 3.0 saves an amount field with no currency: "Box" is left in its buffer.
+        byte[] bytes = { 18, 0, 0, 0, 0, (byte)'B', (byte)'o', (byte)'x', (byte)'.', (byte)',', 1, 0, 2, 0, 0x47, 0x08, 0x0A, 0 };
+        var format = Assert.IsType<NumberFormatRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.NumberFormat, bytes));
+        Assert.Equal(("", '.', ',', 2, false), (format.CurrencySymbol, format.DecimalSeparator, format.ThousandsSeparator, (int)format.Digits, format.IsCurrency));
+    }
+
+    [Fact]
     public void Create_NumericValueAndPalette_AreDecoded()
     {
         var value = Assert.IsType<NumericValueRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.NumericValue, BitConverter.GetBytes(1234.5)));

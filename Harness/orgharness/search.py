@@ -31,9 +31,11 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from unicorn import UC_HOOK_BLOCK
 
-from . import disasm, opx
+from windowsharness import disasm
+
+from . import opx
 from .app import OrgChart
-from .binary import REPO_DIR
+from . import REPO_DIR
 from .probes import _records_with_paths
 
 TEXT = (0x401000, 0x52C000)

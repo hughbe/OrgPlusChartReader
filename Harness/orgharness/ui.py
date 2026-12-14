@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
-from . import user32
+from windowsharness import user32
 from .app import OrgChart
 
 WM_COMMAND = 0x0111
@@ -139,10 +139,15 @@ class UI:
     def actual_size(self) -> None:
         """View > Actual Size, for mouse work. Zoomed out to fit the window the
         painter draws some boxes as outlines only, so they can't be found.
-        restore_view() puts the view back."""
+        The program keeps the middle of the page in view, so the window is then
+        scrolled to the page's top left, where a chart starts, with the scroll
+        bars. restore_view() puts the view back."""
         if not self.zoomed:
             self.command(904)
             self.zoomed = True
+            for message in (0x0114, 0x0115):  # WM_HSCROLL, WM_VSCROLL
+                user32.send(self.emu, self.chart_window, message, 6, 0)  # SB_TOP
+                user32.send(self.emu, self.chart_window, message, 8, 0)  # SB_ENDSCROLL
 
     def restore_view(self) -> None:
         if self.zoomed:
@@ -152,7 +157,7 @@ class UI:
     def box_rects(self) -> List[tuple]:
         """The boxes' rectangles (left, top, right, bottom) in the chart window's
         client coordinates, from the filled rectangles the painter draws, at actual size."""
-        from .gdi32 import to_device
+        from windowsharness.gdi32 import to_device
 
         self.actual_size()
         start = len(self.emu.gdi_log)
@@ -200,7 +205,7 @@ class UI:
         the block's bytes, or None when the object refuses."""
         import struct
 
-        from . import winapi
+        from windowsharness import winapi
 
         obj = self.emu.state.get("ole_clipboard")
         if not obj:

@@ -37,7 +37,7 @@ does: the entry carries the index's marks too.
 
 Control flow is followed within a function: after a conditional branch on
 marked flags, writes in that function's frame take the condition's marks
-until the paths meet again (the branch's post-dominator, from orgharness.cfg).
+until the paths meet again (the branch's post-dominator, from windowsharness.cfg).
 Loop exits, branches over more than MAX_CONDITION records, and record
 headers don't take part, and a callee's writes aren't marked. The program's
 two flag-bit helpers (FLAG_HELPERS) pass a value's marks to the flag word;
@@ -64,8 +64,10 @@ import capstone
 from capstone import x86_const as cx
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
 
-from . import cfg, disasm, opx
-from .emu import STUB_BASE, STUB_SIZE
+from windowsharness import cfg, disasm
+
+from . import opx
+from windowsharness.emu import STUB_BASE, STUB_SIZE
 
 CHECKSUM = 0x4C0880  # the footer checksum reads every byte; reported apart from the real readers
 # SetFlag(ptr, mask, value): sets mask in *ptr when value is non-zero, clears it otherwise.

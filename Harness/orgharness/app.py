@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence
 
-from .emu import EmuError, Emulator
+from windowsharness.emu import EmuError, Emulator
 
 OEM_OPEN_CHART = 0x4B4568
 OPX_LOADER = 0x48B920
@@ -67,7 +67,7 @@ class Verdict:
 
 
 class OrgChart:
-    def __init__(self, emu: Optional[Emulator] = None, budget: int = 500_000_000):
+    def __init__(self, emu: Optional[Emulator] = None, budget: int = 100_000_000):  # blocks of code, about five instructions each (windowsharness.budget)
         self.emu = emu or Emulator()
         self.budget = budget
         self._results: List[int] = []
@@ -160,7 +160,7 @@ class OrgChart:
         return Verdict(code, message, list(emu.messages), error, list(emu.events), drawing, saved)
 
     def _chart_windows(self) -> List[int]:
-        from . import user32
+        from windowsharness import user32
 
         return [h for h, w in user32.windows(self.emu).items() if w.cls.name == "OPWCHARTCLASS"]
 
@@ -185,7 +185,7 @@ class OrgChart:
 
     def paint(self) -> None:
         """Paint every chart window; the drawing calls go to emu.gdi_log."""
-        from . import user32
+        from windowsharness import user32
 
         for hwnd in self._chart_windows():
             user32.send(self.emu, hwnd, WM_PAINT)

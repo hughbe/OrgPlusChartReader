@@ -15,7 +15,7 @@ How an amount field's number is shown: currency symbol, separators and digits. A
 |---|---|---|
 | 0 | u16 | cb = 18 |
 | 2 | u16 | the "show the field's label" flag, as [text-style](0x0061-text-style.md) property `0x05` |
-| 4 | char[4] | currency symbol, for a currency format; otherwise empty |
+| 4 | char[4] | currency symbol, for a currency format; otherwise empty. The bytes after its terminating zero are whatever the program's buffer held: read up to the zero. |
 | 8 | char | decimal separator |
 | 9 | char | thousands separator |
 | 10 | u16 | 1 when the currency symbol goes before the amount |
@@ -55,3 +55,7 @@ A new amount field in a box copies the field definition's number format.
 ## Versions
 
 Only a file from Org Plus can have one. Microsoft's edition never reads it. The help file's name for these fields is "Amount Fields".
+
+## Evidence
+
+Org Plus for Windows 3.0, run by the harness (`orgharness.opw`), with Windows 3.1's US `[intl]` settings: two amount fields made through Edit > Define Labels... on `SAMPLE3.OPX` are saved with `0x0071` = `12 00 00 00 | 00 ?? ?? ?? | 2E 2C | 01 00 | 02 00 | 47 08 | 0A 00`. The currency symbol is empty, and the three bytes after it change from one record to the next ("Box", "d L", "Rai": text left in the buffer). The separators are `sDecimal` and `sThousand`, the symbol goes first (`iCurrency` 0), and the digit count is `iDigits` (2). A computed value is shown with them, without a leading zero (`iLzero` 0): "1,000.00", ".00". `test_org_plus_3_works_out_formulas_by_scope`.

@@ -25,7 +25,9 @@ import tempfile
 import zlib
 from typing import Dict, Iterator, Optional, Tuple
 
-from .binary import CACHE_DIR, _need_cabextract
+from windowsharness.binary import _need_cabextract
+
+from . import CACHE_DIR
 
 _ISO_DIR = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs/Documents/OrgPlus/iso")
 

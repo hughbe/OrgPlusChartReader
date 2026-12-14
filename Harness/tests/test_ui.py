@@ -119,7 +119,7 @@ def test_connectors_take_their_anchors_from_where_the_drag_starts_and_ends(chart
 
 
 def test_chart_window_keeps_its_own_dc(chart):
-    from orgharness import gdi32, user32
+    from windowsharness import gdi32, user32
 
     chart.open(read(LOTS))
     ui = UI(chart)
