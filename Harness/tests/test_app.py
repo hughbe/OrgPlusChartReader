@@ -23,7 +23,16 @@ def chart():
 
 
 # Samples saved by another Org Plus edition, and what the program converts in them (docs/format/versions.md)
-CONVERTED = {"3DGOLD.OPS": "Change the size of some boxes"}
+CONVERTED = {
+    "3DGOLD.OPS": "Change the size of some boxes",
+    "3DGRAY.OPS": "\n\nChange the size of some boxes\n\n",
+    "SAMPLE2.OPX": "\n\nChange the size of some boxes\nChange the spacing between boxes\n"
+                   "Change the arrangement of fields in boxes\n\n",
+    "SAMPLE3.OPX": "\n\nChange the size of some boxes\nUnwrap text in fields. This may make your chart too large.\n\n",
+    "TUTOR1.OPX": "\n\nChange some of the chart styles\nChange the size of some boxes\nChange the spacing between boxes\n\n",
+    "TUTOR2.OPX": "\n\nChange some of the chart styles\nChange the size of some boxes\nChange the spacing between boxes\n"
+                  "Remove lines inside boxes\n\n",
+}
 
 # Samples the program wrote but refuses to open again: their picture chunks are 32 768 bytes or more,
 # and the reader takes a chunk's length as signed (docs/format/records/0x0085-picture-data.md)
