@@ -307,7 +307,16 @@ public sealed partial class ChartLayout
         // beside its parent's side among this group and those before it below the parent's group
         // (docs/rendering/text.md#lines-outside-the-markers).
         int parent = ParentOf(group), side = _stemSide[group];
-        return StemTop(parent) + (side != 0 && (_textBelow[parent] & side) != 0 ? _belowFrame[parent] : 0);
+        if (BranchRunsThrough(parent))
+        {
+            // From the branch that runs on to it, at the box's middle rounded up (docs/rendering/drawing.md#hidden-boxes).
+            return IsTextList(parent) ? LineY(parent) : Middle(parent, up: true);
+        }
+
+        // Below a lone co-manager, from its border's outside (docs/rendering/assistants-and-co-managers.md#a-lone-co-manager).
+        // (A hidden one's stem top is already its border's outside.)
+        int coManager = _chart.Boxes[parent].Type == BoxRecord.BoxType.CoManager && !IsHidden(parent) ? LargerHalf(Outer(parent)) : 0;
+        return StemTop(parent) + coManager + (side != 0 && (_textBelow[parent] & side) != 0 ? _belowFrame[parent] : 0);
     }
 
     /// <summary>
@@ -384,22 +393,23 @@ public sealed partial class ChartLayout
             // It continues the line from the last box's middle; a chain's, the line from its parent's frame
             // (docs/rendering/text.md#lines-outside-the-markers).
             int group = GroupOf(box), parent = ParentOf(group);
-            return _top[box] - (ArrangementOf(group) == Arrangement.Chain && parent >= 0 ? _belowFrame[parent] : 0);
+            return ArrangementOf(group) == Arrangement.Chain && parent >= 0 ? ChainLineStart(group) - _belowFrame[parent] : _top[box];
         }
 
         if (IsChained(box))
         {
             // As from the silent position beside it, a chained assistant's lines start the larger half of its outer
-            // width below its outline (docs/rendering/assistants-and-co-managers.md#chains).
+            // width below its outline (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
             int o = Outer(box);
             return _top[box] + _height[box] - _belowFrame[box] + BoxExtent(box).Bottom + LargerHalf(o);
         }
 
         if (IsStacked(box))
         {
-            // Less the room its shadow, which isn't drawn, would have below (docs/rendering/lists-and-stacks.md).
+            // Less the room its shadow, which isn't drawn, would have below (docs/rendering/lists-and-stacks.md); a hidden
+            // one's from its border's outside (docs/rendering/drawing.md#hidden-boxes).
             int o = Outer(box);
-            return _top[box] + _height[box] - LargerHalf(o) - ShadowOf(box).Bottom;
+            return _top[box] + _height[box] - LargerHalf(o) - ShadowOf(box).Bottom + HiddenRoom(box).Bottom;
         }
 
         if (IsTextList(box))
@@ -419,8 +429,10 @@ public sealed partial class ChartLayout
     /// <paramref name="frame"/> false all its lines'); for a text list's box,
     /// the middle of its first line (halves down the page), or where its text would start when it has none; so too for
     /// one that encloses a group, though it is otherwise an ordinary box (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+    /// With <paramref name="up"/>, an outline's middle is rounded up, as a hidden box's line below takes it
+    /// (docs/rendering/drawing.md#hidden-boxes).
     /// </summary>
-    private int Middle(int box, bool frame = true)
+    private int Middle(int box, bool frame = true, bool up = false)
     {
         if (IsTextList(box))
         {
@@ -440,17 +452,19 @@ public sealed partial class ChartLayout
         int o = Outer(box);
         int top = _top[box] + (frame ? _aboveFrame[box] : 0);
         int bottom = _divider[box] != int.MinValue ? _ownBottom[box] - o / 2 : _top[box] + _height[box] - (frame ? _belowFrame[box] : 0) + et;
-        return FloorHalf(top - et + bottom);
+        return FloorHalf(top - et + bottom + (up ? 1 : 0));
     }
 
     /// <summary>
     /// Where a box's drawn outline starts, which lines down to it end at (docs/rendering/drawing.md#lines-inside-boxes);
-    /// a hidden box's lines end at its border's outside, or run on through it to its lines below when it has groups below
+    /// a hidden box's lines end at its border's outside, or run on through it to its lines below when it has groups below,
+    /// or to its border's whole width above the hairline under its own part when it encloses its group
     /// (docs/rendering/drawing.md#hidden-boxes).
     /// </summary>
     private int DrawnOutlineTop(int box) =>
         !IsHidden(box) ? Boxes[box].OutlineTop + _drawnTop[box]
-        : _chart.Boxes[box].ChildGroups.Count > 0 ? StemTop(box)
+        : HasGroupsOutside(box) ? StemTop(box)
+        : _divider[box] != int.MinValue ? _divider[box] - WholeWidth(box) // W above the hairline under an encloser's own part
         : Boxes[box].OutlineTop + _drawnTop[box] - HiddenRoom(box).Top;
 
     private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);

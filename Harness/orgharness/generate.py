@@ -977,6 +977,39 @@ def _edited_recipes() -> List[Recipe]:
         all_texts = {i: ["x"] for i in range(2, 12)}
         all_texts.update({1: ["Bo", "Manager"], **texts})
         out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=all_texts, edits=edits, note=note))
+    # The program outlines a column, pairs or fours group a row at a time; below a column's last box its line still
+    # counts; a fours box right of its line in the last row clears the subtree beside it; a plain stack mixing boxes
+    # over columns with boxes wider than their groups is framed as over columns (docs/rendering/columns.md,
+    # docs/rendering/lists-and-stacks.md). Boxes not named in texts are empty, as in the random trees that showed these.
+    beside_row = [[[[], []]], [[[]]]]  # a root row: a box over a row over a row of two, beside a box over one over one
+    for label, tree, edits, texts, note in (
+            ("ColumnRowsBesideRow", [[[], [[], [], []], []], [[]]], ["set=0x0042#2:12:u16=2"], _numbered(10),
+             "a column of three whose second box has a row of three below, beside a box over one: that one stands 24 from the column's first box, not pushed by the row lower down"),
+            ("FoursOverColumnBesideRow", beside_row, ["set=0x0042#4:12:u16=4", "set=0x0042#5:12:u16=2"], _numbered(8),
+             "fours of one over a column, beside a row two levels down: the fours box stands 24 from the row's last box"),
+            ("FoursOverRowBesideRow", beside_row, ["set=0x0042#4:12:u16=4"], {4: ["Director of Finance"]},
+             "fours of one over a row of one, beside a wide box over a row of two, empty boxes: the fours group packs a row at a time"),
+            ("TextListOverTextListBesideRow", beside_row, ["set=0x0042#4:12:u16=5", "set=0x0042#5:12:u16=5"], _numbered(8),
+             "a text list whose box has a text list below, beside a row two levels down: the list's line counts x + 1 beside that box"),
+            ("ColumnLineBelowLastBoxOverRow", beside_row, ["set=0x0042#4:12:u16=2"], _numbered(8),
+             "a column of one box over a row, beside a row two levels down: below the box the line counts x + 1 - 2 half pens, 25 from the row"),
+            ("ColumnLineBelowLastBoxOverColumn", beside_row, ["set=0x0042#4:12:u16=2", "set=0x0042#5:12:u16=2"], _numbered(8),
+             "a column of one box over a column, beside a row two levels down: below the box the line counts x + 1, 23 from the row"),
+            ("ColumnLineBelowLastBoxOverTextList", beside_row, ["set=0x0042#4:12:u16=2", "set=0x0042#5:12:u16=5"], _numbered(8),
+             "a column of one box over a text list, beside a row two levels down: below the box the line counts x + 1, 23 from the row"),
+            ("FoursLastRowClearsBeside", [[[]], [[]], []], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2", "set=0x0042#3:12:u16=2"],
+             _numbered(6), "fours of three, the first two over columns: the second clears the first's column as a bounding box, 24 from its box"),
+            ("FoursLastRowReachingBehind", [[[]], [[[], []]], []], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2", "set=0x0042#3:12:u16=2"],
+             _numbered(8), "the same with a row of two below the second's column box, reaching behind it: it stands 46 from the first box, not clearing its column"),
+            ("StackMixingColumnsAndWiderBoxes", [[[[]], [[]]]], ["set=0x0042#2:12:u16=6", "set=0x0042#4:12:u16=2"],
+             {3: ["Chief Executive"]}, "a stack of a box wider than its row of one and an empty box over a column: framed as over columns, narrowed by the room the row leaves"),
+            ("FoursOfTwoOverColumnOverRow", [[], [[[]]]], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=2"],
+             {3: ["Product Manager"], 5: ["QA"]}, "fours of two, the second over a column whose box is over a row: the right column stands off by the program's measure of what is below"),
+            ("EmptyTextListBesideColumn", [[[[]], [[]]]], ["set=0x0042#3:12:u16=2", "set=0x0042#4:12:u16=5"], {},
+             "a row of a box over a column and a box over a text list, all empty: the list's line counts down to its empty box's middle"),
+            ("FoursOfTwoTextListBesideRow", [[[], []], [[]]], ["set=0x0042#1:12:u16=4", "set=0x0042#2:12:u16=5"], {5: ["Marketing Lead"]},
+             "fours of two, the first over a text list of two whose second box is wider, the second over a row: the list counts a row at a time")):
+        out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=texts, edits=edits, note=note))
     # A top-level text list of several boxes: beside its line, what hangs below a box but the last clears it by its
     # outline, and the outline starts at the line's left half (docs/rendering/lists-and-stacks.md#a-top-level-text-list)
     top_list = ["set=0x0042#0:12:u16=5", "set=0x0042#0:14:u16=5", "delete=0x4012", "set=0x0041#1:8:u16=1"]
@@ -1516,6 +1549,49 @@ def _org_recipes() -> List[Recipe]:
             ("GroupSpacingTop", [[]], {1: {10: 40, 12: 10}},
              "the top box's own spacing moves it down; its children keep the canvas's")):
         out.append(Recipe(f"Layout/{name}", None, [], tree=tree, texts=_numbered(8), edits=_spacing_edits(tree, spacing), note=note))
+    # Lines past hidden boxes, which only an .ORG import makes, so set here (docs/rendering/drawing.md#hidden-boxes).
+    # Box n is the nth 0x0051 in the file, as orgharness.trees writes them.
+    tree = [[], [[]], [], [[], []]]
+    for name, tree, styles, hidden, border, note in (
+            ("HiddenBoxColumn", tree, {1: 2}, [3], None,
+             "a column with B3, which has a box below, hidden: its branch runs on, unclipped, to its centre, and the "
+             "line below starts there"),
+            ("HiddenBoxFours", tree, {1: 4}, [3], None,
+             "fours with B3, which has a box below, hidden: in the last row its branch stops at its border's outside, unclipped"),
+            ("HiddenBoxStack", tree, {1: 6}, [3], None,
+             "a stack with B3 hidden: its frame is cut in two round B3 and the box below it, a line of pen 0 down the cut"),
+            ("HiddenBoxTrunk", tree, {1: 8}, [3, 5], None,
+             "a trunk (style 8) with B3 and B5 hidden: the drop through B5, right of the trunk, is unclipped; through B3 clipped"),
+            ("HiddenBoxChain", [("A", []), ("A", []), [], []], {1: 24}, [3], None,
+             "a chain of assistants (style 24) with B3 hidden: the link from the top box runs through it to its far side"),
+            ("HiddenBoxEncloser", [[[], []], []], {1: 0, 2: 19}, [2], 22,
+             "B2, enclosing a style 19 group, hidden, with border 22: its hairline is drawn, and the drop ends 8 above it")):
+        edits = [f"set=0x0051#{b - 1}:6:u16=1" for b in hidden] + ([f"set=0x0053#*:2:u16={border}"] if border else [])
+        out.append(Recipe(f"Layout/{name}", None, [], tree=tree, texts=_numbered(12), styles=styles, edits=edits, note=note))
+    # Assistants, co-managers and the Org Plus styles mixed (docs/rendering/assistants-and-co-managers.md,
+    # docs/format/layout-styles.md#styles-the-program-changes-as-it-lays-out, docs/rendering/columns.md)
+    tall = {2: ["Research", "Product Manager", "Ann"]}
+    for name, tree, styles, texts, border, note in (
+            ("Structure/LoneCoManager", ["M", [], []], None, None, None,
+             "a lone co-manager over a row: laid out as an ordinary box, its line from 1 below its outline"),
+            ("Style/ChainBelowCoManager", ["M", ("A", []), ("A", []), []], {2: 24}, None, None,
+             "style 24 assistants of a lone co-manager: drawn as style 25, as below any silent position"),
+            ("Style/EnclosedStackBelowAssistants", [("A", []), [], []], {1: 25, 2: 19}, None, None,
+             "a style 19 group below the assistants' silent position: drawn as a plain stack"),
+            ("Style/ChainBesideColumn", [[("A", []), ("A", [])], []], {1: 2, 2: 24}, None, None,
+             "style 24 assistants of a box in a column: all right of it, away from the column's line"),
+            ("Style/ChainTallAssistant", [("A", []), []], {1: 24, 2: 0}, {**_numbered(4), **tall}, None,
+             "a style 24 assistant taller than its manager: the link at the manager's middle, the row below under the assistant"),
+            ("Style/ChainBesideStack", [[("A", []), []]], {1: 6, 2: 24, 3: 0}, None, None,
+             "style 24 assistant of a stacked box: 2 below its top, the link at its rectangle, the line below from its bottom"),
+            ("Style/HungColumnBelowAssistants", [("A", []), []], {1: 25, 2: 12}, None, None,
+             "a style 12 column below assistants: lined up with the manager's left, its stem unclipped"),
+            ("Style/HungColumnClearanceBorder14", [[[], []], [], [[]]], {1: 12}, None, 14,
+             "a style 12 column over rows, border 14: its line 26 from the outline of the row box nearest it"),
+            ("Style/SplitRowsAcrossTrunk", [[], [[]], [], [[], []]], {1: 8, 2: 0, 3: 8}, None, None,
+             "style 8 with the fourth box over style 8 boxes: its subtree 46 from the second box's, across the trunk")):
+        edits = [f"set=0x0053#*:2:u16={border}"] if border else []
+        out.append(Recipe(name, None, [], tree=tree, texts=texts or _numbered(12), styles=styles, edits=edits, note=note))
     return out
 
 

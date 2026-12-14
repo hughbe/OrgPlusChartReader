@@ -358,7 +358,7 @@ public sealed partial class ChartLayout
 
         var group = _chart.Groups[GroupOf(box)];
         // By the table at 0x44F119 (docs/rendering/connectors.md#which-sides-are-taken).
-        switch (group.Style)
+        switch (group.LaidOutStyle)
         {
             case 0 or 1 or 8 or 15:
                 return side == ConnectorRecord.Anchor.Top;

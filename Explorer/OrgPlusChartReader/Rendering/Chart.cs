@@ -209,6 +209,18 @@ public sealed class Chart
             }
         }
 
+        var coManagers = new bool[groups.Count];
+        for (int g = 0; g < groups.Count; g++)
+        {
+            coManagers[g] = groups[g].IsCoManager;
+            if (groups[g].IsCoManager && groups[g].Boxes.Count == 1)
+            {
+                // A lone co-manager is laid out as an ordinary box: what is below it hangs from it
+                // (docs/rendering/assistants-and-co-managers.md#a-lone-co-manager).
+                groups[g].IsCoManager = false;
+            }
+        }
+
         int root = -1;
         for (int g = 0; g < groups.Count; g++)
         {
@@ -236,6 +248,36 @@ public sealed class Chart
             {
                 group.ParentBox = parentBox;
                 boxes[parentBox].ChildGroups.Add(g);
+            }
+        }
+
+        for (int g = 0; g < groups.Count; g++)
+        {
+            // A group that hangs from a silent position, as those below co-managers do from their group's, or from none
+            // is laid out in another style: an enclosed stack as a stack, a chain of assistants as style 25
+            // (0x41D067, 0x423193; docs/format/layout-styles.md#styles-the-program-changes-as-it-lays-out).
+            var group = groups[g];
+            int above = group.ParentGroup;
+            bool fromSilent = above < 0 || coManagers[above]
+                || group.ParentBox >= 0 && boxes[group.ParentBox].Type == BoxRecord.BoxType.SilentPosition;
+            group.LaidOutStyle = !fromSilent ? group.Style : group.Style switch
+            {
+                19 => 6,
+                33 => 28,
+                24 or 26 or 32 when above >= 0 => 25,
+                var style => style,
+            };
+        }
+
+        for (int g = 0; g < groups.Count; g++)
+        {
+            // A chain of assistants whose manager stands beside a line goes all to the side away from it (0x42301E;
+            // docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+            var group = groups[g];
+            if (group.LaidOutStyle is 24 or 26 or 32 && group.ParentGroup >= 0 && group.ParentBox >= 0
+                && ChainSide(groups[group.ParentGroup], group.ParentBox) is int side)
+            {
+                group.LaidOutStyle = side;
             }
         }
 
@@ -270,6 +312,25 @@ public sealed class Chart
         {
             Unconverted = unconverted,
         };
+    }
+
+    /// <summary>
+    /// The chain style a manager's place gives its assistants: 24 (left) when it stands left of its group's line, 32
+    /// (right) when right of it, or null where it stands beside none (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
+    private static int? ChainSide(ChartGroup managers, int manager)
+    {
+        int i = managers.Boxes.IndexOf(manager);
+        bool? left = managers.LaidOutStyle switch
+        {
+            2 or 5 or 12 => false,
+            16 or 18 or 22 => true,
+            3 or 15 => i % 2 == 0,
+            4 => i % 2 == 0,
+            8 => i % 4 < 2,
+            _ => null,
+        };
+        return left is bool l ? (l ? 24 : 32) : null;
     }
 
     private static void ReadGroups(OrganizationChartSubstream section, List<ChartGroup> groups, List<ChartBox> boxes,
@@ -604,7 +665,11 @@ public sealed class ChartGroup
 
     public int ParentBoxNumber { get; }
 
-    public bool IsCoManager { get; }
+    /// <summary>
+    /// Whether the group holds co-managers (0x0041 offset 16), two or more: a lone co-manager is laid out as an
+    /// ordinary box (docs/rendering/assistants-and-co-managers.md#a-lone-co-manager).
+    /// </summary>
+    public bool IsCoManager { get; internal set; }
 
     /// <summary>The index of the parent group in <see cref="Chart.Groups"/>, or -1 for the root group.</summary>
     public int ParentGroup { get; internal set; } = -1;
@@ -630,6 +695,13 @@ public sealed class ChartGroup
     /// (<c>0x0042</c> offset 14), which the program reads for it (docs/format/records/0x0042-group-layout.md).
     /// </summary>
     public int Style => (IsAssistant ? Layout?.AssistantStyle : Layout?.Style) ?? 0;
+
+    /// <summary>
+    /// The style the group is laid out in: <see cref="Style"/>, but for a group hanging from a silent position or
+    /// from none, an enclosed stack's (19, 33) as a stack (6, 28) and a chain of assistants (24, 26, 32) as style 25
+    /// (docs/format/layout-styles.md#styles-the-program-changes-as-it-lays-out).
+    /// </summary>
+    public int LaidOutStyle { get; internal set; }
 
     /// <summary>The indexes of the group's boxes in <see cref="Chart.Boxes"/>, in order.</summary>
     public List<int> Boxes { get; } = new();

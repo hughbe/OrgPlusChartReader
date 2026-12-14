@@ -61,7 +61,8 @@ public sealed partial class ChartLayout
                         // Styles 7 and 9: a column's line from the parent to the frame's middle, and a horizontal into
                         // the frame (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
                         int x = _lineX[g], y = ListJoin(g);
-                        int near = ListNear(g);
+                        // To the frame's outside when its first box is hidden (docs/rendering/drawing.md#hidden-boxes).
+                        int near = IsHidden(BoxesOf(g)[0]) ? GapOf(g) : ListNear(g);
                         int edge = BoxesLeftOfLine(g) ? x - near : x + near;
                         Add(lines, pens, g, 0, ConnectingLinePart.Stem, x, GroupStemTop(g), x, y);
                         Add(lines, pens, g, 1, ConnectingLinePart.Branch, x, y, edge, y, BoxesLeftOfLine(g));
@@ -70,7 +71,9 @@ public sealed partial class ChartLayout
                     {
                         // A stack hangs from a single line from its parent to its frame; an enclosed one has none.
                         int x = _centre[parent];
-                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, GroupStemTop(g), x, _frameTop[g]);
+                        // To its first box's border's outside when that is hidden (docs/rendering/drawing.md#hidden-boxes).
+                        Add(lines, pens, g, 0, ConnectingLinePart.Single, x, GroupStemTop(g), x,
+                            _frameTop[g] - HiddenRoom(_chart.Groups[g].Boxes[0]).Top);
                     }
 
                     break;
@@ -196,7 +199,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// A chain of assistants' links (styles 24, 26 and 32): a horizontal at the assistants' middle between each two
     /// neighbours, from one's outline to the next's, starting or ending a unit off the parent's
-    /// (docs/rendering/assistants-and-co-managers.md#chains).
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
     /// </summary>
     private void ConnectChain(List<ConnectingLine> lines, in GroupPens pens, int g, int parent)
     {
@@ -206,12 +209,31 @@ public sealed partial class ChartLayout
         int At(int i) => i < leftCount || parent < 0 ? boxes[i] : i == leftCount ? parent : boxes[i - 1];
 
         // At the parent, the link stands off its outline by the half of its outer width on that side.
+        // A hidden assistant's links meet its border's outside; from the parent out, the link reaching one that isn't
+        // the outermost runs on through it to its far side (docs/rendering/drawing.md#hidden-boxes).
         int o = parent >= 0 ? Outer(parent) : 0, index = 0;
+        // Every link lies at the highest middle of the manager and its assistants, each counting the lines outside its
+        // frame (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+        int y = int.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            // A text list's manager counts a unit below its top and half its first line, or its whole box when it
+            // shows no text, rounded down.
+            y = Math.Min(y, At(i) == parent && IsTextList(parent)
+                ? _top[parent] + 1 + (_firstLine[parent] > 0 ? _firstLine[parent] : _height[parent]) / 2
+                : Middle(At(i), frame: false));
+        }
+
         for (int i = 0; i + 1 < count; i++)
         {
             int a = At(i), b = At(i + 1);
-            int x1 = Boxes[a].OutlineRight + (a == parent ? o - o / 2 : 0), x2 = Boxes[b].OutlineLeft - (b == parent ? o / 2 : 0);
-            int y = Middle(a == parent ? b : a, frame: false); // the middle of the assistant and the lines outside its frame
+            // A stacked manager is met at its rectangle.
+            int x1 = a == parent ? (IsStacked(a) ? Boxes[a].Right : Boxes[a].OutlineRight + o - o / 2)
+                : IsHidden(a) && i > 0 && i < leftCount ? Boxes[a].OutlineLeft - HiddenRoom(a).Left
+                : Boxes[a].OutlineRight + HiddenRoom(a).Right;
+            int x2 = b == parent ? (IsStacked(b) ? Boxes[b].Left : Boxes[b].OutlineLeft - o / 2)
+                : IsHidden(b) && i + 1 > leftCount && i + 2 < count ? Boxes[b].OutlineRight + HiddenRoom(b).Right
+                : Boxes[b].OutlineLeft - HiddenRoom(b).Left;
             Add(lines, pens, g, index++, ConnectingLinePart.Link, x1, y, x2, y);
         }
     }
@@ -230,7 +252,8 @@ public sealed partial class ChartLayout
             // The Org Plus styles 12 and 22: a stem from the parent's centre to the height of a row's joining line, a
             // horizontal from there to the line, and the line down from it (docs/rendering/columns.md#the-org-plus-columns).
             int y = _joining[g], stem = _centre[parent];
-            Add(lines, pens, g, index++, ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
+            // From a silent position it runs on unclipped (docs/rendering/rows.md#silent-positions).
+            Add(lines, pens, g, index++, IsSilent(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
             Branches(lines, pens, g, x, boxes, 0, boxes.Count, 1, ref index);
             LinePieces(lines, pens, g, x, y, boxes, 0, 1, ref index);
             Add(lines, pens, g, index, ConnectingLinePart.Joining, stem, y, x, y);
@@ -241,7 +264,9 @@ public sealed partial class ChartLayout
         {
             // From a silent position, or any box of a group that allows silent positions anywhere, the line runs on
             // as the column's own, unclipped (docs/rendering/rows.md#silent-positions).
-            var part = IsSilent(parent) || _chart.Groups[GroupOf(parent)].AllowsSilentPositionAnywhere
+            // Below a chain of assistants it leaves the manager, so it is clipped there as a stem
+            // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+            var part = (IsSilent(parent) && ArrangementOf(GroupOf(parent)) != Arrangement.Chain) || _chart.Groups[GroupOf(parent)].AllowsSilentPositionAnywhere
                 ? ConnectingLinePart.Column : ConnectingLinePart.Stem;
             Add(lines, pens, g, index, part, x, GroupStemTop(g), x, first);
         }
@@ -283,7 +308,11 @@ public sealed partial class ChartLayout
             {
                 int x = TopX(boxes[i]);
                 count = InsertSorted(xs, count, x);
-                Add(lines, pens, g, index++, ConnectingLinePart.Drop, x, rows[r], x, DrawnOutlineTop(boxes[i]));
+                // One right of the trunk that runs on through a hidden box to its stem is unclipped
+                // (docs/rendering/drawing.md#hidden-boxes).
+                var part = x > stem && IsHidden(boxes[i]) && _chart.Boxes[boxes[i]].ChildGroups.Count > 0
+                    ? ConnectingLinePart.Column : ConnectingLinePart.Drop;
+                Add(lines, pens, g, index++, part, x, rows[r], x, DrawnOutlineTop(boxes[i]));
             }
 
             for (int k = 1; k < count; k++)
@@ -328,7 +357,8 @@ public sealed partial class ChartLayout
         int index = 0;
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
+            // From a silent position it runs on unclipped, as a column's line does (docs/rendering/rows.md#silent-positions).
+            Add(lines, pens, g, index, IsSilent(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
         }
 
         index++;
@@ -387,6 +417,11 @@ public sealed partial class ChartLayout
         // Every branch ends where the last box's does: at its outline, as far from the boxes' common side as its border
         // puts it, whatever the border of the box it meets (docs/rendering/columns.md#branches).
         int last = boxes[from + (to - 1 - from) / step * step];
+        // With its boxes all on one side, a hidden last box's room moves every branch's end; in pairs and fours each
+        // box's own does (docs/rendering/drawing.md#hidden-boxes).
+        bool oneSide = ArrangementOf(g) == Arrangement.Column || IsOneSided(g);
+        // Fours' last row is laid out after its branches are set (docs/rendering/drawing.md#hidden-boxes).
+        int lastRow = ArrangementOf(g) == Arrangement.Fours ? 4 * ((boxes.Count - 1) / 4) : int.MaxValue;
         for (int i = from; i < to; i += step)
         {
             var p = Boxes[boxes[i]];
@@ -403,10 +438,22 @@ public sealed partial class ChartLayout
             // A pairs group's last box pushed past its side still has its branch end at the side (docs/rendering/columns.md).
             // In a column with a silent position every branch ends where the last box's does, whatever their borders;
             // a silent position right of its line stands a unit short of the boxes' edge (docs/rendering/rows.md#silent-positions).
+            bool through = BranchRunsThrough(boxes[i]);
+            if (through && i < lastRow)
+            {
+                // To a hidden box with a group below, the branch runs on, unclipped, to where its line below leaves it,
+                // measured from where the box would stand unpushed (docs/rendering/drawing.md#hidden-boxes).
+                Add(lines, pens, g, index++, ConnectingLinePart.Joining, x, y, LeavesAt(boxes[i], Boxes[boxes[i]]) - _ownPush[boxes[i]], y);
+                continue;
+            }
+
+            // In the last row of fours, which the program lays out after it sets their branches, it ends where it
+            // would, but unclipped.
+            var part = through ? ConnectingLinePart.Joining : ConnectingLinePart.Branch;
             int end = ArrangementOf(g) == Arrangement.Column && (StandsInRow(boxes[i]) || StandsInRow(last)) && boxes[i] != last
                 ? BranchEnd(last, right, 0, 0)
-                : BranchEnd(boxes[i], right, shiftLeft, shiftRight);
-            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y, end, y, !right);
+                : BranchEnd(boxes[i], right, shiftLeft, shiftRight, oneSide ? last : boxes[i]);
+            Add(lines, pens, g, index++, part, x, y, end, y, !right);
         }
     }
 
@@ -414,16 +461,28 @@ public sealed partial class ChartLayout
     /// Where a column's branch meets a box: its outline on the side facing the line, shifted as given; a hidden box's
     /// border's outside (docs/rendering/drawing.md#hidden-boxes).
     /// </summary>
-    private int BranchEnd(int box, bool right, int shiftLeft, int shiftRight)
+    private int BranchEnd(int box, bool right, int shiftLeft, int shiftRight, int roomOf = -1)
     {
         var p = Boxes[box];
-        var hidden = HiddenRoom(box);
+        var hidden = HiddenRoom(roomOf >= 0 ? roomOf : box);
         // A text list's box is placed as if it had the default border, but its lines still end by its own border's
         // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
         int o = IsTextList(box) ? OwnOuter(box) : 2;
         return right ? p.OutlineLeft + shiftLeft - _ownPush[box] + o / 2 - 1 - hidden.Left
             : p.OutlineRight + shiftRight - (o - o / 2) + 1 + hidden.Right;
     }
+
+    /// <summary>
+    /// Whether a box is hidden, has a group below and is met by a branch, which then runs on to its line below
+    /// (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private bool BranchRunsThrough(int box) =>
+        IsHidden(box) && _chart.Boxes[box].ChildGroups.Count > 0 && ArrangementOf(GroupOf(box)) switch
+        {
+            Arrangement.Column or Arrangement.Fours => true,
+            Arrangement.Pairs => !HangsFromTrunk(GroupOf(box)),
+            _ => false,
+        };
 
     /// <summary>How far in from where a box's border starts its outline is drawn, on its left or its right.</summary>
     private int BranchInset(int box, bool left) => WholeWidth(box) - (left ? _extent[box].Left : _extent[box].Right);
