@@ -8,7 +8,7 @@ public sealed partial class ChartLayout
         var boxes = BoxesOf(group);
         var centres = _work.CentreArrays.Rent(boxes.Count);
         var combined = shapes[0]; // the first subtree is the start of the row, at centre 0
-        int gap = Gap;
+        int gap = GapOf(group);
         if (IsStaggered(group))
         {
             // A lower box's drop counts where it runs beside the upper boxes, so that they stand its near gap from
@@ -43,7 +43,7 @@ public sealed partial class ChartLayout
             if (i > 0)
             {
                 int spacing = gap + EvenOuter(boxes[i]);
-                centre = combined.ClearInRow(shapes[i], spacing);
+                centre = combined.ClearInRow(shapes[i], spacing, SmallerHalf(Outer(boxes[i])));
                 if (centre == int.MinValue)
                 {
                     centre = combined.Right - shapes[i].Left + spacing; // nothing at the same heights
@@ -145,8 +145,10 @@ public sealed partial class ChartLayout
     /// The least centre at which <paramref name="bands"/> stand <paramref name="spacing"/> right of those of
     /// <paramref name="placed"/> at their heights; <see cref="int.MinValue"/> when none are at the same heights.
     /// </summary>
-    private static int RowClear(in BandList placed, in BandList bands, int spacing)
+    private static int RowClear(in BandList placed, in BandList bands, int spacing, int half)
     {
+        // The spacing counts the smaller half of the outer width of the box being placed twice; two boxes are spaced
+        // by each one's instead (docs/rendering/reach.md#what-it-counts-as-reaching). Half −1 keeps the spacing.
         int centre = int.MinValue;
         foreach (var b in bands)
         {
@@ -154,7 +156,9 @@ public sealed partial class ChartLayout
             {
                 if (a.Overlaps(b))
                 {
-                    centre = Math.Max(centre, a.Right - b.Left + spacing);
+                    int s = half < 0 ? spacing
+                        : spacing + (a.HalfRight >= 0 ? a.HalfRight - half : 0) + (b.HalfLeft >= 0 ? b.HalfLeft - half : 0);
+                    centre = Math.Max(centre, a.Right - b.Left + s);
                 }
             }
         }
@@ -210,9 +214,15 @@ public sealed partial class ChartLayout
             var boxes = BoxesOf(group);
             for (int i = 0; i < boxes.Count; i++)
             {
-                var own = OwnBand(boxes[i]);
-                min = Math.Min(min, centres[i] + own.Left);
-                max = Math.Max(max, centres[i] + own.Right);
+                // Each box counts as its rectangle grown by its border's whole width and its shadow's room; a silent
+                // position at its line (docs/rendering/rows.md#silent-positions).
+                int b = boxes[i], half = _width[b] / 2;
+                var (rl, _, rr, _) = Reach(b);
+                var (el, _, er, _) = _extent[b];
+                var (left, right) = StandsInRow(b) ? (0, 0)
+                    : (-half - WholeWidth(b) - (rl - el), _width[b] - half + WholeWidth(b) + (rr - el));
+                min = Math.Min(min, centres[i] + left);
+                max = Math.Max(max, centres[i] + right);
             }
         }
 

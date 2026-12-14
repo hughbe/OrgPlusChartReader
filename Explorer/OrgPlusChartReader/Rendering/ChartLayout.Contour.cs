@@ -7,12 +7,14 @@ public sealed partial class ChartLayout
     /// <summary>A horizontal band a subtree occupies: from Top to Bottom on the page, Left to Right of its root.</summary>
     private readonly struct Band
     {
-        public Band(int top, int bottom, int left, int right)
+        public Band(int top, int bottom, int left, int right, short halfLeft = -1, short halfRight = -1)
         {
             Top = top;
             Bottom = bottom;
             Left = left;
             Right = right;
+            HalfLeft = halfLeft;
+            HalfRight = halfRight;
         }
 
         public int Top { get; }
@@ -20,12 +22,25 @@ public sealed partial class ChartLayout
         public int Left { get; }
         public int Right { get; }
 
+        /// <summary>
+        /// The smaller half of the outer border width of the box at the band's left end, which spaces it from a
+        /// neighbour beyond the reach; −1 for a band that isn't a box's, spaced by the box being placed's
+        /// (docs/rendering/reach.md#what-it-counts-as-reaching).
+        /// </summary>
+        public short HalfLeft { get; }
+
+        /// <summary>The same for the box at the band's right end.</summary>
+        public short HalfRight { get; }
+
         public bool Overlaps(in Band other) => Top < other.Bottom && other.Top < Bottom;
 
         /// <summary>Whether the band is at any of the heights from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
         public bool Overlaps(int top, int bottom) => Top < bottom && top < Bottom;
 
-        public Band Moved(int dx) => new(Top, Bottom, Left + dx, Right + dx);
+        public Band Moved(int dx) => new(Top, Bottom, Left + dx, Right + dx, HalfLeft, HalfRight);
+
+        /// <summary>The band as a box's whose border's outer width is <paramref name="o"/>.</summary>
+        public Band OfBox(int o) => new(Top, Bottom, Left, Right, (short)(o / 2), (short)(o / 2));
     }
 
     /// <summary>A growable list of bands, held in its owner with no allocation until a band is added.</summary>
@@ -195,7 +210,7 @@ public sealed partial class ChartLayout
         /// </summary>
         public void AddBox(in Band band, int o)
         {
-            Merge(band, 0);
+            Merge(band.OfBox(o), 0);
             int beyond = OutlineBeyondReach(o);
             GrowOutline(band.Left - beyond, band.Right + beyond, 0);
         }
@@ -246,12 +261,15 @@ public sealed partial class ChartLayout
 
             if (i >= 0)
             {
+                // The end boxes' borders go with the ends: the wider one where both reach as far.
                 var b = Bands[i];
-                Bands[i] = new Band(b.Top, b.Bottom, Math.Min(b.Left, left), Math.Max(b.Right, right));
+                short halfLeft = left < b.Left ? band.HalfLeft : left > b.Left ? b.HalfLeft : Math.Max(b.HalfLeft, band.HalfLeft);
+                short halfRight = right > b.Right ? band.HalfRight : right < b.Right ? b.HalfRight : Math.Max(b.HalfRight, band.HalfRight);
+                Bands[i] = new Band(b.Top, b.Bottom, Math.Min(b.Left, left), Math.Max(b.Right, right), halfLeft, halfRight);
                 return;
             }
 
-            Bands.Add(new Band(band.Top, band.Bottom, left, right));
+            Bands.Add(new Band(band.Top, band.Bottom, left, right, band.HalfLeft, band.HalfRight));
             if (_byHeight != null)
             {
                 _byHeight[key] = Bands.Count - 1;
@@ -324,14 +342,14 @@ public sealed partial class ChartLayout
         /// <paramref name="spacing"/> right of this contour, band by band, the <see cref="Mark.Row"/> marks on either
         /// side counting; <see cref="int.MinValue"/> when nothing is at the same heights (docs/rendering/rows.md#packing).
         /// </summary>
-        public int ClearInRow(Contour next, int spacing)
+        public int ClearInRow(Contour next, int spacing, int half)
         {
             ref var rows = ref _marks[(int)Mark.Row];
             ref var nextRows = ref next._marks[(int)Mark.Row];
-            int centre = RowClear(Bands, next.Bands, spacing);
-            centre = Math.Max(centre, RowClear(Bands, nextRows, spacing));
-            centre = Math.Max(centre, RowClear(rows, next.Bands, spacing));
-            return Math.Max(centre, RowClear(rows, nextRows, spacing));
+            int centre = RowClear(Bands, next.Bands, spacing, half);
+            centre = Math.Max(centre, RowClear(Bands, nextRows, spacing, half));
+            centre = Math.Max(centre, RowClear(rows, next.Bands, spacing, half));
+            return Math.Max(centre, RowClear(rows, nextRows, spacing, half));
         }
 
         /// <summary>
@@ -343,8 +361,8 @@ public sealed partial class ChartLayout
         /// </summary>
         public int ClearBeside(Contour next, int spacing, bool far)
         {
-            int centre = RowClear(Bands, next.Bands, spacing);
-            return far ? Math.Max(centre, RowClear(_marks[(int)Mark.Far], next._marks[(int)Mark.Parent], spacing)) : centre;
+            int centre = RowClear(Bands, next.Bands, spacing, -1);
+            return far ? Math.Max(centre, RowClear(_marks[(int)Mark.Far], next._marks[(int)Mark.Parent], spacing, -1)) : centre;
         }
 
         /// <summary>
@@ -354,18 +372,23 @@ public sealed partial class ChartLayout
         /// <paramref name="own"/>; not the bands from <paramref name="skipTop"/> down to its bottom. <see cref="int.MinValue"/>
         /// when nothing is beside the line (docs/rendering/columns.md#subtrees-and-the-line).
         /// </summary>
-        public int PastLine(in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop) =>
-            Math.Max(Past(Bands, own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
-                Past(_marks[(int)Mark.Line], own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
+        public int PastLine(in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop) =>
+            Math.Max(Past(Bands, own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
+                Past(_marks[(int)Mark.Line], own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
 
-        private static int Past(in BandList bands, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop)
+        private static int Past(in BandList bands, in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom,
+            bool belowOnly, int skipTop)
         {
+            // A box counts its border's whole width, its reach and the smaller half of its outer width, as the box
+            // whose edge it is measured from does (docs/rendering/columns.md#subtrees-and-the-line).
             int extra = int.MinValue;
             foreach (var b in bands)
             {
                 if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
                 {
-                    extra = Math.Max(extra, rightOfLine ? own.Left - b.Left : b.Right - own.Right);
+                    int half = rightOfLine ? b.HalfLeft : b.HalfRight;
+                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : 0;
+                    extra = Math.Max(extra, (rightOfLine ? own.Left - b.Left : b.Right - own.Right) + more);
                 }
             }
 

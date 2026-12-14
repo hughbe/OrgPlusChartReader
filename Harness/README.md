@@ -330,6 +330,23 @@ The executable is mapped at its preferred base (`0x400000`), so the addresses in
 .venv/bin/python -m orgharness.disasm --callers 0x48B920
 ```
 
+## Other programs' files
+
+`orgharness.orgplus3` reads Org Plus for Windows 3.0's disc (set `ORGPLUS3_ISO`). `orgharness.orgplus45` unpacks HumanConcepts' OrgPlus 4.0 and OrgPlus 5 installers into `.cache/orgplus4` and `.cache/orgplus5`, checking each by SHA-256 (set `ORGPLUS4_INSTALLER` and `ORGPLUS5_INSTALLER`; both need `cabextract`). OrgPlus 4's InstallShield 5 cabinet is read by the module itself.
+
+```bash
+.venv/bin/python -m orgharness.orgplus45 5 /tmp/orgplus5     # copy every file of OrgPlus 5
+```
+
+```python
+from orgharness import orgplus45
+charts = orgplus45.charts(4)                     # name -> bytes, every .opx, .ops and .opxt
+background = orgplus45.background(data)          # a 0x4020 section's joined 0x00A3 data
+signature, header, stream = orgplus45.document(chunks)   # OrgPlus 5's 0x00AA data, decompressed
+```
+
+The installers' files are HumanConcepts': they stay in the cache and aren't committed. The tests that use them skip when the installers aren't there.
+
 ## Outlook 97's Rules Wizard
 
 The emulator isn't tied to ORGCHART.EXE. `Emulator(path)` loads another 32-bit program, an executable or a DLL, at its preferred base, and `emu.dll_main()` runs a DLL's start-up (the C runtime, and the static constructors, such as MFC's application object). `emu.call(address, ..., this=object)` calls a C++ method. Imports by ordinal are named by DLL and number (`COMCTL32#17`, `MAPI32#135`).

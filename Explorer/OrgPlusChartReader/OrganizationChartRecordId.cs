@@ -5,9 +5,13 @@ public enum OrganizationChartRecordId : ushort
     Password = 0x0001,
     VersionB = 0x0002,
     VersionA = 0x0003,
+    /// <summary>
+    /// OrgPlus 5's summary of its own document, first in the file instead of the banner (docs/format/records/0x0004-document-header.md).
+    /// </summary>
+    DocumentHeader = 0x0004,
     BoxTextPartCount = 0x0010,
     BoxTextPartIndex = 0x0011,
-    /// <summary>The field's label type: 1 Name, 2 Text, 3 Amount, 4 Picture.</summary>
+    /// <summary>The field's label type: 1 Name, 2 Text, 3 Amount, 4 Picture, 6 Link (OrgPlus 4).</summary>
     BoxTextPartType = 0x0012,
     /// <summary>Written by Org Plus only; Microsoft Organization Chart ignores it when reading.</summary>
     Formula = 0x0013,
@@ -49,6 +53,20 @@ public enum OrganizationChartRecordId : ushort
     ChartFrameShadow = 0x0096,
     Anchor = 0x0097,
     FontIndex = 0x009C,
+    /// <summary>OrgPlus 4: the address a Link field's text leads to, in a box's text (docs/format/records/0x009d-0x009e-link.md).</summary>
+    Link = 0x009D,
+    /// <summary>OrgPlus 4: the length of the following <see cref="Link"/>, without its terminator.</summary>
+    LinkLength = 0x009E,
+    /// <summary>OrgPlus 4: the background of a box or drawing shape, as the key of a stored background (docs/format/records/0x4016-backgrounds.md).</summary>
+    BackgroundKey = 0x00A1,
+    /// <summary>OrgPlus 4: the chart's background, as the key of a stored background.</summary>
+    ChartBackgroundKey = 0x00A2,
+    /// <summary>OrgPlus 4: a chunk of a stored background, in <see cref="BackgroundSection"/>.</summary>
+    BackgroundData = 0x00A3,
+    /// <summary>OrgPlus 4: the length of a stored background, in <see cref="BackgroundSection"/>.</summary>
+    BackgroundLength = 0x00A4,
+    /// <summary>OrgPlus 5: a chunk of its own document, in <see cref="EmbeddedDocumentSection"/> (docs/format/records/0x4023-embedded-document.md).</summary>
+    EmbeddedDocumentData = 0x00AA,
     Text = 0x0060,
     DevMode = 0x0089,
     ColorPalette = 0x0090,
@@ -60,6 +78,8 @@ public enum OrganizationChartRecordId : ushort
     ExcludeFromCalculations = 0x009A,
     FitToPages = 0x009B,
     Copyright = 0x0D0A,
+    /// <summary>OrgPlus 5: a note saying how the file was written, such as " Preview. Version 5.1.0. Compressed." (docs/format/records/0x0d0b-writer-note.md).</summary>
+    WriterNote = 0x0D0B,
     /// <summary>
     /// An Org Plus print time code. Never written by Microsoft Organization Chart. In the global info
     /// section its presence marks an older file format; in a box's text it holds a code such as "#".
@@ -68,10 +88,16 @@ public enum OrganizationChartRecordId : ushort
     GlobalInfo = 0x0FFD,
     Footer = 0x0FFF,
     /// <summary>
-    /// The first preserved record. Records 0x1000 to 0x13E7 are written back unchanged by Org Plus;
-    /// Microsoft Organization Chart drops them.
+    /// Preserved object 0, the Amounts feature's formula order, as Org Plus for Windows 3.0 keeps it. Records 0x1000
+    /// to 0x13E7 are written back unchanged by Org Plus; Microsoft Organization Chart drops them
+    /// (docs/format/records/0x1000-preserved.md).
     /// </summary>
-    PreservedObject = 0x1000,
+    FormulaOrder = 0x1000,
+    /// <summary>
+    /// The formula order as OrgPlus 4, a 32-bit program, keeps it: it writes its object n (0 to 999) as 0x2000 + n and
+    /// reads no other (docs/format/records/0x1000-preserved.md).
+    /// </summary>
+    FormulaOrder32 = 0x2000,
 
     ParentSection = 0x4001,
     ContainerSection = 0x4002,
@@ -87,4 +113,10 @@ public enum OrganizationChartRecordId : ushort
     ShapesSection = 0x400E,
     TextStyleSection = 0x4010,
     ConnectorsSection = 0x4012,
+    /// <summary>OrgPlus 4: the stored backgrounds, one <see cref="BackgroundSection"/> each, in the canvas.</summary>
+    BackgroundsSection = 0x4016,
+    /// <summary>OrgPlus 4: one stored background.</summary>
+    BackgroundSection = 0x4020,
+    /// <summary>OrgPlus 5: its own document, compressed, in <see cref="EmbeddedDocumentData"/> chunks.</summary>
+    EmbeddedDocumentSection = 0x4023,
 }

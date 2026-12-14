@@ -116,7 +116,18 @@ foreach (var embedded in EmbeddedChart.Find(File.ReadAllBytes("report.doc")))
 | `Path` | Where the chart was: storages and streams separated by `/`, a package part or PowerPoint record holding a storage before a `!`, such as `ObjectPool/_1001/CONTENTS` or `ppt/embeddings/oleObject1.bin!CONTENTS`. |
 | `Stream`, `StorageClass` | Which stream held it (`CONTENTS`, `\x01Ole10Native`, the clipboard block or a file), and its storage's class id. |
 | `Data`, `IsOpx`, `Open()` | The chart's bytes, whether they are a chart of this format, and the chart read from them. Version 1.0's data is given whole, with `IsOpx` false. |
-| `ClassId`, `Version1ClassId`, `OrgPlus5ClassId` | The class ids of Microsoft Organization Chart 2.0 and 1.0, and of OrgPlus 5, whose charts `Open()` can't read yet. |
+| `ClassId`, `Version1ClassId`, `OrgPlus5ClassId` | The class ids of Microsoft Organization Chart 2.0 and 1.0, and of OrgPlus 5. |
+
+### OrgPlus 4 and OrgPlus 5
+
+OrgPlus 4's charts are this format with some records of its own, which the reader names ([versions](format/versions.md#orgplus-4-and-orgplus-5)). Two need decoding across several records:
+
+| Member | |
+|---|---|
+| `Background.Read(IEnumerable<BackgroundDataRecord>)` | A background from the `0x00A3` chunks of a `0x4020` section: its key, style, colours, gradient, file names and JPEG images ([backgrounds](format/records/0x4016-backgrounds.md)). `BackgroundKeyRecord`s refer to it by `Key`. |
+| `OrgPlus5Document.Read(OrganizationChart)` | OrgPlus 5's own document, joined and decompressed from the file's `0x4023` section, or null for a chart without one. `new OrgPlus5Document(byte[])` reads a `.ovx` file. It gives the signature, the header and the property stream, which isn't decoded ([embedded document](format/records/0x4023-embedded-document.md)). Throws `InvalidDataException` for an encrypted document. |
+
+An OrgPlus 5 file read as a chart is only its preview: one box and a picture.
 
 The compound-file reader behind it is internal, and reads only what it is asked for: a stream's bytes are copied once.
 

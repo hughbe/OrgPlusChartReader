@@ -27,8 +27,8 @@ What follows from it:
 
 | Rule | With the defaults |
 |---|---|
-| boxes in a row are `0x0054` offset 14 + 2⌊*o*/2⌋ apart, reach to reach | 23 between hairline outlines, 24 between 1 point ones |
-| boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart | |
+| boxes in a row are `0x0054` offset 14 + 2⌊*o*/2⌋ apart, reach to reach; boxes with different borders offset 14 + each one's ⌊*o*/2⌋ | 23 between hairline outlines, 24 between 1 point ones, 25 between a 1 point and a 2 point one |
+| boxes one under another in a column are offset 16 + 2⌊*o*/2⌋ apart; with different borders, offset 16 + ⌊*o*/2⌋ of the lowest box above, its subtree's included, and of the box below ([columns](columns.md#spacing)) | |
 | a box's middle, where a line meets it from the side, is the middle of its reach | a hairline box's is half a unit lower than its outline's |
 | a stack's frame starts offset 12 + ⌊*o*/2⌋ below its joining line | |
 | a stack's frame below a box is packed in a row, and beside a column's line, as a box is: a hairline frame counts as reaching 1 past its right line | 23 between hairline frames |
@@ -61,4 +61,5 @@ So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines in
 
 - The counted reach: measured on hairline rows of one box, three boxes and a deeper tree, and on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
 - A hairline frame's reach: [stacks](lists-and-stacks.md#exceptions), and its Evidence. Over 8,130 charts the C# layout gives the same picture whether the unit is counted for every hairline frame below a box or only for one whose right a frame inside it sets.
+- Different borders: rows of three boxes with the middle one's and the last one's borders each of 0, 1, 10, 12, 13, 14, 22 and 31, and columns and deeper trees mixing them (173 charts built record by record). A box with a 4-wide border stands 25 from neighbours with the default one on both sides, not 24 on one and 26 on the other.
 - Shadow room: measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only.

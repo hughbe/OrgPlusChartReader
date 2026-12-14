@@ -30,6 +30,7 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
 | `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
+| `0x469CDD` | writes preserved objects (class `0x6F`) as `0x1000 + n`, stopping at the first *n* ≥ 1000 | [preserved](../format/records/0x1000-preserved.md) |
 | `0x46D162` | writes a `0x0056` from a line segment: flag `0x400` dotted, `0x1000` dashed, `0x800` no line, else solid | [`0x0056`](../format/records/0x0056-line.md) |
 | `0x46B95B` | the group writer's loop over its line segments (count `+0x9C`, offset `+0xA0`, 20 bytes each), writing those `0x46F6D2` finds differ from the default | [`.ORG`](../format/org.md#assistants) |
 | `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
@@ -167,6 +168,9 @@ cd Harness && .venv/bin/python -m orgharness.disasm --callers 0x48B920
 | `0x436BF7`, `0x436D83` | also sets the chart's outline from the root's left and right contours (`SetRect`) | the page |
 | `0x4358C0` | the right contour of a subtree, per level | the page |
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
+| `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
+| `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
+| `0x41E25F` and 15 more in the column routine | a line through a hidden box that has a group below it (`0x436918`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
 | `0x4AAED6` | builds the chart frame's rectangle | drawing |
 | `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |
 | `0x455322` | the connector handle routine | [`0x0055`](../format/records/0x0055-connector.md) |
@@ -342,3 +346,37 @@ None of the 4,803 menu command ids sets the [stored-but-unused values](open-ques
 | dialog `IDD_EXCLAMOUNTS` | exclude amounts. Its template doesn't survive in this build. |
 
 The build carries Org Plus's calculation code but no interface text for it: the string resources its formula code would load don't exist. It reads `OrgPlus.ini`, section `[AMOUNTEDIT]`.
+
+## OrgPlus 4 and OrgPlus 5
+
+HumanConcepts' programs, read from their installers (`orgharness.orgplus45`) but never run. Their routines, by the address in their own files:
+
+```bash
+cd Harness && .venv/bin/python -c "from orgharness import orgplus45; print(orgplus45.path(5, 'HCOpx5.dll'))"
+```
+
+| File | Address | What |
+|---|---|---|
+| OrgPlus 4 `Opw32.exe` | `0x47A1F0` | writes a link's `0x009E` and `0x009D`, nothing for a length of −1 ([link](../format/records/0x009d-0x009e-link.md)) |
+| | `0x47ADF2` | the canvas writer |
+| | `0x47AE9F` | writes preserved objects as `0x2000 + n` ([preserved](../format/records/0x1000-preserved.md)) |
+| | `0x47B374` | writes the chart's `0x00A2` |
+| | `0x47D061`, `0x47D1F0` | write a shape's `0x00A1` |
+| | `0x47DE56` | writes a box's `0x00A1` |
+| | `0x47E56C` | the box text writer |
+| | `0x480E54` | the backgrounds writer: `0x4016`, and `0x4020` with `0x00A4` and `0x00A3` for each entry of the table at `[0x563588]` ([backgrounds](../format/records/0x4016-backgrounds.md)) |
+| | `0x4A184E` | reads preserved records `0x2000`–`0x23E7` |
+| OrgPlus 4 `Common.dll` | `0x10001530`, `0x10004F20` | draws a background |
+| | `0x10005E20` | `IsTransparent` |
+| | `0x10006270` | writes a background's image, converted to JPEG |
+| | `0x10006510` | the `CArchive` writer of a background |
+| | `0x10006920` | `BGSCache_PersistMem` |
+| OrgPlus 5 `HCOpx5.dll` 5.0.137 | `0x1010BB10`, `0x1010C8C0` | write and read a packed integer of the property stream ([document](../format/records/0x4023-embedded-document.md#the-property-stream)) |
+| | `0x1010E390` | `OV5::CWriter`: writes the document's header |
+| | `0x1011B920` | writes a record: id, data, length |
+| | `0x1011C960` | `OPX::CWriter` begin: the signature |
+| | `0x1011C9F0` | writes the embedded document: saves, compresses, encrypts with a password, writes `0x00AA` chunks |
+| | `0x1011CCD0` | `OPX::CWriter` end: the [writer note](../format/records/0x0d0b-writer-note.md) and the footer |
+| | `0x10141FD8` | writes record `0x00A7` ❓ |
+
+The classes in `HCOpx5.dll` are named by their run-time type information: `OV5::CReader`, `OV5::CWriter` (vtable `0x101685A0`), `OPX::CReader`, `OPX::CWriter` (`0x10168AC0`) and `CUocfBackground`, which reads OrgPlus 4's backgrounds.

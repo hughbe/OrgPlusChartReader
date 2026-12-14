@@ -182,6 +182,31 @@ static void Dump(OrganizationChartRecord record, int indent)
             Dump(child, indent + 1);
         }
 
+        // OrgPlus 4's stored background and OrgPlus 5's document are spread over chunks: show them decoded
+        // (docs/format/records/0x4016-backgrounds.md, docs/format/records/0x4023-embedded-document.md).
+        if (record.Id == OrganizationChartRecordId.BackgroundSection)
+        {
+            var background = Background.Read(substream.Records.OfType<BackgroundDataRecord>());
+            Console.WriteLine($"{padding}  = Background: {Describe(background)}");
+        }
+        else if (record.Id == OrganizationChartRecordId.EmbeddedDocumentSection)
+        {
+            try
+            {
+                var document = new OrgPlus5Document(substream.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(c => c.Data).ToArray());
+                Console.WriteLine($"{padding}  = Document: Signature={document.Signature}, BodyLength={document.BodyLength}, " +
+                                  $"Body={Describe(document.Body)}");
+                if (document.Header != null)
+                {
+                    Console.WriteLine($"{padding}    Header: {Describe(document.Header)}");
+                }
+            }
+            catch (InvalidDataException e)
+            {
+                Console.WriteLine($"{padding}  = Document: {e.Message}");
+            }
+        }
+
         Console.WriteLine($"{padding}}}");
         return;
     }
@@ -190,8 +215,13 @@ static void Dump(OrganizationChartRecord record, int indent)
 }
 
 // Records are plain property bags, so describe them by reflection.
-static string Describe(OrganizationChartRecord record)
+static string Describe(object record)
 {
+    if (record is byte[] bytes)
+    {
+        return $"{bytes.Length} bytes: {Convert.ToHexString(bytes, 0, Math.Min(bytes.Length, 16))}{(bytes.Length > 16 ? "..." : "")}";
+    }
+
     var builder = new StringBuilder();
     foreach (var property in record.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
     {
@@ -205,7 +235,7 @@ static string Describe(OrganizationChartRecord record)
         string text = converter != null && value != null
             ? TypeDescriptor.GetProperties(record)[property.Name]!.Converter.ConvertToString(value)!
             : value is byte[] data
-                ? $"{data.Length} bytes: {Convert.ToHexString(data, 0, Math.Min(data.Length, 16))}{(data.Length > 16 ? "..." : "")}"
+                ? Describe(data)
             : value is System.Collections.IEnumerable items and not string
                 ? "[" + string.Join(", ", items.Cast<object>()) + "]"
                 : value?.ToString() ?? "null";
@@ -218,5 +248,5 @@ static string Describe(OrganizationChartRecord record)
         builder.Append($"{property.Name}={text}");
     }
 
-    return builder.Length != 0 ? builder.ToString() : Convert.ToHexString(record.Bytes);
+    return builder.Length != 0 ? builder.ToString() : record is OrganizationChartRecord r ? Convert.ToHexString(r.Bytes) : "";
 }

@@ -294,9 +294,9 @@ public sealed class ChartDrawing
         }
 
         var box = _chart.Boxes[b];
-        if (box.Type == BoxRecord.BoxType.SilentPosition)
+        if (box.Type == BoxRecord.BoxType.SilentPosition || box.Record.IsHidden)
         {
-            return; // a silent position isn't drawn
+            return; // a silent position isn't drawn, nor is a hidden box (docs/rendering/drawing.md#hidden-boxes)
         }
 
         var p = _layout.DrawnBox(b);

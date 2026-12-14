@@ -153,9 +153,14 @@ public sealed class Chart
             }
         }
 
-        if (defaultLayout == null || defaultBorder == null || pageSetup == null)
+        // A canvas without its defaults, such as OrgPlus 5's preview, gets the program's own: those of a new chart
+        // (docs/format/structure.md#defaults).
+        defaultLayout ??= NewChartLayout();
+        defaultBorder ??= (BorderRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.Border,
+            new byte[] { 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 });
+        if (pageSetup == null)
         {
-            throw new InvalidDataException("The canvas section lacks its default box layout, border or page setup.");
+            throw new InvalidDataException("The canvas section lacks its page setup.");
         }
 
         var groups = new List<ChartGroup>();
@@ -240,6 +245,17 @@ public sealed class Chart
 
         bool fromOtherEdition = file.Records.OfType<VersionBRecord>()
             .Any(x => x.Writer != VersionBRecord.WriterId.MicrosoftOrganizationChart);
+        if (fromOtherEdition)
+        {
+            // Converting another edition's chart resets every group's spacing to a new chart's, whatever its boxes'
+            // records and the canvas say (docs/format/versions.md#opening-a-chart-from-another-edition).
+            var spacing = NewChartLayout();
+            foreach (var group in groups)
+            {
+                group.Spacing = spacing;
+            }
+        }
+
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
             fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition);
     }
@@ -279,6 +295,11 @@ public sealed class Chart
         }
     }
 
+    /// <summary>A new chart's box size and spacing (<c>0x0054</c>): 180 × 36, gaps of 22, and 14 between stacked boxes.</summary>
+    private static BoxLayoutRecord NewChartLayout() =>
+        (BoxLayoutRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.BoxLayout,
+            new byte[] { 20, 0, 0, 0, 0, 0, 180, 0, 36, 0, 22, 0, 22, 0, 22, 0, 14, 0, 22, 0 });
+
     private static void ReadBoxes(OrganizationChartSubstream section, ChartGroup group, int groupIndex,
         List<ChartBox> boxes, BorderRecord defaultBorder, TextStyle defaultStyle)
     {
@@ -298,6 +319,7 @@ public sealed class Chart
                     break;
                 case BoxLayoutRecord layout when box != null:
                     box.Layout = layout;
+                    group.Spacing = layout; // its group part is the group's, so the last box's wins
                     break;
                 case BorderRecord border when box != null && border.Id == OrganizationChartRecordId.Border:
                     box.Border = border;
@@ -551,10 +573,17 @@ public sealed class ChartGroup
         ParentBoxNumber = record.ParentBoxNumber;
         IsCoManager = record.IsCoManager;
         IsAssistant = record.AssistantCount > 0;
+        AllowsSilentPositionAnywhere = record.AllowsSilentPositionAnywhere;
     }
 
     /// <summary>Whether the group holds assistants (0x0041's assistant count isn't 0).</summary>
     public bool IsAssistant { get; }
+
+    /// <summary>
+    /// Whether a silent position may stand anywhere in the group (0x0041 offset 14): the groups below its boxes are
+    /// then at its level (docs/rendering/box-size.md#silent-positions).
+    /// </summary>
+    public bool AllowsSilentPositionAnywhere { get; }
 
     /// <summary>The group's id (0x0041 offset 2).</summary>
     public int Id { get; }
@@ -577,6 +606,12 @@ public sealed class ChartGroup
 
     /// <summary>The group's layout record (0x0042), or null.</summary>
     public GroupLayoutRecord? Layout { get; internal set; }
+
+    /// <summary>
+    /// The group's spacing, <c>0x0054</c> offsets 10–16: the last of its boxes' own records, or null for the canvas
+    /// default (docs/format/records/0x0054-box-layout.md#a-boxs-record-sets-its-groups-spacing).
+    /// </summary>
+    public BoxLayoutRecord? Spacing { get; internal set; }
 
     /// <summary>
     /// The file style code (docs/format/layout-styles.md): for an assistant group, the assistant part's

@@ -2667,6 +2667,136 @@
     "file": "Layout/CentreVerticallyMargins.opx"
   },
   {
+    "name": "Layout/GroupSpacingFirstBox",
+    "base": null,
+    "note": "the first box's own gap between boxes (60) is its whole group's",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "insert=0x0092#2:0x0054:140000000000b4002400160016003c000e001600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/GroupSpacingFirstBox.opx"
+  },
+  {
+    "name": "Layout/GroupSpacingLastBox",
+    "base": null,
+    "note": "two boxes with spacing of their own: the second's gaps (5 above the line, 30 below it) are the group's",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "insert=0x0092#2:0x0054:140000000000b400240028000a0016000e001600",
+      "insert=0x0092#3:0x0054:140000000000b400240005001e0016000e001600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/GroupSpacingLastBox.opx"
+  },
+  {
+    "name": "Layout/GroupSpacingTop",
+    "base": null,
+    "note": "the top box's own spacing moves it down; its children keep the canvas's",
+    "commands": [],
+    "tree": [
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ]
+    },
+    "edits": [
+      "insert=0x0092#1:0x0054:140000000000b400240028000a0016000e001600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/GroupSpacingTop.opx"
+  },
+  {
     "name": "Layout/MarginsTwoPages",
     "base": null,
     "note": "a chart wider than the space between margins of 200 and 100: centred across two pages; a tree built by orgharness.trees",
@@ -6234,6 +6364,371 @@
     "messages": [],
     "dialogs": [],
     "file": "Structure/Manager.opx"
+  },
+  {
+    "name": "Structure/SilentPosition",
+    "base": null,
+    "note": "a silent position between two boxes, with a box below it: it stands on the joining line and its box hangs below the row",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        "S",
+        [
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPosition.opx"
+  },
+  {
+    "name": "Structure/SilentPositionAlone",
+    "base": null,
+    "note": "a silent position with nothing below it, at the chart's left end",
+    "commands": [],
+    "tree": [
+      [
+        "S"
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPositionAlone.opx"
+  },
+  {
+    "name": "Structure/SilentPositionColumn",
+    "base": null,
+    "note": "a column below a silent position: its line runs on from the silent position's, unclipped",
+    "commands": [],
+    "tree": [
+      [
+        "S",
+        [
+          [],
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPositionColumn.opx"
+  },
+  {
+    "name": "Structure/SilentPositionInColumn",
+    "base": null,
+    "note": "a silent position between two boxes of a column, with a box below it: it takes a row of its own, offset 16 below the box above, and the next box stands offset 16 below what hangs from it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        [
+          "S",
+          [
+            []
+          ]
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPositionInColumn.opx"
+  },
+  {
+    "name": "Structure/SilentPositions",
+    "base": null,
+    "note": "two silent positions with boxes below: their groups hang from the joining line",
+    "commands": [],
+    "tree": [
+      [
+        "S",
+        [
+          []
+        ]
+      ],
+      [
+        "S",
+        [
+          [],
+          []
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPositions.opx"
+  },
+  {
+    "name": "Structure/SilentPositionsBesideColumns",
+    "base": null,
+    "note": "two silent positions over columns: the first's column is packed box by box, so the second's line stands 23 from the column below its middle box, beside the second's box rather than its line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          "S",
+          [
+            [],
+            [
+              []
+            ],
+            []
+          ]
+        ],
+        [
+          "S",
+          [
+            [
+              [],
+              [],
+              []
+            ]
+          ]
+        ]
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/SilentPositionsBesideColumns.opx"
   },
   {
     "name": "Structure/Subordinate",

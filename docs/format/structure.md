@@ -123,6 +123,7 @@ Group 2  parent box 4   boxes 5 "Assistant" (box type 2), 6 (box type 4, no text
 A **silent position** is an invisible box of [type 4](records/0x0051-box.md#box-type). It has no text and its template id is `0xFFFF`.
 
 - **A group of assistants ends with one.** The program adds it after the last assistant. It is written like any other box and counted in the group's box count and assistant count. The parent's other children hang below it.
+- **OrgPlus 4 puts them in ordinary groups,** with [`0x0041`](records/0x0041-group.md) offset 14 set, each holding a place in the row with groups below it ([silent positions in a row](../rendering/rows.md#silent-positions)).
 - **A co-manager group ends with one in memory, but it isn't written.** The writer leaves it out and takes it off the box count; the reader adds it back when [`0x0041`](records/0x0041-group.md) offset 16 is set. Groups below the co-managers hang from this silent position, and are written with the group's first box as their parent box.
 
 ## One group
@@ -217,6 +218,8 @@ The canvas section holds five default records: `0x0053`, `0x0092`, `0x0054`, `0x
 
 So a missing record means "the same as the default", not "none". A reader starts each object from the canvas defaults and applies the object's own records over them. `Samples/Lines/Line.opx` has no `0x0056` for its line, so the line has the default thickness of 2.
 
+**A canvas without them.** The canvas defaults are optional too. Without `0x0054` the program keeps a new chart's: a box 180 by 36 with gaps of 22, 22, 22 and 14 ([`0x0054`](records/0x0054-box-layout.md)). So do the other four: a box with no border or shadow of its own gets a single black border and no shadow, and a line with no records of its own is solid black, 2 thick, with no shadow (`test_missing_canvas_defaults_are_a_new_charts`, `Chart_BoxesWithoutRecordsOnACanvasWithout_AreANewChartsBoxes`). OrgPlus 5's [preview](records/0x4023-embedded-document.md) has none of the five.
+
 **Where the defaults come from.** They aren't settings of their own. When a save starts, the program takes them from the first box of the starting group (the group [`0x0024`](records/0x0024-root-group.md) names):
 
 - that box's border, shadow and layout become the canvas `0x0053`, `0x0092` and `0x0054`;
@@ -236,3 +239,4 @@ The same routine writes a chart for the [clipboard](clipboard.md) and for a part
 - The required parts and their messages come from the open path: the header check at `0x48C2BD` and the section readers, whose messages are string resources `0x5DD`–`0x5EF`.
 - The lines-section writer loops over the group's segment table (20-byte entries) and passes the loop counter as the segment number.
 - The save set-up routine (`0x46EE16`) copies the canvas defaults from the starting group's first box.
+- A canvas without its defaults: in `Generated/Structure/CoManagers.opx`, a canvas `0x0054` with a horizontal gap of 100 moves the boxes apart; deleting that record puts them back where the original draws them, and so does deleting all five defaults (`test_missing_canvas_defaults_are_a_new_charts`, `Chart_CanvasWithoutDefaults_UsesThoseOfANewChart`). The 1995 build saves an OrgPlus 5 preview with the five records of a new chart.

@@ -6,8 +6,8 @@
 public class GlobalInfoRecord : OrganizationChartRecord
 {
     /// <summary>
-    /// A constant the writer stores: 4 from Microsoft Organization Chart, 8 from later Org Plus editions.
-    /// Ignored on read.
+    /// The record's version: 4 from the 1995 build, Org Plus for Windows 3.0 and OrgPlus 4, 8 from the later build,
+    /// 34 in OrgPlus 5's preview. Ignored on read (docs/format/records/0x0ffd-global-info.md).
     /// </summary>
     public ushort Version { get; set; }
 

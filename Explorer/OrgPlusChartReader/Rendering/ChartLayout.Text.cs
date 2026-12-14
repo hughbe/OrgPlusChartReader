@@ -11,9 +11,9 @@ public sealed partial class ChartLayout
         for (int b = 0; b < _chart.Boxes.Length; b++)
         {
             var box = _chart.Boxes[b];
-            if (!_chart.Templates.ContainsKey(box.Record.TemplateId) || InsetTemplate(b) is not { } template)
+            if (IsHidden(b) || !_chart.Templates.ContainsKey(box.Record.TemplateId) || InsetTemplate(b) is not { } template)
             {
-                continue;
+                continue; // a hidden box's text isn't drawn (docs/rendering/drawing.md#hidden-boxes)
             }
 
             var p = Boxes[b];
@@ -700,12 +700,14 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Part 1 of the title, centred between the margins, across as many pages as the chart is, with its baseline
-    /// 4 + its ascent below the top margin; each line takes the cell height + 2 (docs/rendering/drawing.md).
+    /// 4 + its ascent below the top margin; each line takes the cell height + 2. The placeholder "Chart Title" isn't
+    /// printed, though its line still takes its room (docs/rendering/drawing.md#the-title).
     /// </summary>
     private void PlaceTitle(List<TextPlacement> texts)
     {
         int at = TitlePartOne();
-        if (at < 0 || _chart.TitleParts[at].Text.Length == 0)
+        if (at < 0 || _chart.TitleParts[at].Text.Length == 0
+            || string.Equals(_chart.TitleParts[at].Text, TitlePlaceholder, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -770,6 +772,9 @@ public sealed partial class ChartLayout
     private List<string>? _titleLines; // title part 1's lines, once the chart's pages are known
 
     private const int TitleInset = 4;
+
+    /// <summary>The title the program prompts with (string 720), which it doesn't print, in any case.</summary>
+    private const string TitlePlaceholder = "Chart Title";
 
     /// <summary>
     /// Where a line of the given width starts in its space, by alignment property 7: centred (1, halves to the left)

@@ -443,14 +443,14 @@ public class OrganizationChartTests
         Assert.Single(records, r => r.Id == OrganizationChartRecordId.Copyright);
         Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
         Assert.DoesNotContain(records, r => r.Id == OrganizationChartRecordId.PrintTimeCode);
-        var preserved = records.Where(r => r.Id == OrganizationChartRecordId.PreservedObject).ToList();
+        // An empty formula order of 16-bit values (docs/format/records/0x1000-preserved.md).
+        var preserved = records.OfType<FormulaOrderRecord>().ToList();
         Assert.Equal(hasPreservedRecord ? 1 : 0, preserved.Count);
-        foreach (var record in preserved)
+        foreach (var order in preserved)
         {
-            byte[] body = record.Bytes;
-            Assert.Equal(1864, body.Length);
-            Assert.All(body[2..1862], b => Assert.Equal(0xFF, b));
-            Assert.Equal(new byte[] { 1, 0 }, body[1862..]);
+            Assert.False(order.Is32Bit);
+            Assert.True(order.IsEmpty);
+            Assert.All(order.CalculationOrder.Concat(order.Dependents.SelectMany(d => d)), v => Assert.Equal(-1, v));
         }
     }
 

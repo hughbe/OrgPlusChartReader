@@ -10,8 +10,9 @@ import struct
 
 import pytest
 
-from orgharness import generate, goldens, mutate, opx, orgplus3, trees
+from orgharness import generate, goldens, mutate, opx, orgplus3, orgplus45, trees
 from orgharness.app import OrgChart
+from orgharness.probes import ReadTrace
 from orgharness.scene import Scene
 from orgharness.ui import UI
 
@@ -6242,3 +6243,324 @@ def test_org_plus_3_exclude_amounts_dialog_has_two_lists():
     assert texts[1002] == ("listbox", "") and texts[1007] == ("listbox", "")
     assert [texts[i][1] for i in (1003, 1004, 1005, 1006)] == ["Exclude A&ll", "&Exclude", "&Include", "Include &All"]
     assert texts[1001] == ("button", "Exclude from &counts")
+
+
+# docs/format/versions.md: OrgPlus 4.0 and OrgPlus 5, read from their installers
+
+_NO_ORGPLUS4 = pytest.mark.skipif(not orgplus45.available(4), reason="the OrgPlus 4.0 installer isn't here: set ORGPLUS4_INSTALLER")
+_NO_ORGPLUS5 = pytest.mark.skipif(not orgplus45.available(5), reason="the OrgPlus 5 installer isn't here: set ORGPLUS5_INSTALLER")
+
+
+def _joined(section, record_id):
+    return b"".join(bytes(c.payload) for c in section.children if c.id == record_id)
+
+
+@_NO_ORGPLUS4
+def test_orgplus4_writes_the_classic_format():
+    charts = orgplus45.charts(4)
+    assert len(charts) == 46
+    for name, data in charts.items():
+        assert opx.footer_status(data) == (True, "ok"), name
+        tree = opx.parse(data)
+        assert _u16(tree.find(0x0002)[0], 2) == 2  # writer id: Org Plus for Windows
+        assert _u16(tree.find(0x0FFD)[0], 0) == 4
+        assert b"HumanConcepts" in bytes(tree.find(0x0D0A)[0].payload)
+        assert not tree.find(0x4023) and not tree.find(0x0004)
+
+
+@_NO_ORGPLUS4
+def test_orgplus4_backgrounds_are_stored_once_and_referred_to_by_key():
+    # docs/format/records/0x4016-backgrounds.md
+    for name, data in orgplus45.charts(4).items():
+        tree = opx.parse(data)
+        keys = set()
+        for section in tree.find(0x4020):
+            stored = _joined(section, 0x00A3)
+            assert struct.unpack("<I", bytes(section.children[0].payload))[0] == len(stored)
+            assert all(len(c.payload) <= 0xFFFE for c in section.children if c.id == 0x00A3)
+            found = orgplus45.background(stored)
+            assert found["version"] == 0 and found["style"] in (0, 1, 2, 3)
+            keys.add(found["key"])
+        for rid in (0x00A1, 0x00A2):
+            for item in tree.find(rid):
+                assert struct.unpack("<I", bytes(item.payload))[0] in keys, name
+
+
+@_NO_ORGPLUS4
+def test_orgplus4_link_follows_its_field_text_and_length():
+    # docs/format/records/0x009d-0x009e-link.md: a u32 length without the NUL, then the link and a NUL
+    count = 0
+    for data in orgplus45.charts(4).values():
+        items = [item for item, _ in opx.parse(data).root.walk()]
+        for i, item in enumerate(items):
+            if item.id == 0x009D:
+                length = items[i - 1]
+                assert length.id == 0x009E
+                # after the field's text and its style: nothing but text styles in between
+                between = [x.id for x in items[i - 2::-1]]
+                assert set(between[:between.index(0x0060)]) <= {0x4010, 0x0061}
+                assert bytes(item.payload).endswith(b"\0")
+                assert struct.unpack("<I", bytes(length.payload))[0] == len(item.payload) - 1
+                count += 1
+    assert count == 2215
+
+
+@_NO_ORGPLUS4
+def test_orgplus4_preserved_objects_are_32_bit():
+    # docs/format/records/0x1000-preserved.md: object 0, the formula order, from 0x2000: a handle, 930 values of -1
+    # (an empty order and empty dependents) and the empty flag 1; no other object reaches the file
+    found = 0
+    for data in orgplus45.charts(4).values():
+        tree = opx.parse(data)
+        assert not [i for i, _ in tree.root.walk() if 0x1000 <= i.id <= 0x13E7]
+        for item, _ in tree.root.walk():
+            if 0x2000 <= item.id <= 0x23E7:
+                payload = bytes(item.payload)
+                assert len(payload) == 3728 and payload[4:3724] == b"\xFF" * 3720
+                assert struct.unpack_from("<I", payload, 3724)[0] == 1 and item.id == 0x2000
+                found += 1
+    assert found
+
+
+@_NO_ORGPLUS5
+def test_orgplus5_keeps_its_document_beside_a_preview():
+    # docs/format/records/0x4023-embedded-document.md and 0x0004-document-header.md
+    charts = {n: d for n, d in orgplus45.charts(5).items() if n.lower().endswith((".opx", ".opxt"))}
+    assert len(charts) == 68
+    for name, data in charts.items():
+        assert opx.footer_status(data) == (True, "ok"), name
+        tree = opx.parse(data)
+        header = bytes(tree.root.children[0].payload) if tree.root.children[0].id == 0x0004 else None
+        assert header is not None and len(header) in (24, 58, 72), name
+        assert _u16(tree.find(0x0002)[0], 2) == 2 and _u16(tree.find(0x0FFD)[0], 0) == 34
+        (section,) = tree.find(0x4023)
+        assert all(len(c.payload) <= 0xFF00 for c in section.children)
+        signature, own, body = orgplus45.document(_joined(section, 0x00AA))
+        if own is not None:
+            assert own[4:24] == header[4:24]
+            if len(header) >= 48:
+                assert own[4:48] == header[4:48]
+        # the note after the root section, from every build that writes the longer header
+        note = tree.slack
+        if len(header) == 24:
+            assert note == b""
+        else:
+            assert struct.unpack_from("<HH", note) == (0x0D0B, len(note) - 4)
+            assert note[4:].startswith(b" Preview.") and note.endswith(b"\0")
+
+
+@_NO_ORGPLUS5
+def test_orgplus5_preview_opens_in_the_1995_build(chart):
+    # The preview is a chart of the 1995 format: one box and a picture of the chart, which the program draws.
+    verdict = chart.open(orgplus45.charts(5)["Tutorial1.opx"], metafile=True)
+    assert verdict.accepted
+    assert "Unwrap text in fields" in verdict.shown[0]
+    calls = [call[0] for call in verdict.drawing["metafile"]]
+    assert "StretchDIBits" in calls
+    texts = [call[2][1] for call in verdict.drawing["metafile"] if call[0] == "Text"]
+    assert texts == [b"This chart was created in OrgPlus 5 and cannot be edited in OrgPlus 4."]
+
+
+COMANAGERS = os.path.join(REPO, "Samples", "Generated", "Structure", "CoManagers.opx")
+
+
+def test_missing_canvas_defaults_are_a_new_charts(chart):
+    # docs/format/structure.md#defaults: without the canvas defaults the program keeps those of a new chart
+    data = read(COMANAGERS)
+    boxes = Scene.of(chart.open(data, metafile=True)).boxes
+    wide = mutate.edit(data, ["set=0x0054#0:14:u16=100"])
+    assert Scene.of(chart.open(wide, metafile=True)).boxes != boxes
+    assert Scene.of(chart.open(mutate.edit(wide, ["delete=0x0054#0"]), metafile=True)).boxes == boxes
+    stripped = mutate.edit(data, [f"delete=0x{rid:04X}#0" for rid in (0x0053, 0x0054, 0x0056, 0x0092, 0x0093)])
+    assert Scene.of(chart.open(stripped, metafile=True)).boxes == boxes
+    # A box with no border, shadow or line records of its own takes the canvas's, or with none a new chart's: a single
+    # black border, no shadow, and a solid black line 2 thick with no shadow. The program saves them back so.
+    tree = trees.build([[]], texts={1: "B1", 2: "B2"})
+    ids = (0x0053, 0x0056, 0x0092, 0x0093)
+    own = [f"delete=0x{rid:04X}#{k}" for rid in ids for k in range(sum(1 for i, _ in opx.parse(tree).root.walk()
+                                                                        if not i.is_section and i.id == rid) - 1, 0, -1)]
+    odd = ["set=0x0053#0:2:u16=14", "set=0x0092#0:0:hex=1000010000000500050000000000ff00", "set=0x0056#0:4:u16=6",
+           "set=0x0093#0:0:hex=1000010000000500050000000000ff00"]
+
+    def saved(edits):
+        verdict = chart.open(mutate.edit(tree, edits), save=True)
+        assert verdict.accepted and not verdict.shown
+        return [bytes(i.payload).hex() for i, _ in opx.parse(verdict.saved).root.walk() if not i.is_section and i.id in ids]
+
+    assert saved(odd + own) == ["10000e00000016000100000000000000", "1000010000000500050000000000ff00",
+                                "0e00010006000000000000000000", "1000010000000500050000000000ff00"] + [
+                                "10000e00000016000100000000000000", "1000010000000500050000000000ff00"] * 2
+    assert saved(own + [f"delete=0x{rid:04X}#0" for rid in ids]) == saved([])
+
+
+@pytest.mark.parametrize("kind", [5, 6, 7])
+def test_unknown_field_kinds_are_read_as_text(chart, kind):
+    # docs/format/records/0x0010-0x0012-field-definitions.md: OrgPlus 4's link fields (kind 6) open as text fields
+    data = read(COMANAGERS)
+    verdict = chart.open(mutate.edit(data, [f"set=0x0012#1:0:u16={kind}"]), save=True)
+    assert verdict.accepted and not verdict.shown
+    assert [_u16(item, 0) for item in opx.parse(verdict.saved).find(0x0012)] == [1, 2, 2, 2]
+
+
+def _scene_of(chart, tree, styles=None, edits=()):
+    data = mutate.edit(trees.build(tree, texts={n: f"B{n}" for n in range(1, 40)}, styles=styles), list(edits))
+    verdict = chart.open(data, metafile=True)
+    assert verdict.accepted and not verdict.shown
+    return Scene.of(verdict)
+
+
+def test_silent_position_stands_in_its_row(chart):
+    # docs/rendering/rows.md#silent-positions: OrgPlus 4's silent position in an ordinary group stands on the joining
+    # line between its neighbours, and its group hangs from the row's lowest outline, as a box's would
+    scene = _scene_of(chart, [[], ("S", [[]]), []])
+    assert sorted(scene.boxes) == [(536, 161, 589, 212), (586, 86, 639, 137), (586, 258, 639, 309), (635, 161, 688, 212)]
+    assert ((562, 160), (612, 160)) in scene.lines and ((612, 160), (612, 258)) in scene.lines
+    # Alone in its row it hangs its group straight from the line: 22 below it, then 23 to the boxes
+    scene = _scene_of(chart, [("S", [[], []])])
+    assert sorted(scene.boxes)[0][1] == 205 and ((573, 182), (612, 182)) in scene.lines
+
+
+def test_column_below_silent_position_leaves_its_line(chart):
+    # docs/rendering/rows.md#silent-positions: a column's line runs on from the silent position's x, unclipped
+    scene = _scene_of(chart, [("S", [[], [], []])], styles={2: 2})
+    assert ((587, 137), (587, 160)) in scene.lines and ((587, 160), (587, 230)) in scene.lines
+    assert scene.line_clips[scene.lines.index(((587, 160), (587, 230)))] is None
+
+
+def test_silent_position_takes_a_row_of_a_column(chart):
+    # docs/rendering/rows.md#in-a-column: in a column a silent position takes a row of no height, offset 16 below the
+    # outline above, and the next box stands as far below it; every branch ends where the last box's does
+    scene = _scene_of(chart, [[[], ("S", []), []]], styles={2: 2})
+    above, below = sorted(b for b in scene.boxes if b[1] > 183)
+    line = above[0] - 23
+    assert ((line, above[3] + 15), (above[0], above[3] + 15)) in scene.lines
+    assert below[1] == above[3] + 30 and below[0] == above[0]
+    # Below a silent position with a subtree, the next box stands offset 16 below the subtree's outline
+    scene = _scene_of(chart, [[("S", [[], []]), []]], styles={2: 2})
+    row = [b for b in scene.boxes if b[1] > 234]
+    last = max(row, key=lambda b: b[1])
+    assert last[1] == max(b[3] for b in row if b is not last) + 16
+    # In fours, a silent position left of the second line narrows the middle by two: that line stands 45 right of the
+    # second box, not 47
+    scene = _scene_of(chart, [[[], [], ("S", [[], []]), []]], styles={2: 4})
+    first, second, fourth = sorted(b for b in scene.boxes if b[1] == 258)
+    assert fourth[0] - 23 - second[2] == 45
+
+
+def test_a_column_below_the_assistants_silent_position_is_drawn_unclipped(chart):
+    # docs/rendering/assistants-and-co-managers.md#the-silent-position-and-what-hangs-from-it: a text list (or pairs)
+    # below the silent position after the assistants carries its line on unclipped
+    scene = Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Org", "EmptyAssistant.opx")), metafile=True))
+    clips = {tuple(sorted(line)): clip for line, clip in zip(scene.lines, scene.line_clips)}
+    assert not clips[((612, 853), (612, 941))]
+    assert clips[((612, 782), (612, 853))]
+
+
+def test_the_title_placeholder_isnt_printed(chart):
+    # docs/rendering/drawing.md#the-title: part 1 reading "Chart Title", in any case, isn't printed, but its line keeps
+    # its room
+    data = read(os.path.join(REPO, "Samples", "Generated", "TextImport", "Tab.opx"))
+
+    def printed(title):
+        scene = Scene.of(chart.open(opx.fix_footer(data.replace(b"Chart Title", title)), metafile=True))
+        return [t.text for t in scene.texts if t.y < 80], min(b[1] for b in scene.boxes)
+
+    assert printed(b"Chart Title") == ([], 86)
+    assert printed(b"chart title") == ([], 86)
+    assert printed(b"Chart Titlf") == (["Chart Titlf"], 86)
+
+
+def _hidden_scene(chart, tree, hidden, styles=None, border=None):
+    # A tree with the numbered boxes hidden (0x0051 offset 6) and, if given, every box's border set
+    f = opx.parse(trees.build(tree, texts={n: [f"b{n}"] for n in range(1, 40)}, styles=styles))
+    box = None
+    for record in f.records():
+        if record.id == 0x0050:
+            box = struct.unpack_from("<H", record.payload)[0]
+        elif record.id == 0x0051 and box in hidden:
+            struct.pack_into("<H", record.payload, 6, 1)
+        elif record.id == 0x0053 and border is not None:
+            struct.pack_into("<H", record.payload, 2, border)
+    verdict = chart.open(opx.serialize(f), metafile=True)
+    assert verdict.accepted
+    return Scene.of(verdict)
+
+
+def test_a_hidden_box_isnt_drawn_and_its_lines_meet_its_borders_outside(chart):
+    # docs/rendering/drawing.md#hidden-boxes: a hidden box keeps its place, isn't drawn, and its lines meet its border's
+    # outside; a drop to one with a group below runs on to its stem
+    scene = _hidden_scene(chart, [[], [[]], []], {3})
+    assert len(scene.boxes) == 4 and "b3" not in [t.text for t in scene.texts]
+    assert ((612, 160), (612, 235)) in scene.lines and ((612, 235), (612, 280)) in scene.lines
+    scene = _hidden_scene(chart, [[], [], []], {3})
+    assert ((612, 160), (612, 182)) in scene.lines
+    # With 8-wide borders the drawn box's lines would end at 198 and start at 255
+    scene = _hidden_scene(chart, [[], [[]], []], {3}, border=14)
+    assert ((612, 172), (612, 259)) in scene.lines and ((612, 259), (612, 307)) in scene.lines
+    # A column below a hidden box hangs from its centre
+    scene = _hidden_scene(chart, [[], [[]], []], {3}, styles={2: 2})
+    assert ((612, 235), (612, 305)) in scene.lines and (634, 280, 684, 331) in scene.boxes
+
+
+def _silent_gap(chart, first, second):
+    # Two silent positions under a box: how far the second's line stands from the furthest right of the first's subtree
+    scene = _scene_of(chart, [[("S", first), ("S", second)]], styles={3: 2, 4: 2, 5: 2, 6: 2, 7: 2})
+    joining = [(a, b) for a, b in scene.lines if a[1] == b[1] == 257]
+    s1, s2 = min(min(a[0], b[0]) for a, b in joining), max(max(a[0], b[0]) for a, b in joining)
+    return s2 - max(b[2] for b in scene.boxes if b[1] > 257 and s1 < b[0] < s2)
+
+
+def test_column_below_silent_position_is_packed_box_by_box(chart):
+    # docs/rendering/rows.md#silent-positions: beside a box below the second silent position's line the first's column
+    # stands 23 off; beside the line itself, as a subtree below the first box of a longer column does, 24
+    over_box = [[[], [], []]]
+    assert _silent_gap(chart, [[[]], []], over_box) == 24
+    assert _silent_gap(chart, [[], [[]], []], over_box) == 23
+    assert _silent_gap(chart, [[], [[]]], over_box) == 23  # below the last box, though below everything beside it
+    assert _silent_gap(chart, [[[]]], over_box) == 23
+    assert _silent_gap(chart, [[], [[]], []], [[], [], []]) == 24  # beside a column's line all the way down
+
+
+def _own_spacing(tree, spacing):
+    return generate._spacing_edits(tree, spacing)
+
+
+def test_group_spacing_is_its_last_boxs_record(chart):
+    # docs/format/records/0x0054-box-layout.md#a-boxs-record-sets-its-groups-spacing: each box's 0x0054 sets its group's
+    # gaps, so the last box's wins; boxes without one leave the canvas's
+    last = _scene_of(chart, [[], []], edits=_own_spacing([[], []], {2: {10: 40, 12: 10}, 3: {10: 5, 12: 30}}))
+    assert {b[1] for b in last.boxes if b[1] > 86} == {137 + 1 + 5 + 30 + 1}
+    first = _scene_of(chart, [[], [], []], edits=_own_spacing([[], [], []], {2: {14: 60}}))
+    row = sorted(b for b in first.boxes if b[1] > 86)
+    assert row[1][0] - row[0][2] == 60 + 2 and row[2][0] - row[1][2] == 60 + 2
+    # Not the parent's: the top box's own spacing moves it down, and its children keep the canvas's
+    top = _scene_of(chart, [[]], edits=_own_spacing([[]], {1: {10: 40, 12: 10}}))
+    assert sorted(b[1] for b in top.boxes) == [92, 92 + 51 + 1 + 22 + 22 + 1]
+
+
+def test_converting_resets_group_spacing_to_a_new_charts(chart):
+    # docs/format/versions.md#opening-a-chart-from-another-edition: another edition's chart gets a new chart's spacing,
+    # whatever its boxes' records and the canvas say
+    data = mutate.edit(trees.build([[], []], texts={n: f"B{n}" for n in range(1, 4)}), ["set=0x0054#0:12:u16=40", "set=0x0002#0:2:u16=2"])
+    verdict = chart.open(data, metafile=True)
+    assert verdict.accepted and any("Change the spacing between boxes" in s for s in verdict.shown)
+    assert {b[1] for b in Scene.of(verdict).boxes if b[1] > 86} == {183}
+
+
+@_NO_ORGPLUS5
+def test_the_1995_build_never_reads_a_writer_note(chart):
+    # docs/format/records/0x0d0b-writer-note.md: OrgPlus 5's note, after the root section, is only checksummed
+    checked = 0
+    for data in orgplus45.charts(5).values():
+        end = len(data) - opx.FOOTER_SIZE
+        start = next((p for p in range(end - 4, 0, -1) if struct.unpack_from("<HH", data, p) == (0x0D0B, end - p - 4)), None)
+        if start is None:
+            continue
+        trace = ReadTrace()
+        assert chart.open(data, probes=[trace]).accepted
+        assert not [o for o in range(start, end) if trace.reads.get(o)]
+        assert all(o in trace.checksummed for o in range(start, end))
+        checked += 1
+        if checked == 3:
+            break
+    assert checked == 3

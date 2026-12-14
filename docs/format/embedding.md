@@ -39,7 +39,7 @@ HumanConcepts' OrgPlus 5 embeds its charts as `OrgPlus5.Chart` objects, class `{
 
 | Stream | What |
 |---|---|
-| `Contents` | the chart file alone, with no length before it. It is in OrgPlus 5's version of the format, which this reader doesn't read yet ([versions](versions.md#the-writers)). |
+| `Contents` | the chart file alone, with no length before it: an OrgPlus 5 file, a preview with OrgPlus 5's [embedded document](records/0x4023-embedded-document.md) |
 | `PRINT` | a picture of the chart |
 | `ObjInfo`, `Ole` | OLE's own |
 
@@ -68,3 +68,4 @@ To find a document's charts, walk every storage and look for a `CONTENTS` stream
 - Where hosts keep objects is from Microsoft's specifications: [MS-DOC] (the `ObjectPool` storage), [MS-XLS] (`MBD` storages), [MS-PPT] 2.10.34 (`ExOleObjStg` and its compressed form) and ECMA-376 (package parts under `embeddings/`). A real Word document, OrgPlus 5's `Acme_Computers.doc`, keeps its charts in `ObjectPool` as [MS-DOC] says; no host document holding a Microsoft Organization Chart object has been seen.
 - OrgPlus 5's own sample `Acme_Computers.doc`, from its installer, holds four objects, in storages `ObjectPool/_1151754419` to `_1151754443`, each of class `{F1846B8F-…}` with `PRINT`, `ObjInfo`, `Contents` (54,641 to 55,625 bytes, starting `UOCF`) and `Ole`; its field codes say `EMBED OrgPlus5.Chart`. Its `Design_Leaders.ppt` has no `ExOleObjStg` record. `AnOrgPlus5Object_KeepsTheChartAloneInContents` builds the same layout.
 - The C# reader was checked against compound files written by an independent implementation of [MS-CFB] (the harness's, in progress), with charts in the mini stream and in ordinary sectors, an OLE 1 object, a package part and compressed and uncompressed PowerPoint records; `EmbeddingTests` builds the same cases.
+- Each of `Acme_Computers.doc`'s four charts opens and holds an OrgPlus 5 document: `OrgPlus5_EmbeddedInWord_Opens`.

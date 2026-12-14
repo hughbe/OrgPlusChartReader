@@ -12,7 +12,7 @@ They are laid out as [pairs](columns.md#pairs-style-3) on a line down from the p
 
 ### They hang closer
 
-The gap above any group comes from its first box's own [`0x0054`](../format/records/0x0054-box-layout.md) offset 10, and the program writes 0 there for assistants.
+The gap above any group is its spacing's [`0x0054`](../format/records/0x0054-box-layout.md) offset 10, which its boxes' own records set, and the program writes 0 there for assistants.
 
 So an assistant's top is 0 + *o*/2 + offset 12 + *o*/2 = **24** below its parent's outline, where a row's would be 46.
 
@@ -20,7 +20,7 @@ So an assistant's top is 0 + *o*/2 + offset 12 + *o*/2 = **24** below its parent
 
 - The silent position has no size. It stands on the line, from the last assistant's middle down to the lowest reach of the assistants' subtrees.
 - The parent's other children hang from it as from any box. Their joining line is offset 10 + *o*/2 below that reach, centred on the line.
-- Their stem, or a single child's single line, carries the line on from the last assistant's middle.
+- Their stem, or a single child's single line, carries the line on from the last assistant's middle. The line of a column, text list or pairs below it carries it on too, drawn unclipped, as below a silent position in a row ([rows](rows.md#silent-positions)).
 
 So the line runs on down to them, and the assistants' subtrees must clear it **all the way down**, not just to the last assistant's middle.
 
@@ -83,6 +83,7 @@ The groups below the co-managers hang from the second line, **under the parent's
 
 ## Evidence
 
+- **A column below the silent position:** `Generated/Org/EmptyAssistant` (a text list of one, style 5, below three assistants) and `Generated/Org/PairsSplit` (pairs, style 3) print the line from the silent position down to the column's box without a clip, 612,853 to 612,941 in the first (`test_a_column_below_the_assistants_silent_position_is_drawn_unclipped`).
 - Measured from `Samples/Generated/Structure`, and on trees built record by record. `orgharness.trees` writes assistants and co-managers as the program does, which was checked against the program-written samples (`Structure/CoManagers` for co-managers).
 - A top group of assistants: `Samples/Generated/Style/Style28`.
 - The co-manager segment numbers were measured by hiding each segment in turn.
