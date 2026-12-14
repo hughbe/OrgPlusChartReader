@@ -8,7 +8,7 @@ namespace OrgPlusChartReader.Tests;
 /// Harness/orgharness/trees and sweeps, each beside the picture the program printed for it (`name.opx` and
 /// `name.opx.json`, as Harness/orgharness/goldens.py writes them). Set ORGPLUS_CORPUS to the folder to run it, such as
 /// Harness/.cache/corpus; without it the test does nothing. Set ORGPLUS_CORPUS_REPORT to a file path to have every
-/// difference written there.
+/// differing chart written there, and ORGPLUS_CORPUS_ALL=1 to list each one's every differing primitive.
 /// </summary>
 public class CorpusTests
 {
@@ -26,6 +26,8 @@ public class CorpusTests
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
         Assert.NotEmpty(paths);
+        bool all = Environment.GetEnvironmentVariable("ORGPLUS_CORPUS_ALL") == "1"; // every difference, not the first two
+
         var differ = new System.Collections.Concurrent.ConcurrentBag<string>();
         Parallel.ForEach(paths, path =>
         {
@@ -37,8 +39,9 @@ public class CorpusTests
                 var (expected, actual) = LayoutTests.Pictures(chart, golden);
                 if (!expected.SequenceEqual(actual))
                 {
-                    var onlyProgram = expected.Except(actual).Take(2).Select(s => "only program: " + s);
-                    var onlyOurs = actual.Except(expected).Take(2).Select(s => "only ours: " + s);
+                    int take = all ? int.MaxValue : 2;
+                    var onlyProgram = expected.Except(actual).Take(take).Select(s => "only program: " + s);
+                    var onlyOurs = actual.Except(expected).Take(take).Select(s => "only ours: " + s);
                     differ.Add($"{Path.GetRelativePath(folder, path)}: {string.Join("; ", onlyProgram.Concat(onlyOurs))}");
                 }
             }

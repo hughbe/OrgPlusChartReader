@@ -268,14 +268,31 @@ public sealed class ChartDrawing
             var frame = _layout.Frames[_frameByGroup[group]];
             var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
             var (outer, gap, inner) = ChartLayout.BorderWidths(border.Style);
-            Loop(-1, frame.Left, frame.Top, frame.Right, frame.Bottom, outer, ToColorRef(border.Color), Pattern(border));
-            if (inner > 0)
+            int top = frame.Top, colour = ToColorRef(border.Color);
+            var cuts = frame.Cuts;
+            for (int c = 0; cuts != null && c < cuts.Length; c += 2)
             {
-                // A double border's inner line, as a box's is drawn.
-                int inset = outer / 2 + gap + inner / 2;
-                Loop(-1, frame.Left + inset, frame.Top + inset, frame.Right - inset, frame.Bottom - inset, inner,
-                    ToColorRef(border.Color), Pattern(border));
+                // Hidden boxes cut the frame in pieces, with a hairline down its middle across each cut
+                // (docs/rendering/drawing.md#hidden-boxes).
+                FramePiece(frame, top, cuts[c], outer, gap, inner, colour, Pattern(border));
+                int x = (frame.Left + frame.Right + outer % 2) / 2; // the middle of the frame's rectangle, its lines ⌊o/2⌋ and ⌈o/2⌉ in
+                Edge(-1, x, cuts[c] + outer - outer / 2, x, cuts[c + 1] - outer / 2, 0, colour, LineStyle.Solid);
+                top = cuts[c + 1];
             }
+
+            FramePiece(frame, top, frame.Bottom, outer, gap, inner, colour, Pattern(border));
+        }
+    }
+
+    /// <summary>A stack's frame, or a piece of it from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
+    private void FramePiece(GroupFrame frame, int top, int bottom, int outer, int gap, int inner, int colour, LineStyle pattern)
+    {
+        Loop(-1, frame.Left, top, frame.Right, bottom, outer, colour, pattern);
+        if (inner > 0)
+        {
+            // A double border's inner line, as a box's is drawn.
+            int inset = outer / 2 + gap + inner / 2;
+            Loop(-1, frame.Left + inset, top + inset, frame.Right - inset, bottom - inset, inner, colour, pattern);
         }
     }
 
@@ -294,12 +311,24 @@ public sealed class ChartDrawing
         }
 
         var box = _chart.Boxes[b];
-        if (box.Type == BoxRecord.BoxType.SilentPosition || box.Record.IsHidden)
+        if (box.Type == BoxRecord.BoxType.SilentPosition)
         {
-            return; // a silent position isn't drawn, nor is a hidden box (docs/rendering/drawing.md#hidden-boxes)
+            return; // a silent position isn't drawn
         }
 
         var p = _layout.DrawnBox(b);
+        if (box.Record.IsHidden)
+        {
+            // Nor is a hidden box, but for the hairline under its own part when it encloses a group
+            // (docs/rendering/drawing.md#hidden-boxes).
+            if (p.Divider != int.MinValue && !Encloses33(b))
+            {
+                Edge(b, p.DividerLeft, p.Divider, p.DividerRight, p.Divider, 1, ToColorRef(box.Border.Color), LineStyle.Solid);
+            }
+
+            return;
+        }
+
         if (p.OutlineTop > p.OutlineBottom)
         {
             // A frame drawn upside down fills and borders the span between its lines (docs/rendering/text.md#lines-outside-the-markers).
@@ -307,7 +336,7 @@ public sealed class ChartDrawing
                 p.Divider, p.OwnBottom, p.DividerLeft, p.DividerRight);
         }
 
-        int style = _chart.Groups[box.Group].Style;
+        int style = _chart.Groups[box.Group].LaidOutStyle;
         bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
         // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a
         // style 33 group is drawn with its border, ⌊o/2⌋ inside its rectangle (docs/rendering/lists-and-stacks.md#style-33).
@@ -438,7 +467,7 @@ public sealed class ChartDrawing
     {
         foreach (int group in _chart.Boxes[box].ChildGroups)
         {
-            if (_chart.Groups[group].Style == 33 && !_chart.Groups[group].IsAssistant)
+            if (_chart.Groups[group].LaidOutStyle == 33 && !_chart.Groups[group].IsAssistant)
             {
                 var pens = new ChartLayout.GroupPens(_chart, _chart.Groups[group]);
                 Edge(box, p.DividerLeft, p.Divider, p.DividerRight, p.Divider,
@@ -453,7 +482,7 @@ public sealed class ChartDrawing
     {
         foreach (int group in _chart.Boxes[box].ChildGroups)
         {
-            if (_chart.Groups[group].Style == 33 && !_chart.Groups[group].IsAssistant)
+            if (_chart.Groups[group].LaidOutStyle == 33 && !_chart.Groups[group].IsAssistant)
             {
                 return true;
             }

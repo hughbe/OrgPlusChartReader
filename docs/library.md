@@ -273,7 +273,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |
 | `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `OtherEditionTests.cs` | `OtherEditionConversion` against the program, record by record: each sample in `Samples/Generated/Edition`, a program-written chart marked as another edition's and saved by the program, beside the conversion of the same bytes and its message |
-| `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder |
+| `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder. `ORGPLUS_CORPUS_REPORT` names a file to list every differing chart in, and `ORGPLUS_CORPUS_ALL=1` lists each one's every differing primitive rather than the first two |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.
 
@@ -288,7 +288,7 @@ The samples sit in a synced folder that makes "Name 2.ext" copies; the tests ski
 
 The first two leave out shaped boxes, whose outlines aren't rectangles. The program's primitives are compared as a set: the drawing order was read from the program but isn't compared.
 
-**The corpus.** `Harness/.cache/corpus` holds about 8,600 charts the harness built (sweeps of tree shapes, styles, borders, pens and shadows, and the probes behind each finding in `docs/rendering`), each with the program's printed picture beside it as `name.opx.json`, and the scripts that made them. It isn't in the repository: it is 64 MB, and any of it can be made again with `orgharness.trees` and `orgharness.goldens`. Every chart in it matches. Run it after any change to the layout:
+**The corpus.** `Harness/.cache/corpus` holds about 13,900 charts the harness built (sweeps of tree shapes, styles, borders, pens and shadows, the probes behind each finding in `docs/rendering`, about 4,200 with hidden boxes in `probes/hidden` and about 1,000 mixing the Org Plus styles in `probes/mixed`), each with the program's printed picture beside it as `name.opx.json`, and the scripts that made them. It isn't in the repository: it is 117 MB, and any of it can be made again with `orgharness.trees` and `orgharness.goldens`. Every chart in it matches. Run it after any change to the layout:
 
 ```bash
 ORGPLUS_CORPUS=$PWD/Harness/.cache/corpus dotnet test Explorer/OrgPlusChartReader.Tests --filter CorpusTests

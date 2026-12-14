@@ -313,15 +313,21 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// A chain of assistants (styles 24, 26 and 32): the assistants stand at their parent's height, and the parent's
-    /// other groups hang from its silent position, the larger half of the parent's outer width below its outline
-    /// (docs/rendering/assistants-and-co-managers.md#chains).
+    /// other groups hang from its silent position, the larger half of the outer width below the lowest outline of the
+    /// parent and its assistants (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
     /// </summary>
     private int PlaceChainVertically(int group)
     {
         int parent = ParentOf(group), bottom = int.MinValue;
+        // Beside a stacked box they stand its border's whole width lower, beside a text list's box a unit more
+        // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+        int lower = parent < 0 ? 0
+            : IsStacked(parent) ? WholeWidth(parent)
+            : IsTextList(parent) ? OwnWholeWidth(parent) + 1
+            : 0;
         foreach (int b in Placed(group))
         {
-            _top[b] = parent >= 0 ? _top[parent] : 0;
+            _top[b] = parent >= 0 ? _top[parent] + lower : 0;
             bottom = Math.Max(bottom, PlaceBoxSubtree(b));
         }
 
@@ -330,8 +336,35 @@ public sealed partial class ChartLayout
             return Math.Max(bottom, PlaceSilent(group, 0));
         }
 
-        int o = Outer(parent);
-        return Math.Max(bottom, PlaceSilent(group, _top[parent] + _height[parent] + BoxExtent(parent).Bottom + LargerHalf(o)));
+        // Below the lowest of the chain's boxes, manager and assistants alike, though its line starts at the manager.
+        int silent = ChainLineStart(group);
+        foreach (int b in Placed(group))
+        {
+            silent = Math.Max(silent, _top[b] + _height[b] + BoxExtent(b).Bottom + LargerHalf(Outer(b)));
+        }
+
+        // The silent position counts below the chain only when groups hang from it.
+        int below = PlaceSilent(group, silent);
+        foreach (int b in BoxesOf(group))
+        {
+            if (IsSilent(b) && HasGroups(b))
+            {
+                bottom = Math.Max(bottom, below);
+            }
+        }
+
+        return bottom;
+    }
+
+    /// <summary>
+    /// Where the line down from a chain's manager starts: the larger half of its outer width below its outline
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
+    private int ChainLineStart(int group)
+    {
+        int parent = ParentOf(group);
+        return IsStacked(parent) ? _top[parent] + _height[parent] // a stacked manager's, from its rectangle's bottom
+            : _top[parent] + _height[parent] + BoxExtent(parent).Bottom + LargerHalf(Outer(parent));
     }
 
     /// <summary>Whether a box is one of a chain of assistants (styles 24, 26 and 32).</summary>

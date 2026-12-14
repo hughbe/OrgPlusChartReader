@@ -149,18 +149,26 @@ public readonly struct ConnectingLine
 
 /// <summary>
 /// The frame round a stacked group (style 6), in page view units: the rectangle its four lines are drawn along, with
-/// the pen of its first box's border (docs/rendering/lists-and-stacks.md).
+/// the pen of its first box's border (docs/rendering/lists-and-stacks.md). Hidden boxes cut it into pieces
+/// (docs/rendering/drawing.md#hidden-boxes).
 /// </summary>
 public readonly struct GroupFrame
 {
-    public GroupFrame(int group, int left, int top, int right, int bottom)
+    public GroupFrame(int group, int left, int top, int right, int bottom, int[]? cuts = null)
     {
         Group = group;
         Left = left;
         Top = top;
         Right = right;
         Bottom = bottom;
+        Cuts = cuts;
     }
+
+    /// <summary>
+    /// Where hidden boxes cut the frame, or null: pairs of the bottom of the piece above a cut and the top of the piece
+    /// below it, each piece drawn as a frame of its own.
+    /// </summary>
+    public int[]? Cuts { get; }
 
     /// <summary>The index of the group in <see cref="Chart.Groups"/>.</summary>
     public int Group { get; }
@@ -603,7 +611,7 @@ public sealed partial class ChartLayout
         for (int g = 0; g < groups; g++)
         {
             var group = _chart.Groups[g];
-            _arrangement[g] = (int)ArrangementOfStyle(group.Style, group.Boxes.Count);
+            _arrangement[g] = (int)ArrangementOfStyle(group.LaidOutStyle, group.Boxes.Count);
             _pen[g] = Math.Max(1, new GroupPens(_chart, group).Thickness);
         }
 
@@ -1102,7 +1110,7 @@ public sealed partial class ChartLayout
     private bool IsEnclosed(int group) => StyleOf(group) is 19 or 33 && ParentOf(group) >= 0 && !BelowCoManagers(group);
 
     /// <summary>A group's layout style (docs/format/layout-styles.md).</summary>
-    private int StyleOf(int group) => _chart.Groups[group].Style;
+    private int StyleOf(int group) => _chart.Groups[group].LaidOutStyle;
 
     /// <summary>A group's parent box, or −1 at the top.</summary>
     private int ParentOf(int group) => _chart.Groups[group].ParentBox;
@@ -1146,8 +1154,16 @@ public sealed partial class ChartLayout
     /// How much further out than a drawn box's outline lines meet a hidden box: ⌊o/2⌋ above and left, ⌈o/2⌉ below and
     /// right, o its border's outer width; 0 for any other box (docs/rendering/drawing.md#hidden-boxes).
     /// </summary>
-    private (int Left, int Top, int Right, int Bottom) HiddenRoom(int box) =>
-        IsHidden(box) ? (SmallerHalf(Outer(box)), SmallerHalf(Outer(box)), LargerHalf(Outer(box)), LargerHalf(Outer(box))) : default;
+    private (int Left, int Top, int Right, int Bottom) HiddenRoom(int box)
+    {
+        if (!IsHidden(box))
+        {
+            return default;
+        }
+
+        int o = IsTextList(box) ? OwnOuter(box) : Outer(box); // a text list's box by its own border
+        return (SmallerHalf(o), SmallerHalf(o), LargerHalf(o), LargerHalf(o));
+    }
 
     /// <summary>
     /// Whether a box is a silent position in an ordinary group, as OrgPlus 4 writes them, which stands in its row as
@@ -2220,6 +2236,13 @@ public sealed partial class ChartLayout
 
     /// <summary>A box's own border's outer width, also for a text list's box.</summary>
     private int OwnOuter(int box) => BorderWidths(_chart.Boxes[box].Border.Style).Outer;
+
+    /// <summary>A box's own border's whole width, also for a text list's box.</summary>
+    private int OwnWholeWidth(int box)
+    {
+        var (outer, gap, inner) = BorderWidths(_chart.Boxes[box].Border.Style);
+        return outer + gap + inner;
+    }
 
     /// <summary>A box's border's whole width W: its outer line, the gap and its inner line.</summary>
     private int WholeWidth(int box) => _whole[box];

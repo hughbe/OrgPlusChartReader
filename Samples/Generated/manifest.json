@@ -2927,6 +2927,377 @@
     "file": "Layout/GroupSpacingTop.opx"
   },
   {
+    "name": "Layout/HiddenBoxChain",
+    "base": null,
+    "note": "a chain of assistants (style 24) with B3 hidden: the link from the top box runs through it to its far side",
+    "commands": [],
+    "tree": [
+      [
+        "A",
+        []
+      ],
+      [
+        "A",
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#2:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxChain.opx"
+  },
+  {
+    "name": "Layout/HiddenBoxColumn",
+    "base": null,
+    "note": "a column with B3, which has a box below, hidden: its branch runs on, unclipped, to its centre, and the line below starts there",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#2:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxColumn.opx"
+  },
+  {
+    "name": "Layout/HiddenBoxEncloser",
+    "base": null,
+    "note": "B2, enclosing a style 19 group, hidden, with border 22: its hairline is drawn, and the drop ends 8 above it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#1:6:u16=1",
+      "set=0x0053#*:2:u16=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxEncloser.opx"
+  },
+  {
+    "name": "Layout/HiddenBoxFours",
+    "base": null,
+    "note": "fours with B3, which has a box below, hidden: in the last row its branch stops at its border's outside, unclipped",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#2:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxFours.opx"
+  },
+  {
+    "name": "Layout/HiddenBoxStack",
+    "base": null,
+    "note": "a stack with B3 hidden: its frame is cut in two round B3 and the box below it, a line of pen 0 down the cut",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#2:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxStack.opx"
+  },
+  {
+    "name": "Layout/HiddenBoxTrunk",
+    "base": null,
+    "note": "a trunk (style 8) with B3 and B5 hidden: the drop through B5, right of the trunk, is unclipped; through B3 clipped",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0051#2:6:u16=1",
+      "set=0x0051#4:6:u16=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Layout/HiddenBoxTrunk.opx"
+  },
+  {
     "name": "Layout/MarginsTwoPages",
     "base": null,
     "note": "a chart wider than the space between margins of 200 and 100: centred across two pages; a tree built by orgharness.trees",
@@ -6527,6 +6898,59 @@
     "file": "Structure/CoWorkerRight.opx"
   },
   {
+    "name": "Structure/LoneCoManager",
+    "base": null,
+    "note": "a lone co-manager over a row: laid out as an ordinary box, its line from 1 below its outline",
+    "commands": [],
+    "tree": [
+      "M",
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Structure/LoneCoManager.opx"
+  },
+  {
     "name": "Structure/Manager",
     "base": "Samples/Layout/OneBox.opx",
     "note": "the Manager tool on the box",
@@ -7473,6 +7897,217 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/Assistants33.opx"
+  },
+  {
+    "name": "Style/ChainBelowCoManager",
+    "base": null,
+    "note": "style 24 assistants of a lone co-manager: drawn as style 25, as below any silent position",
+    "commands": [],
+    "tree": [
+      "M",
+      [
+        "A",
+        []
+      ],
+      [
+        "A",
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ChainBelowCoManager.opx"
+  },
+  {
+    "name": "Style/ChainBesideColumn",
+    "base": null,
+    "note": "style 24 assistants of a box in a column: all right of it, away from the column's line",
+    "commands": [],
+    "tree": [
+      [
+        [
+          "A",
+          []
+        ],
+        [
+          "A",
+          []
+        ]
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ChainBesideColumn.opx"
+  },
+  {
+    "name": "Style/ChainBesideStack",
+    "base": null,
+    "note": "style 24 assistant of a stacked box: 2 below its top, the link at its rectangle, the line below from its bottom",
+    "commands": [],
+    "tree": [
+      [
+        [
+          "A",
+          []
+        ],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ChainBesideStack.opx"
+  },
+  {
+    "name": "Style/ChainTallAssistant",
+    "base": null,
+    "note": "a style 24 assistant taller than its manager: the link at the manager's middle, the row below under the assistant",
+    "commands": [],
+    "tree": [
+      [
+        "A",
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "Research",
+        "Product Manager",
+        "Ann"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/ChainTallAssistant.opx"
   },
   {
     "name": "Style/ColumnBelowBehindItsBox",
@@ -8640,6 +9275,62 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/EnclosedOddReach.opx"
+  },
+  {
+    "name": "Style/EnclosedStackBelowAssistants",
+    "base": null,
+    "note": "a style 19 group below the assistants' silent position: drawn as a plain stack",
+    "commands": [],
+    "tree": [
+      [
+        "A",
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/EnclosedStackBelowAssistants.opx"
   },
   {
     "name": "Style/EnclosedStackOverColumns",
@@ -10123,6 +10814,122 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/HairlineStacksThreeDeep.opx"
+  },
+  {
+    "name": "Style/HungColumnBelowAssistants",
+    "base": null,
+    "note": "a style 12 column below assistants: lined up with the manager's left, its stem unclipped",
+    "commands": [],
+    "tree": [
+      [
+        "A",
+        []
+      ],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HungColumnBelowAssistants.opx"
+  },
+  {
+    "name": "Style/HungColumnClearanceBorder14",
+    "base": null,
+    "note": "a style 12 column over rows, border 14: its line 26 from the outline of the row box nearest it",
+    "commands": [],
+    "tree": [
+      [
+        [],
+        []
+      ],
+      [],
+      [
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "edits": [
+      "set=0x0053#*:2:u16=14"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/HungColumnClearanceBorder14.opx"
   },
   {
     "name": "Style/LineBesideRowBoxBorder14",
@@ -14944,6 +15751,65 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/RowOverNestedHungColumnsBorder14.opx"
+  },
+  {
+    "name": "Style/SplitRowsAcrossTrunk",
+    "base": null,
+    "note": "style 8 with the fourth box over style 8 boxes: its subtree 46 from the second box's, across the trunk",
+    "commands": [],
+    "tree": [
+      [],
+      [
+        []
+      ],
+      [],
+      [
+        [],
+        []
+      ]
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "B5"
+      ],
+      "6": [
+        "B6"
+      ],
+      "7": [
+        "B7"
+      ],
+      "8": [
+        "B8"
+      ],
+      "9": [
+        "B9"
+      ],
+      "10": [
+        "B10"
+      ],
+      "11": [
+        "B11"
+      ],
+      "12": [
+        "B12"
+      ]
+    },
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/SplitRowsAcrossTrunk.opx"
   },
   {
     "name": "Style/StackOverColumnOfColumns",

@@ -97,6 +97,17 @@ public class LayoutTests
                 return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
             });
 
+    /// <summary>The lines of pen 0 down the cuts hidden boxes make in stacks' frames (docs/rendering/drawing.md#hidden-boxes).</summary>
+    private static IEnumerable<string> FrameCutLines(Chart chart, ChartLayout layout) =>
+        ChartDrawing.Draw(chart, layout).Primitives
+            .Where(p => p.Kind == PrimitiveKind.Line && p.Box < 0 && p.Width == 0 && p.X1 == p.X2
+                && layout.Frames.Any(f => f.Cuts != null && (p.X1 == (f.Left + f.Right) / 2 || p.X1 == (f.Left + f.Right + 1) / 2) && f.Top < p.Y1 && p.Y2 < f.Bottom))
+            .Select(p =>
+            {
+                var (l, t, r, b) = Segment(p.X1, p.Y1, p.X2, p.Y2);
+                return $"{l},{t},{r},{b} {p.Width}/{p.Colour:X6}";
+            });
+
     /// <summary>The lines inside boxes as they are drawn (docs/rendering/drawing.md#lines-inside-boxes).</summary>
     private static IEnumerable<string> BoxRules(Chart chart, ChartLayout layout) =>
         ChartDrawing.Draw(chart, layout).Primitives
@@ -230,6 +241,7 @@ public class LayoutTests
         actual.AddRange(ShapeLines(chart, layout));
         actual.AddRange(Hairlines(chart, layout, rectangles));
         actual.AddRange(BoxRules(chart, layout));
+        actual.AddRange(FrameCutLines(chart, layout));
         actual.Sort(StringComparer.Ordinal);
         Assert.Equal(PrintedConnectingLines(path).Distinct(), actual.Distinct());
     }

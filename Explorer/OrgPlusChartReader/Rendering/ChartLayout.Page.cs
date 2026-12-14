@@ -44,8 +44,8 @@ public sealed partial class ChartLayout
             // the outline starts a unit right of the line, unless that box encloses a group: centred the same, but a unit
             // narrower each side towards the pages (docs/rendering/page.md#centred).
             var root = _chart.Groups[_chart.RootGroup];
-            int half = root.Style == 5 && root.Boxes.Count > 1 ? Pen(_chart.RootGroup) / 2 : 0;
-            if (root.Style == 5 && min >= -half)
+            int half = root.LaidOutStyle == 5 && root.Boxes.Count > 1 ? Pen(_chart.RootGroup) / 2 : 0;
+            if (root.LaidOutStyle == 5 && min >= -half)
             {
                 min = -half;
                 if (root.Boxes.Count > 1)

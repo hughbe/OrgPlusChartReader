@@ -243,7 +243,7 @@ public sealed partial class ChartLayout
     /// A chain of assistants beside its parent (styles 24, 26 and 32): left of it in 24, right in 32, and in 26 the first
     /// half (the larger) left and the rest right, in order from left to right. Each subtree is packed against what is
     /// placed so far, nearest the parent first, starting from the parent's own box and the groups hung from the silent
-    /// position under it (docs/rendering/assistants-and-co-managers.md#chains).
+    /// position under it (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
     /// </summary>
     private Contour PlaceChain(int group, int parent, Contour[] shapes)
     {
