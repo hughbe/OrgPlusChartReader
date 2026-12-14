@@ -92,7 +92,9 @@ A box's [shadow](../format/records/0x0092-shadow.md). "Shape" means the box's ou
 | 8 sunken frame | as 7, with the two colours swapped |
 | 9 outline | one copy of the border's outline moved by (*h*, *v*), unfilled, in the shadow colour. A double border's inner line is in the secondary colour. |
 
-The outlines of types 2–8 are drawn with the border's own widths and line style.
+The outlines of types 2–8 are drawn with the border's own widths and line style. Those of types 5–8 are drawn as the border is: for a double border, each has the inner line too, in the same colour, and a rounded box's outer line takes its corners from the inner line's, grown by the distance between the lines.
+
+A box with no border has no shadow drawn: it [reserves no room](reach.md#the-room-a-shadow-reserves). A box enclosing a group (style 19) with no border still paints its own part inside the room the shadow would take at the sides.
 
 ## The title
 
@@ -125,6 +127,7 @@ A border round the chart at the margins ([`0x0095`, `0x0096`](../format/records/
 
 ## Evidence
 
+- Shadows of double borders: borders 22, 23 and 31 with shadow types 2 to 9, rounded and octagonal boxes with types 5, 7 and 9: 30 charts, every outline where the program draws it. Org Plus for Windows 3.0's `Samples/OrgPlus3/SAMPLE3.OPX` has a double-bordered box with a raised shadow. No border: boxes with each shadow type, none drawn (11 charts).
 - **Boxes and text:** measured on all the row-style charts in the goldens. Default fills: `Generated/Colour/BoxDefault`.
 - **Shapes:** the corner routine is at `0x42D580`. Measured on `Generated/Shape`: both shapes with every border style, every shadow and the dotted border line, and both on `Lots.opx`.
 - **Unbounded clips:** after some shadows, such as a stack frame's block, tapered, flared or outline shadow (types 2, 3, 4 and 9), the program leaves a clip region reaching 2²⁷ every way, so the lines drawn next record that clip. It clips nothing, and `orgharness.scene` reads it as no clip.

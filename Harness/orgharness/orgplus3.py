@@ -1,13 +1,18 @@
 """Org Plus for Windows 3.0, Banner Blue's own program (Version 3.00, December 16, 1994), read from its disc.
 
 Microsoft Organization Chart 2.0 was cut from it: their messages, dialogs and records are the same. It is a 16-bit
-Windows program, which the emulator can't run, so it is read instead: its resources (dialog templates) and its sample
-charts. docs/format/versions.md says what it settles.
+Windows program, which the emulator can't run, so it is read instead: its code (`NE`, disassembled with its imports,
+exports and data-segment strings named), its resources and its sample charts. docs/format/versions.md says what it
+settles, and docs/reverse-engineering/program.md indexes its routines.
 
 The disc image isn't committed. Set ORGPLUS3_ISO to it (volume ORGPLUS3, checked by SHA-256). Its files are
 compressed with PKWARE's DCL "implode", one file in each `.EX$` or `.HL$` and several in each `.LIB`:
 
-    python -m orgharness.orgplus3 OUT_DIR     unpack every file on the disc into OUT_DIR
+    python -m orgharness.orgplus3 OUT_DIR                 unpack every file on the disc into OUT_DIR
+    python -m orgharness.orgplus3 --disasm 24:199E [-n N]  disassemble OPW.EXE at segment:offset
+    python -m orgharness.orgplus3 --callers 24:199E        where a routine is called from
+    python -m orgharness.orgplus3 --listing 24             a whole code segment
+    python -m orgharness.orgplus3 --string 9041            a string resource
 """
 
 from __future__ import annotations
@@ -16,9 +21,9 @@ import hashlib
 import os
 import struct
 import sys
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
-from .binary import CACHE_DIR
+from . import CACHE_DIR
 
 ISO = os.environ.get(
     "ORGPLUS3_ISO",
@@ -171,85 +176,41 @@ def files() -> Dict[str, bytes]:
     return result
 
 
-# Resources of a 16-bit (NE) executable
-
-class Control(NamedTuple):
-    kind: str  # button, edit, static, listbox, scrollbar, combobox, or a class name
-    id: int
-    rect: Tuple[int, int, int, int]  # x, y, width, height in dialog units
-    style: int
-    text: str
+# Resources and code of a 16-bit (NE) executable: windowsharness.ne
+from windowsharness.ne import _CLASSES, _ORDINALS, NE, Control, Dialog, _string, dialog, resources, strings  # noqa: E402,F401
 
 
-class Dialog(NamedTuple):
-    caption: str
-    size: Tuple[int, int]
-    controls: List[Control]
+_program: Optional[NE] = None
 
 
-def resources(exe: bytes) -> List[Tuple[object, object, bytes]]:
-    """(type, name, data) for every resource; ids are ints, names strings."""
-    ne = struct.unpack_from("<I", exe, 0x3C)[0]
-    table = ne + struct.unpack_from("<H", exe, ne + 0x24)[0]
-    shift = struct.unpack_from("<H", exe, table)[0]
-
-    def name(value: int):
-        if value & 0x8000:
-            return value & 0x7FFF
-        return exe[table + value + 1:table + value + 1 + exe[table + value]].decode("latin-1")
-
-    found, pos = [], table + 2
-    while True:
-        kind, count = struct.unpack_from("<HH", exe, pos)
-        if kind == 0:
-            return found
-        pos += 8
-        for _ in range(count):
-            offset, length, _flags, ident = struct.unpack_from("<HHHH", exe, pos)
-            pos += 12
-            found.append((name(kind), name(ident), exe[offset << shift:(offset + length) << shift]))
-
-
-_CLASSES = {0x80: "button", 0x81: "edit", 0x82: "static", 0x83: "listbox", 0x84: "scrollbar", 0x85: "combobox"}
-
-
-def _string(data: bytes, pos: int) -> Tuple[str, int]:
-    if data[pos] == 0xFF:
-        return f"#{struct.unpack_from('<H', data, pos + 1)[0]}", pos + 3
-    end = data.index(0, pos)
-    return data[pos:end].decode("latin-1"), end + 1
-
-
-def dialog(exe: bytes, name: str) -> Optional[Dialog]:
-    """A dialog template (Windows 3.x layout) by its resource name."""
-    for kind, ident, data in resources(exe):
-        if kind == 5 and ident == name:
-            break
-    else:
-        return None
-    style, count = struct.unpack_from("<IB", data, 0)
-    width, height = struct.unpack_from("<HH", data, 9)
-    _menu, pos = _string(data, 13)
-    _class, pos = _string(data, pos)
-    caption, pos = _string(data, pos)
-    if style & 0x40:  # DS_SETFONT
-        _font, pos = _string(data, pos + 2)
-    controls = []
-    for _ in range(count):
-        x, y, cx, cy, ident, control_style = struct.unpack_from("<5HI", data, pos)
-        pos += 14
-        if data[pos] & 0x80:
-            kind, pos = _CLASSES.get(data[pos], hex(data[pos])), pos + 1
-        else:
-            kind, pos = _string(data, pos)
-        text, pos = _string(data, pos)
-        pos += 1 + data[pos]
-        controls.append(Control(kind, ident, (x, y, cx, cy), control_style, text))
-    return Dialog(caption, (width, height), controls)
+def program() -> NE:
+    """OPW.EXE, Org Plus for Windows 3.0's program."""
+    global _program
+    if _program is None:
+        _program = NE(files()["OPW.EXE"])
+    return _program
 
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+
+    def address(text: str) -> Tuple[int, int]:
+        segment, offset = text.split(":")
+        return int(segment), int(offset, 16)
+
+    if len(argv) >= 2 and argv[0] in ("--disasm", "--callers", "--listing", "--string"):
+        ne = program()
+        if argv[0] == "--disasm":
+            count = int(argv[3]) if len(argv) > 3 and argv[2] == "-n" else 60
+            print("\n".join(ne.disassemble(*address(argv[1]), count, stop=False)))
+        elif argv[0] == "--callers":
+            for segment, at in ne.callers(*address(argv[1])):
+                print(f"{segment}:{at:04X}")
+        elif argv[0] == "--listing":
+            print("\n".join(ne.listing(int(argv[1]))))
+        else:
+            print(strings(files()["OPW.EXE"]).get(int(argv[1]), ""))
+        return 0
     if len(argv) != 1:
         print(__doc__)
         return 2

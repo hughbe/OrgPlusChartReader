@@ -5,7 +5,7 @@ Addresses are virtual addresses in the 1995 build (docs/reverse-engineering/prog
 
 from __future__ import annotations
 
-from .emu import Emulator
+from windowsharness.emu import Emulator
 
 CHECKSUM = 0x4C0880  # cdecl void Checksum(BYTE *data, WORD len, WORD *sum, WORD *rotxor)
 CHUNK = 0xFFFE  # the save code re-reads the file in chunks of this size

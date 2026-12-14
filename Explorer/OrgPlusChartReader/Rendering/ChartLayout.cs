@@ -270,6 +270,7 @@ public sealed partial class ChartLayout
 
     private readonly Chart _chart;
     private readonly FontCatalog _fonts;
+    private readonly int _anchorY; // where the chart starts down the page when it isn't centred (0x0022 offset 40)
     private readonly int _pageWidth;
     private readonly int _pageHeight;
 
@@ -383,8 +384,9 @@ public sealed partial class ChartLayout
     /// <summary>The lines inside boxes, in box order (docs/rendering/drawing.md#lines-inside-boxes).</summary>
     public BoxRule[] Rules { get; private set; } = Array.Empty<BoxRule>();
 
-    private ChartLayout(Chart chart, FontCatalog fonts, int pageWidth, int pageHeight)
+    private ChartLayout(Chart chart, FontCatalog fonts, int pageWidth, int pageHeight, int anchorY)
     {
+        _anchorY = anchorY;
         _pageHeight = pageHeight;
         _chart = chart;
         _fonts = fonts;
@@ -409,8 +411,22 @@ public sealed partial class ChartLayout
             throw new ArgumentOutOfRangeException(nameof(pageHeight));
         }
 
-        var layout = new ChartLayout(chart ?? throw new ArgumentNullException(nameof(chart)),
-            fonts ?? throw new ArgumentNullException(nameof(fonts)), pageWidth, pageHeight);
+        if (chart == null)
+        {
+            throw new ArgumentNullException(nameof(chart));
+        }
+
+        if (fonts == null)
+        {
+            throw new ArgumentNullException(nameof(fonts));
+        }
+
+        // A chart from another edition that was centred down the page keeps the anchor the program saved when it
+        // centred the chart as it was before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
+        int anchorY = chart.Unconverted is { } unconverted
+            ? Compute(unconverted, fonts, pageWidth, pageHeight).CentredAnchorY
+            : (int)chart.PageSetup.AnchorY;
+        var layout = new ChartLayout(chart, fonts, pageWidth, pageHeight, anchorY);
         layout.Run();
 
         // The title wraps to the width of the pages the chart is printed on, which the layout settles only after
@@ -418,7 +434,7 @@ public sealed partial class ChartLayout
         int lines = layout.TitleLines().Count;
         if (lines != layout.TitleLineCount())
         {
-            layout = new ChartLayout(chart, fonts, pageWidth, pageHeight) { _titleLineCount = lines };
+            layout = new ChartLayout(chart, fonts, pageWidth, pageHeight, anchorY) { _titleLineCount = lines };
             layout.Run();
         }
 
@@ -644,7 +660,7 @@ public sealed partial class ChartLayout
 
             // A box reaches the larger half of its border's outer width beyond its rectangle on every side, though its
             // outline is drawn the smaller half beyond the right and bottom: one more for a hairline (docs/rendering/reach.md).
-            var (sl, st, sr, sb) = textList || silent ? (0, 0, 0, 0) : ShadowRoom(box.Shadow);
+            var (sl, st, sr, sb) = textList || silent ? (0, 0, 0, 0) : ShadowOf(b);
             _reach[b] = (extent.Left + sl, extent.Top + st, extent.Left + sr, extent.Top + sb);
         }
 
@@ -1029,8 +1045,8 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>A template's inset: 8 in a chart from another edition, whose insets the program resets.</summary>
-    private int Inset(BoxTemplateRecord template, int side) => _chart.FromOtherEdition ? 8 : template.Margins[side];
+    /// <summary>A template's inset.</summary>
+    private static int Inset(BoxTemplateRecord template, int side) => template.Margins[side];
 
     /// <summary>Whether a box is in a text list (styles 5 and 18): drawn as text alone, without an outline (docs/rendering/lists-and-stacks.md).</summary>
     private bool IsTextList(int box) => (_traits[box] & BoxTraits.TextList) != 0;
@@ -1092,8 +1108,12 @@ public sealed partial class ChartLayout
     /// <summary>Whether a box has groups below it.</summary>
     private bool HasGroups(int box) => _chart.Boxes[box].ChildGroups.Count > 0;
 
-    /// <summary>The room a box's shadow reserves on each side (<see cref="ShadowRoom(ShadowRecord?)"/>).</summary>
-    private (int Left, int Top, int Right, int Bottom) ShadowOf(int box) => ShadowRoom(_chart.Boxes[box].Shadow);
+    /// <summary>
+    /// The room a box's shadow reserves on each side (<see cref="ShadowRoom(ShadowRecord?)"/>): none for a box with no
+    /// border, whose shadow isn't drawn (docs/rendering/reach.md#the-room-a-shadow-reserves).
+    /// </summary>
+    private (int Left, int Top, int Right, int Bottom) ShadowOf(int box) =>
+        _chart.Boxes[box].Border.Style == BorderRecord.BorderStyle.None ? default : ShadowRoom(_chart.Boxes[box].Shadow);
 
     /// <summary>The horizontal gap between boxes, <c>0x0054</c>.</summary>
     private int Gap => _chart.DefaultLayout.HorizontalGap;

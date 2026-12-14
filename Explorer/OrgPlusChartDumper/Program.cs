@@ -40,6 +40,26 @@ try
     else if (data.Length >= 4 && data[0] == (byte)'U' && data[1] == (byte)'O' && data[2] == (byte)'C' && data[3] == (byte)'F')
     {
         chart = new OrganizationChart(data);
+        int opx = Array.IndexOf(args, "--opx");
+        if (opx > 0 && opx + 1 < args.Length)
+        {
+            // A chart from another Org Plus edition is converted as Microsoft's edition converts it when it opens it
+            // (docs/format/versions.md#opening-a-chart-from-another-edition).
+            if (!OtherEditionConversion.Applies(chart))
+            {
+                Console.Error.WriteLine("The chart was written by Microsoft's edition: the program doesn't convert it.");
+                return 1;
+            }
+
+            File.WriteAllBytes(args[opx + 1], OtherEditionConversion.ToOpx(chart, out var changes));
+            foreach (var line in OtherEditionConversion.Messages(changes))
+            {
+                Console.WriteLine(line);
+            }
+
+            Console.WriteLine($"Wrote the converted chart to {args[opx + 1]}");
+            return 0;
+        }
     }
     else
     {
@@ -189,6 +209,11 @@ static void Dump(OrganizationChartRecord record, int indent)
     Console.WriteLine($"{padding}{record.Id}: {Describe(record)}");
 }
 
+// A value, with lists (and lists of lists) in brackets.
+static string Format(object? value) => value is System.Collections.IEnumerable items and not string
+    ? "[" + string.Join(", ", items.Cast<object?>().Select(Format)) + "]"
+    : value?.ToString() ?? "null";
+
 // Records are plain property bags, so describe them by reflection.
 static string Describe(OrganizationChartRecord record)
 {
@@ -206,9 +231,7 @@ static string Describe(OrganizationChartRecord record)
             ? TypeDescriptor.GetProperties(record)[property.Name]!.Converter.ConvertToString(value)!
             : value is byte[] data
                 ? $"{data.Length} bytes: {Convert.ToHexString(data, 0, Math.Min(data.Length, 16))}{(data.Length > 16 ? "..." : "")}"
-            : value is System.Collections.IEnumerable items and not string
-                ? "[" + string.Join(", ", items.Cast<object>()) + "]"
-                : value?.ToString() ?? "null";
+            : Format(value);
 
         if (builder.Length != 0)
         {

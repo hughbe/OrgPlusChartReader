@@ -21,7 +21,7 @@ import html
 import sys
 from typing import Iterable, List, Optional
 
-from . import gdi32
+from windowsharness import gdi32
 
 UNITS = "device"  # set by render(): "device", or "logical" for a metafile
 

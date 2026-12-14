@@ -27,7 +27,7 @@ from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Union
 
 from . import opx
-from .binary import REPO_DIR
+from . import REPO_DIR
 
 SOURCE = os.path.join(REPO_DIR, "Samples", "Generated", "Structure", "SubordinateOfSubordinate.opx")
 

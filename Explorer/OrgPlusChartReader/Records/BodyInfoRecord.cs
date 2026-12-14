@@ -8,7 +8,8 @@ public class BodyInfoRecord : OrganizationChartRecord
     public ushort Size { get; set; }
 
     /// <summary>
-    /// The number of boxes in the chart. The program ignores it when reading.
+    /// The number of boxes the program numbers: the boxes written, and a co-manager group's silent position, which isn't
+    /// (docs/format/records/0x0020-page-info.md). The program ignores it when reading.
     /// </summary>
     public ushort BoxCount { get; set; }
 

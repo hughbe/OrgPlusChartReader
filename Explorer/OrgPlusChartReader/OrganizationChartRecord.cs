@@ -88,6 +88,7 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.FieldFlags => new FieldFlagsRecord(id, bytes),
             OrganizationChartRecordId.ExcludeFromCalculations => new ExcludeFromCalculationsRecord(id, bytes),
             OrganizationChartRecordId.FitToPages => new FitToPagesRecord(id, bytes),
+            OrganizationChartRecordId.CalculationOrder => new CalculationOrderRecord(id, bytes),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
             // Any other known ID uses the base record.

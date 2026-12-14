@@ -13,7 +13,10 @@ public class NumberFormatRecord : OrganizationChartRecord
     /// <summary>The text's flag 0x1000, the same flag as text-style property 5.</summary>
     public ushort TextFlag { get; set; }
 
-    /// <summary>The currency symbol, for currency formats; otherwise empty.</summary>
+    /// <summary>
+    /// The currency symbol, for currency formats; otherwise empty. The bytes after its zero are whatever the
+    /// program's buffer held, so it ends at the first zero (docs/format/records/0x0071-number-format.md).
+    /// </summary>
     public string CurrencySymbol { get; set; }
 
     public char DecimalSeparator { get; set; }
@@ -40,7 +43,13 @@ public class NumberFormatRecord : OrganizationChartRecord
     {
         Size = ReadUInt16(0);
         TextFlag = ReadUInt16(2);
-        CurrencySymbol = ReadString(4, 4);
+        int length = 0;
+        while (length < 4 && ReadByte(4 + length) != 0)
+        {
+            length++;
+        }
+
+        CurrencySymbol = ReadString(4, length);
         DecimalSeparator = (char)ReadByte(8);
         ThousandsSeparator = (char)ReadByte(9);
         CurrencySymbolFirst = ReadUInt16(10) != 0;
