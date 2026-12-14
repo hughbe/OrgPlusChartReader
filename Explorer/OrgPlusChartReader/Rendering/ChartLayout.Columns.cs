@@ -894,10 +894,22 @@ public sealed partial class ChartLayout
     /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
     /// far as its subtrees need to clear the left side's.
     /// </summary>
+    private bool OverTextList(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (IsTextListStyle(StyleOf(g)))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Contour PlacePairs(int group, int parent, List<int> boxes, Contour[] shapes, int lineBottom)
     {
         int top = LineTop(group, parent), bottom = Math.Max(Middle(boxes[boxes.Count - 1]), lineBottom);
-        int needLeft = 0, needRight = 0;
+        int needLeft = 0, needRight = 0, needLeftOther = 0;
         bool oneSided = IsOneSided(group);
         for (int i = 0; i < boxes.Count; i++)
         {
@@ -910,6 +922,10 @@ public sealed partial class ChartLayout
             else
             {
                 needLeft = Math.Max(needLeft, need);
+                if (!OverTextList(boxes[i]))
+                {
+                    needLeftOther = Math.Max(needLeftOther, need);
+                }
             }
         }
 
@@ -975,6 +991,12 @@ public sealed partial class ChartLayout
         int lastPush = 0;
         for (int i = oneSided ? boxes.Count : 1; i < boxes.Count; i += 2)
         {
+            int shift = i == boxes.Count - 1 && boxes.Count > 2 ? needLeft - needLeftOther : 0;
+            for (int j = 0; j < left.Count && shift != 0; j++)
+            {
+                left[j] = (left[j].Item1, left[j].Item2 + shift);
+            }
+
             var own = OwnBand(boxes[i]);
             int centre = Near(boxes[i]) + needRight - own.Left;
             int packed = Clear(left, shapes[i], boxes[i], centre);
@@ -995,6 +1017,11 @@ public sealed partial class ChartLayout
             else
             {
                 needRight += Math.Max(packed, cleared) - centre;
+            }
+
+            for (int j = 0; j < left.Count && shift != 0; j++)
+            {
+                left[j] = (left[j].Item1, left[j].Item2 - shift);
             }
         }
 
