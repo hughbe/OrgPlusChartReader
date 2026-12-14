@@ -67,7 +67,7 @@ class Verdict:
 
 
 class OrgChart:
-    def __init__(self, emu: Optional[Emulator] = None, budget: int = 500_000_000):
+    def __init__(self, emu: Optional[Emulator] = None, budget: int = 100_000_000):  # blocks of code, about five instructions each (windowsharness.budget)
         self.emu = emu or Emulator()
         self.budget = budget
         self._results: List[int] = []

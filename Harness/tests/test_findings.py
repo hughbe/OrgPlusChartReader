@@ -305,7 +305,7 @@ def _titled(part, text):
 
 
 def test_text_in_a_side_title_part_hangs_the_open():
-    chart = OrgChart(budget=5_000_000)
+    chart = OrgChart(budget=1_000_000)
     assert chart.open(read(SUBORDINATE)).accepted  # a normal open fits the budget easily
     verdict = chart.open(_titled(0, "Left"))
     assert verdict.code is None and "budget" in str(verdict.error)

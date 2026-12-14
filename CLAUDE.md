@@ -75,7 +75,7 @@ Details and evidence are in `docs/format`.
 - Text is measured with the TrueType fonts in macOS's `/System/Library/Fonts/Supplemental`, so the harness needs macOS for faithful text layout. It also needs `cabextract` (Homebrew).
 - `orgharness.probes.ReadTrace` taints each byte of the file and reports which code uses it; `run sweep --effects` tries every value of a field and reports what changes; `windowsharness.disasm` disassembles the program with its imports and exports named.
 - `orgharness.trees` builds a chart of any tree shape record by record, and `orgharness.scene` reads the program's printed picture back as boxes, lines and text in view units: together they measure layout rules (`docs/rendering`). `orgharness.svg` draws a chart as the program prints it, and `orgharness.goldens` records what it prints for every sample, every page of it, as the renderer's test data. `emu.watch_writes` finds the code that sets a field, including through stubs such as `SetRect`.
-- Each emulated call has an instruction budget (200 million by default, shared by nested calls), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging.
+- Each emulated call has a budget, counted in blocks of code (40 million by default, about 200 million instructions, shared by nested calls; `OrgChart` allows 100 million; `windowsharness.budget`), so a chart that sends the program into a loop ends with an `EmuError` instead of hanging. It needs a C compiler (`cc`) for speed.
 
 ## Working in this repo
 
