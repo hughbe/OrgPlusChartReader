@@ -88,13 +88,24 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.FieldFlags => new FieldFlagsRecord(id, bytes),
             OrganizationChartRecordId.ExcludeFromCalculations => new ExcludeFromCalculationsRecord(id, bytes),
             OrganizationChartRecordId.FitToPages => new FitToPagesRecord(id, bytes),
-            OrganizationChartRecordId.CalculationOrder => new CalculationOrderRecord(id, bytes),
+            OrganizationChartRecordId.DocumentHeader => new DocumentHeaderRecord(id, bytes),
+            OrganizationChartRecordId.WriterNote => new WriterNoteRecord(id, bytes),
+            OrganizationChartRecordId.EmbeddedDocumentData => new EmbeddedDocumentDataRecord(id, bytes),
+            OrganizationChartRecordId.Link => new LinkRecord(id, bytes),
+            OrganizationChartRecordId.LinkLength => new LinkLengthRecord(id, bytes),
+            OrganizationChartRecordId.BackgroundKey => new BackgroundKeyRecord(id, bytes),
+            OrganizationChartRecordId.ChartBackgroundKey => new BackgroundKeyRecord(id, bytes),
+            OrganizationChartRecordId.BackgroundData => new BackgroundDataRecord(id, bytes),
+            OrganizationChartRecordId.BackgroundLength => new BackgroundLengthRecord(id, bytes),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
+            OrganizationChartRecordId.CalculationOrder or OrganizationChartRecordId.CalculationOrder32
+                when CalculationOrderRecord.Fits(bytes.Length) => new CalculationOrderRecord(id, bytes),
             // Any other known ID uses the base record.
             _ when Enum.IsDefined(typeof(OrganizationChartRecordId), id) => new OrganizationChartRecord(id, bytes),
-            // Preserved records: Org Plus writes its object n (0 to 999) back as record 0x1000 + n.
-            _ when (ushort)id is >= 0x1000 and <= 0x13E7 => new OrganizationChartRecord(id, bytes),
+            // Preserved records: Org Plus writes its object n (0 to 999) back as record 0x1000 + n, and OrgPlus 4 as
+            // 0x2000 + n (docs/format/records/0x1000-preserved.md).
+            _ when (ushort)id is >= 0x1000 and <= 0x13E7 or >= 0x2000 and <= 0x23E7 => new OrganizationChartRecord(id, bytes),
             _ => throw new InvalidDataException($"Unknown record ID: 0x{(ushort)id:X4}"),
         };
     }
@@ -136,6 +147,18 @@ public class OrganizationChartRecord
     {
         EnsureAvailable(offset, 4);
         return BitConverter.ToUInt32(Bytes, offset);
+    }
+
+    protected int ReadInt32(int offset)
+    {
+        EnsureAvailable(offset, 4);
+        return BitConverter.ToInt32(Bytes, offset);
+    }
+
+    protected double ReadDouble(int offset)
+    {
+        EnsureAvailable(offset, 8);
+        return BitConverter.ToDouble(Bytes, offset);
     }
 
     /// <summary>

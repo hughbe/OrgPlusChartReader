@@ -14,6 +14,10 @@ below them. A child written "A", or ("A", its children), is an assistant. A box'
 silent position after them, numbered after the assistants, and the box's other children hang from the silent
 position, as the program keeps them.
 
+A child written "S", or ("S", its children), is a silent position in an ordinary group, as OrgPlus 4 writes one: a
+box that isn't drawn, holding its place in the row, with its children below it. A group with one has offset 14 of its
+0x0041 set, silent positions allowed anywhere (docs/format/records/0x0041-group.md).
+
 The records are copied from a chart the program itself wrote (Samples/Generated/Structure/SubordinateOfSubordinate),
 so everything but the tree comes from the program's own defaults.
 """
@@ -72,6 +76,14 @@ def build(tree: Tree, style: int = 0, texts: Optional[Dict[int, Lines]] = None,
     def assistant(child) -> bool:
         return child == "A" or isinstance(child, tuple) and child[:1] == ("A",)
 
+    def silent(child) -> bool:
+        return child == "S" or isinstance(child, tuple) and child[:1] == ("S",)
+
+    def below(child) -> Tree:
+        if isinstance(child, tuple):
+            return list(child[1]) if len(child) > 1 else []
+        return [] if isinstance(child, str) else child
+
     def group(kinds: List[int], parent_group: int, parent_box: int, assistants: int = 0):
         """Write a group of boxes of the given 0x0051 types; return its id and the boxes' numbers."""
         count["group"] += 1
@@ -80,6 +92,7 @@ def build(tree: Tree, style: int = 0, texts: Optional[Dict[int, Lines]] = None,
         g41 = copy.deepcopy(group41)
         g41.payload[2:14] = bytearray(struct.pack("<HHhHHH", gid, gid, parent_group, parent_box, len(kinds), assistants))
         g41.payload[16] = 1 if co else 0  # a co-manager group: its silent position isn't written
+        g41.payload[14] = 1 if SILENT in kinds and not assistants else 0  # silent positions allowed anywhere
         g42 = copy.deepcopy(group42)
         default = 25 if assistants else 34 if co else style
         g42.payload[12:16] = bytearray(struct.pack("<HH", *[(styles or {}).get(gid, default)] * 2))
@@ -93,7 +106,12 @@ def build(tree: Tree, style: int = 0, texts: Optional[Dict[int, Lines]] = None,
             next(c for c in box if c.id == 0x0050).payload = bytearray(struct.pack("<H", count["box"]))
             record = next(c for c in box if c.id == 0x0051)
             record.payload[2:4] = struct.pack("<H", kind)
-            if kind in (ASSISTANT, SILENT):
+            if kind == SILENT and not assistants:
+                # As OrgPlus 4 writes one in an ordinary group: no size, and no gap below its joining line.
+                layout = struct.pack("<10H", 20, 0, 0, 0, 0, 22, 0, 22, 14, 22)
+                at = next(k for k, c in enumerate(box) if c.id == 0x0092) + 1
+                box.insert(at, opx.Item(id=0x0054, offset=0, payload=bytearray(layout)))
+            elif kind in (ASSISTANT, SILENT):
                 # As the program writes them: its own layout, with no gap above its joining line (offset 10) and
                 # a silent position 180 × 180.
                 layout = struct.pack("<10H", 20, 0, 0, 180, 36 if kind == ASSISTANT else 180, 0, 22, 22, 14, 22)
@@ -130,9 +148,9 @@ def build(tree: Tree, style: int = 0, texts: Optional[Dict[int, Lines]] = None,
                 emit(list(child[1]) if isinstance(child, tuple) and len(child) > 1 else [], gid, number)
             emit(others, gid, numbers[-1])
             return
-        gid, numbers = group([NORMAL] * len(children), parent_group, parent_box)
+        gid, numbers = group([SILENT if silent(c) else NORMAL for c in children], parent_group, parent_box)
         for child, number in zip(children, numbers):
-            emit(child, gid, number)
+            emit(below(child), gid, number)
 
     emit(tree, 0, 1)
     groups.children = out

@@ -22,16 +22,17 @@ def chart():
     return OrgChart()
 
 
-# Samples saved by another Org Plus edition, and what the program converts in them (docs/format/versions.md)
+# Samples saved by another Org Plus edition (writer id 2: Org Plus for Windows 3.0), and the lines of the message the
+# program shows as it converts them (docs/format/versions.md#opening-a-chart-from-another-edition)
 CONVERTED = {
-    "3DGOLD.OPS": "Change the size of some boxes",
-    "3DGRAY.OPS": "\n\nChange the size of some boxes\n\n",
-    "SAMPLE2.OPX": "\n\nChange the size of some boxes\nChange the spacing between boxes\n"
-                   "Change the arrangement of fields in boxes\n\n",
-    "SAMPLE3.OPX": "\n\nChange the size of some boxes\nUnwrap text in fields. This may make your chart too large.\n\n",
-    "TUTOR1.OPX": "\n\nChange some of the chart styles\nChange the size of some boxes\nChange the spacing between boxes\n\n",
-    "TUTOR2.OPX": "\n\nChange some of the chart styles\nChange the size of some boxes\nChange the spacing between boxes\n"
-                  "Remove lines inside boxes\n\n",
+    "3DGOLD.OPS": ["Change the size of some boxes"],
+    "3DGRAY.OPS": ["Change the size of some boxes"],
+    "SAMPLE2.OPX": ["Change the size of some boxes", "Change the spacing between boxes",
+                    "Change the arrangement of fields in boxes"],
+    "SAMPLE3.OPX": ["Change the size of some boxes", "Unwrap text in fields. This may make your chart too large."],
+    "TUTOR1.OPX": ["Change some of the chart styles", "Change the size of some boxes", "Change the spacing between boxes"],
+    "TUTOR2.OPX": ["Change some of the chart styles", "Change the size of some boxes", "Change the spacing between boxes",
+                   "Remove lines inside boxes"],
 }
 
 # Samples the program wrote but refuses to open again: their picture chunks are 32 768 bytes or more,
@@ -50,7 +51,7 @@ def test_program_opens_every_sample(chart, path):
     if change is None:
         assert verdict.shown == []
     else:
-        assert len(verdict.shown) == 1 and change in verdict.shown[0]
+        assert len(verdict.shown) == 1 and verdict.shown[0].split("\n\n")[1].split("\n") == change
 
 
 def _bad_crc(data):

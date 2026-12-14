@@ -10,7 +10,8 @@ The format has had several writers. This page says which are known, how to tell 
 | **The later build** | A later build of Microsoft Organization Chart. Which one isn't known. | Only from its files: the charts in `Samples`. | 4 |
 | **Org Plus for Windows 3.0** | Banner Blue's `OPW.EXE`, "Version 3.00, December 16, 1994", from which Microsoft's edition was cut: its messages and dialogs are the same. | A 16-bit program. Its code is disassembled, and its resources and help read, by `orgharness.orgplus3`; the harness runs it with `windowsharness.win16` (`orgharness.opw`), which opens, saves and recalculates charts through its menus and dialogs. Its six sample files are in `Samples/OrgPlus3` and `Samples/OPS`. | 2 |
 | **Other Org Plus editions** | Earlier Org Plus for Windows, and Org Plus Advanced (for DOS). | From the Org Plus code the 1995 build still carries, and the messages it shows when it converts a chart. | not 4 |
-| **OrgPlus 4 and 5** | HumanConcepts' successors (2002 and 2004). | Their installers: OrgPlus 5's charts use the same container with records of their own (`0x0004` first, instead of the banner), which this reader doesn't read. | |
+| **OrgPlus 4** | HumanConcepts' successor (2002), `Opw32.exe` 4.1 build 127. Writes this format, with records of its own. | Its installer, unpacked by `orgharness.orgplus45`: its 46 sample charts and styles, and its code, disassembled. | 2 |
+| **OrgPlus 5** | HumanConcepts' next program (2004), `OrgPlus5.exe` and `HCOpx5.dll` 5.0.137. Keeps a chart in a format of its own, inside a file of this one beside a preview. | Its installer: its 68 sample charts and templates, from builds 5.0.99–5.0.127 and earlier, and its code. | 2 |
 
 **`TEMPLATE.MSO`** ships with the 1995 build and is the chart new charts start from. It has the banner and 4 at `0x0FFD` offset 0, like the 1995 build's own files.
 
@@ -20,9 +21,10 @@ The format has had several writers. This page says which are known, how to tell 
 
 | Check | 1995 build | Later build | Org Plus |
 |---|---|---|---|
-| [`0x0002`](records/0x0002-0x0003-version.md) offset 2, the writer id | 4 | 4 | 2 in Org Plus for Windows 3.0's files |
-| [`0x0D0A`](records/0x0d0a-banner.md) banner | present | absent | present in Org Plus for Windows 3.0's |
-| [`0x0FFD`](records/0x0ffd-global-info.md) offset 0 | 4 | 8 | 4 in Org Plus for Windows 3.0's, 34 in OrgPlus 5's |
+| [`0x0002`](records/0x0002-0x0003-version.md) offset 2, the writer id | 4 | 4 | 2 in the files of Org Plus for Windows 3.0, OrgPlus 4 and OrgPlus 5 |
+| [`0x0D0A`](records/0x0d0a-banner.md) banner | present | absent | present in Org Plus for Windows 3.0's and OrgPlus 4's (HumanConcepts'), absent from OrgPlus 5's |
+| [`0x0004`](records/0x0004-document-header.md), first | absent | absent | OrgPlus 5's only |
+| [`0x0FFD`](records/0x0ffd-global-info.md) offset 0 | 4 | 8 | 4 in Org Plus for Windows 3.0's and OrgPlus 4's, 34 in OrgPlus 5's |
 | [`0x0089`](records/0x0089-dev-mode.md) DevMode | always | only when a printer has been set up | |
 
 The file extension matters too: the program picks its reader by it ([older formats](#older-formats)).
@@ -144,6 +146,23 @@ The conversion keeps at most four fields and no picture fields. It takes them in
 
 With fewer than four it adds new fields, numbered with the lowest numbers not taken. A field counts whether or not any box fills it. The `.ORG` importer deletes the fields no record fills before this, but the text importer doesn't ([text](text.md#the-fields)). The fields keep their places in the list of [field definitions](records/0x0010-0x0012-field-definitions.md), by number, but are renamed Name, Title, Comment 1 and Comment 2 in the order they were taken, and template 0 shows them in that order. In a `.ORG` import a box keeps the text only of the fields its own template showed ([importing](org.md#importing)).
 
+### OrgPlus 4 and OrgPlus 5
+
+**OrgPlus 4** writes the classic format: writer id 2, the same versions and dates, a banner of its own and 4 at `0x0FFD`. It adds:
+
+| Feature | Records |
+|---|---|
+| backgrounds: gradients, textures and pictures behind boxes, shapes and the chart | [`0x4016`, `0x4020`, `0x00A1`–`0x00A4`](records/0x4016-backgrounds.md) |
+| link fields | field kind 6, [`0x009D`, `0x009E`](records/0x009d-0x009e-link.md) |
+| preserved records, 32-bit | [`0x2000`–`0x23E7`](records/0x1000-preserved.md) |
+| groups made only of silent positions, with silent positions allowed anywhere | [`0x0041`](records/0x0041-group.md) offset 14 set; the 1995 build stands them in the row as boxes of no size ([silent positions](../rendering/rows.md#silent-positions)) |
+
+Its [`0x0022`](records/0x0022-page-setup.md) is 81, 83 or 94 bytes long and its [`0x0090`](records/0x0090-color-palette.md) 32. The 1995 build opens its charts as another edition's, skipping these records: a link field becomes a text field and a background is lost.
+
+**OrgPlus 5** keeps the chart in a format of its own, compressed, in an [embedded document section](records/0x4023-embedded-document.md). The rest of the file is a preview for older programs: one box saying the chart needs OrgPlus 5, and a picture of the chart. The file starts with a [`0x0004`](records/0x0004-document-header.md) instead of a banner, writes 34 at `0x0FFD`, and from build 5.0.99 ends with a [note](records/0x0d0b-writer-note.md) after the root section. Microsoft's edition opens only the preview, and so does OrgPlus 4, which drops the document section ([reading it](records/0x4023-embedded-document.md#reading)). ❓ The document's property stream isn't decoded.
+
+OrgPlus 5 also embeds its charts in Word, Excel and PowerPoint documents, as the file alone in the object's `CONTENTS` stream ([embedding](embedding.md)).
+
 ### What Org Plus for Windows 3.0 writes
 
 Its writer is Microsoft's, with Org Plus's features left in. From its code:
@@ -219,4 +238,4 @@ The questions a new version would most likely answer are listed in [open questio
 - The help file, decompressed from `ORGCHART.HLP`, describes Microsoft's cut-down edition and lists what it drops from an Org Plus chart.
 - Org Plus for Windows 3.0: the disc `ORGPLUS3` (`orgharness.orgplus3`, set `ORGPLUS3_ISO`) holds `OPW.EXE`, its help, `SAMPLES.LIB` (`SAMPLE2.OPX`, `SAMPLE3.OPX`), `TUTORIAL.LIB` (`TUTOR1.OPX`, `TUTOR2.OPX`) and `STYLES.LIB` (`3DGOLD.OPS`, `3DGRAY.OPS`). All six files have writer id 2, versions 1001 and 1010 with the same date as Microsoft's, the banner, and 4 at `0x0FFD` offset 0. Its readme says Microsoft Organization Chart 1.0 can open its charts. `OPW.EXE` has the password refusal, the print-time-code message and the "OPX opcodes" messages of the 1995 build word for word.
 - Org Plus for Windows 3.0's version writer (`OPW.EXE` `9:5545`) writes `0x0003` with 1001 and `0x0002` with writer id 2 (`9:55B5`) and 1010, both dated 26/12/92. Its open routine sets the conversion flag `DS:0x0552` when the writer id isn't 4 (`12:097D`).
-- OrgPlus 4.0 (build 127) and OrgPlus 5 come from HumanConcepts' installers; OrgPlus 5's 16 sample charts all parse as records to a valid footer.
+- OrgPlus 4 (`Opw32.exe` 4.1.127) and OrgPlus 5 (5.0.137) come from HumanConcepts' installers, `orgplus.exe` and `orgplus5.exe`, which `orgharness.orgplus45` checks by SHA-256 and unpacks into `Harness/.cache`. All 46 and 68 of their charts read with valid checksums and no record the C# reader doesn't know: `OrgPlus4_Charts_AreTheClassicFormat`, `OrgPlus5_Charts_HoldTheirDocument`. The page setup and palette lengths are from the same files.

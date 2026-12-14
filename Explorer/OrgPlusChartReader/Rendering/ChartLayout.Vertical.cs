@@ -21,10 +21,10 @@ public sealed partial class ChartLayout
     private void PlaceVertically()
     {
         _subtreeBottom = _work.Ints(_chart.Boxes.Length);
-        var spacing = _chart.DefaultLayout;
+        var spacing = SpacingOf(_chart.RootGroup);
         var root = _chart.Groups[_chart.RootGroup];
         int drop = (int)(root.Layout?.ExtraDrop ?? 0);
-        // The anchor is a position on the page, but the chart never starts above the title's block.
+        // The anchor is a position on the page, but the chart never lineFrom above the title's block.
         int anchor = Math.Max(_anchorY, TitleBottom());
         int line = anchor + spacing.ParentToLineGap + drop;
         _joining[_chart.RootGroup] = line;
@@ -64,6 +64,24 @@ public sealed partial class ChartLayout
             _frameTop[g] += shift;
             _frameBottom[g] += shift;
         }
+    }
+
+    /// <summary>
+    /// The lowest a box or any box below it occupies: its reach below its rectangle and the smaller half of its border's
+    /// outer width further (docs/rendering/columns.md#spacing).
+    /// </summary>
+    private int OccupiedBottom(int box)
+    {
+        int low = StandsInRow(box) ? int.MinValue : _top[box] + _height[box] + Reach(box).Bottom + SmallerHalf(Outer(box));
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int c in BoxesOf(g))
+            {
+                low = Math.Max(low, OccupiedBottom(c));
+            }
+        }
+
+        return low;
     }
 
     /// <summary>
@@ -132,7 +150,7 @@ public sealed partial class ChartLayout
 
     private int PlaceGroupVertically(int group, int line)
     {
-        var spacing = _chart.DefaultLayout;
+        var spacing = SpacingOf(group);
         var boxes = Placed(group);
         var arrangement = ArrangementOf(group);
         if (arrangement == Arrangement.Stack)
@@ -151,7 +169,7 @@ public sealed partial class ChartLayout
         }
 
         int perRow = PerRow(group, arrangement, boxes.Count);
-        int bottom = int.MinValue, rowBottom = 0;
+        int bottom = int.MinValue, rowBottom = 0, rowLow = 0;
         bool trunk = HangsFromTrunk(group);
         var rowLines = trunk ? new List<int>() : null;
         for (int start = 0; start < boxes.Count; start += perRow)
@@ -173,11 +191,18 @@ public sealed partial class ChartLayout
                 // A text list's rows are the vertical gap apart, and its first row one above a row's outlines;
                 // other rows also leave room for their outlines, half the default's below a text list's box, which
                 // a text list's box enclosing a group can be (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
-                _top[b] = trunk ? line + spacing.LineToBoxGap + Outer(b) / 2 + et
+                // A silent position stands on the line, the gap below it; further down a column it takes a row of its
+                // own with no height, the vertical gap below the row above's outline (docs/rendering/rows.md#silent-positions).
+                _top[b] = StandsInRow(b)
+                    ? (start == 0 || trunk ? line + spacing.LineToBoxGap
+                        : AboveOutline(boxes[start - perRow], rowBottom, rowLow) + spacing.VerticalGap)
+                    : trunk ? line + spacing.LineToBoxGap + Outer(b) / 2 + et
                     : IsTextList(b)
                     ? (start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 - 2 : rowBottom + spacing.VerticalGap + BorderedBelowShift(boxes[start - perRow], b))
                     : start == 0 ? line + spacing.LineToBoxGap + Outer(b) / 2 + et
-                    : rowBottom + spacing.VerticalGap + (IsTextList(boxes[start - perRow]) ? DefaultOuter / 2 + SmallerHalf(Outer(b)) : EvenOuter(b)) + et;
+                    : StandsInRow(boxes[start - perRow]) ? AboveOutline(boxes[start - perRow], rowBottom, rowLow) + spacing.VerticalGap + SmallerHalf(Outer(b)) + et
+                    : IsTextList(boxes[start - perRow]) ? rowBottom + spacing.VerticalGap + DefaultOuter / 2 + SmallerHalf(Outer(b)) + et
+                    : (_mixedOuter ? rowLow : rowBottom + SmallerHalf(Outer(b))) + spacing.VerticalGap + SmallerHalf(Outer(b)) + et;
                 if (Encloses(b) && IsTextListStyle(StyleOf(group)))
                 {
                     // A text list's box enclosing a group is placed as an ordinary box, but its line meets it where
@@ -202,7 +227,10 @@ public sealed partial class ChartLayout
             // (docs/rendering/box-size.md#the-sharing-flags) or has lines below its frame
             // (docs/rendering/text.md#lines-outside-the-markers).
             // Their joining lines hang from the lowest of those boxes' outlines, each counting the smaller half of its
-            // own border's outer width below its reach (docs/rendering/reach.md#what-it-counts-as-reaching).
+            // own border's outer width below its reach (docs/rendering/reach.md#what-it-counts-as-reaching), whatever
+            // the border of the box they hang from (docs/rendering/rows.md#levels). A silent position's groups hang
+            // from there too, or from the silent position itself when no box is lower
+            // (docs/rendering/rows.md#silent-positions).
             int from = int.MinValue, lineFrom = int.MinValue;
             for (int i = start; i < end; i++)
             {
@@ -211,19 +239,28 @@ public sealed partial class ChartLayout
                     from = lineFrom = int.MinValue;
                     for (int j = i; j < end && (j == i || !StartsRun(group, j, boxes.Count)); j++)
                     {
-                        int low = _top[boxes[j]] + _height[boxes[j]] + Reach(boxes[j]).Bottom;
+                        int c = boxes[j], low = _top[c] + _height[c] + Reach(c).Bottom;
                         from = Math.Max(from, low);
-                        lineFrom = Math.Max(lineFrom, low + Outer(boxes[j]) / 2);
+                        lineFrom = Math.Max(lineFrom, StandsInRow(c) ? low : low + Outer(c) / 2);
                     }
                 }
 
                 _runBottom[boxes[i]] = from;
                 bool pushed = !paired || arrangement == Arrangement.Fours && i - start is 1 or 2;
-                lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], from, pushed ? edge : int.MinValue, lineFrom));
+                lowest = Math.Max(lowest, PlaceBoxSubtree(boxes[i], StandsInRow(boxes[i]) ? lineFrom : from, pushed ? edge : int.MinValue, lineFrom));
             }
 
             rowBottom = lowest;
             bottom = Math.Max(bottom, lowest);
+            if (_mixedOuter)
+            {
+                // The next row is spaced from the lowest box above by both boxes' borders (docs/rendering/columns.md#spacing).
+                rowLow = int.MinValue;
+                for (int i = start; i < end; i++)
+                {
+                    rowLow = Math.Max(rowLow, OccupiedBottom(boxes[i]));
+                }
+            }
         }
 
         if (trunk)
@@ -251,10 +288,11 @@ public sealed partial class ChartLayout
         }
 
         // A silent position stands on the line from the last box's middle down to the lowest reach of the boxes'
-        // subtrees; the parent's other groups hang from it (docs/rendering/assistants-and-co-managers.md).
+        // subtrees; the parent's other groups hang from it (docs/rendering/assistants-and-co-managers.md). An ordinary
+        // group's are placed as its boxes are.
         foreach (int b in BoxesOf(group))
         {
-            if (IsSilent(b))
+            if (IsSilent(b) && _chart.Groups[group].IsAssistant)
             {
                 _top[b] = boxes.Count > 0 ? Middle(boxes[boxes.Count - 1]) : line;
                 _height[b] = Math.Max(0, bottom - _top[b]);
@@ -264,6 +302,14 @@ public sealed partial class ChartLayout
 
         return bottom;
     }
+
+    /// <summary>
+    /// The lowest outline of the row above a silent position or below one in a column: a silent position's own line, or
+    /// what hangs below it; a box's outline, ⌊o/2⌋ below its subtree (docs/rendering/rows.md#silent-positions).
+    /// </summary>
+    private int AboveOutline(int above, int rowBottom, int rowLow) =>
+        StandsInRow(above) ? Math.Max(_top[above], OccupiedBottom(above))
+            : _mixedOuter ? rowLow : rowBottom + SmallerHalf(Outer(above));
 
     /// <summary>
     /// A chain of assistants (styles 24, 26 and 32): the assistants stand at their parent's height, and the parent's
@@ -327,9 +373,9 @@ public sealed partial class ChartLayout
     /// </summary>
     private int PlaceStaggeredVertically(int group, int line)
     {
-        var spacing = _chart.DefaultLayout;
+        var spacing = SpacingOf(group);
         var boxes = Placed(group);
-        int upper = int.MinValue, lower = int.MinValue;
+        int upper = int.MinValue, lower = int.MinValue, lineFrom = int.MinValue;
         for (int i = 0; i < boxes.Count; i += 2)
         {
             int b = boxes[i];
@@ -337,15 +383,17 @@ public sealed partial class ChartLayout
             _top[b] = line + spacing.LineToBoxGap + Outer(b) / 2 + et;
             // A box enclosing a group counts its own part short of its border's whole width
             // (docs/rendering/rows.md#staggered-rows).
-            upper = Math.Max(upper, _top[b] + _height[b] + eb - (Encloses(b) ? WholeWidth(b) : 0));
+            upper = Math.Max(upper, _top[b] + _height[b] + eb + Outer(b) / 2 - (Encloses(b) ? WholeWidth(b) : 0));
         }
 
         for (int i = 1; i < boxes.Count; i += 2)
         {
             int b = boxes[i];
             var (_, et, _, eb) = Reach(b);
-            _top[b] = upper + spacing.VerticalGap + EvenOuter(b) + et;
+            // Below the upper boxes' outlines, each counting its border's whole width (docs/rendering/rows.md#staggered-rows).
+            _top[b] = upper + spacing.VerticalGap + Outer(b) / 2 + et;
             lower = Math.Max(lower, _top[b] + _height[b] + eb);
+            lineFrom = Math.Max(lineFrom, _top[b] + _height[b] + eb + Outer(b) / 2);
         }
 
         // A box enclosing a group draws its hairline below the outlines of the upper and lower boxes alike
@@ -358,7 +406,7 @@ public sealed partial class ChartLayout
 
         foreach (int b in boxes)
         {
-            bottom = Math.Max(bottom, PlaceBoxSubtree(b, lower, edge));
+            bottom = Math.Max(bottom, PlaceBoxSubtree(b, lower, edge, lineFrom));
         }
 
         return bottom;
@@ -370,7 +418,6 @@ public sealed partial class ChartLayout
     /// </summary>
     private int PlaceBoxSubtree(int box, int from = int.MinValue, int edge = int.MinValue, int lineFrom = int.MinValue)
     {
-        var spacing = _chart.DefaultLayout;
         var (_, _, _, eb) = Reach(box);
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
@@ -403,7 +450,7 @@ public sealed partial class ChartLayout
             // So do a chain's silent position's, placed where its lines start.
             int line = IsStacked(box) || IsSilent(box) && ArrangementOf(GroupOf(box)) == Arrangement.Chain
                 ? _top[box] + _height[box] + gap + drop
-                : Math.Max(bottom + Outer(box) / 2, lineFrom) + gap + drop;
+                : Math.Max(lineFrom, bottom + (StandsInRow(box) ? 0 : Outer(box) / 2)) + gap + drop;
             _joining[g] = line;
             lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
         }

@@ -137,7 +137,23 @@ public sealed partial class ChartLayout
         _belowPoint[box] = shape.PointLeft;
         if (IsSilent(box))
         {
-            return shape; // it isn't drawn, and only the line through it counts (docs/rendering/assistants-and-co-managers.md)
+            // It isn't drawn, and only the line through it counts (docs/rendering/assistants-and-co-managers.md). In
+            // an ordinary group that line, from the joining line down to where its groups hang, stands in the row as
+            // a box does (docs/rendering/rows.md#silent-positions).
+            // It is packed by its border's spacing as a box is, but its line as a staggered row's drop is, at
+            // x ± (⌊o/2⌋ − the even outer width) (docs/rendering/rows.md#staggered-rows).
+            int own = GroupOf(box);
+            if (StandsInRow(box) && ParentOf(own) >= 0)
+            {
+                var groups = _chart.Boxes[box].ChildGroups;
+                int o = Outer(box), bottom = groups.Count > 0 ? _joining[groups[0]] : _top[box] + 1;
+                shape.Pack(new Band(_joining[own], bottom, EvenOuter(box) - o / 2, o / 2 - EvenOuter(box)));
+                // The outline counts it from a unit right of its line, as a top-level text list of one box's
+                // (docs/rendering/page.md#centred).
+                shape.AddUnpacked(1, 1);
+            }
+
+            return shape;
         }
 
         // The program's outline of a box is its rectangle ± its whole border (docs/rendering/page.md): ⌊o/2⌋ beyond its
@@ -148,7 +164,11 @@ public sealed partial class ChartLayout
         int group = GroupOf(box), top = boxBand.Top;
         if (ArrangementOf(group) == Arrangement.Row && !IsStaggered(group) && ParentOf(group) >= 0)
         {
-            top = Math.Min(top, _joining[group]);
+            // From the lowest outline of its parent's run, which a neighbour with a thicker border can reach below
+            // (docs/rendering/rows.md#packing).
+            int parent = ParentOf(group);
+            top = Math.Min(top, StandsInRow(parent) || ArrangementOf(GroupOf(parent)) != Arrangement.Row || IsStaggered(GroupOf(parent))
+                ? _joining[group] : Math.Min(_joining[group], _runBottom[parent]));
         }
 
         shape.AddBox(new Band(top, Math.Max(boxBand.Bottom, _runBottom[box]), boxBand.Left, boxBand.Right), Outer(box));
@@ -262,13 +282,8 @@ public sealed partial class ChartLayout
     private int LineTop(int group, int parent) =>
         parent >= 0 ? GroupStemTop(group) : Middle(Placed(group)[0]);
 
-    /// <summary>The gap above a group's joining line, <c>0x0054</c> offset 10: the group's first box's own value.</summary>
-    private int GapAbove(int group)
-    {
-        var boxes = BoxesOf(group);
-        var layout = boxes.Count > 0 ? _chart.Boxes[boxes[0]].Layout : null;
-        return (int)(layout ?? _chart.DefaultLayout).ParentToLineGap;
-    }
+    /// <summary>The gap above a group's joining line, <c>0x0054</c> offset 10, from the group's spacing.</summary>
+    private int GapAbove(int group) => SpacingOf(group).ParentToLineGap;
 
     /// <summary>A group's boxes without its silent positions, which aren't drawn or arranged with the others.</summary>
     private List<int> Placed(int group) => _placed[group];
@@ -394,8 +409,9 @@ public sealed partial class ChartLayout
             return _top[box] + _height[box] - LargerHalf(o) + 1;
         }
 
-        // From the frame's bottom, as the program draws it (docs/rendering/drawing.md#lines-inside-boxes).
-        return _top[box] + _height[box] - _belowFrame[box] + _drawnBottom[box] + BoxExtent(box).Bottom;
+        // From the frame's bottom, as the program draws it (docs/rendering/drawing.md#lines-inside-boxes); a hidden box's
+        // from its border's outside (docs/rendering/drawing.md#hidden-boxes).
+        return _top[box] + _height[box] - _belowFrame[box] + _drawnBottom[box] + BoxExtent(box).Bottom + HiddenRoom(box).Bottom;
     }
 
     /// <summary>
@@ -427,8 +443,15 @@ public sealed partial class ChartLayout
         return FloorHalf(top - et + bottom);
     }
 
-    /// <summary>Where a box's drawn outline starts, which lines down to it end at (docs/rendering/drawing.md#lines-inside-boxes).</summary>
-    private int DrawnOutlineTop(int box) => Boxes[box].OutlineTop + _drawnTop[box];
+    /// <summary>
+    /// Where a box's drawn outline starts, which lines down to it end at (docs/rendering/drawing.md#lines-inside-boxes);
+    /// a hidden box's lines end at its border's outside, or run on through it to its lines below when it has groups below
+    /// (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private int DrawnOutlineTop(int box) =>
+        !IsHidden(box) ? Boxes[box].OutlineTop + _drawnTop[box]
+        : _chart.Boxes[box].ChildGroups.Count > 0 ? StemTop(box)
+        : Boxes[box].OutlineTop + _drawnTop[box] - HiddenRoom(box).Top;
 
     private static int FloorHalf(int value) => value >= 0 ? value / 2 : -((-value + 1) / 2);
 

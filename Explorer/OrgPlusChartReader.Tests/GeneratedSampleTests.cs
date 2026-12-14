@@ -2652,6 +2652,113 @@ public class GeneratedSampleTests
     }
 
     [Fact]
+    public void SilentPosition_InAnOrdinaryGroup_IsKeptWithItsFlag()
+    {
+        // The program keeps OrgPlus 4's silent positions in an ordinary group, and the group's flag that allows them
+        // (docs/format/records/0x0041-group.md).
+        var records = Records("Structure/SilentPosition");
+        var group = Assert.Single(records.OfType<GroupRecord>(), x => x.AllowsSilentPositionAnywhere);
+        Assert.Equal(0, group.AssistantCount);
+        var types = records.OfType<BoxRecord>().Select(x => x.Type).ToList();
+        Assert.Equal(BoxRecord.BoxType.SilentPosition, types[2]);
+    }
+
+    [Fact]
+    public void SilentPosition_StandsOnTheLineAndItsGroupsHangBelowTheRow()
+    {
+        // It stands in the row, its groups hanging from the lowest box's outline, and a column below it leaves its line
+        // (docs/rendering/rows.md#silent-positions).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPosition.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int silent = Array.FindIndex(chart.Boxes, b => b.Type == BoxRecord.BoxType.SilentPosition);
+        int below = chart.Groups[chart.Boxes[silent].ChildGroups[0]].Boxes[0];
+        int beside = chart.Groups[chart.Boxes[silent].Group].Boxes[0];
+        // As the program prints it: the joining line at 160, the box beside from 161, the box below from 258, and the
+        // silent position's line 50 right of the box before it and 49 left of the one after.
+        Assert.Equal(160, layout.Boxes[silent].Top);
+        Assert.Equal(97, layout.Boxes[below].Top - layout.Boxes[beside].Top);
+        int Centre(int b) => (layout.Boxes[b].Left + layout.Boxes[b].Right) / 2;
+        Assert.Equal(new[] { 50, 49 }, new[] { Centre(silent) - Centre(beside), Centre(chart.Groups[chart.Boxes[silent].Group].Boxes[2]) - Centre(silent) });
+    }
+
+    [Fact]
+    public void TextImport_TitlePlaceholder_IsntPrinted()
+    {
+        // A text import titles the chart "Chart Title", the placeholder the program doesn't print; its line still takes
+        // its room, so the chart's top box starts at 86 (docs/rendering/drawing.md#the-title).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "TextImport", "Tab.opx"))));
+        Assert.Equal("Chart Title", chart.TitleParts.Single(p => p.Index == 1).Text);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.DoesNotContain(layout.Texts, t => t.Text == "Chart Title");
+        Assert.Equal(86, layout.Boxes.Min(b => b.OutlineTop));
+    }
+
+    [Fact]
+    public void Org_LostBranch_HiddenBox_IsntDrawn()
+    {
+        // The import leaves Q hidden: it keeps its place but isn't drawn, and the line down to Z starts at its border's
+        // outside, a unit below its outline (docs/rendering/drawing.md#hidden-boxes).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Org", "LostBranch.opx"))));
+        int q = Array.FindIndex(chart.Boxes, b => b.Record.IsHidden);
+        Assert.Equal("Q", chart.Boxes[q].Fields[0].Text);
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        Assert.Equal(772, layout.Boxes[q].OutlineBottom);
+        Assert.DoesNotContain(layout.Texts, t => t.Text == "Q");
+        Assert.DoesNotContain(ChartDrawing.Draw(chart, layout).Primitives, p => p.Box == q);
+        Assert.Contains(layout.Lines, l => l.X1 == 644 && l.Y1 == 773 && l.Y2 == 818);
+    }
+
+    [Fact]
+    public void Org_EmptyAssistant_LineBelowTheAssistantsSilentPosition_IsUnclipped()
+    {
+        // A text list below the silent position after the assistants carries its line on unclipped
+        // (docs/rendering/assistants-and-co-managers.md#the-silent-position-and-what-hangs-from-it).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Org", "EmptyAssistant.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var line = layout.Lines.Single(l => l.X1 == 612 && l.X2 == 612 && l.Y1 == 853);
+        Assert.Equal((941, ConnectingLinePart.Column), (line.Y2, line.Part));
+    }
+
+    [Fact]
+    public void SilentPosition_InAColumn_TakesARowOfItsOwn()
+    {
+        // Between two boxes of a column it takes a row with no height, offset 16 below the box above's outline, and the
+        // next box stands offset 16 below what hangs from it (docs/rendering/rows.md#in-a-column).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPositionInColumn.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        int silent = Array.FindIndex(chart.Boxes, b => b.Type == BoxRecord.BoxType.SilentPosition);
+        var column = chart.Groups[chart.Boxes[silent].Group].Boxes;
+        int below = chart.Groups[chart.Boxes[silent].ChildGroups[0]].Boxes[0];
+        // As the program prints it: the box above's outline ends at 309, the silent position's branch is at 324, the box
+        // below it ends at 420 and the next box's outline starts at 436.
+        Assert.Equal(new[] { 309, 324, 420, 436 }, new[] { layout.Boxes[column[0]].OutlineBottom, layout.Boxes[silent].Top,
+            layout.Boxes[below].OutlineBottom, layout.Boxes[column[2]].OutlineTop });
+    }
+
+    [Fact]
+    public void SilentPositions_BesideColumns_ArePackedBoxByBox()
+    {
+        // The first silent position's column is packed box by box, so the second's line stands 23 from the column below
+        // its middle box, which is beside the second's box rather than its line (docs/rendering/rows.md#silent-positions).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPositionsBesideColumns.opx"))));
+        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var silents = Enumerable.Range(0, chart.Boxes.Length).Where(b => chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition).ToList();
+        IEnumerable<int> Subtree(int b) => chart.Boxes[b].ChildGroups.SelectMany(g => chart.Groups[g].Boxes).SelectMany(c => Subtree(c).Prepend(c));
+        Assert.Equal(23, layout.Boxes[silents[1]].Left - Subtree(silents[0]).Max(b => layout.Boxes[b].OutlineRight));
+    }
+
+    [Fact]
+    public void GroupSpacing_IsItsLastBoxRecord()
+    {
+        // Each box's 0x0054 sets its group's spacing, so the last one's is the group's
+        // (docs/format/records/0x0054-box-layout.md#a-boxs-record-sets-its-groups-spacing).
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", "GroupSpacingLastBox.opx"))));
+        var group = chart.Groups[chart.Boxes[1].Group];
+        Assert.Equal(new ushort[] { 5, 30 }, new[] { group.Spacing!.ParentToLineGap, group.Spacing.LineToBoxGap });
+        Assert.Null(chart.Groups[chart.RootGroup].Spacing);
+    }
+
+    [Fact]
     public void CoManagers_AreACoManagerGroup()
     {
         var records = Records("Structure/CoManagers");

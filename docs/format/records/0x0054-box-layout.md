@@ -36,8 +36,8 @@ All in view units.
 
 The record holds two things: a box part (offsets 6 and 8) and a group part (offsets 10–16).
 
-- When reading, the box part goes to the box and the group part to the **box's group**. So the last box's record wins for the group.
-- A group takes offset 10 from its **first box's own** record. The program writes 0 there for assistants and silent positions, so assistants hang closer to their parent than other boxes do ([assistants](../../rendering/assistants-and-co-managers.md)).
+- When reading, the box part goes to the box and the group part to the **box's group**. So a group's spacing is that of the **last of its boxes with a record of its own**, and the canvas default's when none has one. It is never the parent's group's, and the top-level group's is set the same way.
+- The program writes 0 at offset 10 for assistants and the assistants' silent position, so assistants hang closer to their parent than other boxes do ([assistants](../../rendering/assistants-and-co-managers.md)). OrgPlus 4 writes 0 at offset 12 for a silent position in an ordinary group, which puts the whole row right under its joining line ([silent positions](../../rendering/rows.md#silent-positions)).
 
 For some layout styles (internal 4, 9, 13, 14, 18, 19, 28 and 33) the program keeps a separate stacking gap. Offset 16 is then written from that value, and read into both.
 
@@ -52,9 +52,11 @@ For a box, only when it differs from the canvas default ([defaults](../structure
 | a way to change the spacing | none: no spacing dialog survives in its resources | `_PGSetSpace` |
 | box size in `3DGOLD.OPS` | | 90 × 18 |
 
-When the program opens a chart from another edition it resets all six spacing values (offsets 10–16, the separate stacking value and [`0x0020`](0x0020-page-info.md) offset 20) and reports "Change the spacing between boxes".
+When the program opens a chart from another edition it resets all six spacing values (offsets 10–16, the separate stacking value and [`0x0020`](0x0020-page-info.md) offset 20) and reports "Change the spacing between boxes". Every group then has a new chart's spacing, 22, 22, 22 and 14, whatever its boxes' records and the canvas say.
 
 ## Evidence
 
 - The exported `_PGSetSpace` copies a spacing structure into exactly the group fields used here. It has no callers inside the program.
 - The two layout routines are the column routine at `0x41D011` and the row routine at `0x421E72`. Neither uses the sixth spacing value.
+- A group's spacing, on trees built record by record with boxes given a `0x0054` of their own (`Generated/Layout/GroupSpacingLastBox`, `GroupSpacingFirstBox` and `GroupSpacingTop`, `test_group_spacing_is_its_last_boxs_record`): with the first box's gaps 40 and 10 and the second's 5 and 30, the row is 5 + 30 below its parent, and reversed 40 + 10; a gap between boxes of 60 on the first of three, or on the last, spaces all three; the top box's own gaps move it down and leave its children's at the canvas's.
+- A chart marked with writer id 2, with the canvas's offset 12 at 40 or a box's own gaps changed, is laid out with gaps of 22 (`test_converting_resets_group_spacing_to_a_new_charts`).

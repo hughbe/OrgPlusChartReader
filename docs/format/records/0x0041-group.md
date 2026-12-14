@@ -20,7 +20,7 @@ Starts a group: a set of boxes that share a parent box. The program calls it a "
 | 8 | u16 | **parent box number** | The [`0x0050`](0x0050-box-index.md) number of the parent box; 0 for the root group. |
 | 10 | u16 | **box count** | The number of `0x0050` records in the `0x4007` that follows. |
 | 12 | u16 | **assistant count** | How many of the group's boxes are assistants. The program only writes 0 or the whole box count: a group is all assistants or has none. |
-| 14 | u8 | silent positions allowed anywhere | When set, a silent position may appear anywhere in the group, and its boxes get a marker the layout code uses. 0 in the samples. |
+| 14 | u8 | silent positions allowed anywhere | When set, a silent position may appear anywhere in the group, and its boxes get a marker the layout code uses. 0 in the samples; set by OrgPlus 4 on a group made only of silent positions, which the 1995 build stands in the row as boxes ([silent positions](../../rendering/rows.md#silent-positions)). |
 | 15 | u8 | a group flag | Written; ignored on read. |
 | 16 | u8 | **co-manager** | 1 when the group uses the co-manager layout ([style 34](../layout-styles.md)). |
 

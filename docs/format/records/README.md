@@ -24,6 +24,7 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | Id | Name | Length | Notes |
 |---|---|---|---|
 | [`0x0D0A`](0x0d0a-banner.md) | Banner | var | 1995 build only; ignored on read |
+| [`0x0004`](0x0004-document-header.md) | DocumentHeader | ≥ 24 | OrgPlus 5 only, first; ignored on read |
 | [`0x0001`](0x0001-password.md) | Password | 144 | |
 | [`0x0003`](0x0002-0x0003-version.md) | VersionA | 8 | required |
 | [`0x0002`](0x0002-0x0003-version.md) | VersionB | 10 | required; holds the writer id |
@@ -60,6 +61,9 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | [`0x0095`](0x0053-border.md) | ChartFrameBorder | 16 | same layout as `0x0053` |
 | [`0x0096`](0x0092-shadow.md) | ChartFrameShadow | 16 | same layout as `0x0092` |
 | [`0x1000`–`0x13E7`](0x1000-preserved.md) | Preserved record | var | written back unchanged by Org Plus; `0x1000` is the formulas' calculation order |
+| [`0x2000`–`0x23E7`](0x1000-preserved.md) | Preserved record | var | OrgPlus 4's |
+| [`0x00A2`](0x4016-backgrounds.md) | ChartBackgroundKey | 4 | OrgPlus 4 only |
+| [`0x4016`](0x4016-backgrounds.md) | Backgrounds section | section | OrgPlus 4 only: `0x4020` sections of `0x00A4` and `0x00A3` |
 
 ### Groups and boxes (`0x4006`, `0x4007`)
 
@@ -72,6 +76,7 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | [`0x0054`](0x0054-box-layout.md) | BoxLayout | 20 | also a canvas default |
 | [`0x0087`](0x0087-picture-box.md) | PictureBox | 2 | program only |
 | [`0x009A`](0x009a-exclude-from-calculations.md) | ExcludeFromCalculations | 4 | program only |
+| [`0x00A1`](0x4016-backgrounds.md) | BackgroundKey | 4 | OrgPlus 4 only; also in `0x400E` |
 
 ### Styling, used in several places
 
@@ -92,6 +97,8 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | [`0x0061`](0x0061-text-style.md) | TextStyle | 8 | in `0x4010` |
 | [`0x0070`](0x0070-numeric-value.md) | NumericValue | 8 | program only; ignored on read |
 | [`0x0071`](0x0071-number-format.md) | NumberFormat | 18 | program only; ignored on read |
+| [`0x009E`](0x009d-0x009e-link.md) | LinkLength | 4 | OrgPlus 4 only, in box text |
+| [`0x009D`](0x009d-0x009e-link.md) | Link | var | OrgPlus 4 only, in box text |
 | [`0x0099`](0x0099-field-flags.md) | FieldFlags | 4 | program only; ignored on read |
 
 ### Connectors and drawing shapes (`0x4012`, `0x400E`)
@@ -114,10 +121,18 @@ How these combine is in [Pictures](../pictures.md). All are program only.
 | [`0x0082`](0x0081-0x0082-bitmap.md) | BitmapData | var | `0x4008`, `0x400E` |
 | [`0x0085`](0x0085-picture-data.md) | PictureData | var | `0x4008`, `0x400E` |
 
+### OrgPlus 5's document (`0x4023`)
+
+| Id | Name | Length | Notes |
+|---|---|---|---|
+| [`0x4023`](0x4023-embedded-document.md) | EmbeddedDocument section | section | in `0x4002`, after the canvas |
+| [`0x00AA`](0x4023-embedded-document.md) | EmbeddedDocumentData | ≤ 65280 | the compressed document, in chunks |
+
 ### End of file
 
 | Id | Name | Length | Notes |
 |---|---|---|---|
+| [`0x0D0B`](0x0d0b-writer-note.md) | WriterNote | var | OrgPlus 5 only: after the root section, before the footer |
 | [`0x0FFF`](0x0fff-footer.md) | Footer | 10 | the last 14 bytes of the file |
 
 ## What each section reader handles
@@ -136,7 +151,7 @@ Each section's reader handles only the ids listed and skips the rest.
 | `0x4012` | `0x0055`, `0x0056`, `0x0088`, `0x0093`, `0x0094` |
 | `0x400E` | `0x0053`, `0x0056`, `0x0060`, `0x0080`–`0x0085`, `0x0088`, `0x0092`–`0x0094`, `0x0097`, `0x4010` |
 
-So these are ignored wherever they appear: `0x0013`, `0x0070`, `0x0071`, `0x0099`, `0x0052`, `0x0D0A`, the canvas-level `0x0023`, and `0x1000`–`0x13E7`.
+So these are ignored wherever they appear: `0x0013`, `0x0070`, `0x0071`, `0x0099`, `0x0052`, `0x0D0A`, the canvas-level `0x0023`, `0x1000`–`0x13E7`, and the records and sections only OrgPlus 4 and 5 write: `0x0004`, `0x009D`, `0x009E`, `0x00A1`–`0x00A4`, `0x00AA`, `0x2000`–`0x23E7`, `0x4016`, `0x4020`, `0x4023`. The 1995 build never reads `0x0D0B`, after the root section.
 
 ## Names in the C# reader
 
@@ -152,6 +167,8 @@ The C# classes mostly share these names. A few differ:
 | `0x009C` FontInfo | `FontIndex` |
 | `0x0D0A` Banner | `Copyright` |
 | `0x1000` Calculation order | `CalculationOrderRecord` |
+| `0x2000` Calculation order (OrgPlus 4) | `CalculationOrder32`, read as `CalculationOrderRecord` |
+| `0x0012` kind 6 | `BoxTextPartType.Link` |
 | `0x4001` Root section | `ParentSection` |
 | `0x4002` Document section | `ContainerSection` |
 | `0x4008` Text fields section | `BoxTextPartsSection` |

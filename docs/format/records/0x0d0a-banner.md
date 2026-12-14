@@ -32,9 +32,14 @@ The program ignores the record.
 | the 1995 build | always written |
 | `TEMPLATE.MSO`, `Samples/OPS/3DGOLD.OPS` | present |
 | the later build (`Samples/*.opx`) | absent |
+| Org Plus for Windows 3.0 | present |
+| OrgPlus 4 | present, 354 bytes: "(c) Copyright 1992-2002 HumanConcepts LLC.", with no backspaces before it |
+| OrgPlus 5 | absent: its files start with [`0x0004`](0x0004-document-header.md) |
 
 When a banner is written, its text is also what is left in the unused bytes of the [`0x0001` Password](0x0001-password.md) record that follows.
 
 ## Evidence
 
 The program builds the text from string resources `0x60F`–`0x615`.
+
+OrgPlus 4's 46 charts and styles all have the same 354-byte banner, without the two backspaces; OrgPlus 5's 68 have none (`test_orgplus4_writes_the_classic_format`).

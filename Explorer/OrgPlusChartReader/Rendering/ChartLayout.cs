@@ -312,6 +312,7 @@ public sealed partial class ChartLayout
     private BoxTraits[] _traits = Array.Empty<BoxTraits>(); // per box: what kind of box it is and what is below it
     private int[] _outer = Array.Empty<int>(); // per box: the outer width o it is placed by
     private int[] _whole = Array.Empty<int>(); // per box: its border's whole width W
+    private bool _mixedOuter; // whether boxes' outer widths differ, which only some spacings need to know
     private (int Left, int Top, int Right, int Bottom)[] _extent = Array.Empty<(int, int, int, int)>(); // per box: its drawn outline beyond its rectangle
     private (int Left, int Top, int Right, int Bottom)[] _reach = Array.Empty<(int, int, int, int)>(); // per box: its reach beyond its rectangle
     private int[] _arrangement = Array.Empty<int>(); // per group: its Arrangement
@@ -333,6 +334,7 @@ public sealed partial class ChartLayout
         OverLoneLeaf = 1 << 7, // its only group is a column or text list (style 2 or 5) of one childless box
         OverColumn = 1 << 9, // over a column or text list (style 2 or 5), directly or through rows of one box
         OverColumnKnown = 1 << 10, // whether OverColumn has been worked out
+        Hidden = 1 << 11, // a hidden box (0x0051 offset 6), which isn't drawn
     }
 
     /// <summary>The width of one page, in view units: the chart spans <see cref="PagesAcross"/> of them.</summary>
@@ -612,6 +614,7 @@ public sealed partial class ChartLayout
         _whole = _work.Ints(n);
         _extent = _work.Extents(n);
         _reach = _work.Reaches(n);
+        _mixedOuter = false;
         for (int b = 0; b < n; b++)
         {
             var box = _chart.Boxes[b];
@@ -641,7 +644,8 @@ public sealed partial class ChartLayout
             bool textList = IsTextListStyle(style) && !encloses, silent = box.Type == BoxRecord.BoxType.SilentPosition;
             bool stacked = IsStackStyle(style) && !encloses;
             traits |= (textList ? BoxTraits.TextList : 0) | (silent ? BoxTraits.Silent : 0) | (stacked ? BoxTraits.Stacked : 0)
-                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyStacks ? BoxTraits.OverOnlyStacks : 0);
+                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyStacks ? BoxTraits.OverOnlyStacks : 0)
+                | (box.Record.IsHidden && !silent ? BoxTraits.Hidden : 0);
             _traits[b] = traits;
 
             // A text list's box draws no border and is placed as if it had the default one, 2
@@ -649,6 +653,7 @@ public sealed partial class ChartLayout
             var (outer, gap, inner) = BorderWidths(box.Border.Style);
             int o = _outer[b] = textList ? DefaultOuter : outer;
             _whole[b] = textList ? DefaultOuter : outer + gap + inner;
+            _mixedOuter |= b > 0 && o != _outer[0];
             var extent = _extent[b] = textList || stacked || silent ? (0, 0, 0, 0) : Extent(box.Border);
             if (stacked)
             {
@@ -669,7 +674,9 @@ public sealed partial class ChartLayout
         {
             var boxes = BoxesOf(g);
             List<int>? placed = null;
-            for (int i = 0; i < boxes.Count; i++)
+            // An ordinary group's silent positions (OrgPlus 4's, docs/format/records/0x0041-group.md) stand in it
+            // as its boxes do (docs/rendering/rows.md#silent-positions).
+            for (int i = 0; i < boxes.Count && _chart.Groups[g].IsAssistant; i++)
             {
                 if (IsSilent(boxes[i]) && placed == null)
                 {
@@ -779,12 +786,13 @@ public sealed partial class ChartLayout
     private int AssignLevels(int group, int level)
     {
         int deepest = level;
+        // The groups below the boxes of a group that allows silent positions anywhere are at its level, and so are
+        // those below the silent position ending a group of assistants (docs/rendering/box-size.md#silent-positions).
+        var record = _chart.Groups[group];
         foreach (int b in BoxesOf(group))
         {
             _level[b] = level;
-            // The groups below a silent position are at its level, with the assistants beside it: the program's levels
-            // count boxes drawn, and the silent position isn't (docs/rendering/box-size.md#assistants).
-            int step = IsSilent(b) ? 0 : 1;
+            int step = record.AllowsSilentPositionAnywhere || IsSilent(b) && record.IsAssistant ? 0 : 1;
             foreach (int child in _chart.Boxes[b].ChildGroups)
             {
                 deepest = Math.Max(deepest, AssignLevels(child, level + step));
@@ -1116,10 +1124,36 @@ public sealed partial class ChartLayout
         _chart.Boxes[box].Border.Style == BorderRecord.BorderStyle.None ? default : ShadowRoom(_chart.Boxes[box].Shadow);
 
     /// <summary>The horizontal gap between boxes, <c>0x0054</c>.</summary>
-    private int Gap => _chart.DefaultLayout.HorizontalGap;
+    /// <summary>
+    /// A group's spacing, <c>0x0054</c> offsets 10–16: that of the last of its boxes with a record of its own, else the
+    /// canvas default (docs/format/records/0x0054-box-layout.md#a-boxs-record-sets-its-groups-spacing).
+    /// </summary>
+    private BoxLayoutRecord SpacingOf(int group) => _chart.Groups[group].Spacing ?? _chart.DefaultLayout;
+
+    /// <summary>The horizontal gap between a group's boxes, <c>0x0054</c> offset 14.</summary>
+    private int GapOf(int group) => SpacingOf(group).HorizontalGap;
 
     /// <summary>Whether a box is a silent position: where an assistants' group's parent's other groups hang from.</summary>
     private bool IsSilent(int box) => (_traits[box] & BoxTraits.Silent) != 0;
+
+    /// <summary>
+    /// Whether a box is hidden (0x0051 offset 6): it keeps its place but isn't drawn, and lines meet it at its border's
+    /// outside, as though it had no border (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private bool IsHidden(int box) => (_traits[box] & BoxTraits.Hidden) != 0;
+
+    /// <summary>
+    /// How much further out than a drawn box's outline lines meet a hidden box: ⌊o/2⌋ above and left, ⌈o/2⌉ below and
+    /// right, o its border's outer width; 0 for any other box (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private (int Left, int Top, int Right, int Bottom) HiddenRoom(int box) =>
+        IsHidden(box) ? (SmallerHalf(Outer(box)), SmallerHalf(Outer(box)), LargerHalf(Outer(box)), LargerHalf(Outer(box))) : default;
+
+    /// <summary>
+    /// Whether a box is a silent position in an ordinary group, as OrgPlus 4 writes them, which stands in its row as
+    /// a box does (docs/rendering/rows.md#silent-positions).
+    /// </summary>
+    private bool StandsInRow(int box) => IsSilent(box) && !_chart.Groups[GroupOf(box)].IsAssistant;
 
     private Workspace _work = null!; // while the layout runs
     private int[]? _levelFloor; // the widths enclosed stacks gave each level, when the layout runs again

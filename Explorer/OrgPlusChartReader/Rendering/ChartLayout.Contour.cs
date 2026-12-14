@@ -268,6 +268,7 @@ public sealed partial class ChartLayout
 
             if (i >= 0)
             {
+                // The end boxes' borders go with the ends: the wider one where both reach as far.
                 var b = Bands[i];
                 short halfLeft = left < b.Left ? band.HalfLeft : left > b.Left ? b.HalfLeft : Math.Max(b.HalfLeft, band.HalfLeft);
                 short halfRight = right > b.Right ? band.HalfRight : right < b.Right ? b.HalfRight : Math.Max(b.HalfRight, band.HalfRight);
@@ -379,18 +380,23 @@ public sealed partial class ChartLayout
         /// <paramref name="own"/>; not the bands from <paramref name="skipTop"/> down to its bottom. <see cref="int.MinValue"/>
         /// when nothing is beside the line (docs/rendering/columns.md#subtrees-and-the-line).
         /// </summary>
-        public int PastLine(in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop) =>
-            Math.Max(Past(Bands, own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
-                Past(_marks[(int)Mark.Line], own, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
+        public int PastLine(in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop) =>
+            Math.Max(Past(Bands, own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
+                Past(_marks[(int)Mark.Line], own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
 
-        private static int Past(in BandList bands, in Band own, bool rightOfLine, int lineTop, int lineBottom, bool belowOnly, int skipTop)
+        private static int Past(in BandList bands, in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom,
+            bool belowOnly, int skipTop)
         {
+            // A box counts its border's whole width, its reach and the smaller half of its outer width, as the box
+            // whose edge it is measured from does (docs/rendering/columns.md#subtrees-and-the-line).
             int extra = int.MinValue;
             foreach (var b in bands)
             {
                 if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
                 {
-                    extra = Math.Max(extra, rightOfLine ? own.Left - b.Left : b.Right - own.Right);
+                    int half = rightOfLine ? b.HalfLeft : b.HalfRight;
+                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : 0;
+                    extra = Math.Max(extra, (rightOfLine ? own.Left - b.Left : b.Right - own.Right) + more);
                 }
             }
 

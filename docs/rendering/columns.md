@@ -18,11 +18,19 @@
 
 So a box's whole subtree comes before its next sibling.
 
+### Spacing
+
+When boxes' borders differ, each counts its own: the next row starts offset 16 below the lowest outline above, each box of the row above and of its subtree counting its reach's bottom + its own ⌊*o*/2⌋, and the next box's reach starts its own ⌊*o*/2⌋ below that. So a box with a thick border keeps more room above and below it than its neighbours. Across, the same holds for how far a box's subtree must stay from the line ([subtrees and the line](#subtrees-and-the-line)): each box counts its own border.
+
 ### Lines
 
 Each line comes down from the parent's outline bottom, or for fours from the joining line. It joins each box at its middle with a short horizontal **branch**.
 
 A box's near edge (its outline) is `0x0054` offset 14 + *o*/2 from its line. That is the **near gap**: 23 with the defaults.
+
+### Branches
+
+Every branch of a line ends where the last box's does: at its outline, as far from the boxes' common side as its border puts it, whatever the border of the box it meets.
 
 ### Subtrees and the line
 
@@ -258,6 +266,7 @@ It keeps a 16-byte **needs record** per column: left need, width, an unused fiel
 
 ## Evidence
 
+- Different borders: columns, pairs and deeper trees whose boxes' borders are each of 0, 1, 10, 12, 13, 14, 22 and 31, beside and below one another, within 173 charts built record by record: the rows' spacing and the branches' ends ([spacing](#spacing), [branches](#branches)).
 - **Hung and mirrored columns measured:** a column, text list, stack, style 16 column and row (top-level) over a box whose hung column's last box is over another, and the same with both boxes over hung columns, styles 12 and 22, borders 0, 1, 12 and 14 (`th5_` cases, 120 charts; `Generated/Style/ColumnOverNestedHungColumns`, `TextListOverNestedHungColumns`, `StackOverHungColumnsOfHungColumns`, `MirroredColumnOverNestedHungColumns`). The column routine's measure, read at `0x4244ED`: a box's reach left and right of its rectangle at `[box+0x18]` and `[box+0x14]`, its group's at `[group+0x1c]` and `[group+0x24]`. Under a hung column of two childless boxes the box reaches 23 left; under one whose last box is over another, 46, with both lines drawn 22 left of the boxes. A box over a style 16 column counts at its own right, 23 short of which the column's line stands (`sweeps/cs_org_35`).
 - **A column over an enclosing box:** a stacked box over a column of one box enclosing a stack over a column, border 12 (`th9_6_2_19`, `Generated/Style/ColumnOverEnclosingBox`): the stacked box's frame keeps 5 clear of the column's line, as for a column of one childless box.
 - **How far a column reaches, and the boxes nearer over it.** In the column routine, each box's left reach (`+0x18`) gets the gap (`+0x7c`) and ⌊pen/2⌋ (`+0xa8`) added at `0x41ed1e`/`0x41ed33`. The group's contour (`0x436EB0`, called at `0x421492`, written at `0x437340`) takes, for each box but the last, the larger of that and a floor, max(gap, the furthest of those boxes' reaches) − ⌊pen/2⌋ (`0x41EF96`); the last box counts its own rectangle beside it, with the gap added when it is the group's only box in internal styles 6 and 12 (the switch at `0x437201`; 13, a text list, adds nothing), then its reach, floored the same, below it. Its group rectangle (`+0x1c`) is the furthest. Under border 12 with the default pen, a column of two boxes each over a column, reaching 20 and 19 inside x′ + gap, gets the floor 21 and reaches 21, one inside x′; a column of one such box reaches 22, x′ itself. The box over the group gets the reach base − that at `0x4244ea`, with base the line less ⌊width/8⌋. A stack of one 34-wide box over a column of one over a column of three, under borders 1, 12 and 14 (outer widths 2, 4, 8) with pens 2 to 16: the column below the root stands nearer by min(⌊*w*/2⌋, ⌊*width*/8⌋ − ⌊*w*/2⌋), 2, 2 and 1 with pens 4, 6 and 8 under border 12. With the column's first box over a column of two and a second, childless box, the column is nearer by 2, 3, 2 under border 14 with pens 4, 6, 8, and by 2, 1, 0 under border 1. Over a column of one over a column of one, with the first's reach 4 past its outline, the boxes stand 4 further out than the near gap (`test_a_column_is_only_as_near_as_the_column_below_its_box_stays_inside_it`; sample `Generated/Style/ColumnNearerOverThickColumn`). A childless box under a hairline counts from its rectangle: in a hairline stack under a box, of a box over a column of one and a box over a column of two, with pens 4, 6 and 8, the program's left reach (`+0x18`) for the stacked box over the column of two is 1 right of where measuring from the outline would put it, a unit inside the box's left edge with pen 6 (`x_1_b_b10_p` cases, 4 pens; `test_a_hairline_stack_over_columns_is_centred_by_the_programs_measure`).

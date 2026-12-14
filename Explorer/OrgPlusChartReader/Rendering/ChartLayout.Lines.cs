@@ -184,7 +184,7 @@ public sealed partial class ChartLayout
         // The line is the larger half of the outer width below the gap, and each rise starts at the box's
         // outline, ⌊o/2⌋ − 1 below its border's reach (docs/rendering/assistants-and-co-managers.md#the-second-joining-line).
         int o = Outer(boxes[0]);
-        int y = low + _chart.DefaultLayout.LineToBoxGap + LargerHalf(o);
+        int y = low + SpacingOf(g).LineToBoxGap + LargerHalf(o);
         foreach (int b in boxes)
         {
             Add(lines, pens, g, index++, ConnectingLinePart.Rise, _centre[b], StemTop(b) + Math.Max(0, OutlineBeyondReach(Outer(b))), _centre[b], y);
@@ -239,7 +239,11 @@ public sealed partial class ChartLayout
 
         if (parent >= 0)
         {
-            Add(lines, pens, g, index, ConnectingLinePart.Stem, x, GroupStemTop(g), x, first);
+            // From a silent position, or any box of a group that allows silent positions anywhere, the line runs on
+            // as the column's own, unclipped (docs/rendering/rows.md#silent-positions).
+            var part = IsSilent(parent) || _chart.Groups[GroupOf(parent)].AllowsSilentPositionAnywhere
+                ? ConnectingLinePart.Column : ConnectingLinePart.Stem;
+            Add(lines, pens, g, index, part, x, GroupStemTop(g), x, first);
         }
 
         index++;
@@ -380,20 +384,49 @@ public sealed partial class ChartLayout
     private void Branches(List<ConnectingLine> lines, in GroupPens pens, int g, int x, List<int> boxes, int from, int to,
         int step, ref int index)
     {
+        // Every branch ends where the last box's does: at its outline, as far from the boxes' common side as its border
+        // puts it, whatever the border of the box it meets (docs/rendering/columns.md#branches).
+        int last = boxes[from + (to - 1 - from) / step * step];
         for (int i = from; i < to; i += step)
         {
             var p = Boxes[boxes[i]];
             int y = LineY(boxes[i]);
+            int shiftLeft = 0, shiftRight = 0;
+            if (_mixedOuter && !IsTextList(boxes[i]) && !IsTextList(last))
+            {
+                shiftLeft = BranchInset(last, left: true) - BranchInset(boxes[i], left: true);
+                shiftRight = BranchInset(boxes[i], left: false) - BranchInset(last, left: false);
+            }
+
             // A fours group's second line can run through a box left of it (docs/rendering/columns.md#fours-style-4).
             bool right = ArrangementOf(g) == Arrangement.Fours ? i % 2 == 1 : p.OutlineLeft >= x;
             // A pairs group's last box pushed past its side still has its branch end at the side (docs/rendering/columns.md).
-            // A text list's box is placed as if it had the default border, but its lines still end by its own border's
-            // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
-            int o = IsTextList(boxes[i]) ? OwnOuter(boxes[i]) : 2;
-            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y,
-                right ? p.OutlineLeft - _ownPush[boxes[i]] + o / 2 - 1 : p.OutlineRight - (o - o / 2) + 1, y, !right);
+            // In a column with a silent position every branch ends where the last box's does, whatever their borders;
+            // a silent position right of its line stands a unit short of the boxes' edge (docs/rendering/rows.md#silent-positions).
+            int end = ArrangementOf(g) == Arrangement.Column && (StandsInRow(boxes[i]) || StandsInRow(last)) && boxes[i] != last
+                ? BranchEnd(last, right, 0, 0)
+                : BranchEnd(boxes[i], right, shiftLeft, shiftRight);
+            Add(lines, pens, g, index++, ConnectingLinePart.Branch, x, y, end, y, !right);
         }
     }
+
+    /// <summary>
+    /// Where a column's branch meets a box: its outline on the side facing the line, shifted as given; a hidden box's
+    /// border's outside (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private int BranchEnd(int box, bool right, int shiftLeft, int shiftRight)
+    {
+        var p = Boxes[box];
+        var hidden = HiddenRoom(box);
+        // A text list's box is placed as if it had the default border, but its lines still end by its own border's
+        // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
+        int o = IsTextList(box) ? OwnOuter(box) : 2;
+        return right ? p.OutlineLeft + shiftLeft - _ownPush[box] + o / 2 - 1 - hidden.Left
+            : p.OutlineRight + shiftRight - (o - o / 2) + 1 + hidden.Right;
+    }
+
+    /// <summary>How far in from where a box's border starts its outline is drawn, on its left or its right.</summary>
+    private int BranchInset(int box, bool left) => WholeWidth(box) - (left ? _extent[box].Left : _extent[box].Right);
 
     /// <summary>
     /// A column line's pieces from <paramref name="start"/> down through the middles of its boxes: the boxes from

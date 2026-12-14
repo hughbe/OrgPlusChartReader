@@ -114,6 +114,12 @@ They are a level below the co-managers.
 
 A silent position doesn't count as a level: the groups below it are at its level, the assistants' level. So the parent's other children share sizes with its assistants, and the assistants' own children are a level below them.
 
+### Silent positions
+
+In a group whose silent positions may stand anywhere ([`0x0041`](../format/records/0x0041-group.md) offset 14, OrgPlus 4's), no box counts as a level: the groups below all its boxes, its silent positions and the others alike, are at the group's own level. The groups below the silent position that ends a group of assistants are at its level too.
+
+So a box beside a silent position, its children and the silent position's children all share one height.
+
 ### Stacked boxes
 
 A [stacked](lists-and-stacks.md#stack-style-6) box shares widths with its level but not heights. A [text-list](lists-and-stacks.md#text-list-style-5) box shares neither.
@@ -135,3 +141,4 @@ Once the chart is laid out, an enclosing box that is itself a stack's box (its g
 - Shared sizes across the chart: in `Connectors/Co6.opx`, whose first top box has a subordinate and assistants, any of the three top boxes made wider widens all three, and giving the last one four lines makes all three that tall. With the subordinate removed, the same three boxes come out 100, 168 and 244 wide, and only the last is tall. Emptying the widest of them makes all three the stored width, 182.
 - The sharing flags: measured on a root with a text box and an empty box below it. Clearing the width flag on the text box let its sibling shrink to its own width, and clearing both made the text box the stored 300 × 200.
 - Wrapping in shaped boxes: traced on 60 wrapping charts, rounded, octagonal and plain, all of which the C# renderer matches.
+- Silent positions: a tall box below a silent position, beside a box with two children, in rows and in columns, with the silent position first or last, beside a childless box, and with a cousin under another top box (5 charts built record by record): the box beside the silent position, its children and the silent position's children are all 150 high with the tall box, its parent and the top box 51.

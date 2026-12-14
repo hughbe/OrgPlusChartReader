@@ -427,9 +427,10 @@ public class LayoutTests
         for (int b = 0; b < layout.Boxes.Length; b++)
         {
             var p = layout.DrawnBox(b); // as the program draws it (docs/rendering/drawing.md#lines-inside-boxes)
-            if (chart.Groups[chart.Boxes[b].Group].Style is 5 or 18 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition)
+            if (chart.Groups[chart.Boxes[b].Group].Style is 5 or 18 || chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition
+                || chart.Boxes[b].Record.IsHidden)
             {
-                continue; // a text list's box has no outline, and a silent position isn't drawn
+                continue; // a text list's box has no outline, and a silent position or hidden box isn't drawn
             }
 
             // A frame drawn upside down is printed between its edges (docs/rendering/text.md#lines-outside-the-markers).

@@ -151,6 +151,18 @@ public class OrganizationChart
         var (byteSum, rotateXorChecksum) = FooterRecord.ComputeChecksums(data, footerOffset);
         IsChecksumValid = byteSum == Footer.ByteSum && rotateXorChecksum == Footer.RotateXorChecksum;
 
+        // OrgPlus 5 writes a note after the root section (docs/format/records/0x0d0b-writer-note.md). Take it when it
+        // fills the space before the footer exactly, so that stale bytes are never read as one.
+        if (footerOffset - position >= 4
+            && BitConverter.ToUInt16(data, position) == (ushort)OrganizationChartRecordId.WriterNote
+            && BitConverter.ToUInt16(data, position + 2) == footerOffset - position - 4)
+        {
+            var note = new byte[footerOffset - position - 4];
+            Buffer.BlockCopy(data, position + 4, note, 0, note.Length);
+            records.Add(OrganizationChartRecord.Create(OrganizationChartRecordId.WriterNote, note));
+            position = footerOffset;
+        }
+
         SlackBytes = new byte[footerOffset - position];
         Buffer.BlockCopy(data, position, SlackBytes, 0, SlackBytes.Length);
 

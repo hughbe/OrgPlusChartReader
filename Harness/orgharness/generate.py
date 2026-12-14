@@ -43,6 +43,7 @@ class Recipe:
     edits: Sequence[str] = ()  # mutate operations applied to the base before the program opens it
     tree: Optional[list] = None  # instead of a base: a tree built by orgharness.trees, with these texts
     texts: Optional[Dict[int, Sequence[str]]] = None
+    styles: Optional[Dict[int, int]] = None  # the tree's group styles, as orgharness.trees takes them
     org: Optional[dict] = None  # instead of a base: a .ORG chart to import, as orgfile.build's arguments
     # instead of a base: a text file to import, {"data", "ext" ("TXT" or "TAB"), "employee", "manager"}, the columns
     # dragged to the names in the matching dialog (both None to answer that the records don't name their managers)
@@ -352,6 +353,26 @@ def _wrap_edits(tree: list, texts: Dict[int, Sequence[str]], fields: Sequence[tu
         return box, field
 
     visit(tree_file.root, None, None)
+    return edits
+
+
+def _spacing_edits(tree: list, spacing: Dict[int, Dict[int, int]]) -> List[str]:
+    """Edits that give boxes of a tree built by orgharness.trees a 0x0054 of their own: a new chart's, with the
+    given offsets changed. Each is inserted after the box's shadow record (0x0092), picked by its place in the file."""
+    tree_file = opx.parse(trees.build(tree, texts=_numbered(64)))
+    edits, k, box = [], 0, None
+    for item, _ in tree_file.root.walk():
+        if item.is_section:
+            continue
+        if item.id == 0x0050:
+            box = struct.unpack_from("<H", item.payload, 0)[0]
+        elif item.id == 0x0092:
+            if box in spacing:
+                layout = bytearray(struct.pack("<10H", 20, 0, 0, 180, 36, 22, 22, 22, 14, 22))
+                for offset, value in spacing[box].items():
+                    layout[offset:offset + 2] = struct.pack("<H", value)
+                edits.append(f"insert=0x0092#{k}:0x0054:{layout.hex()}")
+            k += 1
     return edits
 
 
@@ -1469,6 +1490,32 @@ def _org_recipes() -> List[Recipe]:
                         [rec({1: 1}, ["Top"]), rec({1: 2, 2: 1, 5: 2}, ["x"]), rec({1: 3, 2: 1}, ["B", "", "b"]),
                          rec({1: 4, 2: 1, 5: 2}, ["C", "", "c"])])),
     ]
+    # Silent positions in an ordinary group, as OrgPlus 4 writes them (docs/rendering/rows.md#silent-positions)
+    for name, tree, styles, note in (
+            ("SilentPosition", [[], ("S", [[]]), []], None,
+             "a silent position between two boxes, with a box below it: it stands on the joining line and its box hangs below the row"),
+            ("SilentPositions", [("S", [[]]), ("S", [[], []])], None,
+             "two silent positions with boxes below: their groups hang from the joining line"),
+            ("SilentPositionAlone", [("S",), []], None,
+             "a silent position with nothing below it, at the chart's left end"),
+            ("SilentPositionColumn", [("S", [[], []]), []], {2: 2},
+             "a column below a silent position: its line runs on from the silent position's, unclipped"),
+            ("SilentPositionInColumn", [[[], ("S", [[]]), []]], {2: 2},
+             "a silent position between two boxes of a column, with a box below it: it takes a row of its own, offset 16 "
+             "below the box above, and the next box stands offset 16 below what hangs from it"),
+            ("SilentPositionsBesideColumns", [[("S", [[], [[]], []]), ("S", [[[], [], []]])]], {3: 2, 4: 2, 5: 2, 6: 2},
+             "two silent positions over columns: the first's column is packed box by box, so the second's line stands "
+             "23 from the column below its middle box, beside the second's box rather than its line")):
+        out.append(Recipe(f"Structure/{name}", None, [], tree=tree, texts=_numbered(12), styles=styles, note=note))
+    # A group's spacing is its last box's own 0x0054's (docs/format/records/0x0054-box-layout.md#a-boxs-record-sets-its-groups-spacing)
+    for name, tree, spacing, note in (
+            ("GroupSpacingLastBox", [[], []], {2: {10: 40, 12: 10}, 3: {10: 5, 12: 30}},
+             "two boxes with spacing of their own: the second's gaps (5 above the line, 30 below it) are the group's"),
+            ("GroupSpacingFirstBox", [[], [], []], {2: {14: 60}},
+             "the first box's own gap between boxes (60) is its whole group's"),
+            ("GroupSpacingTop", [[]], {1: {10: 40, 12: 10}},
+             "the top box's own spacing moves it down; its children keep the canvas's")):
+        out.append(Recipe(f"Layout/{name}", None, [], tree=tree, texts=_numbered(8), edits=_spacing_edits(tree, spacing), note=note))
     return out
 
 
@@ -1560,7 +1607,7 @@ def _base(recipe: Recipe) -> bytes:
     if recipe.org is not None:
         return orgfile.build(**recipe.org)
     if recipe.tree is not None:
-        return trees.build(recipe.tree, texts=dict(recipe.texts or {}))
+        return trees.build(recipe.tree, texts=dict(recipe.texts or {}), styles=recipe.styles)
     with open(os.path.join(REPO_DIR, recipe.base), "rb") as f:
         return f.read()
 

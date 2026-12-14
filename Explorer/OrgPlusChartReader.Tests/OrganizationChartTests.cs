@@ -443,10 +443,12 @@ public class OrganizationChartTests
         Assert.Single(records, r => r.Id == OrganizationChartRecordId.Copyright);
         Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
         Assert.DoesNotContain(records, r => r.Id == OrganizationChartRecordId.PrintTimeCode);
+        // An empty calculation order of 16-bit values (docs/format/records/0x1000-preserved.md).
         var orders = records.OfType<CalculationOrderRecord>().ToList();
         Assert.Equal(hasPreservedRecord ? 1 : 0, orders.Count);
         foreach (var order in orders)
         {
+            Assert.False(order.Is32Bit);
             Assert.Equal(1864, order.Bytes.Length);
             Assert.All(order.Bytes[2..1862], b => Assert.Equal(0xFF, b));
             Assert.False(order.HasOrder);
@@ -663,7 +665,7 @@ public class OrganizationChartTests
         Put(2 + 60 + 60 * 5, 6);
         Put(1862, 0);
         var order = Assert.IsType<CalculationOrderRecord>(OrganizationChartRecord.Create(OrganizationChartRecordId.CalculationOrder, bytes));
-        Assert.Equal(0x50DE, order.Handle);
+        Assert.Equal(0x50DEu, order.Handle);
         Assert.Equal(new ushort[] { 5, 6 }, order.Order);
         Assert.Equal(new ushort[] { 6 }, order.Dependants[5]);
         Assert.Empty(order.Dependants[6]);
