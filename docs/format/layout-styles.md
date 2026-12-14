@@ -93,6 +93,17 @@ The 1995 build saves style 33 on an ordinary group as 0. Reading a file that has
 
 The C# renderer lays such a group out by its style's arrangement with every box its own, and draws a style 34 group as co-managers only with the flag.
 
+### Styles the program changes as it lays out
+
+A group that hangs from a silent position, as the groups below an assistants' silent position, below co-managers (which hang from their group's silent position, not written in the file) and below an [Org Plus 4 silent position](../rendering/rows.md#silent-positions) do, or from no box at all, is laid out in another style than its own:
+
+- an enclosed stack, 19 or 33, as the plain stack of the same kind, 6 or 28;
+- a chain of assistants, 24, 26 or 32, as style 25.
+
+The program stores the style it lays the group out in, so a chart it saves has that style; a chart written with the group's own style is laid out the same. A chain also changes side by where its manager stands, and is saved as 24 or 32 accordingly ([chains](../rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32)).
+
+Samples: `Generated/Style/ChainBelowCoManager` (24 saved as 25), `EnclosedStackBelowAssistants` (19 saved as 6) and `ChainBesideColumn` (24 saved as 32).
+
 ## Versions
 
 ### What Microsoft's edition does to another edition's styles

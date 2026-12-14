@@ -1519,6 +1519,43 @@ public sealed partial class ChartLayout
         }
     }
 
+    /// <summary>
+    /// Where hidden boxes cut a stack's frame, or null (0x4356B6), but not a listed stack's: from each run of hidden boxes
+    /// after the first box and before the last, the piece above ends W − ⌈o/2⌉ below the first one's top, and the piece
+    /// below starts ⌊o/2⌋ below the top of the box after them, o and W the frame's outer and whole widths
+    /// (docs/rendering/drawing.md#hidden-boxes).
+    /// </summary>
+    private int[]? FrameCuts(int g)
+    {
+        if (IsListStack(g))
+        {
+            return null; // listed stacks aren't cut
+        }
+
+        var boxes = Placed(g); // an assistants' stack's silent position isn't counted
+        List<int>? cuts = null;
+        int o = Outer(boxes[0]), open = int.MinValue;
+        for (int i = 1; i < boxes.Count; i++)
+        {
+            int top = Boxes[boxes[i]].OutlineTop + SmallerHalf(o);
+            if (IsHidden(boxes[i]) && i != boxes.Count - 1)
+            {
+                if (open == int.MinValue)
+                {
+                    open = Boxes[boxes[i]].OutlineTop + WholeWidth(boxes[0]) - LargerHalf(o);
+                }
+            }
+            else if (open != int.MinValue)
+            {
+                (cuts ??= new List<int>()).Add(open);
+                cuts.Add(top);
+                open = int.MinValue;
+            }
+        }
+
+        return cuts?.ToArray();
+    }
+
     /// <summary>The frames round the stacked groups.</summary>
     private GroupFrame[] PlaceFrames()
     {
@@ -1527,7 +1564,8 @@ public sealed partial class ChartLayout
         {
             if (_frameLeft[g] != int.MinValue && Outer(BoxesOf(g)[0]) > 0)
             {
-                (frames ??= new List<GroupFrame>()).Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g]));
+                (frames ??= new List<GroupFrame>()).Add(new GroupFrame(g, _frameLeft[g], _frameTop[g], _frameRight[g], _frameBottom[g],
+                    FrameCuts(g)));
             }
         }
 

@@ -2708,6 +2708,170 @@ public class GeneratedSampleTests
         Assert.Contains(layout.Lines, l => l.X1 == 644 && l.Y1 == 773 && l.Y2 == 818);
     }
 
+    /// <summary>A text's place in a laid-out sample, as x,y.</summary>
+    private static (int X, int Y) TextAt(ChartLayout layout, string text)
+    {
+        var t = layout.Texts.First(t => t.Text == text);
+        return (t.X, t.Y);
+    }
+
+    [Fact]
+    public void LoneCoManager_IsLaidOutAsAnOrdinaryBox()
+    {
+        // docs/rendering/assistants-and-co-managers.md#a-lone-co-manager: no second joining line; the stem from 1 below
+        // its outline (234) to the row's joining line at 257.
+        var (chart, layout) = Laid("Structure", "LoneCoManager");
+        Assert.False(chart.Groups.Any(g => g.IsCoManager));
+        Assert.True(HasLine(layout, 612, 235, 612, 257));
+        Assert.Equal((556, 314), TextAt(layout, "B3"));
+    }
+
+    /// <summary>Every group layout record in a file, sections included.</summary>
+    private static IEnumerable<GroupLayoutRecord> GroupLayouts(IReadOnlyList<OrganizationChartRecord> records)
+    {
+        foreach (var record in records)
+        {
+            if (record is GroupLayoutRecord layout)
+            {
+                yield return layout;
+            }
+            else if (record is OrganizationChartSubstream section)
+            {
+                foreach (var inner in GroupLayouts(section.Records))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("ChainBelowCoManager", 25, 24)]
+    [InlineData("EnclosedStackBelowAssistants", 6, 19)]
+    [InlineData("ChainBesideColumn", 32, 24)]
+    public void TheProgramSavesTheStyleItLaysOut_AndTheirOwnStyleIsLaidOutSo(string name, int saved, int own)
+    {
+        // docs/format/layout-styles.md#styles-the-program-changes-as-it-lays-out: the recipe gave the group style `own`;
+        // the program laid it out and saved it as `saved`. Given `own` back, the C# layout draws the same picture.
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", name + ".opx"));
+        var file = new OrganizationChart(bytes);
+        var changed = GroupLayouts(file.Records).Where(l => l.Style == saved || l.AssistantStyle == saved).ToList();
+        Assert.NotEmpty(changed);
+        foreach (var layout in changed)
+        {
+            layout.Style = layout.Style == saved ? (ushort)own : layout.Style;
+            layout.AssistantStyle = layout.AssistantStyle == saved ? (ushort)own : layout.AssistantStyle;
+        }
+
+        var chart = Chart.From(file);
+        Assert.Contains(chart.Groups, g => g.Style == own && g.LaidOutStyle == saved);
+        var original = ChartDrawing.Draw(Chart.From(new OrganizationChart(bytes)), ChartLayout.Compute(Chart.From(new OrganizationChart(bytes)), FontCatalog.Mac()));
+        var drawn = ChartDrawing.Draw(chart, ChartLayout.Compute(chart, FontCatalog.Mac()));
+        Assert.Equal(original.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)), drawn.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)));
+    }
+
+    [Fact]
+    public void ChainBesideColumn_GoesAwayFromTheLine()
+    {
+        // docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32: right of B2 (531), whose column's
+        // line is on its left.
+        var (_, layout) = Laid("Style", "ChainBesideColumn");
+        Assert.Equal((608, 217), TextAt(layout, "B4"));
+        Assert.Equal((685, 217), TextAt(layout, "B5"));
+    }
+
+    [Fact]
+    public void ChainTallAssistant_LinksAtTheHighestMiddleAndHangsTheRowBelowTheAssistant()
+    {
+        // docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32: the link at the manager's middle,
+        // 111; the row below at 249, below the assistant's bottom 203; its line from 1 below the manager, 138.
+        var (_, layout) = Laid("Style", "ChainTallAssistant");
+        Assert.True(HasLine(layout, 600, 111, 623, 111));
+        Assert.True(HasLine(layout, 742, 138, 742, 249));
+        Assert.Equal((724, 283), TextAt(layout, "B4"));
+    }
+
+    [Fact]
+    public void ChainBesideStack_StandsTheBordersWidthLower()
+    {
+        // docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32: the assistant 2 below the stacked
+        // manager's top, the link to its rectangle at 624, the line below from its rectangle's bottom, 217.
+        var (_, layout) = Laid("Style", "ChainBesideStack");
+        Assert.Equal((557, 219), TextAt(layout, "B3"));
+        Assert.True(HasLine(layout, 601, 200, 624, 200));
+        Assert.True(HasLine(layout, 649, 217, 649, 282));
+    }
+
+    [Fact]
+    public void HungColumnBelowAssistants_LinesUpWithTheManager()
+    {
+        // docs/rendering/columns.md#styles-12-and-22: the box's left at the manager's, 610; its stem unclipped.
+        var (_, layout) = Laid("Style", "HungColumnBelowAssistants");
+        Assert.Equal(610, layout.Boxes.Where(b => b.Top > 250).Single().OutlineLeft);
+        Assert.Contains(layout.Lines, l => (l.X1, l.Y1, l.X2, l.Y2) == (636, 186, 636, 235) && l.Part == ConnectingLinePart.Column);
+    }
+
+    [Fact]
+    public void HungColumnClearanceBorder14_CountsTheRowsOutline()
+    {
+        // docs/rendering/columns.md#styles-12-and-22: with border 14 the line stands 26 from the row box at 549.
+        var (_, layout) = Laid("Style", "HungColumnClearanceBorder14");
+        Assert.True(HasLine(layout, 523, 226, 523, 414));
+    }
+
+    [Fact]
+    public void SplitRowsAcrossTrunk_ClearsTheLeftSideByTheGapMore()
+    {
+        // docs/rendering/columns.md#trunks-styles-8-and-15: B7 46 right of B6, which is under the second box.
+        var (_, layout) = Laid("Style", "SplitRowsAcrossTrunk");
+        Assert.Equal(TextAt(layout, "B6").X + 53 + 46, TextAt(layout, "B7").X);
+    }
+
+    /// <summary>A Layout/HiddenBox sample's drawn lines, each as "x1,y1,x2,y2 width clip", both ways round.</summary>
+    private static HashSet<string> HiddenBoxLines(string name)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", name + ".opx"))));
+        var drawing = ChartDrawing.Draw(chart, ChartLayout.Compute(chart, FontCatalog.Mac()));
+        var lines = new HashSet<string>();
+        foreach (var p in drawing.Primitives.Where(p => p.Kind == PrimitiveKind.Line))
+        {
+            string clip = p.Clip is { } c ? $" {c.Left},{c.Top},{c.Right},{c.Bottom}" : "";
+            lines.Add($"{p.X1},{p.Y1},{p.X2},{p.Y2} {p.Width}{clip}");
+            lines.Add($"{p.X2},{p.Y2},{p.X1},{p.Y1} {p.Width}{clip}");
+        }
+
+        return lines;
+    }
+
+    [Theory]
+    [InlineData("HiddenBoxColumn", "574,275,623,275 2", "623,276,623,347 2 523,276,723,347")]
+    [InlineData("HiddenBoxFours", "505,208,527,208 2", "554,209,554,280 2 454,209,654,280")]
+    [InlineData("HiddenBoxStack", "545,183,545,232 2", "612,233,612,375 0")]
+    [InlineData("HiddenBoxTrunk", "719,160,719,235 2", "543,160,543,235 2 443,60,643,235")]
+    [InlineData("HiddenBoxChain", "542,111,565,111 2 542,11,565,211", "565,111,642,111 2 565,11,642,211")]
+    [InlineData("HiddenBoxEncloser", "567,172,567,251 2 467,72,667,251", "541,259,594,259 1")]
+    public void HiddenBox_LinesRunPastIt(string name, string first, string second)
+    {
+        // docs/rendering/drawing.md#hidden-boxes: a column's branch runs on, unclipped, to the hidden box's centre and the
+        // line below starts at its middle rounded up; in the last row of fours it stops at the border's outside,
+        // unclipped; a stack's frame is cut round the hidden box, a line of pen 0 down the cut; a trunk's drop through
+        // it is unclipped right of the trunk, clipped left; a chain's link from the manager runs through it; a hidden
+        // encloser keeps its hairline, the drop ending its border's whole width above it.
+        var lines = HiddenBoxLines(name);
+        Assert.Contains(first, lines);
+        Assert.Contains(second, lines);
+    }
+
+    [Fact]
+    public void HiddenBox_InAStack_CutsItsFrame()
+    {
+        // The frame 545 to 679 in two pieces, 183 to 232 and 376 to 553, not one (docs/rendering/drawing.md#hidden-boxes).
+        var lines = HiddenBoxLines("HiddenBoxStack");
+        Assert.Contains("679,232,545,232 2", lines);
+        Assert.Contains("545,376,679,376 2", lines);
+        Assert.DoesNotContain("545,553,545,183 2", lines);
+    }
+
     [Fact]
     public void Org_EmptyAssistant_LineBelowTheAssistantsSilentPosition_IsUnclipped()
     {

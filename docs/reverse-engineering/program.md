@@ -151,7 +151,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x421343` | in the column routine: centres each box of a stack in its group by its reaches, halves toward zero | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4203E7`–`0x420439` | in the column routine: an enclosed stack's hairline (style 19) or divider (33), a segment from *W* − *k* to *F* − *W* of the frame | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4213C7` | in the column routine: places an enclosed stack's box in its group, −*k* to *F*, by its reaches and the margin | [stacks](../rendering/lists-and-stacks.md#across-1) |
-| `0x436918` | sets one of a group's line segments: y1, y2, x1, x2 | stacks |
+| `0x436918` | sets one of a group's line segments: y1, y2, x1, x2, then its flags (`+0x10`): `0x4000` from the 7th argument, the 8th OR'd in after clearing `0x2003`; bits 1 and 2 clip the segment at its start and end | stacks |
 | `0x4216EC` | in the row routine: looks up an item of kind `0x65` (`0x476B89`); error 11 when a style 33 encloser is shorter than its row, which refuses the chart | [stacks](../rendering/lists-and-stacks.md#style-33) |
 | `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
 | `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
@@ -173,7 +173,13 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
 | `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
 | `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
-| `0x41E25F` and 15 more in the column routine | a line through a hidden box that has a group below it (`0x436918`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
+| `0x41E25F` and 15 more in the column routine | a branch to a hidden box that has a group below it (`0x4385D2`): to its `+0x60` instead of its side, unclipped (`0x436918`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
+| `0x4243C5` | in the row routine: sets a group's stem start, except under a hidden parent | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
+| `0x41D067` | at the start of the column routine: lays out style 19 as 6 and internal 28 (file 33) as internal 33 (file 28) when the group has no parent group or its parent box is a silent position (`0x80`) | [layout styles](../format/layout-styles.md#styles-the-program-changes-as-it-lays-out) |
+| `0x42301E` | in the row routine: a chain of assistants is style 24, or 32 by the manager's group style and place (table at `0x4230D6`) | [chains](../rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32) |
+| `0x423193` | in the row routine: a chain below a silent position is laid out as style 25 | [layout styles](../format/layout-styles.md#styles-the-program-changes-as-it-lays-out) |
+| `0x4356B6` | draws a stack's frame in pieces round its hidden boxes, with a line of pen 0 across each cut; not for listed stacks (`0x43562D`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
+| `0x421AAD`–`0x421C5A` | in the column routine: hand the row routine its runs, after the branches are set | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
 | `0x4AAED6` | builds the chart frame's rectangle | drawing |
 | `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |
 | `0x455322` | the connector handle routine | [`0x0055`](../format/records/0x0055-connector.md) |

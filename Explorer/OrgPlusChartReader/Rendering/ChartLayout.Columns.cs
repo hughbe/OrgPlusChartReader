@@ -76,6 +76,13 @@ public sealed partial class ChartLayout
             return _centre[co[0]] + span / 8;
         }
 
+        if (IsSilent(parent) && ArrangementOf(GroupOf(parent)) == Arrangement.Chain && ParentOf(GroupOf(parent)) is >= 0 and var manager)
+        {
+            // Below a chain of assistants the line leaves the manager, at whose centre their silent position stands, as
+            // from the manager itself (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+            return ColumnLine(group, manager, leftOfLine);
+        }
+
         if (IsSilent(parent) || IsHidden(parent))
         {
             // A silent position's line, which has no border (docs/rendering/rows.md#silent-positions); a hidden box's
@@ -313,6 +320,7 @@ public sealed partial class ChartLayout
 
         int top = hung ? _joining[group] : LineTop(group, parent), bottom = Middle(boxes[boxes.Count - 1]);
         int need = 0, measured = 0, overhang = 0, rawNeed = int.MinValue, belowOuter = 0, enclosure = int.MinValue;
+        int outlineNeed = int.MinValue; // what is below counted at its outline, ⌊o/2⌋ − 1 beyond its rectangle
         int below = int.MinValue; // how far what is below the boxes reaches behind them
         bool anyBelow = false;
         for (int i = 0; i < boxes.Count; i++)
@@ -339,7 +347,14 @@ public sealed partial class ChartLayout
             }
             else
             {
-                need = Math.Max(need, Clearance(shapes[i], boxes[i], own, !leftOfLine, top, bottom) + outline);
+                int clearance = Clearance(shapes[i], boxes[i], own, !leftOfLine, top, bottom);
+                need = Math.Max(need, clearance + outline);
+                if (hung && HasGroups(boxes[i]))
+                {
+                    // By the outer width of what is below, as it is placed: a text list's boxes by the default border's.
+                    int o = OnlyGroup(boxes[i]) is >= 0 and var only && BoxesOf(only).Count > 0 ? Outer(BoxesOf(only)[0]) : Outer(boxes[i]);
+                    outlineNeed = Math.Max(outlineNeed, clearance + OutlineBeyondReach(o));
+                }
             }
             if (hung && measured != int.MinValue && HasGroupsOutside(boxes[i]))
             {
@@ -401,14 +416,15 @@ public sealed partial class ChartLayout
             need = Math.Max(0, -least);
         }
 
-        // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1, whatever their borders, rather
-        // than by their near gap; under a stacked box, by the gap + 1 beyond their outlines, ⌊o/2⌋ − 1 further, or,
-        // where the program measures every box's groups, by the gap from that measure
-        // (docs/rendering/columns.md#the-org-plus-columns). A text list whose boxes' groups the program measures
+        // A hung line (styles 12 and 22) clears what is below its boxes by the gap + 1 beyond its outline, ⌊o/2⌋ − 1
+        // beyond its rectangle with o the outer width it is placed by, rather than by their near gap; where the program
+        // measures every box's groups, by the gap from that measure, or under a stacked box or co-managers from that
+        // measure less one (docs/rendering/columns.md#the-org-plus-columns). A text list whose boxes' groups the program measures
         // stands its boxes as a column does (docs/rendering/lists-and-stacks.md#a-text-list-below).
         int horizontalGap = GapOf(group);
         int Distance(int box) => hung
-            ? Math.Max(Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + (parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? (measured > 0 ? measured - 1 : need + Outer(box) / 2 - 1) : need) : 0),
+            ? Math.Max(Math.Max(Near(box) - closer, need > 0 ? horizontalGap + 1 + (measured <= 0 ? (outlineNeed != int.MinValue ? outlineNeed : need + Outer(box) / 2 - 1)
+                : parent >= 0 && (IsStacked(parent) || BelowCoManagers(group)) ? measured - 1 : need) : 0),
                 enclosure == int.MinValue ? 0 : horizontalGap + enclosure)
             : !(known && least != int.MaxValue) && TextListNearBelow(box, boxes.Count, anyBelow, rawNeed, belowOuter, closer) is int listNear ? listNear
             : Near(box) + need - closer;
@@ -424,12 +440,16 @@ public sealed partial class ChartLayout
         {
             // The boxes' near edges line up with the parent's, and the line stands off from them. Under a stacked
             // hairline box, whose band is a unit short on its right, the right edges still line up (docs/rendering/lists-and-stacks.md#exceptions).
-            var own = OwnBand(parent);
-            if (IsTextList(parent))
+            // Below assistants their silent position stands at the manager's centre, and the boxes line up with the
+            // manager's edges (docs/rendering/columns.md#styles-12-and-22).
+            int aligned = IsSilent(parent) && _chart.Groups[GroupOf(parent)].IsAssistant && ParentOf(GroupOf(parent)) is >= 0 and var manager
+                ? manager : parent;
+            var own = OwnBand(aligned);
+            if (IsTextList(aligned))
             {
                 // A text-list box is placed as if its border were the default, but its column's boxes line up with
                 // where its real border would put its edge (docs/rendering/lists-and-stacks.md#below-a-text-list-box).
-                int real = OwnOuter(parent) / 2 - 1;
+                int real = OwnOuter(aligned) / 2 - 1;
                 own = new Band(own.Top, own.Bottom, own.Left + real, own.Right - real);
             }
 
@@ -437,11 +457,11 @@ public sealed partial class ChartLayout
             {
                 // Mirrored, the parent's right counts the room its shadow keeps on its left, not on its right
                 // (docs/rendering/columns.md#styles-12-and-22).
-                var (shadowLeft, _, shadowRight, _) = ShadowOf(parent);
+                var (shadowLeft, _, shadowRight, _) = ShadowOf(aligned);
                 own = new Band(own.Top, own.Bottom, own.Left, own.Right - shadowRight + shadowLeft);
             }
 
-            line = leftOfLine ? own.Right - _width[parent] % 2 + (IsStacked(parent) ? Outer(parent) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
+            line = leftOfLine ? own.Right - _width[aligned] % 2 + (IsStacked(aligned) ? Outer(aligned) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
         }
 
         var shape = _work.NewContour();
@@ -739,14 +759,17 @@ public sealed partial class ChartLayout
     /// </summary>
     private int Spacing(int box) => GapOf(GroupOf(box)) + EvenOuter(box);
 
-    private int Clear(List<(Contour Contour, int Centre)> placed, Contour shape, int box, int centre, int spacing = -1, bool far = true)
+    private int Clear(List<(Contour Contour, int Centre)> placed, Contour shape, int box, int centre, int spacing = -1, bool far = true,
+        int across = 0)
     {
         spacing = spacing < 0 ? Spacing(box) : spacing;
-        foreach (var (other, at) in placed)
+        for (int p = 0; p < placed.Count; p++)
         {
+            var (other, at) = placed[p];
             // A style 16 line to one box with groups below reaches twice as far for the boxes of pairs, fours and
-            // trunks with groups below (docs/rendering/columns.md#how-far-a-line-reaches).
-            int clear = other.ClearBeside(shape, spacing, SmallerHalf(Outer(box)), far);
+            // trunks with groups below (docs/rendering/columns.md#how-far-a-line-reaches). The first
+            // <paramref name="across"/> lie across a trunk, cleared by the gap further.
+            int clear = other.ClearBeside(shape, p < across ? spacing + GapOf(GroupOf(box)) : spacing, SmallerHalf(Outer(box)), far);
             if (clear != int.MinValue)
             {
                 centre = Math.Max(centre, at + clear);
@@ -961,9 +984,15 @@ public sealed partial class ChartLayout
         var shape = _work.NewContour();
         var placed = _work.Placed;
         placed.Clear();
+        int leftPlaced = 0; // how many of placed are the left half's
         for (int side = 0; side < 2; side++)
         {
             bool right = side == 1;
+            if (right)
+            {
+                leftPlaced = placed.Count;
+            }
+
             int from = 2 * side, to = right ? columns : leftColumns; // the half's columns
             for (int k = 0; k < to - from; k++)
             {
@@ -1001,8 +1030,9 @@ public sealed partial class ChartLayout
                     }
                     else
                     {
-                        // Packed against the columns placed so far, as a row's boxes are.
-                        int centre = right ? Clear(placed, shapes[i], boxes[i], int.MinValue) : ClearMirrored(placed, shapes[i], boxes[i]);
+                        // Packed against the columns placed so far, as a row's boxes are; on the right, what is left of
+                        // the trunk by the gap further (docs/rendering/columns.md#trunks-styles-8-and-15).
+                        int centre = right ? Clear(placed, shapes[i], boxes[i], int.MinValue, across: leftPlaced) : ClearMirrored(placed, shapes[i], boxes[i]);
                         if (centre == (right ? int.MinValue : int.MaxValue))
                         {
                             continue; // nothing placed at its heights

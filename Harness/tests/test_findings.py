@@ -6921,6 +6921,38 @@ def _scene_of(chart, tree, styles=None, edits=()):
     return Scene.of(verdict)
 
 
+def test_assistants_co_managers_and_org_plus_styles_mixed(chart):
+    # docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32, #a-lone-co-manager,
+    # docs/format/layout-styles.md#styles-the-program-changes-as-it-lays-out, docs/rendering/columns.md
+    # A lone co-manager is an ordinary box: its stem from 1 below its outline, no second joining line
+    assert ((612, 235), (612, 257)) in _scene_of(chart, ["M", [], []]).lines
+    # Style 24 assistants of a co-manager are drawn as style 25, either side of the line under it
+    boxes = _scene_of(chart, ["M", ("A", []), ("A", []), []], styles={2: 24}).boxes
+    assert (536, 258, 589, 309) in boxes and (635, 258, 688, 309) in boxes
+    # A style 19 group below the assistants' silent position is a plain stack
+    assert ((610, 258), (663, 258)) in _scene_of(chart, [("A", []), [], []], styles={1: 25, 2: 19}).lines
+    # A chain beside a box in a column goes right of it, away from the line
+    boxes = _scene_of(chart, [[("A", []), ("A", [])], []], styles={1: 2, 2: 24}).boxes
+    assert (599, 183, 652, 234) in boxes and (676, 183, 729, 234) in boxes
+    # Beside a stacked manager: 2 lower, the link to its rectangle, the line below from its rectangle's bottom
+    scene = _scene_of(chart, [[("A", []), []]], styles={1: 6, 2: 24, 3: 0})
+    assert (548, 185, 601, 236) in scene.boxes and ((601, 200), (624, 200)) in scene.lines
+    assert ((649, 217), (649, 282)) in scene.lines
+    # A tall assistant: the link at the manager's middle, the row below under the assistant
+    data = trees.build([("A", []), []], texts={1: "B1", 2: ["Research", "Product Manager", "Ann"], 4: "B4"}, styles={1: 24, 2: 0})
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert ((600, 111), (623, 111)) in scene.lines and ((742, 138), (742, 249)) in scene.lines
+    # A hung column below assistants lines up with the manager, its stem unclipped
+    scene = _scene_of(chart, [("A", []), []], styles={1: 25, 2: 12})
+    assert (610, 258, 663, 309) in scene.boxes
+    assert ((636, 186), (636, 235)) in scene.lines and scene.line_clips[scene.lines.index(((636, 186), (636, 235)))] is None
+    # A hung line clears what is below by its outline: 26 from the row box under border 14
+    scene = _scene_of(chart, [[[], []], [], [[]]], styles={1: 12}, edits=["set=0x0053#*:2:u16=14"])
+    assert ((523, 226), (523, 414)) in scene.lines
+    # Split rows: the fourth box's subtree 46 from the second's, across the trunk
+    assert (610, 280, 663, 331) in _scene_of(chart, [[], [[]], [], [[], []]], styles={1: 8, 2: 0, 3: 8}).boxes
+
+
 def test_silent_position_stands_in_its_row(chart):
     # docs/rendering/rows.md#silent-positions: OrgPlus 4's silent position in an ordinary group stands on the joining
     # line between its neighbours, and its group hangs from the row's lowest outline, as a box's would
@@ -7012,6 +7044,47 @@ def test_a_hidden_box_isnt_drawn_and_its_lines_meet_its_borders_outside(chart):
     # A column below a hidden box hangs from its centre
     scene = _hidden_scene(chart, [[], [[]], []], {3}, styles={2: 2})
     assert ((612, 235), (612, 305)) in scene.lines and (634, 280, 684, 331) in scene.boxes
+
+
+def _hidden_lines(chart, tree, hidden, styles, border=None):
+    # The lines of a tree with hidden boxes: {((x1, y1), (x2, y2)): (pen width, clip)}, each way round
+    scene = _hidden_scene(chart, tree, hidden, styles=styles, border=border)
+    lines = {}
+    for (a, b), pen, clip in zip(scene.lines, scene.line_pens, scene.line_clips):
+        lines[(a, b)] = lines[(b, a)] = (pen["width"], clip)
+    return lines
+
+
+def test_lines_run_past_hidden_boxes_as_the_program_draws_them(chart):
+    # docs/rendering/drawing.md#hidden-boxes, arrangement by arrangement
+    tree = [[], [[]], [], [[], []]]
+    # A column: the branch to a hidden box with a group below runs, unclipped, to its centre; the line below starts at
+    # its middle rounded up
+    lines = _hidden_lines(chart, tree, {3}, {1: 2})
+    assert lines[((575, 275), (623, 275))] == (2, None)
+    assert lines[((623, 276), (623, 347))][1][1] == 276
+    # Fours: in the last row, which is laid out after the branches, it stops at the border's outside, unclipped
+    lines = _hidden_lines(chart, tree, {3}, {1: 4})
+    assert lines[((508, 208), (530, 208))] == (2, None) and ((556, 209), (556, 280)) in lines
+    # A stack: a hidden box in the middle cuts the frame, a line of pen 0 down the cut
+    lines = _hidden_lines(chart, tree, {3}, {1: 6})
+    assert ((676, 183), (676, 232)) in lines and ((676, 376), (676, 553)) in lines and ((676, 183), (676, 553)) not in lines
+    assert lines[((612, 233), (612, 375))] == (0, None)
+    # A listed stack with its first box hidden: the horizontal stops at the frame's outside
+    lines = _hidden_lines(chart, [[[], []], [], [[]]], {2}, {1: 7})
+    assert ((685, 295), (663, 295)) in lines and ((662, 183), (662, 506)) in lines
+    # A trunk: the drop through a hidden box is unclipped right of the trunk, clipped left of it
+    lines = _hidden_lines(chart, tree, {3, 5}, {1: 8})
+    assert lines[((715, 160), (715, 235))] == (2, None) and lines[((545, 160), (545, 235))][1] is not None
+    # A chain: from the manager out, the link reaching a hidden assistant runs through it
+    lines = _hidden_lines(chart, [("A", []), ("A", []), [], []], {3}, {1: 24})
+    assert ((544, 111), (567, 111)) in lines and ((567, 111), (641, 111)) in lines
+    # A hidden box enclosing its group: the drop ends W above its hairline, which is still drawn (border 22, W 8)
+    lines = _hidden_lines(chart, [[[], []], []], {2}, {1: 0, 2: 19}, border=22)
+    assert ((569, 172), (569, 251)) in lines and lines[((544, 259), (594, 259))][0] == 1
+    # A column whose last box is hidden: every branch ends at its border's outside (border 12, 2 left of 600)
+    lines = _hidden_lines(chart, [[], [], []], {4}, {1: 2}, border=12)
+    assert all(((576, y), (598, y)) in lines for y in (214, 285, 356))
 
 
 def _silent_gap(chart, first, second):
