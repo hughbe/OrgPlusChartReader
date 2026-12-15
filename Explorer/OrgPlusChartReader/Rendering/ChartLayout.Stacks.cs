@@ -413,6 +413,20 @@ public sealed partial class ChartLayout
         return below.Count == 1 ? below[0] : -1;
     }
 
+    /// <summary>Whether every box of a group has groups below it.</summary>
+    private bool AllHaveGroups(int group)
+    {
+        foreach (int b in BoxesOf(group))
+        {
+            if (!HasGroups(b))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Whether a box's only group is a column hung under its centre (styles 12 and 22).</summary>
     private bool OverHungColumn(int box) => OnlyGroup(box) is >= 0 and var g && HangsFromStem(g);
 
@@ -1365,11 +1379,11 @@ public sealed partial class ChartLayout
 
             subtree.PlaceLeft = subtree.Left;
             subtree.PlaceRight = subtree.Right;
-            if (leftOfLine && (stack.Plain || StyleOf(stack.Group) == 7) && subtree.Left < _belowLeft[box])
+            if (leftOfLine && (stack.Plain || StyleOf(stack.Group) == 7) && subtree.Left < _belowLeft[box] && AllHaveGroups(stack.Group))
             {
                 // In style 22, a stacked box reaching past its column's boxes sizes its frame half its border's whole
                 // width narrower each side, though it is placed as before; a hairline's a unit narrower on its right.
-                // So does style 7.
+                // So does style 7. Not where another box in the stack has nothing below it.
                 subtree.Left += whole / 2;
                 subtree.Right -= whole / 2 + HairlineUnit(o);
             }
