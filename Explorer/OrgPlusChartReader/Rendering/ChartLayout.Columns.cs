@@ -1946,7 +1946,8 @@ public sealed partial class ChartLayout
             shape.Pack(new Band(top, split, x + EvenOuter(parent) - o / 2, x + o / 2 - EvenOuter(parent)));
             if (split < bottom)
             {
-                shape.Pack(new Band(split, bottom, left, right));
+                // Below them it is packed against as any line is, by its ends' own rules.
+                shape.Pack(new Band(split, bottom, left, right - lineShort, halfLeft, halfRight));
             }
 
             shape.AddUnpacked(left, right);
