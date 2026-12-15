@@ -188,6 +188,20 @@ scene.boxes                                                        # outlines: (
 .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --jobs 8
 ```
 
+## The layout code
+
+`orgharness.layout` works on the program's layout routines themselves: the 69 routines reached from the group layout, the row routine and the column routine, about 16,000 instructions.
+
+```bash
+.venv/bin/python -m orgharness.layout functions                       # the routines and their sizes
+.venv/bin/python -m orgharness.layout coverage cov.json CHART.opx...  # which blocks of them each chart runs
+.venv/bin/python -m orgharness.layout report cov.json                 # blocks run, and branch sides never taken
+.venv/bin/python -m orgharness.layout state CHART.opx                 # each group as the row and column routines leave it
+.venv/bin/python -m orgharness.layout decompile out/decomp            # C for each routine (needs `brew install ghidra`)
+```
+
+Coverage says which branches our charts exercise, so a chart can be built for each side no chart takes yet. `state` (the `LayoutState` probe) keeps each group's block as the routine laying it out returns: a port of the routines must leave the same values. `decompile` runs Ghidra's headless analyser with `ghidra/Decomp.java`.
+
 ## Searching for new code
 
 ```bash
