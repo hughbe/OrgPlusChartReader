@@ -815,6 +815,9 @@ public sealed partial class ChartLayout
             int k = Math.Max(0, floor - shadowLeft - reach);
             _dividerReach[parent] = k;
             _dividerFrame[parent] = Math.Max(_width[parent] + WholeWidth(parent), r - l + 2 * WholeWidth(parent) - k);
+            // The parent's rectangle runs across the hairline: its own width widened by how far the boxes' subtrees
+            // reach left past their rectangles, k − W (docs/rendering/lists-and-stacks.md#across-1).
+            width = Math.Max(width, _width[parent] + k - WholeWidth(parent));
             span.Shift = -(width / 2) + (width - (r - l)) / 2 - l;
             if (style == 33 && !_chart.Groups[group].IsAssistant)
             {
