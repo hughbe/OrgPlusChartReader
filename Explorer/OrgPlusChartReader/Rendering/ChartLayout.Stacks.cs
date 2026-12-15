@@ -324,10 +324,11 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// Whether a stack below a box is measured down the page as a box would be, at its frame's reach: below a box in
-    /// a column, text list or pairs (docs/rendering/lists-and-stacks.md#down-the-page).
+    /// a column, text list, pairs or a chain of assistants, whose silent position it hangs from
+    /// (docs/rendering/lists-and-stacks.md#down-the-page).
     /// </summary>
     private bool StackMeasuredAsBox(int box) =>
-        ArrangementOf(GroupOf(box)) is Arrangement.Column or Arrangement.Pairs or Arrangement.Fours;
+        ArrangementOf(GroupOf(box)) is Arrangement.Column or Arrangement.Pairs or Arrangement.Fours or Arrangement.Chain;
 
     /// <summary>Whether what reaches lowest in a box's subtree is a stack's frame, at any depth.</summary>
     private bool EndsInFrame(int box)

@@ -73,7 +73,7 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>Where a column's line leaves its parent, relative to the parent's centre (docs/rendering/columns.md#where-the-line-is).</summary>
-    private int ColumnLine(int group, int parent, bool leftOfLine)
+    private int ColumnLine(int group, int parent, bool leftOfLine, bool fromChain = false)
     {
         if (BelowCoManagers(group))
         {
@@ -89,7 +89,7 @@ public sealed partial class ChartLayout
         {
             // Below a chain of assistants the line leaves the manager, at whose centre their silent position stands, as
             // from the manager itself (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
-            return ColumnLine(group, manager, leftOfLine);
+            return ColumnLine(group, manager, leftOfLine, fromChain: true);
         }
 
         if (IsSilent(parent) || IsHidden(parent))
@@ -110,7 +110,7 @@ public sealed partial class ChartLayout
             : FloorDiv(width - 6 * (outer + gap + inner) + shadowLeft + shadowRight, 8);
         // Boxes left of the line mirror it under a bordered parent; under one without a border it stays where
         // style 2 has it (docs/rendering/columns.md#the-org-plus-columns).
-        return !leftOfLine || outer + gap + inner == 0 || IsTextList(parent) || IsStacked(parent) ? left + offset
+        return !leftOfLine || outer + gap + inner == 0 || (IsTextList(parent) || IsStacked(parent)) && !fromChain ? left + offset
             : parentShape != BorderRecord.BoxShape.Rectangle ? ShapedColumnLine(parent, left, parentShape, mirrored: true)
             : left + width - offset;
     }
