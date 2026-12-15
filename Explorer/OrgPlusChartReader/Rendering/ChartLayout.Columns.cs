@@ -1015,6 +1015,7 @@ public sealed partial class ChartLayout
                 var (beside, at) = left[i / 2];
                 cleared = ColumnsReach(boxes[i]) is int reach
                     ? Math.Max(cleared, ClearLineAtEdge(left, boxes[i], shapes[i], reach, centre))
+                    : OverColumnsOnly(boxes[i]) ? cleared
                     : Math.Max(cleared, at + RightBeside(beside, BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
             }
 
@@ -1275,6 +1276,18 @@ public sealed partial class ChartLayout
     /// to its bottom; over rows alone, only to the bottom of those rows' boxes. Below that, the box's subtree packs by
     /// its outline (docs/rendering/columns.md#packing-against-other-columns).
     /// </summary>
+    private bool OverColumnsOnly(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Column)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private int BlockBottom(int box, Contour shape)
     {
         int bottom = OwnBand(box).Bottom;
@@ -1566,6 +1579,7 @@ public sealed partial class ChartLayout
                         int beside = i - 1;
                         bounded = ColumnsReach(boxes[i]) is int reach
                             ? Math.Max(bounded, ClearLineAtEdge(placed, boxes[i], shapes[i], reach, centre))
+                            : OverColumnsOnly(boxes[i]) ? bounded
                             : Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
                     }
                     if (Environment.GetEnvironmentVariable("LAYDBG") != null) Console.Error.WriteLine($"DBG fours box {boxes[i]} contour {cleared - centre} block {bounded - centre} reach {ColumnsReach(boxes[i])} reachRows {ColumnsReach(boxes[i], rows: true)} left {own.Left} base {Base(boxes[i])}");
