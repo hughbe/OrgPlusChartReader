@@ -7,8 +7,9 @@ text control measure each field that isn't measured at the width it needs, place
 box's width and height to its level (0x44050A) and takes the level's back. Each case is one call: the group block
 handed to it ("handed"), the entry and box, the table of levels ("levelsHanded"), the box's compiled template
 ("template"), the text the control starts a missing field from ("blank"), the box's text objects ("texts") and the
-document's fields ("fields") as the measure found them, and the text control's width ("width": it keeps the last it
-was given, from one measure to the next); each text object the measure stored ("stores": where, which field, the
+document's fields ("fields") as the measure found them, the text control's width ("width": it keeps the last it
+was given, from one measure to the next), its state block ("control") and the document's font list and face map it
+takes faces from ("fonts", "faces"); each text object the measure stored ("stores": where, which field, the
 text control's width, and the object), each label's width it measured (0x44092D, "labels"); and its result, the
 group block, table of levels, template and the two collections as it left them.
 """
@@ -23,6 +24,8 @@ import struct
 import sys
 from typing import List, Optional, Set
 
+from windowsharness.winapi import HANDLERS
+
 from .rows import _b64, _block, _id, _parallel_with, _signed
 
 MEASURE, MEASURE_RET = 0x440DAD, 0x4438C0
@@ -36,6 +39,17 @@ TEXTS_KIND = 0x66
 # The stores' places in the measure: a missing field made from the blank text, the text control's measure of a
 # field, of a field put through its name format, and of a field at the width it is to wrap at.
 STORES = {0x441798: "blank", 0x441802: "blank", 0x441A5B: "measured", 0x441B1E: "named", 0x441CAB: "wrapped"}
+
+
+def _control(emu, hwnd: int) -> dict:
+    """The text control's state block, and the font list (+0x1E4) and face map (+0x1E0) it measures with."""
+    from .textcontrol import STATE_SIZE, _global
+    handle = HANDLERS["GetWindowLongA"][0](emu, hwnd, 0) if hwnd else 0
+    if not handle:
+        return {"control": None, "fonts": None, "faces": None}
+    block = bytes(emu.read(HANDLERS["GlobalLock"][0](emu, handle), STATE_SIZE))
+    faces, fonts = struct.unpack_from("<2I", block, 0x1E0)
+    return {"control": _b64(block), "fonts": _b64(_global(emu, fonts)), "faces": _b64(_global(emu, faces))}
 
 
 class MeasureRecorder:
@@ -78,6 +92,7 @@ class MeasureRecorder:
                      "levelsHanded": _b64(_block(emu, args[6])), "template": _b64(_block(emu, args[5])),
                      "blank": _b64(_block(emu, args[8])) if args[8] else None, "width": self.width,
                      "fields": _b64(_block(emu, fields)) if fields else None, "texts": None,
+                     **_control(emu, args[7]),
                      "stores": [], "labels": []},
             "edges": set(), "previous": 0}
 

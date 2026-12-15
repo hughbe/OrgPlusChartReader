@@ -21742,6 +21742,72 @@
     "file": "Text/EmptyFieldKeepsItsShare.opx"
   },
   {
+    "name": "Text/FieldLabelsNameFormat",
+    "base": null,
+    "note": "field labels with name format 15 on a wrapping Name field",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "set=0x0061#27:2:u32=1",
+      "set=0x0061#35:2:u32=1",
+      "set=0x0061#1:2:u32=15",
+      "set=0x0061#3:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsNameFormat.opx"
+  },
+  {
+    "name": "Text/FieldLabelsTree",
+    "base": null,
+    "note": "field labels on a tree: each label measured, the widest widening the box",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#3:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsTree.opx"
+  },
+  {
     "name": "Text/FieldsSpread",
     "base": null,
     "note": "two short fields on a line of a box made wide by another line: their shares fill it",
@@ -23071,6 +23137,213 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/MarkersWrapOutside.opx"
+  },
+  {
+    "name": "Text/NameFormatInitials",
+    "base": null,
+    "note": "name format 4: J. Q. Public, Jr.",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#1:2:u32=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatInitials.opx"
+  },
+  {
+    "name": "Text/NameFormatLastFirst",
+    "base": null,
+    "note": "name format 22: the last name first, in capitals",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#1:2:u32=22"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatLastFirst.opx"
+  },
+  {
+    "name": "Text/NameFormatRunsCapitals",
+    "base": null,
+    "note": "name format 23 on names with runs: a bold word, a word at 18 points, an italic particle",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "insert=0x0061#28:0x0061:0100000000000b00",
+      "insert=0x0061#28:0x0061:0100020000000700",
+      "insert=0x0061#20:0x0061:09000e0000001200",
+      "insert=0x0061#20:0x0061:0900120000000c00",
+      "insert=0x0061#20:0x0061:0100000000000c00",
+      "insert=0x0061#20:0x0061:0100010000000500",
+      "set=0x0061#1:2:u32=23"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatRunsCapitals.opx"
+  },
+  {
+    "name": "Text/NameFormatRunsInitials",
+    "base": null,
+    "note": "name format 4 on names with runs: a bold word, a word at 18 points, an italic particle",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "insert=0x0061#28:0x0061:0100000000000b00",
+      "insert=0x0061#28:0x0061:0100020000000700",
+      "insert=0x0061#20:0x0061:09000e0000001200",
+      "insert=0x0061#20:0x0061:0900120000000c00",
+      "insert=0x0061#20:0x0061:0100000000000c00",
+      "insert=0x0061#20:0x0061:0100010000000500",
+      "set=0x0061#1:2:u32=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatRunsInitials.opx"
+  },
+  {
+    "name": "Text/NameFormatRunsLastFirst",
+    "base": null,
+    "note": "name format 15 on names with runs: a bold word, a word at 18 points, an italic particle",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "insert=0x0061#28:0x0061:0100000000000b00",
+      "insert=0x0061#28:0x0061:0100020000000700",
+      "insert=0x0061#20:0x0061:09000e0000001200",
+      "insert=0x0061#20:0x0061:0900120000000c00",
+      "insert=0x0061#20:0x0061:0100000000000c00",
+      "insert=0x0061#20:0x0061:0100010000000500",
+      "set=0x0061#1:2:u32=15"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatRunsLastFirst.opx"
+  },
+  {
+    "name": "Text/NameFormatWrap",
+    "base": null,
+    "note": "name format 18 on a wrapping Name field",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#19:2:u32=1",
+      "set=0x0061#27:2:u32=1",
+      "set=0x0061#35:2:u32=1",
+      "set=0x0061#1:2:u32=18"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/NameFormatWrap.opx"
   },
   {
     "name": "Text/NarrowText",

@@ -9,8 +9,10 @@ namespace OrgPlusChartReader.Tests;
 /// recorded as the program opened the generated samples and a coverage-chosen set of charts (made by
 /// Harness/orgharness/measures.py). Each call keeps the group block, table of levels, compiled template and the box's
 /// texts as they were before; each text object the text control measured, in order, with the width it measured at;
-/// each label's width; and the block, table, template and texts as the measure left them. Here the box is measured
-/// with the text control and labels taken from the recording, and the rest compared byte for byte.
+/// each label's width; the text control's state and the document's fonts; and the block, table, template and texts
+/// as the measure left them. Here the box is measured twice: with the text control's measures and the labels' widths
+/// taken from the recording, and with the C# text control set up as the program's was; and the rest compared byte for
+/// byte, the fonts' handles only as present or not.
 /// </summary>
 public class MeasureTests
 {
@@ -22,7 +24,12 @@ public class MeasureTests
     });
 
     [Fact]
-    public void MatchesTheProgram()
+    public void MatchesTheProgram() => Check(c => Run(c, withControl: false));
+
+    [Fact]
+    public void MatchesTheProgramWithTheTextControl() => Check(c => Run(c, withControl: true));
+
+    private static void Check(Func<JsonElement, string?> run)
     {
         var failures = new List<string>();
         foreach (var c in s_cases.Value)
@@ -30,7 +37,7 @@ public class MeasureTests
             string? failure;
             try
             {
-                failure = Run(c);
+                failure = run(c);
             }
             catch (Exception e) when (e is not Xunit.Sdk.XunitException)
             {
@@ -47,7 +54,7 @@ public class MeasureTests
 
     private static byte[] Bytes(JsonElement c, string name) => Convert.FromBase64String(c.GetProperty(name).GetString()!);
 
-    private static string? Run(JsonElement c)
+    private static string? Run(JsonElement c, bool withControl)
     {
         var handed = Bytes(c, "handed");
         var group = Blocks.Read(handed);
@@ -55,8 +62,9 @@ public class MeasureTests
         var groups = new Group?[group.Id + 1];
         groups[group.Id] = group;
         var texts = Blocks.ReadTexts(Bytes(c, "texts"));
-        var layout = new RecordedLayout(groups, c, texts, Blocks.ReadTemplate(Bytes(c, "template")))
+        var layout = new RecordedLayout(groups, c, texts, Blocks.ReadTemplate(Bytes(c, "template")), withControl)
         {
+            Control = withControl ? TextControlTests.Make(Bytes(c, "control"), Bytes(c, "fonts"), Bytes(c, "faces")) : null,
             Levels = Blocks.ReadLevels(Bytes(c, "levelsHanded")),
             Fields = c.GetProperty("fields").ValueKind == JsonValueKind.Null ? null : Blocks.ReadTexts(Bytes(c, "fields")),
             Blank = c.GetProperty("blank").ValueKind == JsonValueKind.Null ? null : new TextObject(Bytes(c, "blank")),
@@ -81,12 +89,34 @@ public class MeasureTests
         return Blocks.Diff(mine, left, group) is { } diff ? "block: " + diff
             : Blocks.DiffLevels(layout.Levels!, Bytes(c, "levelsLeft")) is { } levels ? "levels: " + levels
             : Blocks.DiffTemplate(layout.Template, Bytes(c, "templateLeft")) is { } template ? "template: " + template
-            : Blocks.DiffTexts(texts, Bytes(c, "textsLeft")) is { } text ? "texts: " + text
+            : Blocks.DiffTexts(texts, WithHandles(texts, Bytes(c, "textsLeft"))) is { } text ? "texts: " + text
             : null;
     }
 
-    /// <summary>Measures a box, the text control's measures and the labels' widths taken from the recording.</summary>
-    private sealed class RecordedLayout(Group?[] groups, JsonElement c, TextObject?[] texts, TemplateLayout template) : GroupLayout(groups)
+    /// <summary>The program's texts, with its fonts' handles copied into the C# texts where both have one.</summary>
+    private static byte[] WithHandles(TextObject?[] mine, byte[] program)
+    {
+        var theirs = Blocks.ReadTexts(program);
+        for (int i = 0; i < Math.Min(mine.Length, theirs.Length); i++)
+        {
+            if (mine[i] is not { } a || theirs[i] is not { } b || a.RunCount != b.RunCount || a.LineCount != b.LineCount)
+                continue;
+            var runs = a.Runs;
+            var programRuns = b.Runs;
+            for (int r = 0; r < runs.Length; r++)
+            {
+                if (runs[r].Font != 0 && programRuns[r].Font != 0)
+                    runs[r].Font = programRuns[r].Font;
+                if (runs[r].SecondFont != 0 && programRuns[r].SecondFont != 0)
+                    runs[r].SecondFont = programRuns[r].SecondFont;
+            }
+        }
+        return program;
+    }
+
+    /// <summary>Measures a box, the text control's measures and the labels' widths taken from the recording, or made by
+    /// the C# text control and checked against it.</summary>
+    private sealed class RecordedLayout(Group?[] groups, JsonElement c, TextObject?[] texts, TemplateLayout template, bool withControl) : GroupLayout(groups)
     {
         private readonly JsonElement[] _stores = c.GetProperty("stores").EnumerateArray().Where(s => s.GetProperty("where").GetString() != "blank").ToArray();
         private readonly JsonElement[] _labels = c.GetProperty("labels").EnumerateArray().ToArray();
@@ -104,19 +134,27 @@ public class MeasureTests
 
         protected override TextObject?[]? TextsOf(int box) => texts;
 
-        protected override TextObject MeasureText(TextObject text, int width) => Next("measured|wrapped", width);
+        protected override TextObject MeasureText(TextObject text, int width) =>
+            Next("measured|wrapped", width, withControl ? base.MeasureText(text, width) : null);
 
-        protected override TextObject NameText(TextObject text, int format, int width) => Next("named", width);
+        protected override TextObject NameText(int format) =>
+            Next("named", TextWidth, withControl ? base.NameText(format) : null);
 
         protected override int LabelWidth(int field, TextObject text)
         {
+            int? mine = withControl ? base.LabelWidth(field, text) : null;
             if (_label < _labels.Length)
-                return _labels[_label++].GetInt32();
+            {
+                int program = _labels[_label++].GetInt32();
+                if (mine is { } width && width != program)
+                    Failure ??= $"label {_label} (field {field}) {width} wide, the program {program}";
+                return mine ?? program;
+            }
             Failure ??= $"a label (field {field}) the program didn't measure";
             return 0;
         }
 
-        private TextObject Next(string where, int width)
+        private TextObject Next(string where, int width, TextObject? mine)
         {
             if (_store >= _stores.Length)
             {
@@ -126,7 +164,12 @@ public class MeasureTests
             var store = _stores[_store++];
             if (!where.Split('|').Contains(store.GetProperty("where").GetString()) || store.GetProperty("width").GetInt32() != width)
                 Failure ??= $"text measure {_store}: {where} at {width}, the program {store.GetProperty("where")} at {store.GetProperty("width")}";
-            return new TextObject(Convert.FromBase64String(store.GetProperty("object").GetString()!));
+            var program = Convert.FromBase64String(store.GetProperty("object").GetString()!);
+            if (mine is null)
+                return new TextObject(program);
+            if (TextControlTests.Diff(mine.Bytes, program) is { } diff)
+                Failure ??= $"text measure {_store} ({where} at {width}): {diff}";
+            return mine;
         }
     }
 }

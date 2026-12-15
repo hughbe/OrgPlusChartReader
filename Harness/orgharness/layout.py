@@ -50,7 +50,7 @@ def functions(roots=ROOTS, skip=SIZING) -> Dict[int, "cfg.Function"]:
     work = list(roots)
     while work:
         a = work.pop()
-        if a in seen or a in names or a in skip or a >= 0x500000:  # 0x500000 up: the C library
+        if a in seen or a in names and a not in roots or a in skip or a >= 0x500000:  # 0x500000 up: the C library
             continue
         try:
             fn = cfg.function(a)

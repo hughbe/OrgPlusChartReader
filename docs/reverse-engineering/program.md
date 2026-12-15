@@ -103,7 +103,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x484776` | `IAterm` | text |
 | `0x484904` | `IALayout`: defines the text import's fields | [text](../format/text.md#the-fields) |
 | `0x47566D`, `0x474064`, `0x474282` | resize a block; refuse more than `0xFFDC` bytes with error `0x1F` | [text](../format/text.md#the-programs-limits) |
-| `0x4E74BD` | how many characters of a text fit a width, for the wrapping loop at `0x4E8390` | [text](../format/text.md#evidence) |
+| `0x4E74BD` | how many characters of a text fit a width, for the wrapping loop at `0x4E8390`: a binary search, one more character when its middle fits. Ported in `TextControl` | [text](../format/text.md#evidence), [the text control](../rendering/text-control.md#laying-out-the-lines) |
 | `0x484F1A` | gives the text import's groups their styles by depth | [text](../format/text.md#styles) |
 | `0x485060` | `IACleanup`: removes the manager's fields | [text](../format/text.md#the-fields) |
 | `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
@@ -117,6 +117,25 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x46F6D2` | whether a line segment differs from the default: its style bits `0x1C00` and its pen | [`.ORG`](../format/org.md#evidence) |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 
+### The text control
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x4F230D` | `TENProc`, the window procedure of class `TENClass`, the text control. Its state is a global handle in the window's first long. Ported as `TextControl` | [the text control](../rendering/text-control.md) |
+| `0x4E59F0` | message `0x470`: takes a text object, fetches its runs' fonts, merges its runs, lays it out | [the text control](../rendering/text-control.md#taking-a-text) |
+| `0x4E61FA`, `0x4F05E5` | message `0x471`: gives the selection back, or with `0x400` the whole text as an object, written by `0x4F05E5` | [the text control](../rendering/text-control.md#reading-it-back) |
+| `0x4F1D4F` | message `0x472`: the width and its limit | the text control |
+| `0x4F125F` | message `0x46A`: the alignment; realigns the lines with `0x4F2CED` | the text control |
+| `0x4F2016`, `0x4EE9A2`, `0x4EF9F1` | messages `0x478` (select), `0x47A` (delete) and `0x47B` (insert an object or a string) | the text control |
+| `0x4E794D` | a run's two fonts and metrics; a text shadow adds to its height and ascent | [the text control](../rendering/text-control.md#taking-a-text) |
+| `0x4DEB14` | makes a font from a face index through the document's face map and font list, at −2 × the size | the text control |
+| `0x4ED09F`, `0x4ED01F`, `0x4ECD49` | merges neighbouring runs of one format, and drops an empty last run | the text control |
+| `0x4F03B0` | the widest word, the last word one wider: it adds `GetTextExtentPointA`'s result | [the text control](../rendering/text-control.md#slips-the-program-makes) |
+| `0x4F32A4` | measures characters of the text, by `GetTextExtentPointA` | the text control |
+| `0x444283` | the name formatter's words, at most 25, and where the last name starts; with `0x443AC0` (a Roman numeral), `0x443B4C` (two-word particles) and `0x443D1C` (one-word particles) | [name formats](../format/name-formats.md#step-1-split-the-name) |
+| `0x44448F` | the name formatter's four parts: last name, first name, middle and suffix | [name formats](../format/name-formats.md#step-1-split-the-name) |
+| `0x444CF5`, `0x44486D` | add up to four parts to the end of the text, as they are or as initials, with their separators; then delete the typed text | [name formats](../format/name-formats.md#step-2-rebuild-it) |
+
 ### Sizing and layout
 
 | Address | Routine | Page |
@@ -125,7 +144,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x440070` | in the sizing driver: walks a group and the groups below it, measuring the boxes marked (entry `+0x2C` bit 2) or every box, going into the groups below marked (bit 8), and no deeper than a given level | box size |
 | `0x440DAD` | the box measure. Ported as `GroupLayout.MeasureBox` | box size |
 | `0x440B25` | in the measure: the face, size, style and colour a text's runs share | box size |
-| `0x44092D` | in the measure: the width of a field's label, by `GetTextExtentPointA` | box size |
+| `0x44092D` | in the measure: the width of a field's label and ": " (`0x531158`), by `GetTextExtentPointA` in the first run's font, with its shadow. Ported as `TextControl.LabelWidth` | [the text control](../rendering/text-control.md#field-labels) |
 | `0x4F2CED` | aligns a text's lines in a width: right (2), centred (6) or left | box size |
 | `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x66`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
@@ -145,9 +164,9 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`). Each retry passes the same boxes, not forced. Ported as `GroupLayout.LayOutRows`, the sizing left to a subclass | [groups](../rendering/groups.md#the-order-of-the-layout), box size |
 | `0x4374AB` | whether any level in the table of levels changed or shrank. Ported as `GroupLayout.SizingPending` | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
-| `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
+| `0x444E40` | the name formatter: copies the text, capitalises the last name and adds each format's parts. Ported as `TextControl.FormatName` | [name formats](../format/name-formats.md#how-the-program-rebuilds-a-name) |
 | `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |
-| `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
+| `0x4E7BE0` | the text control's line layout: word by word across runs, each line written by `0x4E6FB1`. Ported in `TextControl` | [title parts](../format/records/0x0026-title-part-index.md), [the text control](../rendering/text-control.md#laying-out-the-lines) |
 | `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880. Ported as `GroupLayout.Row` | [groups](../rendering/groups.md#the-row-routine), [rows](../rendering/rows.md) |
 | `0x4375BE` | the top of the layout: sets the gap between subtrees (`0x5310D0`) from its third argument, the document's `+0x1D2`, makes a top chain style 25 (`0x437669`) and lays the top group out through the style table | [groups](../rendering/groups.md#the-order-of-the-layout) |
 | `0x48D237` | reads `0x0020`: the character set (offset 14), and the gap between subtrees (offset 20), kept in the document at `+0x1D2` (`0x48D320`) in view units (`0x495134`) | [`0x0020`](../format/records/0x0020-page-info.md#the-gap-between-subtrees) |

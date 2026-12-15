@@ -83,11 +83,52 @@ def _named(name, fmt):
     ("Mary\\Ann\\ Lee", 2, "Mary Lee"),
     ("Mary \\Ann Lee\\", 15, "Ann Lee, Mary"),
     ("John Quincy Public, Jr.", 2, "John Q. Public, Jr."),
+    # The rules the formatter's code gives (docs/format/name-formats.md)
+    ("1st 2nd 3rd", 4, "s. 3rd"),  # an initial is the first letter
+    ("\xc9lodie Durand", 4, "l. Durand"),  # E9 isn't a letter to it
+    ("Hans M\xfcller", 8, "Hans M\xfcLLER"),  # capitals: a to z only
+    ("Ann St.John Smith", 7, "St.John Smith"),  # "St." needs no space after it
+    ("Ann Vander Berg", 7, "Vander Berg"),
+    ("Ann D/ Lee", 7, "D/ Lee"),
+    ("John Quincy Public, Jr.", 29, "John Quincy Public, Jr."),  # above 28: none
+    # Its slips: a middle after a comma runs one character past the name, onto what it has added
+    ("A, B, C", 1, "B  CB A"),
+    ("II, Jr.", 1, "II  Jr.I"),
 ])
 def test_name_formats_are_applied_when_drawn(chart, name, fmt, shown):
     verdict = chart.open(_named(name, fmt), metafile=True)
     assert verdict.accepted
     assert shown in _texts(verdict)
+
+
+@pytest.mark.parametrize("name", ["  V", "Lee, " + "Abcdefghijklmnopqrstuvwxyz" * 2 + " Kim"])
+def test_a_middle_of_negative_length_crashes_the_program_in_a_format_that_copies_it(chart, name):
+    """docs/format/name-formats.md#slips: the middle starts one character after the first word and ends where the first
+    name does; when that is before it, format 1 copies the selection backwards and reads bad memory."""
+    verdict = chart.open(_named(name, 1), metafile=True)
+    assert verdict.error is not None and "0x00522272" in str(verdict.error)
+    assert chart.open(_named(name, 4), metafile=True).error is None  # as an initial it is left out
+
+
+def test_a_name_formats_separators_take_the_run_before_them(chart):
+    """docs/format/name-formats.md#step-2-rebuild-it: "Public" at 18 points is followed by ", " at 18 points, "Q" in
+    bold by "." in bold; neighbouring runs of one format merge."""
+    from orgharness.textcontrol import TextControlRecorder
+
+    recorder = TextControlRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", "NameFormatRunsCapitals.opx")), probes=[recorder])
+    shown = {}
+    for case in recorder.cases:
+        if case.get("format") == 23:
+            data = base64.b64decode(case["object"])
+            runs, lines, length = struct.unpack_from("<3i", data, 0x10)
+            at = 0x50 + 0x30 * lines
+            text = data[at + 0x50 * runs:at + 0x50 * runs + length]
+            shown[text] = [struct.unpack_from("<iii", data, at + 0x50 * r)[1:3] + struct.unpack_from("<i", data, at + 0x50 * r + 0x30)
+                           for r in range(runs)]
+    # (size, style, length) of each run
+    assert shown[b"PUBLIC, John Q., Jr."] == [(18, 0, 8), (14, 0, 5), (14, 1, 2), (14, 0, 5)]
+    assert shown[b"VAN BEETHOVEN, Ludwig"] == [(14, 2, 4), (14, 0, 17)]
 
 
 def test_names_are_stored_as_typed(chart):
@@ -1167,6 +1208,26 @@ def test_the_text_control_keeps_the_width_a_field_was_wrapped_at(chart):
     assert stores[:5] == [(0, "measured", 32000)] * 4 + [(0, "wrapped", 85)]
     assert stores[5:] == [(1, "measured", 85)] * 8
     assert {"Kid", "Other kid"} <= {t.text for t in scene.texts}
+
+
+@pytest.mark.parametrize("text, widest", [("x wraps", 75 + 1), ("wraps x", 83)])
+def test_the_text_controls_last_word_is_one_wider(chart, text, widest):
+    """docs/rendering/text-control.md#slips-the-program-makes: the widest word (0x4F03B0) counts each word with the
+    space after it, and the last word to the end with GetTextExtentPointA's result, 1, added."""
+    from orgharness.generate import _wrap_edits
+    from orgharness.textcontrol import TextControlRecorder
+
+    recorder = TextControlRecorder()
+    data = mutate.edit(trees.build([[]], texts={2: [text]}), _wrap_edits([[]], {2: [text]}, {(2, 0)}))
+    chart.open(data, probes=[recorder])
+    words = set()
+    for case in recorder.cases:
+        data = base64.b64decode(case["object"])
+        runs, lines, length = struct.unpack_from("<3i", data, 0x10)
+        at = 0x50 + 0x30 * lines + 0x50 * runs
+        if data[at:at + length] == text.encode():
+            words.add(struct.unpack_from("<i", data, 0x40)[0])
+    assert words == {widest}
 
 
 def _tree_scene(chart, name):

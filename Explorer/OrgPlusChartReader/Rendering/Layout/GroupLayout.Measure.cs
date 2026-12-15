@@ -8,6 +8,9 @@ public partial class GroupLayout
     /// field was last wrapped to, which it keeps for the fields measured after it.</summary>
     public int TextWidth { get; set; } = 32000;
 
+    /// <summary>The text control the measure uses to measure each field (docs/rendering/text-control.md).</summary>
+    public TextControl? Control { get; set; }
+
     /// <summary>The document's fields (its object 100, <c>0x66</c>): each field's defaults, by index.</summary>
     public TextObject?[]? Fields { get; set; }
 
@@ -22,18 +25,32 @@ public partial class GroupLayout
     protected virtual TextObject?[]? TextsOf(int box) =>
         throw new NotSupportedException("A box's texts aren't built yet.");
 
-    /// <summary>The text control's measure of a text at <paramref name="width"/> (messages <c>0x470</c> and <c>0x471</c>).</summary>
-    protected virtual TextObject MeasureText(TextObject text, int width) =>
-        throw new NotSupportedException("The text control isn't ported yet.");
+    /// <summary>The text control's measure of a text at <paramref name="width"/> (messages <c>0x472</c> with a limit
+    /// of 32,000, <c>0x470</c> and <c>0x471</c>).</summary>
+    protected virtual TextObject MeasureText(TextObject text, int width)
+    {
+        var control = TheControl;
+        control.SetWidth(width | 32000 << 16);
+        control.Load(text);
+        return control.Read();
+    }
 
-    /// <summary>The text control's text, measured as <paramref name="text"/> was, put through a name format
-    /// (<c>0x444E40</c>) and measured again.</summary>
-    protected virtual TextObject NameText(TextObject text, int format, int width) =>
-        throw new NotSupportedException("Name formats aren't ported yet.");
+    /// <summary>The text the control measured last, put through a name format (<c>0x444E40</c>) and measured again.</summary>
+    protected virtual TextObject NameText(int format)
+    {
+        var control = TheControl;
+        control.FormatName(format);
+        return control.Read();
+    }
 
-    /// <summary>The width of a field's label (<c>0x44092D</c>).</summary>
+    /// <summary>The width of a field's label (<c>0x44092D</c>): the label of the document's field
+    /// <paramref name="field"/>, in the font of the text's first run.</summary>
     protected virtual int LabelWidth(int field, TextObject text) =>
-        throw new NotSupportedException("Labels aren't ported yet.");
+        field >= 0 && Fields is { } fields && field < fields.Length && fields[field] is { } label
+            ? TheControl.LabelWidth(label, text)
+            : 0;
+
+    private TextControl TheControl => Control ?? throw new InvalidOperationException("The measure needs a text control.");
 
     /// <summary>
     /// Measures a box (<c>0x440DAD</c>): has each field measured that needs it, places the fields row by row, gives
@@ -240,7 +257,7 @@ public partial class GroupLayout
                             if (formatted >= 0)
                             {
                                 text.Formatted = formatted;
-                                texts[formatted] = NameText(text, format, TextWidth);
+                                texts[formatted] = NameText(format);
                                 text = texts[formatted]!;
                             }
                             measured = true;

@@ -12,7 +12,7 @@ A renderer works in this order, and the pages follow it.
 
 | Step | Page |
 |---|---|
-| 1. Measure text: fonts, line heights, wrapping | [Text](text.md) |
+| 1. Measure text: fonts, line heights, wrapping | [Text](text.md), [the text control](text-control.md) |
 | 2. Size each box from its text, then share sizes across each level | [Box size](box-size.md) |
 | 3. Work out what each box occupies: its outline and its shadow's room | [What a box occupies](reach.md) |
 | 4. Place each group's boxes under its parent, by the group's layout style ([how the program goes through the groups](groups.md)), packing subtrees by their [contours](contours.md) | [Rows](rows.md), [Columns, pairs and fours](columns.md), [Text lists and stacks](lists-and-stacks.md), [Assistants and co-managers](assistants-and-co-managers.md) |

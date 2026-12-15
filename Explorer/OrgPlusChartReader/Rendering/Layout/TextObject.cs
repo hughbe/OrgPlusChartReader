@@ -42,8 +42,12 @@ public sealed class TextObject(byte[] bytes)
     /// <summary>❓ <c>+4</c>: 0x28 for a picture, 0x20 for kind 2, else 0.</summary>
     public int Field04 { get => I(4); set => W(4, value); }
 
-    /// <summary>Where the runs start.</summary>
-    public int RunsAt => I(8);
+    /// <summary>Where its own data starts after the header: past its lines, runs and text, the text's length rounded
+    /// up to even.</summary>
+    public int DataAt => I(8);
+
+    /// <summary>The whole object's size in bytes.</summary>
+    public int Size => I(12);
 
     public int RunCount => I(0x10);
 
@@ -92,27 +96,100 @@ public sealed class TextObject(byte[] bytes)
         W(Header + LineSize * line + 0x10, x);
     }
 
+    /// <summary>Its lines, as the text control placed them.</summary>
+    public Span<TextLine> Lines => MemoryMarshal.Cast<byte, TextLine>(Bytes.AsSpan(Header, LineSize * LineCount));
+
+    /// <summary>Its runs of one format.</summary>
+    public Span<TextRun> Runs => MemoryMarshal.Cast<byte, TextRun>(Bytes.AsSpan(Header + LineSize * LineCount, RunSize * RunCount));
+
+    /// <summary>Its characters, in Windows-1252.</summary>
+    public Span<byte> Text => Bytes.AsSpan(Header + LineSize * LineCount + RunSize * RunCount, Length);
+
     /// <summary>A run's face, size, style and colour.</summary>
     public (int Face, int Size, int Style, int Colour) Run(int run)
     {
-        int at = Header + LineSize * LineCount + RunSize * run;
-        return (I(at), I(at + 4), I(at + 8), I(at + 12));
+        ref readonly var r = ref Runs[run];
+        return (r.Face, r.Size, r.Style, r.Colour);
     }
 
-    /// <summary>A picture's or kind 2's own data, after its first run.</summary>
-    public Span<int> Data => MemoryMarshal.Cast<byte, int>(Bytes.AsSpan(RunsAt + RunSize));
+    /// <summary>A picture's or kind 2's own data, after its lines, runs and text.</summary>
+    public Span<int> Data => MemoryMarshal.Cast<byte, int>(Bytes.AsSpan(Header + DataAt));
 
     /// <summary>The object with room for <paramref name="ints"/> of data: the program writes a picture's size past
     /// the end of a text made from the blank one.</summary>
     public TextObject WithData(int ints)
     {
-        int need = RunsAt + RunSize + 4 * ints;
+        int need = Header + DataAt + 4 * ints;
         if (Bytes.Length >= need)
             return this;
         var bytes = new byte[need];
         Bytes.CopyTo(bytes, 0);
         return new TextObject(bytes);
     }
+}
+
+/// <summary>
+/// A line of a text object (<c>0x30</c> bytes), as the text control's wrapping (<c>0x4E7BE0</c>) writes it.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct TextLine
+{
+    /// <summary>Its tallest run's ascent and height.</summary>
+    public int Ascent, Height;
+
+    /// <summary>Where it starts across, after its alignment, and down from the text's top. <see cref="Left"/> is
+    /// <see cref="X"/> again.</summary>
+    public int X, Y, Left;
+
+    /// <summary>Its width with the spaces after its last word.</summary>
+    public int Extent;
+
+    /// <summary>Its width without them: what it is aligned by, and (<see cref="TextWidth"/>) what the text's width is
+    /// taken from. The two differ only by fonts' overhangs.</summary>
+    public int Width, TextWidth;
+
+    /// <summary>The run it starts in, and its first character.</summary>
+    public int FirstRun, Start;
+
+    /// <summary>How many characters it has before its last break, and in all.</summary>
+    public int Break, Length;
+}
+
+/// <summary>
+/// A run of one format in a text object (<c>0x50</c> bytes): its face, size and style, the metrics of its fonts
+/// (<c>0x4E794D</c>), where it is in the text, and its shadow.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct TextRun
+{
+    /// <summary>Its face (an index into the document's fonts), its size in points and its style (1 bold, 2 italic,
+    /// 4 underlined).</summary>
+    public int Face, Size, Style;
+
+    public int Colour;
+
+    /// <summary>The ascent of its second font, with its shadow's: the font at its first font's cell height in points,
+    /// or at its size when that is less than 2 above it (docs/rendering/text-control.md#taking-a-text).</summary>
+    public int SecondAscent;
+
+    /// <summary>Its font's ascent, height (2 more than the cell's, with its shadow's) and average width, in view
+    /// units: the font is twice its size in points.</summary>
+    public int Ascent, Height, AverageWidth;
+
+    /// <summary>Its fonts' overhang, both taken from its first font: none for a TrueType face.</summary>
+    public int SecondOverhang, Overhang;
+
+    public int Field28;
+
+    /// <summary>Its first character, and how many it has.</summary>
+    public int Start, Length;
+
+    /// <summary>The program's handles of its second font and its font: 0 until it has them.</summary>
+    public int SecondFont, Font;
+
+    /// <summary>Its shadow: its kind (1 and 2 beside, 3 and 4 around), and the rest of its format, which runs must
+    /// share to be merged.</summary>
+    public int Shadow, Field40, Field44, ShadowAcross, ShadowDown;
 }
 
 /// <summary>A box's template as the program compiles it to measure the box (<c>0x494380</c>, without hidden rows by

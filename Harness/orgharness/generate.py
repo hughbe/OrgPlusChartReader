@@ -356,6 +356,38 @@ def _wrap_edits(tree: list, texts: Dict[int, Sequence[str]], fields: Sequence[tu
     return edits
 
 
+def _run_edits(tree: list, texts: Dict[int, Sequence[str]], runs: Dict[tuple, Sequence[tuple]]) -> List[str]:
+    """Edits that give fields of a tree built by orgharness.trees runs of their own: for each (box number, field
+    index), (position, property, value) triples, each a 0x0061 run property that changes from that character on,
+    inserted after the field's last 0x0061 in position order."""
+    tree_file = opx.parse(trees.build(tree, texts=dict(texts)))
+    last, k = {}, 0
+
+    def visit(node, box, field):
+        nonlocal k
+        for ch in node.children:
+            if not ch.is_section and ch.id == 0x0050:
+                box = struct.unpack_from("<H", ch.payload, 0)[0]
+            elif not ch.is_section and ch.id == 0x0011:
+                field = struct.unpack_from("<H", ch.payload, 0)[0]
+            elif not ch.is_section and ch.id == 0x0061:
+                if node.id == 0x4010 and (box, field) in runs:
+                    last[(box, field)] = k
+                k += 1
+            if ch.is_section:
+                box, field = visit(ch, box, field)
+        return box, field
+
+    visit(tree_file.root, None, None)
+    edits = []
+    # From the last field back, so an insertion doesn't move the records the earlier ones are inserted after; each
+    # field's records reversed, since each goes straight after the same record
+    for key in sorted(last, key=last.get, reverse=True):
+        for pos, prop, value in sorted(runs[key], reverse=True):
+            edits.append(f"insert=0x0061#{last[key]}:0x0061:{struct.pack('<HIH', prop, value, pos).hex()}")
+    return edits
+
+
 def _spacing_edits(tree: list, spacing: Dict[int, Dict[int, int]]) -> List[str]:
     """Edits that give boxes of a tree built by orgharness.trees a 0x0054 of their own: a new chart's, with the
     given offsets changed. Each is inserted after the box's shadow record (0x0092), picked by its place in the file."""
@@ -429,6 +461,30 @@ def _edited_recipes() -> List[Recipe]:
         elif name == "WrapOctagonRoot":
             edits.append("set=0x0053#*:4:u16=2")
         out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=tree, texts=texts, note=note))
+    # Name formats and field labels (text-style properties 8 and 5 of the canvas's default style, records 1 and 3 of
+    # a built tree's 0x0061s; no menu sets them in this edition): the measure puts a Name field through the name
+    # formatter (0x444E40) and measures each label (0x44092D)
+    names = {1: ["John Quincy Public, Jr.", "President"], 2: ["Ludwig van Beethoven", "Composer"],
+             3: ["Mary \\Ann Lee\\", "Painter"]}
+    for name, fmt, labels, wrap, note in (
+            ("NameFormatInitials", 4, False, False, "name format 4: J. Q. Public, Jr."),
+            ("NameFormatLastFirst", 22, False, False, "name format 22: the last name first, in capitals"),
+            ("NameFormatWrap", 18, False, True, "name format 18 on a wrapping Name field"),
+            ("FieldLabelsTree", 0, True, False, "field labels on a tree: each label measured, the widest widening the box"),
+            ("FieldLabelsNameFormat", 15, True, True, "field labels with name format 15 on a wrapping Name field")):
+        edits = _wrap_edits([[], []], names, {(1, 0), (2, 0), (3, 0)}) if wrap else []
+        if fmt:
+            edits.append(f"set=0x0061#1:2:u32={fmt}")
+        if labels:
+            edits.append("set=0x0061#3:2:u32=1")
+        out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=[[], []], texts=names, note=note))
+    # Names with runs: "Quincy" bold and "Public" at 18 points, "van" italic. The formatter copies each part with its
+    # runs and adds the separators in the run before them
+    runs = {(1, 0): [(5, 1, 1), (12, 1, 0), (12, 9, 18), (18, 9, 14)], (2, 0): [(7, 1, 2), (11, 1, 0)]}
+    for name, fmt in (("NameFormatRunsLastFirst", 15), ("NameFormatRunsInitials", 4), ("NameFormatRunsCapitals", 23)):
+        edits = _run_edits([[], []], names, runs) + [f"set=0x0061#1:2:u32={fmt}"]
+        out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=[[], []], texts=names,
+                          note=f"name format {fmt} on names with runs: a bold word, a word at 18 points, an italic particle"))
     # Wrapping fields on a line of several: each wraps within its own share, the others at the line's top
     for name, program, texts, fields, note in (
             ("WrapInRow", "0401000101060102060103060000", {1: [quick, "Title"]}, {(1, 0)},

@@ -87,7 +87,7 @@ A box's [template](../format/records/0x0023-box-template.md#the-two-markers) can
 
 ## Name formats
 
-A Name field's text is passed through its [name format](../format/name-formats.md) before it is measured. The program measures and draws the formatted name, not the stored one.
+A Name field's text is passed through its [name format](../format/name-formats.md) before it is measured. The program measures and draws the formatted name, not the stored one. The formatter rebuilds the name in the [text control](text-control.md), each part keeping its runs.
 
 ## Style runs
 
@@ -97,13 +97,13 @@ A field's formatting can change part-way through ([text styles](../format/record
 
 ## Field labels
 
-When text-style property `0x05` is set, the field definition's label and ": " are drawn at the left inset. The value is aligned in the rest of the line, and the box widens to the widest label plus value.
+When text-style property `0x05` is set, the field definition's label and ": " are drawn at the left inset. The value is aligned in the rest of the line, and the box widens to the widest label plus value. The label is measured in the font of the value's first run, and its text shadow widens it ([the text control](text-control.md#field-labels)).
 
 ## Wrapping
 
 Text-style property `0x06` is set on the field. Each field's own style section overrides the canvas default, and the samples' fields have it off.
 
-- **Natural width.** A wrapping field adds only its **widest word** to the box's natural width, counted with the space after it, or one more for the field's last word. "wraps x" gives "wraps " (83); "x wraps" gives 75 + 1.
+- **Natural width.** A wrapping field adds only its **widest word** to the box's natural width, counted with the space after it, or one more for the field's last word ([a slip of the text control](text-control.md#slips-the-program-makes)). "wraps x" gives "wraps " (83); "x wraps" gives 75 + 1.
 - **Then it wraps.** The text is word-wrapped to the box's final width, after the level's widths are [shared](box-size.md#shared-sizes).
 - **Breaks.** The line breaks fit the words without a trailing space: "with a" (74) stays on one line in a width of 79.
 - **Empty fields.** An empty wrapping field still takes a line's height.
