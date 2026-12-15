@@ -335,10 +335,26 @@ public sealed partial class ChartLayout
         // Beside a stacked box they stand its border's whole width lower, beside a text list's box a unit more
         // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
         int lower = parent < 0 ? 0 : ChainLower(parent);
+        // The assistants stand in their manager's row: their own groups hang from below the lowest of the row, the
+        // manager included, as a row's boxes' do (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+        int from = int.MinValue, lineFrom = int.MinValue;
+        if (parent >= 0)
+        {
+            from = _top[parent] + _height[parent] + Reach(parent).Bottom;
+            lineFrom = from + Outer(parent) / 2;
+        }
+
         foreach (int b in Placed(group))
         {
             _top[b] = parent >= 0 ? _top[parent] + lower : 0;
-            bottom = Math.Max(bottom, PlaceBoxSubtree(b));
+            int low = _top[b] + _height[b] + Reach(b).Bottom;
+            from = Math.Max(from, low);
+            lineFrom = Math.Max(lineFrom, StandsInRow(b) ? low : low + Outer(b) / 2);
+        }
+
+        foreach (int b in Placed(group))
+        {
+            bottom = Math.Max(bottom, PlaceBoxSubtree(b, StandsInRow(b) ? lineFrom : from, int.MinValue, lineFrom));
         }
 
         if (parent < 0)

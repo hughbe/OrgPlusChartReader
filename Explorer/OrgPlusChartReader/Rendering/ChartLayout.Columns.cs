@@ -426,6 +426,19 @@ public sealed partial class ChartLayout
                 belowOuter = groups.Count > 0 && BoxesOf(groups[0]).Count > 0 ? Outer(BoxesOf(groups[0])[0]) : OwnOuter(boxes[i]);
             }
             overhang = Math.Max(overhang, leftOfLine ? shapes[i].Right - own.Right : own.Left - shapes[i].Left);
+            if (i == boxes.Count - 1 && !IsTextListStyle(StyleOf(group)))
+            {
+                // Below a column's last box, not a text list's, what hangs from its chain's silent positions counts
+                // the gap further out (docs/rendering/columns.md#overhang).
+                var rows = ChainRows(boxes[i], GapOf(group));
+                if (rows.Left != int.MaxValue)
+                {
+                    int behindRows = leftOfLine ? rows.Right - own.Right : own.Left - rows.Left;
+                    overhang = Math.Max(overhang, behindRows);
+                    below = Math.Max(below, behindRows);
+                }
+            }
+
             foreach (var b in shapes[i].Bands)
             {
                 if (b.Top >= own.Bottom)
@@ -551,6 +564,10 @@ public sealed partial class ChartLayout
             _centre[boxes[i]] = centre;
             shape.AddAll(shapes[i], centre);
             reach = leftOfLine ? Math.Max(reach, centre + shapes[i].OutlineRight) : Math.Min(reach, centre + shapes[i].OutlineLeft);
+            if (leftOfLine && i == boxes.Count - 1 && !IsTextListStyle(StyleOf(group)) && ChainRows(boxes[i], GapOf(group)).Right is var rowsRight && rowsRight != int.MinValue)
+            {
+                reach = Math.Max(reach, centre + rowsRight);
+            }
         }
 
         _lineX[group] = line;
@@ -813,6 +830,11 @@ public sealed partial class ChartLayout
                 for (int i = 0; i < boxes.Count; i++)
                 {
                     int under = _belowOutlineLeft[boxes[i]];
+                    if (i == boxes.Count - 1 && !IsTextListStyle(StyleOf(group)))
+                    {
+                        under = Math.Min(under, ChainRows(boxes[i], horizontalGap).Left);
+                    }
+
                     if (_enclosureWidth[boxes[i]] > 0)
                     {
                         // A style 33 enclosure counts from a unit inside its group, k left of its frame
@@ -875,6 +897,49 @@ public sealed partial class ChartLayout
         }
 
         return shape;
+    }
+
+    /// <summary>
+    /// How far what hangs from the silent positions of a box's chain of assistants reaches, from the box's centre, the
+    /// gap further out on each side, and at least as far as its boxes would centred under the silent position: the program measures it so for the box's overhang in a column and for the outline
+    /// a pairs or fours group is centred by (docs/rendering/columns.md#overhang). <see cref="int.MaxValue"/> and
+    /// <see cref="int.MinValue"/> when there is none.
+    /// </summary>
+    private (int Left, int Right) ChainRows(int box, int gap)
+    {
+        int left = int.MaxValue, right = int.MinValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Chain)
+            {
+                continue;
+            }
+
+            foreach (int position in BoxesOf(g))
+            {
+                if (IsSilent(position) && HasGroups(position) && _belowOutlineLeft[position] != int.MaxValue)
+                {
+                    // At least as far as its boxes would reach centred under the silent position, at their outlines;
+                    // a text list's counted by the default border's.
+                    int from = _belowOutlineLeft[position], to = _belowOutlineRight[position];
+                    foreach (int hanging in _chart.Boxes[position].ChildGroups)
+                    {
+                        foreach (int b in BoxesOf(hanging))
+                        {
+                            var own = OwnBand(b);
+                            int beyond = OutlineBeyondReach(IsTextList(b) ? DefaultOuter : Outer(b));
+                            from = Math.Min(from, own.Left - beyond);
+                            to = Math.Max(to, own.Right + beyond);
+                        }
+                    }
+
+                    left = Math.Min(left, _centre[position] + from - gap);
+                    right = Math.Max(right, _centre[position] + to + gap);
+                }
+            }
+        }
+
+        return (left, right);
     }
 
     /// <summary>

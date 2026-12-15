@@ -251,6 +251,24 @@ public sealed partial class ChartLayout
             }
         }
 
+        if (StyleOf(group) is 3 or 4)
+        {
+            // In pairs and fours, what hangs from the silent positions of a box's chain counts the gap further toward
+            // the group's line in the outline the chart is centred by; not in pairs hung from a trunk (style 15)
+            // (docs/rendering/columns.md#overhang).
+            var placedBoxes = Placed(group);
+            for (int i = 0; i < placedBoxes.Count; i++)
+            {
+                var rows = ChainRows(placedBoxes[i], GapOf(group));
+                if (rows.Left != int.MaxValue)
+                {
+                    int centre = _centre[placedBoxes[i]];
+                    bool right = arrangement == Arrangement.Pairs ? OnRight(group, i) : i % 2 == 1;
+                    placed.AddOutline(right ? centre + rows.Left : int.MaxValue, right ? int.MinValue : centre + rows.Right);
+                }
+            }
+        }
+
         ReleaseOthers(shapes, placed);
         _work.ShapeArrays.Return(shapes);
         return placed;
