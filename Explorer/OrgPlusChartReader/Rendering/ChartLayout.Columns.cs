@@ -638,6 +638,7 @@ public sealed partial class ChartLayout
             AddLine(shape, group, top, split, line, 0, leftOfLine);
         }
 
+        int lastFurther = 0; // how much further the line counts beside the last box than as usual
         if (hung || leftOfLine || single || group == _chart.RootGroup)
         {
             AddLine(shape, group, Math.Max(top, split), bottom, line, halves, leftOfLine);
@@ -659,6 +660,8 @@ public sealed partial class ChartLayout
                     AddLine(shape, group, from, to, line, halves, leftOfLine, further);
                 }
 
+                lastFurther = i == boxes.Count - 1 ? further : 0;
+
                 from = to;
             }
         }
@@ -668,7 +671,7 @@ public sealed partial class ChartLayout
             // Below the last box's middle, where the line ends, it counts once as far down as that box's bottom
             // (docs/rendering/columns.md#how-far-a-line-reaches).
             int width = Pen(group);
-            int at = leftOfLine ? line - 1 + width / 2 : line + 1 - width / 2, atLeft = at;
+            int at = leftOfLine ? line - 1 + width / 2 : line + 1 - width / 2 - lastFurther, atLeft = at;
             if (!leftOfLine && group != _chart.RootGroup && StyleOf(group) != 29 && !HangsFromStem(group))
             {
                 // As above it, toward a box packed against it, ⌊o/2⌋ − 1 nearer its boxes (docs/rendering/columns.md#how-far-a-line-reaches).
