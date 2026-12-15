@@ -188,10 +188,20 @@ public sealed partial class ChartLayout
     /// <summary>
     /// Where what is below a box starts, relative to its centre, for a pairs or fours box right of its line: a unit
     /// inside the program's measure of the columns below, where it has one, else the subtree's furthest left below the
-    /// box (docs/rendering/columns.md#the-right-side-can-stand-off-further).
+    /// box; counted from the box's border, so the measure the box's outer width less the default's further right, and
+    /// the subtree ⌊o/2⌋ − 1 further (docs/rendering/columns.md#the-right-side-can-stand-off-further).
     /// </summary>
-    private int StartBelow(int box, Contour shape) =>
-        HasGroupsOutside(box) && ColumnsReach(box) is int reach ? reach + 1 : shape.StartBelow(OwnBand(box).Bottom);
+    private int StartBelow(int box, Contour shape)
+    {
+        int o = Outer(box);
+        if (HasGroupsOutside(box) && ColumnsReach(box) is int reach)
+        {
+            return reach + 1 + o - DefaultOuter;
+        }
+
+        int start = shape.StartBelow(OwnBand(box).Bottom);
+        return start == int.MaxValue ? start : start + o / 2 - 1;
+    }
 
     /// <summary>Whether a box has groups below it that it doesn't enclose.</summary>
     private bool HasGroupsOutside(int box)
