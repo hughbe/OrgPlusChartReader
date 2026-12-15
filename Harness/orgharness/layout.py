@@ -158,23 +158,28 @@ def report(per: Dict[str, List[int]]) -> str:
     return "\n".join(lines)
 
 
-def decompile(out_dir: str) -> None:
-    """Decompile the layout routines into OUT_DIR/<address>.c with Ghidra's headless analyser."""
+def decompile(out_dir: str, project: str = os.path.join(tempfile.gettempdir(), "orgharness-ghidra")) -> None:
+    """Decompile the layout routines into OUT_DIR/<address>.c with Ghidra's headless analyser, applying
+    ghidra/layout.h (the structures) and ghidra/names.txt (routine signatures and variable names). The analysed
+    program is kept in PROJECT, so later runs skip the analysis; Ghidra refuses a project path with a folder whose
+    name starts with a dot, so it is in the temporary folder."""
     ghidra = shutil.which("analyzeHeadless") or next(
         (os.path.join(root, "analyzeHeadless") for root, _, files in os.walk("/opt/homebrew/Cellar/ghidra")
          if "analyzeHeadless" in files), None)
     if ghidra is None:
         raise SystemExit("Ghidra's analyzeHeadless not found (brew install ghidra)")
-    exe = binary.path("ORGCHART.EXE")
-    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ghidra")
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ghidra")
+    project = os.path.abspath(project)
+    fresh = not os.path.exists(os.path.join(project, "orgchart.gpr"))
+    os.makedirs(project, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         listing = os.path.join(work, "functions.txt")
         with open(listing, "w") as f:
             f.write("\n".join(f"{a:#x}" for a in sorted(functions())))
-        os.makedirs(os.path.join(work, "project"))
-        subprocess.run([ghidra, os.path.join(work, "project"), "orgchart", "-import", exe, "-scriptPath", scripts,
-                        "-postScript", "Decomp.java", listing, os.path.abspath(out_dir)], check=True,
-                       stdout=subprocess.DEVNULL)
+        source = ["-import", binary.path("ORGCHART.EXE")] if fresh else ["-process", "ORGCHART.EXE", "-noanalysis"]
+        subprocess.run([ghidra, project, "orgchart", *source, "-scriptPath", here, "-postScript", "Decomp.java",
+                        listing, os.path.abspath(out_dir), os.path.join(here, "layout.h"),
+                        os.path.join(here, "names.txt")], check=True, stdout=subprocess.DEVNULL)
 
 
 def main(argv=None) -> int:

@@ -1,0 +1,16 @@
+# Names and types for the layout routines' decompilation (Decomp.java). docs/reverse-engineering/program.md
+# indexes the routines.
+
+# Routines
+0x4379c0 BoxEntry *EntryOf(Group *group, int index);
+0x421e72 int LayOutRow(int arg1, int document, void *groupHandle, int first, int last, int arg6, int arg7, int *arg8, int progress);
+0x41d011 int LayOutColumn(int arg1, int document, void *groupHandle, int arg4, int arg5, int *arg6, int progress);
+
+# The row routine
+0x421e72 local_20 group Group *
+0x421e72 local_60 entry BoxEntry *
+0x421e72 local_40 lastEntry BoxEntry *
+0x421e72 local_30 boxes int
+
+# The column routine
+0x41d011 local_3c group Group *
