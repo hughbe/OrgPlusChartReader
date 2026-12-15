@@ -121,8 +121,13 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 
 | Address | Routine | Page |
 |---|---|---|
-| `0x43F494` | the sizing driver | [box size](../rendering/box-size.md) |
-| `0x440DAD` | the box measure | box size |
+| `0x43F494` | the sizing driver: makes a text control 32,000 wide (`0x43F7F3`), walks the groups, works shrunk levels out again, then measures the boxes of changed levels again, twice. Ported as `GroupLayout.Size` | [box size](../rendering/box-size.md#how-the-program-sizes-boxes) |
+| `0x440070` | in the sizing driver: walks a group and the groups below it, measuring the boxes marked (entry `+0x2C` bit 2) or every box, going into the groups below marked (bit 8), and no deeper than a given level | box size |
+| `0x440DAD` | the box measure. Ported as `GroupLayout.MeasureBox` | box size |
+| `0x440B25` | in the measure: the face, size, style and colour a text's runs share | box size |
+| `0x44092D` | in the measure: the width of a field's label, by `GetTextExtentPointA` | box size |
+| `0x4F2CED` | aligns a text's lines in a width: right (2), centred (6) or left | box size |
+| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x66`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
@@ -134,11 +139,11 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4323A3` | in the box painter: draws the frame from the box's top + `+0xE8` to its top + `+0xF0` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x42A8A6` | gives a field with a line after it a gap of 4 when the frame's rows all hold the same number of fields | [several fields on a line](../rendering/text.md#several-fields-on-a-line) |
 | `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
-| `0x440CD6` | the corner allowance of a shaped box | box size |
+| `0x440CD6` | the corner allowance of a shaped box: its third argument is the side, which Ghidra drops | box size |
 | `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
 | `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |
 | `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`). Each retry passes the same boxes, not forced. Ported as `GroupLayout.LayOutRows`, the sizing left to a subclass | [groups](../rendering/groups.md#the-order-of-the-layout), box size |
-| `0x4374AB` | whether any level in the table of levels changed | box size |
+| `0x4374AB` | whether any level in the table of levels changed or shrank. Ported as `GroupLayout.SizingPending` | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
 | `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |

@@ -19,21 +19,32 @@ typedef struct BoxEntry {
     int top;               /* 0x34 */
     int right;             /* 0x38 */
     int bottom;            /* 0x3C */
-    int u_40;
-    int u_44;
-    int u_48;
-    int u_4C;
-    int u_50;
-    int u_54;
+    int ownHeight;         /* 0x40 the box as measured, inside its border: its text and insets */
+    int ownWidth;          /* 0x44 */
+    int storedWidth;       /* 0x48 its stored size (0x0054 offsets 6 and 8) */
+    int storedHeight;      /* 0x4C */
+    int sharedWidth;       /* 0x50 its size as its level shares it (0x44050A) */
+    int sharedHeight;      /* 0x54 */
     int gapBefore;         /* 0x58 added before the box when it is not the first */
     int u_5C;
     int lineX;             /* 0x60 where a line below the box leaves it */
     int middle;            /* 0x64 the box's middle, from its left */
-    int u_68;
+    int firstRowMiddle;    /* 0x68 half its first row's height, rounded up */
     int order;             /* 0x6C */
     int u_70[8];
     int u_90;              /* 0x90 */
-    int u_94[12];
+    int u_94;
+    int textFace;          /* 0x98 what the box's fields share: -1 where they differ */
+    int textSize;          /* 0x9C */
+    int textStyle;         /* 0xA0 0x4000 where some are plain and some not */
+    int nameFormat;        /* 0xA4 */
+    int alignment;         /* 0xA8 */
+    int textColour;        /* 0xAC -0x1000000 where they differ */
+    int u_B0;
+    int u_B4;
+    int labelled;          /* 0xB8 */
+    int template;          /* 0xBC the template's document object: its id, */
+    int templateKind;      /* 0xC0 and kind */
     int sideObject[4];     /* 0xC4 an object on each side, or -1 */
     int sideIndex[4];      /* 0xD4 */
     int frameLeft;         /* 0xE4 the frame the box is drawn by, from its rectangle */
@@ -44,7 +55,19 @@ typedef struct BoxEntry {
     int enclosedHeight;    /* 0xF8 */
     int wantedWidth;       /* 0xFC the width an enclosed group asks of the box, or 0 */
     int u_100;
-    int u_104[65];         /* 0x104 the measure's */
+    int levelWidth;        /* 0x104 the width its level gave it */
+    int u_108;
+    int frameFirstField;   /* 0x10C */
+    int frameEndField;     /* 0x110 */
+    int fieldCount;        /* 0x114 */
+    int u_118;
+    int placesSize;        /* 0x11C 0x2C a field */
+    int shape;             /* 0x120 */
+    double shapeRatio;     /* 0x124 */
+    int shapeInset;        /* 0x12C */
+    int u_130[10];
+    int places[44];        /* 0x158 each field's place, 11 ints: x, y, ascent, width, height, room, row height,
+                              name format, empty, labelled, label width; as many as the template has fields */
 } BoxEntry;  /* 0x208 bytes */
 
 /* A side of a group's outline: its steps down from the top, each a height and how far the subtree reaches on that
@@ -86,7 +109,7 @@ typedef struct Group {
     int u_30;
     int style;             /* 0x34 the internal layout style */
     int errorObject;       /* 0x38 reported when the group is too big (error 0x67) */
-    int centreOnOutline;   /* 0x3C 1: a parent is centred on the group's outline */
+    int level;             /* 0x3C 0 at the top; indexes the table of levels (document object 100, 0x68) */
     int u_40[3];
     int rowHeight;         /* 0x4C the height of the row's step in the contour */
     int rowRight;          /* 0x50 */

@@ -65,7 +65,7 @@ public partial class GroupLayout
         var result = Row(group, first, last, levelTop, force);
         if (group.ErrorObject == 0 && SizingPending())
         {
-            var sized = Size(group);
+            var sized = Size(group, false);
             if (sized != LayoutResult.Done)
                 return sized;
             result = Row(group, first, last, levelTop, false);
@@ -79,7 +79,7 @@ public partial class GroupLayout
 
     private LayoutResult Relay(Group group, int first, int last, int levelTop)
     {
-        var sized = Size(group);
+        var sized = Size(group, false);
         if (sized != LayoutResult.Done)
             return sized;
         Relaying = true;
@@ -87,12 +87,6 @@ public partial class GroupLayout
         Relaying = false;
         return result;
     }
-
-    /// <summary>Whether a level of the chart is waiting for its boxes to be sized (<c>0x4374AB</c>).</summary>
-    protected virtual bool SizingPending() => throw new NotSupportedException("Sizing boxes isn't ported yet.");
-
-    /// <summary>Sizes a group's boxes again (<c>0x43F494</c>).</summary>
-    protected virtual LayoutResult Size(Group group) => throw new NotSupportedException("Sizing boxes isn't ported yet.");
 
     /// <summary>The room a box's lines leave beside it: its shadow, and half its border's outer width (<c>0x421DB4</c>).</summary>
     private static Bounds LineRoom(in BoxEntry entry)
@@ -144,10 +138,10 @@ public partial class GroupLayout
             return true;
         int first = 0;
         bool found = false;
-        for (int c = 0; c < entry.TextLineCount; c++)
+        for (int c = 0; c < entry.FieldCount; c++)
         {
-            ref readonly var line = ref entry.TextLines[c];
-            if (entry.Frame.Bottom > line.Top)
+            ref readonly var line = ref entry.Places[c];
+            if (entry.Frame.Bottom > line.Y)
                 continue;
             if (first == 0)
                 first = c;

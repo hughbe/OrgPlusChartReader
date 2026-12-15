@@ -242,7 +242,7 @@ public partial class GroupLayout
                     }
                     else
                     {
-                        middleY = entry.Field68;
+                        middleY = entry.FirstRowMiddle;
                     }
                     if (col == 0)
                     {
@@ -1080,7 +1080,7 @@ public partial class GroupLayout
         if (fromParent && group.Parent != -1)
         {
             ref readonly var parent = ref this[group.Parent].Entries[group.ParentEntry];
-            width = parent.Field104;
+            width = parent.LevelWidth;
             var room = BoxRoom(parent);
             int border = parent.BorderInner == 0 ? parent.BorderOuter : parent.BorderInner;
             int half = border / 2, rest = border - half;

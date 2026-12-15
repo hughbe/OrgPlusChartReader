@@ -48,8 +48,12 @@ public enum EntryKind : uint
 {
     None = 0,
 
-    /// <summary>The box wants another width, to enclose its group (<see cref="BoxEntry.WantedWidth"/>).</summary>
-    WantsWidth = 0x2,
+    /// <summary>The box is to be measured again (<c>0x440DAD</c>): its level's size changed, or it wants another width
+    /// to enclose its group (<see cref="BoxEntry.WantedWidth"/>).</summary>
+    Unsized = 0x2,
+
+    /// <summary>A group below the box has boxes to be measured again.</summary>
+    UnsizedBelow = 0x8,
 
     /// <summary>A box in a stack or a text list: its rectangle is its height, not its frame.</summary>
     Listed = 0x800,
@@ -67,6 +71,12 @@ public enum EntryKind : uint
 public enum EntryFlags : uint
 {
     None = 0,
+
+    /// <summary>The box shares its level's width (<c>0x0051</c> offset 10).</summary>
+    SharesWidth = 0x1,
+
+    /// <summary>The box shares its level's height (<c>0x0051</c> offset 12).</summary>
+    SharesHeight = 0x2,
 
     /// <summary>The box isn't drawn.</summary>
     Hidden = 0x4,
@@ -122,6 +132,15 @@ public struct BoxEntry
     /// <summary>The box, in the group.</summary>
     public Bounds Rect;
 
+    /// <summary>The box's height and width as measured, inside its border: its text and insets.</summary>
+    public int OwnHeight, OwnWidth;
+
+    /// <summary>Its stored size (<c>0x0054</c> offsets 6 and 8): the least it is measured at when it shares neither.</summary>
+    public int StoredWidth, StoredHeight;
+
+    /// <summary>Its width and height as its level shares them (<c>0x44050A</c>), or its own where it doesn't share.</summary>
+    public int SharedWidth, SharedHeight;
+
     /// <summary>Added before the box when it isn't the first.</summary>
     public int GapBefore;
 
@@ -131,8 +150,9 @@ public struct BoxEntry
     /// <summary>The box's middle, from its left.</summary>
     public int Middle;
 
-    /// <summary>❓ <c>+0x68</c>: taken off a hidden box's line in styles 13 and 18.</summary>
-    public int Field68;
+    /// <summary>Half the height of the box's first row of text, rounded up: where a line meets the box's side in
+    /// styles 13 and 18, and a hidden box's line ends.</summary>
+    public int FirstRowMiddle;
 
     /// <summary>The border's outer width.</summary>
     public int BorderOuter;
@@ -146,8 +166,18 @@ public struct BoxEntry
     /// <summary>❓ <c>+0x90</c>: an object told where the box was placed.</summary>
     public int Placed;
 
-    /// <summary>Where the box stands in an enclosed stack: 0 left, 2 right, else centred.</summary>
+    /// <summary>The box's text as the Format menu shows it, the same in every field or a value saying not: its face,
+    /// size, style and colour (-1, -1, <c>0x4000</c> and <c>-0x1000000</c> when the fields differ), its name format
+    /// (-1), and whether its fields have labels (<c>0x44092D</c>).</summary>
+    public int TextFace, TextSize, TextStyle, NameFormat, TextColour, Labelled;
+
+    /// <summary>The box's alignment, the same in every field, or -1: 0 left, 2 right, 6 centred. In an enclosed
+    /// stack, where the box stands: 0 left, 2 right, else centred.</summary>
     public int Alignment;
+
+    /// <summary>The box's template: the document object (<see cref="TemplateKind"/>, <see cref="Template"/>) it is
+    /// measured by.</summary>
+    public int Template, TemplateKind;
 
     /// <summary>The frame the box is drawn in, from its rectangle.</summary>
     public Bounds Frame;
@@ -163,33 +193,54 @@ public struct BoxEntry
     /// <summary>❓ <c>+0x100</c>: the enclosed height and the row's.</summary>
     public int Field100;
 
-    /// <summary>❓ <c>+0x104</c>: in a box that encloses a stack, a width the stack's frame keeps beside it.</summary>
-    public int Field104;
+    /// <summary>The width the box's level gave it, before a group it encloses widened it.</summary>
+    public int LevelWidth;
 
-    /// <summary>How many of the box's text lines there are, for <see cref="LineBelow"/>.</summary>
-    public int TextLineCount;
+    /// <summary>The first field in the box's frame, and the first after it (the field count when none).</summary>
+    public int FrameFirstField, FrameEndField;
+
+    /// <summary>❓ <c>+0x118</c>.</summary>
+    public int Field118;
 
     /// <summary>The box's shape, and how much of the smaller side its corners take.</summary>
     public int Shape;
 
     public double ShapeRatio;
 
-    /// <summary>Each text line's top and whether it is empty (<c>0x421C7C</c>): at most four are kept here.</summary>
-    public TextLines TextLines;
+    /// <summary>❓ <c>+0x12C</c>: what a shaped box's corners add to each of its insets (<c>0x440CD6</c>).</summary>
+    public int ShapeInset;
+
+    /// <summary>Where each of the box's fields is placed, one for each of its template's fields; empty before the
+    /// box is first measured.</summary>
+    public FieldPlace[] Places;
+
+    public readonly int FieldCount => Places?.Length ?? 0;
 }
 
-/// <summary>The tops of a box's first four text lines, and whether each is empty.</summary>
-[System.Runtime.CompilerServices.InlineArray(4)]
-public struct TextLines
+/// <summary>Where a box's field is placed, as the measure leaves it (<c>0x440DAD</c>).</summary>
+public struct FieldPlace
 {
-    private TextLine _line;
-}
+    /// <summary>The field's left and top in the box.</summary>
+    public int X, Y;
 
-/// <summary>A text line's top in its box, and whether it is empty.</summary>
-public struct TextLine
-{
-    public int Top;
+    /// <summary>Its first line's ascent; its width (10 for an empty field, the widest word for one that wraps
+    /// before it is wrapped); its height.</summary>
+    public int Ascent, Width, Height;
+
+    /// <summary>The room the field has across: what its text is aligned and wrapped in.</summary>
+    public int Room;
+
+    /// <summary>The height of its row.</summary>
+    public int RowHeight;
+
+    /// <summary>The name format it is shown in, or 0.</summary>
+    public int NameFormat;
+
+    /// <summary>1 when the field shows nothing.</summary>
     public int Empty;
+
+    /// <summary>1 when the field has a label, and the label's width.</summary>
+    public int Labelled, LabelWidth;
 }
 
 /// <summary>
@@ -227,8 +278,10 @@ public sealed class Group
     /// <summary>Reported when the group is too big.</summary>
     public int ErrorObject;
 
-    /// <summary>1: a parent is centred on the group's outline.</summary>
-    public int CentreOnOutline;
+    /// <summary>The group's level: 0 at the top, one more below a box, the same below a chain's link, an assistants'
+    /// silent position or a silent position anywhere (docs/rendering/box-size.md#shared-sizes). It indexes the table
+    /// of levels the sizing shares widths and heights through.</summary>
+    public int Level;
 
     /// <summary>The row's height, the first step of the contour; and its right.</summary>
     public int RowHeight, RowRight;

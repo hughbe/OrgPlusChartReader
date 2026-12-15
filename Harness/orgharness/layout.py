@@ -4,7 +4,7 @@
     python -m orgharness.layout coverage OUT.json FILE...  # which blocks of them each chart runs
     python -m orgharness.layout report COVERAGE.json...    # blocks run, and the branch sides never taken
     python -m orgharness.layout state FILE                 # each group as the row and column routines leave it
-    python -m orgharness.layout decompile OUTDIR           # C for each routine, by Ghidra (brew install ghidra)
+    python -m orgharness.layout decompile OUTDIR [--roots ADDR...]  # C for each routine, by Ghidra (brew install ghidra)
 
 The layout routines are those reached by direct calls from the group layout (0x421A80), the row routine
 (0x421E72) and the column routine (0x41D011), less the box measure and the name formatter, which size boxes
@@ -41,16 +41,16 @@ GROUP_COUNT = 0x8C  # boxes in the group
 GROUP_ENTRIES = 0xC4  # each box entry's offset from the block
 
 
-def functions() -> Dict[int, "cfg.Function"]:
-    """The layout routines by address."""
+def functions(roots=ROOTS, skip=SIZING) -> Dict[int, "cfg.Function"]:
+    """The layout routines by address: those reached by direct calls from `roots`, less `skip`."""
     names = disasm.names()
     _, base, img, *_ = disasm._image()
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     seen: Dict[int, cfg.Function] = {}
-    work = list(ROOTS)
+    work = list(roots)
     while work:
         a = work.pop()
-        if a in seen or a in names or a in SIZING or a >= 0x500000:  # 0x500000 up: the C library
+        if a in seen or a in names or a in skip or a >= 0x500000:  # 0x500000 up: the C library
             continue
         try:
             fn = cfg.function(a)
@@ -158,7 +158,8 @@ def report(per: Dict[str, List[int]]) -> str:
     return "\n".join(lines)
 
 
-def decompile(out_dir: str, project: str = os.path.join(tempfile.gettempdir(), "orgharness-ghidra")) -> None:
+def decompile(out_dir: str, project: str = os.path.join(tempfile.gettempdir(), "orgharness-ghidra"),
+              roots=ROOTS) -> None:
     """Decompile the layout routines into OUT_DIR/<address>.c with Ghidra's headless analyser, applying
     ghidra/layout.h (the structures) and ghidra/names.txt (routine signatures and variable names). The analysed
     program is kept in PROJECT, so later runs skip the analysis; Ghidra refuses a project path with a folder whose
@@ -175,7 +176,7 @@ def decompile(out_dir: str, project: str = os.path.join(tempfile.gettempdir(), "
     with tempfile.TemporaryDirectory() as work:
         listing = os.path.join(work, "functions.txt")
         with open(listing, "w") as f:
-            f.write("\n".join(f"{a:#x}" for a in sorted(functions())))
+            f.write("\n".join(f"{a:#x}" for a in sorted(functions(roots, SIZING if roots == ROOTS else ()))))
         source = ["-import", binary.path("ORGCHART.EXE")] if fresh else ["-process", "ORGCHART.EXE", "-noanalysis"]
         subprocess.run([ghidra, project, "orgchart", *source, "-scriptPath", here, "-postScript", "Decomp.java",
                         listing, os.path.abspath(out_dir), os.path.join(here, "layout.h"),
@@ -196,6 +197,8 @@ def main(argv=None) -> int:
     s.add_argument("file")
     d = sub.add_parser("decompile")
     d.add_argument("out_dir")
+    d.add_argument("--roots", nargs="*", type=lambda v: int(v, 0), default=list(ROOTS),
+                   help="decompile what these reach instead of the layout routines (the sizing driver 0x43F494, say)")
     a = p.parse_args(argv)
     if a.cmd == "functions":
         fns = functions()
@@ -221,7 +224,7 @@ def main(argv=None) -> int:
             for b in boxes:
                 print(f"    {b[:64]}")
     elif a.cmd == "decompile":
-        decompile(a.out_dir)
+        decompile(a.out_dir, roots=tuple(a.roots))
     return 0
 
 

@@ -493,7 +493,7 @@ public partial class GroupLayout
                                     stem.Y1 -= entry.Rect.Height / 2;
                                     break;
                                 case 13 or 18:
-                                    stem.Y1 -= entry.Rect.Height - entry.Field68;
+                                    stem.Y1 -= entry.Rect.Height - entry.FirstRowMiddle;
                                     break;
                             }
                         }
@@ -551,7 +551,7 @@ public partial class GroupLayout
                         else
                         {
                             widthChanged = true;
-                            entry.Kind |= EntryKind.WantsWidth;
+                            entry.Kind |= EntryKind.Unsized;
                             entry.WantedWidth = wanted;
                         }
                         entry.EnclosedHeight = below.Style switch
@@ -938,9 +938,9 @@ public partial class GroupLayout
                     else
                     {
                         stem = left + (right - trailing - left) / 2;
-                        if (group.CentreOnOutline == 1 && group.Style is 0 or 2)
+                        if (group.Level == 1 && group.Style is 0 or 2)
                         {
-                            // Over the middle of the row's outline as it stood.
+                            // Below a top-level box, over the middle of the row's outline as it stood.
                             contour.Left[0].Reach = -left;
                             contour.Right[0].Reach = right;
                             group.Rect = ToBounds(contour.Outline(group.LineY));

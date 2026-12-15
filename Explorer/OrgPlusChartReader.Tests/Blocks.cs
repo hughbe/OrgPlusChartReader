@@ -37,7 +37,7 @@ internal static class Blocks
             ParentEntry = I(b, 0x30),
             Style = I(b, 0x34),
             ErrorObject = I(b, 0x38),
-            CentreOnOutline = I(b, 0x3C),
+            Level = I(b, 0x3C),
             RowHeight = I(b, 0x4C),
             RowRight = I(b, 0x50),
             LevelTop = I(b, 0x54),
@@ -76,28 +76,53 @@ internal static class Blocks
             x.Slide = I(b, e + 0x28);
             x.Kind = (EntryKind)I(b, e + 0x2C);
             x.Rect = R(b, e + 0x30);
+            x.OwnHeight = I(b, e + 0x40);
+            x.OwnWidth = I(b, e + 0x44);
+            x.StoredWidth = I(b, e + 0x48);
+            x.StoredHeight = I(b, e + 0x4C);
+            x.SharedWidth = I(b, e + 0x50);
+            x.SharedHeight = I(b, e + 0x54);
             x.GapBefore = I(b, e + 0x58);
             x.LineX = I(b, e + 0x60);
             x.Middle = I(b, e + 0x64);
-            x.Field68 = I(b, e + 0x68);
+            x.FirstRowMiddle = I(b, e + 0x68);
             x.BorderOuter = I(b, e + 0x70);
             x.BorderGap = I(b, e + 0x74);
             x.BorderInner = I(b, e + 0x78);
             x.Shadow = R(b, e + 0x80);
             x.Placed = I(b, e + 0x90);
+            x.TextFace = I(b, e + 0x98);
+            x.TextSize = I(b, e + 0x9C);
+            x.TextStyle = I(b, e + 0xA0);
+            x.NameFormat = I(b, e + 0xA4);
             x.Alignment = I(b, e + 0xA8);
+            x.TextColour = I(b, e + 0xAC);
+            x.Labelled = I(b, e + 0xB8);
+            x.Template = I(b, e + 0xBC);
+            x.TemplateKind = I(b, e + 0xC0);
             x.Frame = R(b, e + 0xE4);
             x.Flags = (EntryFlags)I(b, e + 0xF4);
             x.EnclosedHeight = I(b, e + 0xF8);
             x.WantedWidth = I(b, e + 0xFC);
             x.Field100 = I(b, e + 0x100);
-            x.Field104 = I(b, e + 0x104);
-            x.TextLineCount = I(b, e + 0x114);
+            x.LevelWidth = I(b, e + 0x104);
+            x.FrameFirstField = I(b, e + 0x10C);
+            x.FrameEndField = I(b, e + 0x110);
+            x.Field118 = I(b, e + 0x118);
             x.Shape = I(b, e + 0x120);
             x.ShapeRatio = BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(b[(e + 0x124)..]));
-            for (int t = 0; t < 4; t++)
+            x.ShapeInset = I(b, e + 0x12C);
+            // The entry is 0x158 bytes and then its fields' places, 0x2C bytes each: none before it is first measured.
+            x.Places = new FieldPlace[I(b, e + 0x114)];
+            for (int t = 0; t < x.Places.Length; t++)
             {
-                x.TextLines[t] = new TextLine { Top = I(b, e + 0x158 + 0x2C * t + 4), Empty = I(b, e + 0x158 + 0x2C * t + 0x20) };
+                int at = e + 0x158 + 0x2C * t;
+                x.Places[t] = new FieldPlace
+                {
+                    X = I(b, at), Y = I(b, at + 4), Ascent = I(b, at + 8), Width = I(b, at + 12), Height = I(b, at + 16),
+                    Room = I(b, at + 20), RowHeight = I(b, at + 24), NameFormat = I(b, at + 28), Empty = I(b, at + 32),
+                    Labelled = I(b, at + 36), LabelWidth = I(b, at + 40),
+                };
             }
         }
 
@@ -145,7 +170,7 @@ internal static class Blocks
         to.ParentEntry = from.ParentEntry;
         to.Style = from.Style;
         to.ErrorObject = from.ErrorObject;
-        to.CentreOnOutline = from.CentreOnOutline;
+        to.Level = from.Level;
         to.RowHeight = from.RowHeight;
         to.RowRight = from.RowRight;
         to.LevelTop = from.LevelTop;
@@ -195,7 +220,7 @@ internal static class Blocks
         W(b, 0x30, g.ParentEntry);
         W(b, 0x34, g.Style);
         W(b, 0x38, g.ErrorObject);
-        W(b, 0x3C, g.CentreOnOutline);
+        W(b, 0x3C, g.Level);
         W(b, 0x4C, g.RowHeight);
         W(b, 0x50, g.RowRight);
         W(b, 0x54, g.LevelTop);
@@ -233,10 +258,16 @@ internal static class Blocks
             W(b, e + 0x28, x.Slide);
             W(b, e + 0x2C, (int)x.Kind);
             W(b, e + 0x30, x.Rect);
+            W(b, e + 0x40, x.OwnHeight);
+            W(b, e + 0x44, x.OwnWidth);
+            W(b, e + 0x48, x.StoredWidth);
+            W(b, e + 0x4C, x.StoredHeight);
+            W(b, e + 0x50, x.SharedWidth);
+            W(b, e + 0x54, x.SharedHeight);
             W(b, e + 0x58, x.GapBefore);
             W(b, e + 0x60, x.LineX);
             W(b, e + 0x64, x.Middle);
-            W(b, e + 0x68, x.Field68);
+            W(b, e + 0x68, x.FirstRowMiddle);
             W(b, e + 0x70, x.BorderOuter);
             W(b, e + 0x74, x.BorderGap);
             W(b, e + 0x78, x.BorderInner);
@@ -247,8 +278,38 @@ internal static class Blocks
             W(b, e + 0xF8, x.EnclosedHeight);
             W(b, e + 0xFC, x.WantedWidth);
             W(b, e + 0x100, x.Field100);
-            W(b, e + 0x104, x.Field104);
+            W(b, e + 0x104, x.LevelWidth);
+            W(b, e + 0x98, x.TextFace);
+            W(b, e + 0x9C, x.TextSize);
+            W(b, e + 0xA0, x.TextStyle);
+            W(b, e + 0xA4, x.NameFormat);
             W(b, e + 0xA8, x.Alignment);
+            W(b, e + 0xAC, x.TextColour);
+            W(b, e + 0xB8, x.Labelled);
+            W(b, e + 0xBC, x.Template);
+            W(b, e + 0xC0, x.TemplateKind);
+            W(b, e + 0x10C, x.FrameFirstField);
+            W(b, e + 0x110, x.FrameEndField);
+            W(b, e + 0x114, x.FieldCount);
+            W(b, e + 0x118, x.Field118);
+            W(b, e + 0x11C, 0x2C * x.FieldCount);
+            W(b, e + 0x12C, x.ShapeInset);
+            for (int t = 0; t < x.FieldCount && e + 0x158 + 0x2C * (t + 1) <= b.Length; t++)
+            {
+                int at = e + 0x158 + 0x2C * t;
+                ref readonly var place = ref x.Places[t];
+                W(b, at, place.X);
+                W(b, at + 4, place.Y);
+                W(b, at + 8, place.Ascent);
+                W(b, at + 12, place.Width);
+                W(b, at + 16, place.Height);
+                W(b, at + 20, place.Room);
+                W(b, at + 24, place.RowHeight);
+                W(b, at + 28, place.NameFormat);
+                W(b, at + 32, place.Empty);
+                W(b, at + 36, place.Labelled);
+                W(b, at + 40, place.LabelWidth);
+            }
         }
 
         int lines = I(b, 0xA0);
@@ -272,6 +333,202 @@ internal static class Blocks
     }
 
     /// <summary>Where two blocks first differ, named, or null.</summary>
+    /// <summary>The table of levels (the document's object 100, <c>0x68</c>): a count at <c>+0x10</c>, then for each level
+    /// its width and its height, each the boxes, group, entry, value and flags.</summary>
+    public static Levels ReadLevels(byte[] block)
+    {
+        ReadOnlySpan<byte> b = block;
+        var levels = new Levels(I(b, 0x10), (b.Length - 0x14) / 0x28);
+        for (int level = 0; level < levels.Width.Length; level++)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                int at = 0x14 + 0x28 * level + 0x14 * side;
+                levels.Size(level, side) = new LevelSize
+                {
+                    Boxes = I(b, at), Group = I(b, at + 4), Entry = I(b, at + 8), Value = I(b, at + 12),
+                    Flags = (LevelFlags)I(b, at + 16),
+                };
+            }
+        }
+
+        return levels;
+    }
+
+    public static void WriteLevels(Levels levels, Span<byte> b)
+    {
+        for (int level = 0; level < levels.Width.Length && 0x14 + 0x28 * (level + 1) <= b.Length; level++)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                int at = 0x14 + 0x28 * level + 0x14 * side;
+                ref readonly var size = ref levels.Size(level, side);
+                W(b, at, size.Boxes);
+                W(b, at + 4, size.Group);
+                W(b, at + 8, size.Entry);
+                W(b, at + 12, size.Value);
+                W(b, at + 16, (int)size.Flags);
+            }
+        }
+    }
+
+    /// <summary>Copies a table of levels' state into another of the same size.</summary>
+    public static void LoadLevels(Levels from, Levels to)
+    {
+        from.Width.CopyTo(to.Width, 0);
+        from.Height.CopyTo(to.Height, 0);
+    }
+
+    /// <summary>Where a table of levels differs from the program's, or null.</summary>
+    public static string? DiffLevels(Levels mine, byte[] program)
+    {
+        var bytes = (byte[])program.Clone();
+        WriteLevels(mine, bytes);
+        var diffs = new List<string>();
+        for (int at = 0x14; at + 4 <= bytes.Length && diffs.Count < 4; at += 4)
+        {
+            int a = I(bytes, at), p = I(program, at);
+            if (a != p)
+            {
+                int level = (at - 0x14) / 0x28, side = (at - 0x14) % 0x28 / 0x14;
+                string field = new[] { "boxes", "group", "entry", "value", "flags" }[(at - 0x14) % 0x14 / 4];
+                diffs.Add($"level {level} {(side == 0 ? "width" : "height")} {field} {a}, the program {p}");
+            }
+        }
+
+        return diffs.Count == 0 ? null : string.Join("; ", diffs);
+    }
+
+    /// <summary>A compiled template (Harness/orgharness/measures.py): its insets at <c>+0x14</c>, its frame's rows, its
+    /// fields (0x14 bytes each) and rows (0x18 bytes each) at the offsets <c>+0x34</c> and <c>+0x38</c> give.</summary>
+    public static TemplateLayout ReadTemplate(byte[] block)
+    {
+        ReadOnlySpan<byte> b = block;
+        var fields = new TemplateField[I(b, 0x2C)];
+        var rows = new TemplateRow[I(b, 0x30)];
+        for (int k = 0; k < fields.Length; k++)
+        {
+            int at = I(b, 0x34) + 0x14 * k;
+            fields[k] = new TemplateField { Gap = I(b, at), LineUnder = I(b, at + 4), LineAfter = I(b, at + 8), Text = I(b, at + 12), Flags = (uint)I(b, at + 16) };
+        }
+
+        for (int r = 0; r < rows.Length; r++)
+        {
+            int at = I(b, 0x38) + 0x18 * r;
+            rows[r] = new TemplateRow { Room = I(b, at), First = I(b, at + 4), Count = I(b, at + 8), Height = I(b, at + 12), Ascent = I(b, at + 16), Gaps = I(b, at + 20) };
+        }
+
+        return new TemplateLayout(fields, rows)
+        {
+            Left = I(b, 0x14), Top = I(b, 0x18), Right = I(b, 0x1C), Bottom = I(b, 0x20),
+            FrameFirstRow = I(b, 0x24), FrameEndRow = I(b, 0x28),
+        };
+    }
+
+    /// <summary>Where a template differs from the program's, or null.</summary>
+    public static string? DiffTemplate(TemplateLayout mine, byte[] program)
+    {
+        var diffs = new List<string>();
+        for (int k = 0; k < mine.Fields.Length; k++)
+        {
+            int at = I(program, 0x34) + 0x14 * k;
+            if ((uint)I(program, at + 16) != mine.Fields[k].Flags)
+                diffs.Add($"field {k} flags {mine.Fields[k].Flags:X}, the program {I(program, at + 16):X}");
+        }
+
+        for (int r = 0; r < mine.Rows.Length; r++)
+        {
+            int at = I(program, 0x38) + 0x18 * r;
+            ref readonly var row = ref mine.Rows[r];
+            if (row.Height != I(program, at + 12) || row.Ascent != I(program, at + 16) || row.Gaps != I(program, at + 20))
+                diffs.Add($"row {r} {row.Height}/{row.Ascent}/{row.Gaps}, the program {I(program, at + 12)}/{I(program, at + 16)}/{I(program, at + 20)}");
+        }
+
+        return diffs.Count == 0 ? null : string.Join("; ", diffs.Take(4));
+    }
+
+    /// <summary>A collection of text objects (a box's texts, or the document's fields): each slot's offset at
+    /// <c>+0x30</c>, -1 for none, from <c>+0xAC</c>; each object as long as its <c>+0xC</c> says.</summary>
+    public static TextObject?[] ReadTexts(byte[] block)
+    {
+        var texts = new TextObject?[31];
+        for (int i = 0; i < texts.Length; i++)
+        {
+            int offset = I(block, 0x30 + 4 * i);
+            if (offset < 0)
+                continue;
+            int at = 0xAC + offset;
+            texts[i] = new TextObject(block.AsSpan(at, I(block, at + 12)).ToArray());
+        }
+
+        return texts;
+    }
+
+    /// <summary>Where a collection of text objects differs from the program's, or null.</summary>
+    public static string? DiffTexts(TextObject?[] mine, byte[] program)
+    {
+        var theirs = ReadTexts(program);
+        for (int i = 0; i < theirs.Length; i++)
+        {
+            if (mine[i] is null != theirs[i] is null)
+                return $"text {i} {(mine[i] is null ? "missing" : "there")}, the program's {(theirs[i] is null ? "missing" : "there")}";
+            if (theirs[i] is not { } t)
+                continue;
+            var m = mine[i]!.Bytes;
+            for (int at = 0; at < t.Bytes.Length; at++)
+            {
+                if (at >= m.Length || m[at] != t.Bytes[at])
+                {
+                    int word = at & ~3;
+                    return word + 4 <= m.Length && word + 4 <= t.Bytes.Length
+                        ? $"text {i} +0x{word:X} {I(m, word)}, the program {I(t.Bytes, word)}"
+                        : $"text {i} byte +0x{at:X}, {m.Length} bytes, the program's {t.Bytes.Length}";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Copies from the program's block the places of a stacked or listed box's fields outside its frame, which the
+    /// measure never sets: the program leaves there what its stack held (GroupLayout.MeasureBox). Their name format
+    /// and label, which it keeps from the box's last measure when it had as many fields, are left to be compared.
+    /// </summary>
+    public static void CopyUnplaced(in BoxEntry entry, int index, int fieldsBefore, byte[] program, byte[] mine)
+    {
+        if ((entry.Kind & EntryKind.Listed) == 0)
+            return;
+        int e = I(program, 0xC4 + 4 * index);
+        for (int k = 0; k < entry.FieldCount; k++)
+        {
+            if (k >= entry.FrameFirstField && k < entry.FrameEndField)
+                continue;
+            int at = e + 0x158 + 0x2C * k;
+            if (fieldsBefore < entry.FieldCount)
+            {
+                program.AsSpan(at, 0x2C).CopyTo(mine.AsSpan(at));
+                continue;
+            }
+            program.AsSpan(at, 0x1C).CopyTo(mine.AsSpan(at));
+            program.AsSpan(at + 0x20, 4).CopyTo(mine.AsSpan(at + 0x20));
+        }
+    }
+
+    /// <summary>
+    /// Copies the frame's top from the program's block when the measure never set it: its frame's first row shows no
+    /// fields, or a stacked or listed box's frame starts after its end. The program stores what its stack held there.
+    /// </summary>
+    public static void CopyUnsetFrameTop(in BoxEntry entry, int index, TemplateLayout template, byte[] program, byte[] mine)
+    {
+        var rows = template.Rows;
+        int end = (entry.Kind & EntryKind.Listed) != 0 ? Math.Min(template.FrameEndRow, rows.Length) : rows.Length;
+        if (template.FrameFirstRow < end && rows[template.FrameFirstRow].Count != 0)
+            return;
+        int at = I(program, 0xC4 + 4 * index) + 0xE8;
+        program.AsSpan(at, 4).CopyTo(mine.AsSpan(at));
+    }
+
     public static string? Diff(byte[] mine, byte[] program, Group g)
     {
         if (mine.Length != program.Length)

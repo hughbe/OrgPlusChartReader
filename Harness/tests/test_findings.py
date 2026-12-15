@@ -5,6 +5,7 @@ program does with it: what it draws (the printed, metafile output), what it
 saves, or what its dialogs offer.
 """
 
+import base64
 import os
 import struct
 
@@ -1133,6 +1134,39 @@ def _set_root_texts(data, texts):
 def test_top_level_trees_are_sized_in_turn(chart, texts, sizes):
     boxes = sorted(_boxes(chart, _set_root_texts(read(CO_WORKERS), texts)))
     assert [(b[2] - b[0], b[3] - b[1]) for b in boxes] == sizes
+
+
+def test_top_level_boxes_share_through_a_level_the_sizing_doesnt_count(chart):
+    """docs/rendering/box-size.md#how-the-program-sizes-boxes: a chart of top-level boxes alone has a table of levels
+    (document object 100, 0x68) that counts no levels but has room for one. The boxes share their sizes through it as
+    they are measured (0x44050A), but the driver (0x43F494) looks only at the levels it counts, so it never measures a
+    box again: each takes only the sizes of the boxes before it."""
+    from orgharness.sizing import SizingRecorder
+
+    recorder = SizingRecorder()
+    chart.open(_set_root_texts(read(CO_WORKERS), [["A", "B", "C", "D"], ["A very very wide line of text"]]),
+               probes=[recorder])
+    case = recorder.cases[0]
+    before, after = (base64.b64decode(case[k]) for k in ("levelsBefore", "levelsAfter"))
+    assert struct.unpack_from("<i", before, 0x10)[0] == 0 and len(before) == 0x14 + 0x28
+    assert len(case["measures"]) == 2  # each box once
+    assert struct.unpack_from("<i", after, 0x14 + 12)[0] == 363 - 2  # level 0's width: the wide box's, inside its border
+
+
+def test_the_text_control_keeps_the_width_a_field_was_wrapped_at(chart):
+    """docs/rendering/box-size.md#slips-the-program-makes: the sizing driver gives its text control a width of 32,000;
+    the measure (0x440DAD) narrows it to wrap a field (message 0x472) and never widens it again, so the boxes measured
+    after a wrapping one are measured at its width. A field that doesn't wrap is as wide either way: the children here
+    show their text as usual."""
+    from orgharness.measures import MeasureRecorder
+
+    recorder = MeasureRecorder()
+    scene = Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", "WrapOctagonRoot.opx")),
+                                probes=[recorder], metafile=True))
+    stores = [(c["group"], s["where"], s["width"]) for c in recorder.cases for s in c["stores"]]
+    assert stores[:5] == [(0, "measured", 32000)] * 4 + [(0, "wrapped", 85)]
+    assert stores[5:] == [(1, "measured", 85)] * 8
+    assert {"Kid", "Other kid"} <= {t.text for t in scene.texts}
 
 
 def _tree_scene(chart, name):
