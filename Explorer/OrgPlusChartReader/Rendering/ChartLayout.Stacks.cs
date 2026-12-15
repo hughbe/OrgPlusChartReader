@@ -887,12 +887,13 @@ public sealed partial class ChartLayout
 
         // A box enclosing a group reaches beyond its rectangle where a stacked box falls short of it: in styles 7 and
         // 9 the boxes line up by their reach on the side away from the line, the furthest reaching where the
-        // rectangles would be. Style 7 measures it as on the left, mirrored, so a hairline's right side, a unit
-        // short, counts in full (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
+        // rectangles would be, an encloser's less its border's whole width, as it stands that much further out. Style 7
+        // measures it as on the left, mirrored, so a hairline's right side, a unit short, counts in full
+        // (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
         int furthest = int.MinValue;
         for (int i = 0; listed && i < boxes.Count; i++)
         {
-            furthest = Math.Max(furthest, Reach(boxes[i]).Left);
+            furthest = Math.Max(furthest, Reach(boxes[i]).Left - OuterEdgeLead(stack, boxes[i]));
         }
 
         // A plain stack whose boxes all have a column or a text list below, or any of whose boxes has a style 9 stack
@@ -1529,7 +1530,7 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             var own = OwnBand(boxes[i]);
-            ownLeft = Math.Max(ownLeft, -(_width[boxes[i]] / 2) - own.Left);
+            ownLeft = Math.Max(ownLeft, -(_width[boxes[i]] / 2) - own.Left - OuterEdgeLead(stack, boxes[i]));
             int clearance = Clearance(shapes[i], boxes[i], own, true, lineTop, _top[last] + _height[last]);
             // A mirrored text list beside the line counts its boxes' own border there too (docs/rendering/lists-and-stacks.md#style-18).
             int past = clearance > 0 ? clearance - subtrees[i].Inset : clearance;
@@ -1566,14 +1567,6 @@ public sealed partial class ChartLayout
         // the line less half the pen, as a stacked box has no border. The frame goes with them, but when the
         // last box has groups below, its near side stays where it was.
         int boxLeft = line + gap - Pen(group) / 2;
-        // A box enclosing a group has a border, and stands by its outer edge: its rectangle W further out.
-        int enclosing = 0;
-        foreach (int b in boxes)
-        {
-            enclosing = Math.Max(enclosing, Encloses(b) ? WholeWidth(b) : 0);
-        }
-
-        boxLeft += enclosing;
         if (stack.ListsPast)
         {
             // Over text lists, a box whose list runs beside the line keeps the frame round it the near gap
@@ -1672,10 +1665,19 @@ public sealed partial class ChartLayout
     /// <summary>
     /// Where a stacked box's rectangle starts for lining the stack's rectangles up, relative to its centre: a box with a
     /// chain counts its row's first rectangle, as does a listed stack's box with its line on the right
-    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32), and a listed stack's box enclosing a
+    /// group counts where a box without one would stand, its rectangle further from the line.
     /// </summary>
     private int StackRectLeft(StackRules stack, int box) =>
-        -(_width[box] / 2) - ((stack.Listed ? !stack.LeftOfLine : HasChain(box)) ? ChainLead(box) : 0);
+        -(_width[box] / 2) - ((stack.Listed ? !stack.LeftOfLine : HasChain(box)) ? ChainLead(box) : 0)
+        + (stack.LeftOfLine ? OuterEdgeLead(stack, box) : -OuterEdgeLead(stack, box));
+
+    /// <summary>
+    /// How much further out than the others a box enclosing a group stands in a listed stack (styles 7 and 9): its
+    /// border's whole width, as the boxes line up by an encloser's outer edge and the others' rectangles; the frame
+    /// stands as if it were a box without one (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+    /// </summary>
+    private int OuterEdgeLead(in StackRules stack, int box) => stack.Listed && Encloses(box) ? WholeWidth(box) : 0;
 
     /// <summary>
     /// How far a box's chain of assistants reaches left of its rectangle beside it, measured at the assistants' base: in
