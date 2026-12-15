@@ -157,7 +157,10 @@ public sealed partial class ChartLayout
             {
                 if (a.Overlaps(b))
                 {
-                    centre = Math.Max(centre, a.Right - b.Left + spacing + OwnHalf(a.HalfRight, half) + right);
+                    // A column's line facing another line counts from the line itself (Band.ColumnLine).
+                    int facing = Band.ColumnLineNearer(b.HalfLeft) is int nearer && (a.HalfRight <= Band.LineHalf || a.HalfRight == Band.MirroredLine)
+                        ? nearer + Band.LineBeyond(Band.Line(0), half) : right;
+                    centre = Math.Max(centre, a.Right - b.Left + spacing + OwnHalf(a.HalfRight, half) + facing);
                 }
             }
         }
@@ -170,7 +173,8 @@ public sealed partial class ChartLayout
     /// side: a box's band its own ⌊o/2⌋ instead, so that boxes are packed outline to outline whatever their borders
     /// (docs/rendering/reach.md#what-it-counts-as-reaching).
     /// </summary>
-    private static int OwnHalf(short own, int half) => own >= 0 ? own - half : Band.LineBeyond(own, half);
+    private static int OwnHalf(short own, int half) =>
+        own >= 0 ? own - half : Band.LineBeyond(own == Band.MirroredLine ? Band.Line(0) : own, half);
 
     /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,

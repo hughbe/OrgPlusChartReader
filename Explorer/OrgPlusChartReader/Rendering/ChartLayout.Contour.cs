@@ -30,6 +30,23 @@ public sealed partial class ChartLayout
         /// ⌊o/2⌋ <paramref name="half"/>; 0 for one that keeps the spacing (half −1), or for any other band's end.</summary>
         public static int LineBeyond(short own, int half) => own > LineHalf || half < 0 ? 0 : LineHalf - own + 1 - half;
 
+        /// <summary>
+        /// The right end of a line with its boxes on its left, below a box: what is packed against it from the right
+        /// stands off it as from a box with the default border, as from a <see cref="Line"/> end that reaches to it; its
+        /// parent's line clears it as any band (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public const short MirroredLine = -2;
+
+        /// <summary>
+        /// The left end of a column's or text list's line below a box, which a box packed against it counts
+        /// <paramref name="nearer"/> nearer its boxes than the line; a line packed against it counts from the line
+        /// itself, each line as a box with the default border (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public static short ColumnLine(int nearer) => (short)(-4 - Math.Min(Math.Max(nearer, -1), 11));
+
+        /// <summary>How much nearer its boxes a <see cref="ColumnLine"/> end counts, or null for any other end.</summary>
+        public static int? ColumnLineNearer(short own) => own <= -3 && own > LineHalf ? -4 - own : null;
+
         public Band(int top, int bottom, int left, int right)
             : this(top, bottom, left, right, NoHalf, NoHalf)
         {

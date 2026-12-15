@@ -739,8 +739,9 @@ public sealed partial class ChartLayout
         }
         if (hung)
         {
-            // The horizontal from under the parent's centre to the line.
-            shape.Add(new Band(top, top, line < 0 ? line + 1 : 0, line > 0 ? line - 1 : 0));
+            // The horizontal from under the parent's centre to the line; what is packed against its far end stands off
+            // it as from a box with the default border (docs/rendering/columns.md#how-far-a-line-reaches).
+            shape.Add(new Band(top, top, line < 0 ? line + 1 : 0, line > 0 ? line - 1 : 0, line < 0 ? Band.Line(0) : Band.NoHalf, line > 0 ? Band.Line(0) : Band.NoHalf));
         }
 
         // To what is beside it, a column of one box counts as a block as far out as its subtree reaches at the heights
@@ -1705,13 +1706,17 @@ public sealed partial class ChartLayout
     {
         int width = Pen(group);
         int left, right, lineShort = 0;
-        short halfRight = Band.NoHalf;
+        short halfLeft = Band.NoHalf, halfRight = Band.NoHalf;
         if (mirrored)
         {
             left = x - 1 + halves * (width / 2);
             // A top-level mirrored line counts a pen's width right, less one; a unit less beside several top boxes
             // (docs/rendering/columns.md#how-far-a-line-reaches).
             right = group == _chart.RootGroup ? x - 1 + 2 * (width / 2) - (BoxesOf(group).Count > 1 ? 1 : 0) : left;
+            if (group != _chart.RootGroup)
+            {
+                halfRight = Band.MirroredLine;
+            }
         }
         else
         {
@@ -1734,9 +1739,10 @@ public sealed partial class ChartLayout
             {
                 // Toward a box packed against it on its left, a column's or text list's line counts ⌊o/2⌋ − 1 nearer
                 // its boxes, so that the box stands the gap + ⌊o/2⌋ + 1 from it, not its near gap; under a box without
-                // a border, at its reach (docs/rendering/columns.md#how-far-a-line-reaches).
-                int po = Outer(ParentOf(group));
-                left = right + (po == 0 ? 0 : po / 2 - 1);
+                // a border, at its reach. Toward a line it counts from itself (docs/rendering/columns.md#how-far-a-line-reaches).
+                int nearer = Outer(ParentOf(group)) == 0 ? 0 : Outer(ParentOf(group)) / 2 - 1;
+                left = right + nearer;
+                halfLeft = Band.ColumnLine(nearer);
             }
         }
 
@@ -1761,7 +1767,7 @@ public sealed partial class ChartLayout
             return;
         }
 
-        shape.Pack(new Band(top, bottom, left, right - lineShort, Band.NoHalf, halfRight));
+        shape.Pack(new Band(top, bottom, left, right - lineShort, halfLeft, halfRight));
         shape.AddOutline(left, right);
     }
 }
