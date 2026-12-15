@@ -170,7 +170,7 @@ public sealed partial class ChartLayout
     /// side: a box's band its own ⌊o/2⌋ instead, so that boxes are packed outline to outline whatever their borders
     /// (docs/rendering/reach.md#what-it-counts-as-reaching).
     /// </summary>
-    private static int OwnHalf(short own, int half) => own == Band.NoHalf ? 0 : own - half;
+    private static int OwnHalf(short own, int half) => own >= 0 ? own - half : Band.LineBeyond(own, half);
 
     /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,

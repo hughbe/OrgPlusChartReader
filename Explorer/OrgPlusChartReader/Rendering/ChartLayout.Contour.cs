@@ -15,6 +15,21 @@ public sealed partial class ChartLayout
         /// <summary>The half of a band that isn't a box's: it counts as the half of the box being packed.</summary>
         public const short NoHalf = -1;
 
+        /// <summary>
+        /// A pairs or fours line's right end, which reaches ⌊o/2⌋ − 1 short of x − 1 by its parent's border, but
+        /// toward a box packed against it from the right by its own border counts from x − 1 as a box with the
+        /// default border, ⌊o/2⌋ = 1 (docs/rendering/columns.md#how-far-a-line-reaches). Its half is
+        /// <see cref="LineHalf"/> less how far short it reaches.
+        /// </summary>
+        public const short LineHalf = -16;
+
+        /// <summary>The half of a line whose end reaches <paramref name="short"/> short of where it is packed from.</summary>
+        public static short Line(int @short) => (short)(LineHalf - @short);
+
+        /// <summary>How far a <see cref="Line"/> end is packed against beyond where it reaches, by a box of
+        /// ⌊o/2⌋ <paramref name="half"/>; 0 for one that keeps the spacing (half −1), or for any other band's end.</summary>
+        public static int LineBeyond(short own, int half) => own > LineHalf || half < 0 ? 0 : LineHalf - own + 1 - half;
+
         public Band(int top, int bottom, int left, int right)
             : this(top, bottom, left, right, NoHalf, NoHalf)
         {
@@ -407,6 +422,14 @@ public sealed partial class ChartLayout
             Math.Max(Past(Bands, own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
                 Past(_marks[(int)Mark.Line], own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
 
+        /// <summary>
+        /// How far the contour reaches left of <paramref name="own"/>, at any height, each box counted by its own
+        /// border as <see cref="PastLine"/> counts it (docs/rendering/columns.md#subtrees-and-the-line).
+        /// </summary>
+        public int ReachLeftOf(in Band own, int ownHalf) =>
+            Math.Max(Past(Bands, own, ownHalf, true, int.MinValue, int.MaxValue, false, int.MaxValue),
+                _unpackedLeft == int.MaxValue ? int.MinValue : own.Left - _unpackedLeft);
+
         private static int Past(in BandList bands, in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom,
             bool belowOnly, int skipTop)
         {
@@ -418,7 +441,7 @@ public sealed partial class ChartLayout
                 if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
                 {
                     int half = rightOfLine ? b.HalfLeft : b.HalfRight;
-                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : 0;
+                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : Band.LineBeyond((short)half, ownHalf);
                     extra = Math.Max(extra, (rightOfLine ? own.Left - b.Left : b.Right - own.Right) + more);
                 }
             }

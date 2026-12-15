@@ -427,7 +427,8 @@ public sealed partial class ChartLayout
             var p = Boxes[boxes[i]];
             int y = LineY(boxes[i]);
             int shiftLeft = 0, shiftRight = 0;
-            if (_mixedOuter && !IsTextList(boxes[i]) && !IsTextList(last))
+            // Two-sided pairs' branches each end at their own box's outline (docs/rendering/columns.md#branches).
+            if (_mixedOuter && !IsTextList(boxes[i]) && !IsTextList(last) && oneSide)
             {
                 shiftLeft = BranchInset(last, left: true) - BranchInset(boxes[i], left: true);
                 shiftRight = BranchInset(boxes[i], left: false) - BranchInset(last, left: false);
@@ -465,9 +466,9 @@ public sealed partial class ChartLayout
     {
         var p = Boxes[box];
         var hidden = HiddenRoom(roomOf >= 0 ? roomOf : box);
-        // A text list's box is placed as if it had the default border, but its lines still end by its own border's
-        // outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
-        int o = IsTextList(box) ? OwnOuter(box) : 2;
+        // A text list's box is placed as if it had the default border, but its lines still end by the last box's
+        // border's outer width: ⌊o/2⌋ − 1 in on its left, ⌈o/2⌉ − 1 in on its right (docs/rendering/lists-and-stacks.md).
+        int o = IsTextList(box) ? OwnOuter(roomOf >= 0 && IsTextList(roomOf) ? roomOf : box) : 2;
         return right ? p.OutlineLeft + shiftLeft - _ownPush[box] + o / 2 - 1 - hidden.Left
             : p.OutlineRight + shiftRight - (o - o / 2) + 1 + hidden.Right;
     }
