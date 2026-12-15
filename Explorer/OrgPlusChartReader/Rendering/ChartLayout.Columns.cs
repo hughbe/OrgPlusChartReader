@@ -1141,10 +1141,16 @@ public sealed partial class ChartLayout
             PackSide(shape, boxes, shapes, OnRight(group, 0) ? 1 : 0, top, bottom);
             if (!OnRight(group, 0))
             {
-                // To what is beside it, style 23's empty side counts as far out as a box there would stand, the near
-                // gap from the line (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
-                int edge = Near(boxes[0]);
-                shape.Pack(new Band(top, bottom, edge, edge));
+                // To what is beside it, style 23's empty side counts as far out as a box with the default border would
+                // stand, its near gap from the line, and what is packed against it stands off it as from such a box.
+                // Under a staggered row's upper box it starts below the lower boxes, beside which only the line counts
+                // (docs/rendering/assistants-and-co-managers.md#one-sided-styles-23-and-29).
+                int edge = GapOf(group) + DefaultOuter / 2;
+                int from = UnderUpperBox(group) ? Math.Min(bottom, Math.Max(top, LowerRowBottom(GroupOf(parent)))) : top;
+                if (from < bottom)
+                {
+                    shape.Pack(new Band(from, bottom, edge, edge, Band.NoHalf, Band.MirroredLine));
+                }
             }
         }
         else
