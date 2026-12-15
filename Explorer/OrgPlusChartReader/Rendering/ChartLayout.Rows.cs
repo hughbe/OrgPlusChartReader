@@ -256,7 +256,15 @@ public sealed partial class ChartLayout
         var shape = _work.NewContour();
         if (parent >= 0)
         {
-            shape.AddBox(OwnBand(parent), Outer(parent));
+            var band = OwnBand(parent);
+            if (IsStacked(parent) && ChainLeftCount(group) < Placed(group).Count)
+            {
+                // Assistants right of a stacked hairline box pack against its whole band, not the unit-short one
+                // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                band = new Band(band.Top, band.Bottom, band.Left, band.Right + HairlineUnit(Outer(parent)));
+            }
+
+            shape.AddBox(band, Outer(parent));
         }
 
         for (int i = 0; i < all.Count; i++)

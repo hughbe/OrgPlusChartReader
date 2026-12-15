@@ -757,7 +757,7 @@ public sealed partial class ChartLayout
         int placedRight = int.MinValue;
         for (int i = 0; i < boxes.Count; i++)
         {
-            int rectLeft = -(_width[boxes[i]] / 2);
+            int rectLeft = -(_width[boxes[i]] / 2) - (listed && !stack.LeftOfLine ? ChainLead(boxes[i]) : 0);
             var subtree = subtrees[i] = MeasureStacked(stack, boxes[i], shapes[i]);
             placedRight = Math.Max(placedRight, subtree.PlaceRight - rectLeft);
             span.ReachLeft = Math.Max(span.ReachLeft, rectLeft - subtree.Left);
@@ -914,7 +914,7 @@ public sealed partial class ChartLayout
                 // boxes off its line as if the frame weren't narrowed beside a style 22 column; nothing else narrows
                 // a listed frame without its boxes (docs/rendering/lists-and-stacks.md#exceptions).
                 centre = span.Left + span.ReachLeft + _width[b] / 2 + span.BoxShift + span.ReachRight - placedRight
-                    + (stack.LeftOfLine ? furthest - Reach(b).Left : Reach(b).Left - furthest);
+                    + (stack.LeftOfLine ? furthest - Reach(b).Left : Reach(b).Left - furthest + ChainLead(b));
             }
             else if (IsEnclosed(group))
             {
@@ -1456,6 +1456,7 @@ public sealed partial class ChartLayout
             int clearance = Clearance(shapes[i], boxes[i], own, true, lineTop, _top[last] + _height[last]);
             // A mirrored text list beside the line counts its boxes' own border there too (docs/rendering/lists-and-stacks.md#style-18).
             int past = clearance > 0 ? clearance - subtrees[i].Inset : clearance;
+            past -= ChainLead(boxes[i]); // the assistants beside a box line up as the box does
             if (OverHungColumn(boxes[i]) && OnlyGroup(boxes[i]) is var hung && !BoxesLeftOfLine(hung) && _reachLeft[hung] != int.MinValue)
             {
                 // A box over a style 12 column reaches towards the line as far as the program measures that column,
@@ -1593,6 +1594,32 @@ public sealed partial class ChartLayout
                 span.Shift = listShift;
             }
         }
+    }
+
+    /// <summary>
+    /// How far a box's chain of assistants reaches left of its rectangle beside it, measured at the assistants' base: in
+    /// styles 7 and 9 the box lines up with the others by there (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+    /// </summary>
+    private int ChainLead(int box)
+    {
+        int lead = 0;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Chain)
+            {
+                continue;
+            }
+
+            foreach (int a in BoxesOf(g))
+            {
+                if (!IsSilent(a))
+                {
+                    lead = Math.Max(lead, -(_width[box] / 2) - (_centre[a] + Base(a)));
+                }
+            }
+        }
+
+        return lead;
     }
 
     /// <summary>Whether a box has a column, text list (styles 2 and 5) or style 9 group below.</summary>
