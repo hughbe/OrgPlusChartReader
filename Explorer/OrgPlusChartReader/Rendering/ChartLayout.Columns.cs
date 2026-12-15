@@ -1142,11 +1142,13 @@ public sealed partial class ChartLayout
             if (!OnRight(group, 0))
             {
                 // To what is beside it, style 23's empty side counts as far out as a box with the default border would
-                // stand, its near gap from the line, and what is packed against it stands off it as from such a box.
-                // Under a staggered row's upper box it starts below the lower boxes, beside which only the line counts
+                // stand, its near gap from the line, and what is packed against it stands off it as from such a box:
+                // from the last box's outline down to the line's bottom. Above that, and beside a staggered row's lower
+                // boxes when the group hangs from an upper box, only the line counts
                 // (docs/rendering/assistants-and-co-managers.md#one-sided-styles-23-and-29).
-                int edge = GapOf(group) + DefaultOuter / 2;
-                int from = UnderUpperBox(group) ? Math.Min(bottom, Math.Max(top, LowerRowBottom(GroupOf(parent)))) : top;
+                int edge = GapOf(group) + DefaultOuter / 2, last = boxes[boxes.Count - 1];
+                int from = Math.Max(OwnBand(last).Top - SmallerHalf(Outer(last)),
+                    UnderUpperBox(group) ? Math.Min(bottom, Math.Max(top, LowerRowBottom(GroupOf(parent)))) : top);
                 if (from < bottom)
                 {
                     shape.Pack(new Band(from, bottom, edge, edge, Band.NoHalf, Band.MirroredLine));
@@ -1845,6 +1847,9 @@ public sealed partial class ChartLayout
                 // around it; the chart's outline keeps it at x − 1 (docs/rendering/columns.md#how-far-a-line-reaches).
                 lineShort = Outer(ParentOf(group)) / 2 - 1;
                 halfRight = Band.Line(lineShort);
+                // Style 23's, with nothing on its right, reaches a unit further: what is packed against it stands its
+                // near gap + 1 from it (docs/rendering/assistants-and-co-managers.md#one-sided-styles-23-and-29).
+                right += StyleOf(group) == 23 ? 1 : 0;
             }
             if (halves >= 0 && group != _chart.RootGroup && StyleOf(group) != 29 && !HangsFromStem(group))
             {
