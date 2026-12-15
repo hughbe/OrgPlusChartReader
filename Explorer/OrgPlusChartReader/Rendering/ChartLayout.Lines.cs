@@ -252,8 +252,8 @@ public sealed partial class ChartLayout
             // The Org Plus styles 12 and 22: a stem from the parent's centre to the height of a row's joining line, a
             // horizontal from there to the line, and the line down from it (docs/rendering/columns.md#the-org-plus-columns).
             int y = _joining[g], stem = _centre[parent];
-            // From a silent position it runs on unclipped (docs/rendering/rows.md#silent-positions).
-            Add(lines, pens, g, index++, IsSilent(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
+            // From a silent position it runs on unclipped (docs/rendering/rows.md#silent-positions), but not below a chain.
+            Add(lines, pens, g, index++, RunsOnFrom(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
             Branches(lines, pens, g, x, boxes, 0, boxes.Count, 1, ref index);
             LinePieces(lines, pens, g, x, y, boxes, 0, 1, ref index);
             Add(lines, pens, g, index, ConnectingLinePart.Joining, stem, y, x, y);
@@ -266,7 +266,7 @@ public sealed partial class ChartLayout
             // as the column's own, unclipped (docs/rendering/rows.md#silent-positions).
             // Below a chain of assistants it leaves the manager, so it is clipped there as a stem
             // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
-            var part = (IsSilent(parent) && ArrangementOf(GroupOf(parent)) != Arrangement.Chain) || _chart.Groups[GroupOf(parent)].AllowsSilentPositionAnywhere
+            var part = RunsOnFrom(parent) || _chart.Groups[GroupOf(parent)].AllowsSilentPositionAnywhere
                 ? ConnectingLinePart.Column : ConnectingLinePart.Stem;
             Add(lines, pens, g, index, part, x, GroupStemTop(g), x, first);
         }
@@ -358,7 +358,7 @@ public sealed partial class ChartLayout
         if (parent >= 0)
         {
             // From a silent position it runs on unclipped, as a column's line does (docs/rendering/rows.md#silent-positions).
-            Add(lines, pens, g, index, IsSilent(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
+            Add(lines, pens, g, index, RunsOnFrom(parent) ? ConnectingLinePart.Column : ConnectingLinePart.Stem, stem, GroupStemTop(g), stem, y);
         }
 
         index++;
@@ -484,6 +484,13 @@ public sealed partial class ChartLayout
             Arrangement.Pairs => !HangsFromTrunk(GroupOf(box)),
             _ => false,
         };
+
+    /// <summary>
+    /// Whether the line down from <paramref name="parent"/> runs on unclipped: from a silent position, except one in a
+    /// chain of assistants, which the line leaves as it leaves a manager
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
+    private bool RunsOnFrom(int parent) => IsSilent(parent) && ArrangementOf(GroupOf(parent)) != Arrangement.Chain;
 
     /// <summary>How far in from where a box's border starts its outline is drawn, on its left or its right.</summary>
     private int BranchInset(int box, bool left) => WholeWidth(box) - (left ? _extent[box].Left : _extent[box].Right);

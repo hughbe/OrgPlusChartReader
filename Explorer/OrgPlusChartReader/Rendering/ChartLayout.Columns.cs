@@ -487,6 +487,21 @@ public sealed partial class ChartLayout
             int aligned = IsSilent(parent) && _chart.Groups[GroupOf(parent)].IsAssistant && ParentOf(GroupOf(parent)) is >= 0 and var manager
                 ? manager : parent;
             var own = OwnBand(aligned);
+            if (aligned != parent && IsEnclosed(GroupOf(parent)) && WholeWidth(aligned) != 0)
+            {
+                // A bordered manager enclosing its assistants (style 33) is as wide as the widest of them by the time it
+                // is drawn, and the boxes line up with that; without a border, with its own width
+                // (docs/rendering/columns.md#styles-12-and-22).
+                int widest = _width[aligned];
+                foreach (int b in BoxesOf(GroupOf(parent)))
+                {
+                    widest = IsSilent(b) ? widest : Math.Max(widest, _width[b]);
+                }
+
+                int half = _width[aligned] / 2;
+                own = new Band(own.Top, own.Bottom, own.Left + half - widest / 2, own.Right - (_width[aligned] - half) + widest - widest / 2);
+            }
+
             if (IsTextList(aligned))
             {
                 // A text-list box is placed as if its border were the default, but its column's boxes line up with
