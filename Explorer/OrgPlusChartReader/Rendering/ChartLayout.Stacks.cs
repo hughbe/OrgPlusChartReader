@@ -1589,10 +1589,23 @@ public sealed partial class ChartLayout
                 // A style 7 stack's line counts, x − 1 + ⌊w/2⌋, where a wide pen takes it past its parent
                 // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9). Boxes packed against it from the
                 // right stand off it as from a pairs line, as a box with the default border, down to its last box's middle.
+                // Beside a staggered row's lower boxes, it keeps them only their near gap away, as a column's line does
+                // (docs/rendering/rows.md#staggered-rows).
                 int end = _lineX[group] - 1 + Pen(group) / 2, lineShort = Outer(parent) / 2 - 1;
+                int top = LineTop(group, parent), bottom = Middle(BoxesOf(group)[BoxesOf(group).Count - 1]);
                 shape.AddOutline(int.MaxValue, end);
-                shape.Pack(new Band(LineTop(group, parent), Middle(BoxesOf(group)[BoxesOf(group).Count - 1]), end - lineShort, end - lineShort,
-                    Band.NoHalf, Band.Line(lineShort)));
+                if (UnderUpperBox(group))
+                {
+                    int x = _lineX[group], po = Outer(parent);
+                    int split = Math.Min(bottom, Math.Max(top, LowerRowBottom(GroupOf(parent))));
+                    shape.Pack(new Band(top, split, x + EvenOuter(parent) - po / 2, x + po / 2 - EvenOuter(parent)));
+                    top = split;
+                }
+
+                if (top < bottom)
+                {
+                    shape.Pack(new Band(top, bottom, end - lineShort, end - lineShort, Band.NoHalf, Band.Line(lineShort)));
+                }
             }
 
             if (!stack.LeftOfLine)

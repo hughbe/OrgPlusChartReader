@@ -89,7 +89,7 @@ public sealed partial class ChartLayout
             // 5 and 12). That moves the chart on the page but packs nothing (docs/rendering/rows.md#staggered-rows).
             int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
             var own = OwnBand(first);
-            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) ? _lineX[below] : 0;
+            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) || StyleOf(below) is 7 or 9 ? _lineX[below] : 0;
             combined.AddOutlinePoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
         }
 

@@ -75,6 +75,15 @@ public sealed partial class ChartLayout
         int low = StandsInRow(box) ? int.MinValue : _top[box] + _height[box] + Reach(box).Bottom + SmallerHalf(Outer(box));
         foreach (int g in _chart.Boxes[box].ChildGroups)
         {
+            if (ArrangementOf(g) == Arrangement.Stack && !IsEnclosed(g) && BoxesOf(g).Count > 0)
+            {
+                // A stack's frame takes room as a box's border does, measured as the stack's lowest reach is
+                // (docs/rendering/lists-and-stacks.md#down-the-page).
+                int first = BoxesOf(g)[0], o = Outer(first);
+                int asBox = StackMeasuredAsBox(box) ? HairlineUnit(o) : 0;
+                low = Math.Max(low, _frameBottom[g] + ShadowOf(first).Bottom + asBox + SmallerHalf(o));
+            }
+
             foreach (int c in BoxesOf(g))
             {
                 low = Math.Max(low, OccupiedBottom(c));
