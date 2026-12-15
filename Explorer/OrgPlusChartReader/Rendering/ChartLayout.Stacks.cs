@@ -1535,10 +1535,11 @@ public sealed partial class ChartLayout
             // A mirrored text list beside the line counts its boxes' own border there too (docs/rendering/lists-and-stacks.md#style-18).
             int past = clearance > 0 ? clearance - subtrees[i].Inset : clearance;
             past -= ChainLead(boxes[i]); // the assistants beside a box line up as the box does
-            if (OverHungColumn(boxes[i]) && OnlyGroup(boxes[i]) is var hung && !BoxesLeftOfLine(hung) && _reachLeft[hung] != int.MinValue)
+            if (i < boxes.Count - 1 && OverHungColumn(boxes[i]) && OnlyGroup(boxes[i]) is var hung && !BoxesLeftOfLine(hung) && _reachLeft[hung] != int.MinValue)
             {
                 // A box over a style 12 column reaches towards the line as far as the program measures that column,
-                // from the box's rectangle (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                // from the box's rectangle; the last box's column is below the line, and the frame round it may cross
+                // it (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
                 past = -(_width[boxes[i]] / 2) - _reachLeft[hung];
             }
 
