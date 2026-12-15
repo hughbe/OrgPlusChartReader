@@ -1144,7 +1144,7 @@ public sealed partial class ChartLayout
 
             bool measured = ArrangementOf(g) is not (Arrangement.Row or Arrangement.Pairs or Arrangement.Fours) && !IsPlainStack(g);
             groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half + DeepTextListInset(box, 18, _belowLeft[box]));
-            groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half - DeepTextListInset(box, 5, _belowRight[box]));
+            groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + (IsPlainStack(g) && IsEnclosed(GroupOf(box)) ? (Outer(box) + 1) / 2 : half) - DeepTextListInset(box, 5, _belowRight[box]));
         }
 
         if (shape.PointLeft != int.MaxValue)
