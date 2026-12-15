@@ -758,7 +758,7 @@ public sealed partial class ChartLayout
         int placedRight = int.MinValue;
         for (int i = 0; i < boxes.Count; i++)
         {
-            int rectLeft = -(_width[boxes[i]] / 2) - (listed && !stack.LeftOfLine ? ChainLead(boxes[i]) : 0);
+            int rectLeft = StackRectLeft(stack, boxes[i]);
             var subtree = subtrees[i] = MeasureStacked(stack, boxes[i], shapes[i]);
             placedRight = Math.Max(placedRight, subtree.PlaceRight - rectLeft);
             span.ReachLeft = Math.Max(span.ReachLeft, rectLeft - subtree.Left);
@@ -931,7 +931,24 @@ public sealed partial class ChartLayout
                 int right = extent.Right + half + own + boxShadowRight;
                 int left = Math.Max(-half - extent.Reach + own + boxShadowLeft, WholeWidth(parent) + shadowLeft);
                 int groupLeft = k + shadowLeft, groupRight = frame + shadowRight;
-                centre = -FloorHalf(frame - k) - groupLeft + left + (groupRight + groupLeft - right - left) / 2 + half - span.Shift;
+                if (HasChain(b))
+                {
+                    // A box with a chain stands with its row's first rectangle where the rectangles line up, as in a
+                    // stack of its own (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                    int lineUp = WholeWidth(parent) + shadowLeft;
+                    for (int j = 0; j < boxes.Count; j++)
+                    {
+                        int bj = boxes[j];
+                        var e = EnclosedSubtree(bj, shapes[j]);
+                        lineUp = Math.Max(lineUp, StackRectLeft(stack, bj) - e.Reach + WholeWidth(bj) + ShadowOf(bj).Left);
+                    }
+
+                    centre = -FloorHalf(frame - k) - groupLeft + lineUp - StackRectLeft(stack, b) - span.Shift;
+                }
+                else
+                {
+                    centre = -FloorHalf(frame - k) - groupLeft + left + (groupRight + groupLeft - right - left) / 2 + half - span.Shift;
+                }
             }
             else if (measured)
             {
@@ -949,7 +966,10 @@ public sealed partial class ChartLayout
                 // (docs/rendering/lists-and-stacks.md#exceptions).
                 int width = subtrees[i].PlaceRight - subtrees[i].PlaceLeft - (EndsInBox(b) && (!GroupsWithin(b) || Encloses(b)) ? hairline : 0)
                     - (allColumns && HasSingleColumn(b) && !OverTextLists(b) && WholeWidth(b) == o ? 1 : 0);
-                centre = span.Left + (span.Width - width) / 2 - subtrees[i].PlaceLeft;
+                // A box with a chain stands with its row's first rectangle where the rectangles line up, not centred
+                // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                centre = !listed && HasChain(b) ? span.Left + span.ReachLeft - StackRectLeft(stack, b)
+                    : span.Left + (span.Width - width) / 2 - subtrees[i].PlaceLeft;
             }
 
             _centre[b] = centre + span.Shift;
@@ -1098,9 +1118,10 @@ public sealed partial class ChartLayout
         int left = floor, right = int.MinValue;
         for (int i = 0; i < boxes.Count; i++)
         {
-            // The boxes' rectangles line up on the left (docs/rendering/lists-and-stacks.md#across-1).
+            // The boxes' rectangles line up on the left, a chain's row by its first (docs/rendering/lists-and-stacks.md#across-1,
+            // docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
             var extent = EnclosedSubtree(boxes[i], shapes[i]);
-            int shift = _width[boxes[i]] / 2 - _width[boxes[0]] / 2;
+            int shift = _width[boxes[i]] / 2 - _width[boxes[0]] / 2 + (HasChain(boxes[i]) ? ChainLead(boxes[i]) : 0);
             if (Encloses(boxes[i]))
             {
                 // A box enclosing a group of its own counts from its rectangle's left, its enclosure's margins both
@@ -1596,6 +1617,14 @@ public sealed partial class ChartLayout
             }
         }
     }
+
+    /// <summary>
+    /// Where a stacked box's rectangle starts for lining the stack's rectangles up, relative to its centre: a box with a
+    /// chain counts its row's first rectangle, as does a listed stack's box with its line on the right
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
+    private int StackRectLeft(StackRules stack, int box) =>
+        -(_width[box] / 2) - ((stack.Listed ? !stack.LeftOfLine : HasChain(box)) ? ChainLead(box) : 0);
 
     /// <summary>
     /// How far a box's chain of assistants reaches left of its rectangle beside it, measured at the assistants' base: in
