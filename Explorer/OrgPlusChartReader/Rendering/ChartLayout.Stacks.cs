@@ -186,7 +186,7 @@ public sealed partial class ChartLayout
     /// <summary>
     /// How much nearer than <paramref name="left"/>, relative to a box's centre, its subtree counts on the left in a
     /// stack: a mirrored text list (style 18) reaching furthest left counts its boxes' own border there, as style 5
-    /// does on the right (docs/rendering/lists-and-stacks.md#style-18); 0 otherwise. <paramref name="atOutline"/>: the
+    /// does on the right, and so does one deeper in its subtree (docs/rendering/lists-and-stacks.md#style-18); 0 otherwise. <paramref name="atOutline"/>: the
     /// reach was measured ⌊o/2⌋ outside the list's boxes, as a style 9 stack's is.
     /// </summary>
     private int MirroredInset(int box, int left, bool atOutline = false)
@@ -197,7 +197,13 @@ public sealed partial class ChartLayout
         }
 
         int item = BoxesOf(_chart.Boxes[box].ChildGroups[0])[0];
-        return left == TextListItemsLeft(box) - (atOutline ? SmallerHalf(OwnOuter(item)) : 0) ? TextListInset(item) : 0;
+        if (left == TextListItemsLeft(box) - (atOutline ? SmallerHalf(OwnOuter(item)) : 0))
+        {
+            return TextListInset(item);
+        }
+
+        // A style 18 list further down reaching furthest left counts its boxes' border as well.
+        return atOutline ? 0 : DeepTextListInset(box, 18, left);
     }
 
     /// <summary>
