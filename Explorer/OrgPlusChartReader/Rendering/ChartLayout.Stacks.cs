@@ -1587,8 +1587,12 @@ public sealed partial class ChartLayout
             else if (stack.LeftOfLine)
             {
                 // A style 7 stack's line counts, x − 1 + ⌊w/2⌋, where a wide pen takes it past its parent
-                // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
-                shape.AddOutline(int.MaxValue, _lineX[group] - 1 + Pen(group) / 2);
+                // (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9). Boxes packed against it from the
+                // right stand off it as from a pairs line, as a box with the default border, down to its last box's middle.
+                int end = _lineX[group] - 1 + Pen(group) / 2, lineShort = Outer(parent) / 2 - 1;
+                shape.AddOutline(int.MaxValue, end);
+                shape.Pack(new Band(LineTop(group, parent), Middle(BoxesOf(group)[BoxesOf(group).Count - 1]), end - lineShort, end - lineShort,
+                    Band.NoHalf, Band.Line(lineShort)));
             }
 
             if (!stack.LeftOfLine)
