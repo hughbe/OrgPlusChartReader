@@ -115,6 +115,20 @@ public sealed partial class ChartLayout
             : left + width - offset;
     }
 
+    /// <summary>Whether a box has a chain of assistants (styles 24, 26 and 32) below it.</summary>
+    private bool HasChain(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) == Arrangement.Chain)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether any box of a group has a plain stack (style 6) below it.</summary>
     private bool OverStacks(int group)
     {
@@ -781,8 +795,16 @@ public sealed partial class ChartLayout
         // line's pen further (docs/rendering/columns.md#overhang).
         // Under a parent, what is below a plain column's box must reach strictly behind it (docs/rendering/columns.md#overhang).
         bool plain = parent >= 0 && !hung && !leftOfLine;
-        if (overhang > need || (below >= (plain ? 1 : 0) && below >= need))
+        // A hung column of one box whose chain of assistants reaches below it keeps that clear from the line itself
+        // (docs/rendering/columns.md#overhang).
+        bool chainBelow = hung && boxes.Count == 1 && HasChain(boxes[0]) && shapes[0].Bottom > OwnBand(boxes[0]).Bottom;
+        if (overhang > need || (below >= (plain ? 1 : 0) && below >= need) || chainBelow)
         {
+            if (chainBelow)
+            {
+                reach = line;
+            }
+
             if (plain)
             {
                 // There the kept space is counted from the boxes' rectangles and the outline of what is below them,
