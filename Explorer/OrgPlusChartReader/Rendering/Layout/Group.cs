@@ -146,6 +146,9 @@ public struct BoxEntry
     /// <summary>❓ <c>+0x90</c>: an object told where the box was placed.</summary>
     public int Placed;
 
+    /// <summary>Where the box stands in an enclosed stack: 0 left, 2 right, else centred.</summary>
+    public int Alignment;
+
     /// <summary>The frame the box is drawn in, from its rectangle.</summary>
     public Bounds Frame;
 
@@ -159,6 +162,9 @@ public struct BoxEntry
 
     /// <summary>❓ <c>+0x100</c>: the enclosed height and the row's.</summary>
     public int Field100;
+
+    /// <summary>❓ <c>+0x104</c>: in a box that encloses a stack, a width the stack's frame keeps beside it.</summary>
+    public int Field104;
 
     /// <summary>How many of the box's text lines there are, for <see cref="LineBelow"/>.</summary>
     public int TextLineCount;
@@ -265,6 +271,13 @@ public sealed class Group
     public Step[] ContourSteps;
 
     public Contour Contour => new(ContourSteps, ContourDepth);
+
+    /// <summary>The group's lines: their thickness in half points, and colour (<c>0x0056</c>).</summary>
+    public int LineThickness, LineColour;
+
+    /// <summary>The lines' shadow (<c>0x0093</c>): its type, colour and second colour, and 🟡 its offsets across and
+    /// down. The layout leaves room for the offset across beside a column's line.</summary>
+    public int LineShadow, LineShadowColour, LineShadowHighlight, LineShadowX, LineShadowY;
 
     /// <summary>The line segments in use, and the room for them.</summary>
     public int LineCount, SegmentRoom;

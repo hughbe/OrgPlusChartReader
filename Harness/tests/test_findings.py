@@ -7757,3 +7757,19 @@ def test_a_shaped_boxs_corner(chart, width, height, ratio, corner):
     emu.write(rect, struct.pack("<4i", 0, 0, width, height))
     lo, hi = struct.unpack("<2I", struct.pack("<d", ratio))
     assert emu.call(0x42D580, rect, lo, hi) == corner
+
+
+@pytest.mark.parametrize("shadow", [0, 8])
+def test_a_single_columns_lines_allow_for_the_last_boxs_shadow(chart, shadow):
+    # docs/rendering/groups.md#slips-the-program-makes: the line from a single column (style 16) into each box starts
+    # inside it by the room beside the last box's lines, not the box's own. Only the last box has a drop shadow, 8
+    # across: the lines into the two boxes above it start 8 inside them.
+    data = trees.build([[], [], []], style=16)
+    if shadow:
+        data = mutate.edit(data, ["set=0x0092#4:2:u16=1", f"set=0x0092#4:6:i16={shadow}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    column = sorted(b for b in scene.boxes if b[1] > 250)  # the three children, below the root
+    for left, top, right, bottom in sorted(column, key=lambda b: b[1])[:2]:
+        middle = (top + bottom) // 2
+        starts = [min(a[0], b[0]) for a, b in scene.lines if a[1] == b[1] == middle]
+        assert starts == [right - shadow], (starts, right)

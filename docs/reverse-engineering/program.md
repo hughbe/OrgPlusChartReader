@@ -137,7 +137,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x440CD6` | the corner allowance of a shaped box | box size |
 | `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
 | `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |
-| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`) | box size |
+| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`). Each retry passes the same boxes, not forced. Ported as `GroupLayout.LayOutRows`, the sizing left to a subclass | [groups](../rendering/groups.md#the-order-of-the-layout), box size |
 | `0x4374AB` | whether any level in the table of levels changed | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
@@ -150,15 +150,18 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x438614` | the row styles' routine: sizes the group again when `0x436AE9` says to, then lays it out with `0x421A80`, boxes 0 to 100 | [groups](../rendering/groups.md#the-order-of-the-layout) |
 | `0x4360FD` | puts a row on top of its contour: the row's step and, above it, the stem's; a staggered row's lower boxes' step | [groups](../rendering/groups.md#the-row-routine), [contours](../rendering/contours.md) |
 | `0x42B99F` | a box's shape (`+0x120`), or none in styles 4, 9, 13, 14, 18, 19, 28 and 33 and for a box that encloses its group | [groups](../rendering/groups.md#the-row-routine) |
-| `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
+| `0x41D011` | the column layout routine (`CHBColumnHandler`): lays out each column of a row with `0x421A80` (`0x41DA63`, `0x41DB07`), then spreads the columns and draws their lines; error `0x67` when the column passes 2160 down or the group 2880 either way. Ported as `GroupLayout.Column` | [groups](../rendering/groups.md#the-column-routine), [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
-| `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side; the parent box's room inside its border (`0x43833A`) and its `+0x104`, or the first box's room and its lines' room (`0x421DB4`) | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x421343` | in the column routine: centres each box of a stack in its group by its reaches, halves toward zero | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4203E7`–`0x420439` | in the column routine: an enclosed stack's hairline (style 19) or divider (33), a segment from *W* − *k* to *F* − *W* of the frame | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4213C7` | in the column routine: places an enclosed stack's box in its group, −*k* to *F*, by its reaches and the margin | [stacks](../rendering/lists-and-stacks.md#across-1) |
 | `0x436918` | sets one of a group's line segments: y1, y2, x1, x2, then its flags (`+0x10`): `0x4000` from the 7th argument, the 8th OR'd in after clearing `0x2003`; bits 1 and 2 clip the segment at its start and end | stacks |
-| `0x4216EC` | in the row routine: looks up an item of kind `0x65` (`0x476B89`); error 11 when a style 33 encloser is shorter than its row, which refuses the chart | [stacks](../rendering/lists-and-stacks.md#style-33) |
+| `0x4216EC` | ends a chain's column: looks up the group below its link (`0x476B89`, error 11 when it fails, as when a style 33 encloser is shorter than its row, which refuses the chart), lays it out through the style table if it is stale (`0x421780`), sets its top level with the column's bottom and its stem over the parent box (styles 12 and 22), and adds its contour under the column's (`0x4377A6`) | [groups](../rendering/groups.md#the-column-routine), [stacks](../rendering/lists-and-stacks.md#style-33) |
+| `0x4377A6` | adds one group's contour under another's, moved across; a side with no room folds the rest into its last step, the left side replacing that step's height (a slip) | [groups](../rendering/groups.md#slips-the-program-makes) |
+| `0x4384A4` | whether a style ends in a link to the group below: 23 to 26, 28, 29, 32 and 33 | [groups](../rendering/groups.md#the-column-routine) |
+| `0x522431` | `abs` | |
 | `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
 | `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4244D3` | sets a box's subtree reach (`+0x14` right, `+0x18` left) from its group's rectangle | [columns](../rendering/columns.md#how-far-a-column-reaches) |

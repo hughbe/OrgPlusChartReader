@@ -5,6 +5,10 @@ public enum LayoutResult
 {
     Done = 0,
 
+    /// <summary>A group the layout looks up isn't there: the program refuses the chart (a style 33 encloser shorter than
+    /// its row, say).</summary>
+    NotFound = 0x0B,
+
     /// <summary>The group is too big: taller than 2,160 or wider than 2,880 view units.</summary>
     TooBig = 0x67,
 
@@ -48,6 +52,47 @@ public partial class GroupLayout
     /// </summary>
     protected virtual LayoutResult LayOutBelow(Group below, bool force) =>
         throw new NotSupportedException($"Style {below.Style} isn't laid out yet.");
+
+    /// <summary>
+    /// The group layout (<c>0x421A80</c>): lays out boxes <paramref name="first"/> to <paramref name="last"/> of a group
+    /// as a row, <paramref name="levelTop"/> from its top, and again, the boxes sized again first, when sizing is
+    /// pending for a group with no object to report, when a box that encloses its group wants another width (the boxes
+    /// then keeping their widths), or when the row asks to be laid out again and then finds an enclosure grew. Each
+    /// retry is not forced.
+    /// </summary>
+    protected virtual LayoutResult LayOutRows(Group group, int first, int last, int levelTop, bool force)
+    {
+        var result = Row(group, first, last, levelTop, force);
+        if (group.ErrorObject == 0 && SizingPending())
+        {
+            var sized = Size(group);
+            if (sized != LayoutResult.Done)
+                return sized;
+            result = Row(group, first, last, levelTop, false);
+        }
+        if (result == LayoutResult.EnclosureGrew)
+            result = Relay(group, first, last, levelTop);
+        if (result == LayoutResult.Again && (result = Row(group, first, last, levelTop, false)) == LayoutResult.EnclosureGrew)
+            result = Relay(group, first, last, levelTop);
+        return result;
+    }
+
+    private LayoutResult Relay(Group group, int first, int last, int levelTop)
+    {
+        var sized = Size(group);
+        if (sized != LayoutResult.Done)
+            return sized;
+        Relaying = true;
+        var result = Row(group, first, last, levelTop, false);
+        Relaying = false;
+        return result;
+    }
+
+    /// <summary>Whether a level of the chart is waiting for its boxes to be sized (<c>0x4374AB</c>).</summary>
+    protected virtual bool SizingPending() => throw new NotSupportedException("Sizing boxes isn't ported yet.");
+
+    /// <summary>Sizes a group's boxes again (<c>0x43F494</c>).</summary>
+    protected virtual LayoutResult Size(Group group) => throw new NotSupportedException("Sizing boxes isn't ported yet.");
 
     /// <summary>The room a box's lines leave beside it: its shadow, and half its border's outer width (<c>0x421DB4</c>).</summary>
     private static Bounds LineRoom(in BoxEntry entry)
