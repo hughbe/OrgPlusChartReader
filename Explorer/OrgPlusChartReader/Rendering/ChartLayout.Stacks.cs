@@ -807,10 +807,11 @@ public sealed partial class ChartLayout
 
         span.MarginLeft = (directly && listed ? (stack.LeftOfLine ? 0 : whole - o / 2) : whole) + (style == 28 ? whole : 0);
         span.MarginRight = listed ? whole : span.MarginLeft;
-        if (listed && stack.LeftOfLine && parent >= 0)
+        if (listed && stack.LeftOfLine && parent >= 0 && !directly)
         {
             // A style 7 stack whose every box is wider than its groups below has its frame's left line as much nearer
-            // as a style 6 frame's would be in all; its boxes and right line keep their place
+            // as a style 6 frame's would be in all; its boxes and right line keep their place. Not when every box has a
+            // column or style 9 stack right below, whose frame is at the boxes' reach already
             // (docs/rendering/lists-and-stacks.md#exceptions).
             span.MarginLeft -= WithinBoxes(boxes);
         }
@@ -999,6 +1000,22 @@ public sealed partial class ChartLayout
                 if (ColumnLineInside(b) is int inside)
                 {
                     _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + inside - (whole - o / 2));
+                }
+            }
+        }
+
+        if (parent >= 0 && listed && stack.LeftOfLine)
+        {
+            // A style 7 frame's left line is also W − ⌊o/2⌋ left of how far a style 9 stack below any of its boxes
+            // reaches, as a style 9 frame's is (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+            foreach (int b in boxes)
+            {
+                foreach (int g in _chart.Boxes[b].ChildGroups)
+                {
+                    if (StyleOf(g) == 9 && _reachLeft[g] != int.MinValue)
+                    {
+                        _frameLeft[group] = Math.Min(_frameLeft[group], _centre[b] + _reachLeft[g] - whole + o / 2);
+                    }
                 }
             }
         }
