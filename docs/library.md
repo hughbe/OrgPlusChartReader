@@ -1,6 +1,6 @@
 # The C# library
 
-`OrgPlusChartReader` (.NET Standard 2.0, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
+`OrgPlusChartReader` (.NET 9, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
 
 The API is pre-release: names change as findings name fields.
 

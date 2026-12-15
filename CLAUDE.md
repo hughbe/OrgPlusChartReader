@@ -46,7 +46,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | `docs/rendering` | How the program lays out and draws a chart, one page per step |
 | `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |
 | `docs/reverse-engineering` | Methods, the program's routines by address (`program.md`), and `open-questions.md` |
-| `Explorer/OrgPlusChartReader` | The C# reader (.NET Standard 2.0). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
+| `Explorer/OrgPlusChartReader` | The C# reader (.NET 9). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
