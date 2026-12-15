@@ -1156,6 +1156,12 @@ public sealed partial class ChartLayout
         else
         {
             PackRows(shape, boxes, shapes, leftOfLine: true, step: 2, both: true);
+            if (parent >= 0 && IsSilent(parent))
+            {
+                // Below a silent position, which takes no room, the first pair's outline starts where the line leaves
+                // it (docs/rendering/columns.md#packing-against-other-columns).
+                PackAboveFirstRow(shape, boxes, shapes, 2, top);
+            }
         }
 
         _lineX[group] = 0;
@@ -1527,6 +1533,36 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// The outline of a group's first row of <paramref name="step"/> boxes from <paramref name="top"/> down to the row's
+    /// top, on both sides, as far out as the row's boxes and their subtrees reach, and on the right at least to
+    /// <paramref name="shortRow"/>.
+    /// </summary>
+    private void PackAboveFirstRow(Contour shape, List<int> boxes, Contour[] shapes, int step, int top, int shortRow = int.MinValue)
+    {
+        int from = OwnBand(boxes[0]).Top;
+        if (from <= top)
+        {
+            return;
+        }
+
+        int left = int.MaxValue, right = shortRow;
+        for (int j = 0; j < Math.Min(step, boxes.Count); j++)
+        {
+            var own = OwnBand(boxes[j]);
+            left = Math.Min(left, _centre[boxes[j]] + own.Left);
+            right = Math.Max(right, _centre[boxes[j]] + own.Right);
+            foreach (var band in shapes[j].Bands)
+            {
+                left = Math.Min(left, _centre[boxes[j]] + band.Left);
+                right = Math.Max(right, _centre[boxes[j]] + band.Right);
+            }
+        }
+
+        shape.Pack(new Band(top, from, left, left + 1));
+        shape.Pack(new Band(top, from, right - 1, right));
+    }
+
+    /// <summary>
     /// A column's, or a one-sided pairs group's, block: its boxes from the first one's top down to the bottom of their
     /// subtrees, as far out as they reach at the line's heights (docs/rendering/columns.md#packing-against-other-columns).
     /// <paramref name="side"/> is 0 for a block left of the line, 1 for one right of it.
@@ -1759,7 +1795,13 @@ public sealed partial class ChartLayout
             AddLine(shape, group, top, lineBottom[0], 0);
         }
 
-        PackRows(shape, boxes, shapes, leftOfLine: true, step: 4, both: true, shortRow: (boxes.Count == 2 ? 0 : line2 - middle) - 1);
+        int shortRow = (boxes.Count == 2 ? 0 : line2 - middle) - 1;
+        PackRows(shape, boxes, shapes, leftOfLine: true, step: 4, both: true, shortRow: shortRow);
+        if (parent >= 0 && IsSilent(parent))
+        {
+            // Below a silent position the first four's outline starts where the line leaves it, as pairs' does.
+            PackAboveFirstRow(shape, boxes, shapes, 4, LineTop(group, parent), boxes.Count < 4 ? shortRow : int.MinValue);
+        }
 
         _work.CentreArrays.Return(centres);
         return shape;
