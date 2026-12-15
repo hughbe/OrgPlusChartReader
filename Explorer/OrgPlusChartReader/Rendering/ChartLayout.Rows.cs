@@ -177,6 +177,34 @@ public sealed partial class ChartLayout
         own >= 0 ? own - half : Band.LineBeyond(own == Band.MirroredLine ? Band.Line(0) : own, half);
 
     /// <summary>
+    /// How far left of a box its chain's assistants reach as a row's parent is centred over it: each assistant's
+    /// rectangle grown by its border's whole width; <see cref="int.MaxValue"/> without a chain.
+    /// </summary>
+    private int ChainSpanLeft(int box)
+    {
+        int left = int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Chain)
+            {
+                continue;
+            }
+
+            foreach (int a in BoxesOf(g))
+            {
+                if (!IsSilent(a))
+                {
+                    var (al, _, _, _) = Reach(a);
+                    var (ael, _, _, _) = _extent[a];
+                    left = Math.Min(left, _centre[a] - _width[a] / 2 - WholeWidth(a) - (al - ael));
+                }
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
     /// or, for a top-level box, across all of their subtrees; kept 10 inside the end boxes' centres (docs/rendering/rows.md).
     /// </summary>
@@ -236,6 +264,10 @@ public sealed partial class ChartLayout
                     : (-half - WholeWidth(b) - (rl - el), _width[b] - half + WholeWidth(b) + (rr - el));
                 min = Math.Min(min, centres[i] + left);
                 max = Math.Max(max, centres[i] + right);
+                // A box's chain counts too, on the left only: its assistants as boxes are
+                // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                int chainLeft = ChainSpanLeft(b);
+                min = chainLeft == int.MaxValue ? min : Math.Min(min, centres[i] + chainLeft);
             }
         }
 
