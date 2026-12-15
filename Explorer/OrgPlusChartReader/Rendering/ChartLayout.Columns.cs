@@ -383,7 +383,7 @@ public sealed partial class ChartLayout
             {
                 // A style 33 enclosure counts as its box's own reach: the group from k left of its frame to the frame's
                 // right, cleared by the gap (docs/rendering/lists-and-stacks.md#style-33).
-                int frame = _dividerFrame[boxes[i]], k = _dividerReach[boxes[i]], frameLeft = -((frame - k) / 2);
+                int frame = _dividerFrame[boxes[i]], k = _dividerReach[boxes[i]], frameLeft = -FloorHalf(frame - k);
                 enclosure = Math.Max(enclosure, leftOfLine ? frameLeft + frame - own.Right : own.Left - (frameLeft - k));
                 need = Math.Max(need, Clearance(shapes[i], boxes[i], own, !leftOfLine, top, bottom, skipTop: _divider[boxes[i]]) + outline);
             }
@@ -781,7 +781,7 @@ public sealed partial class ChartLayout
                         // A style 33 enclosure counts from a unit inside its group, k left of its frame
                         // (docs/rendering/lists-and-stacks.md#style-33).
                         int frame = _dividerFrame[boxes[i]], k = _dividerReach[boxes[i]];
-                        under = -((frame - k) / 2) - k + 1;
+                        under = -FloorHalf(frame - k) - k + 1;
                     }
 
                     behind = Math.Min(behind, _centre[boxes[i]] + Math.Min(OwnBand(boxes[i]).Left, under));

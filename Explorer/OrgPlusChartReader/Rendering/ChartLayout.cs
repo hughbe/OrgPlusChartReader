@@ -575,7 +575,7 @@ public sealed partial class ChartLayout
                 var (outer, _, inner) = BorderWidths(_chart.Boxes[b].Border.Style);
                 int k = _dividerReach[b], whole = WholeWidth(b), line = inner > 0 ? inner : outer;
                 int frame = _dividerFrame[b];
-                int origin = _centre[b] - (frame - k) / 2;
+                int origin = _centre[b] - FloorHalf(frame - k);
                 dividerLeft = origin + whole - k - line / 2;
                 dividerRight = origin + frame - whole + line - line / 2;
             }

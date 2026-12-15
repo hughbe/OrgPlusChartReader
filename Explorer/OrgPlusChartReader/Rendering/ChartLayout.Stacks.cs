@@ -930,7 +930,7 @@ public sealed partial class ChartLayout
                 int right = extent.Right + half + own + boxShadowRight;
                 int left = Math.Max(-half - extent.Reach + own + boxShadowLeft, WholeWidth(parent) + shadowLeft);
                 int groupLeft = k + shadowLeft, groupRight = frame + shadowRight;
-                centre = -((frame - k) / 2) - groupLeft + left + (groupRight + groupLeft - right - left) / 2 + half - span.Shift;
+                centre = -FloorHalf(frame - k) - groupLeft + left + (groupRight + groupLeft - right - left) / 2 + half - span.Shift;
             }
             else if (measured)
             {
@@ -1127,7 +1127,7 @@ public sealed partial class ChartLayout
     private int EncloserFallsShort(int box)
     {
         int frame = _dividerFrame[box], k = _dividerReach[box];
-        return frame > 0 && _enclosureWidth[box] == 0 ? _width[box] / 2 + WholeWidth(box) - k - (frame - k) / 2 : 0;
+        return frame > 0 && _enclosureWidth[box] == 0 ? _width[box] / 2 + WholeWidth(box) - k - FloorHalf(frame - k) : 0;
     }
 
     /// <summary>
@@ -1171,7 +1171,8 @@ public sealed partial class ChartLayout
             }
 
             bool measured = ArrangementOf(g) is not (Arrangement.Row or Arrangement.Pairs or Arrangement.Fours) && !IsPlainStack(g);
-            groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half + DeepTextListInset(box, 18, _belowLeft[box]));
+            groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half
+                + (OverMirroredLists(box) ? MirroredInset(box, _belowLeft[box]) : DeepTextListInset(box, 18, _belowLeft[box])));
             groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + (IsPlainStack(g) && IsEnclosed(GroupOf(box)) ? (Outer(box) + 1) / 2 : half) - DeepTextListInset(box, 5, _belowRight[box]));
         }
 
