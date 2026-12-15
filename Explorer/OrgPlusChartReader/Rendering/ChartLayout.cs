@@ -337,6 +337,7 @@ public sealed partial class ChartLayout
         Encloses = 1 << 2, // encloses a group below it (styles 19 and 33)
         Stacked = 1 << 3, // drawn as a stacked box
         OverTextLists = 1 << 4, // has groups below, every one a text list (style 5)
+        OverMirroredLists = 1 << 8, // has groups below, every one a mirrored text list (style 18)
         OverOnlyStacks = 1 << 5, // has groups below, every one a stack with a frame of its own
         OverColumnLine = 1 << 6, // has a column (style 2) below
         OverLoneLeaf = 1 << 7, // its only group is a column or text list (style 2 or 5) of one childless box
@@ -629,7 +630,7 @@ public sealed partial class ChartLayout
             var below = box.ChildGroups;
             int style = StyleOf(box.Group);
             var traits = BoxTraits.None;
-            bool onlyTextLists = below.Count > 0, onlyStacks = below.Count > 0;
+            bool onlyTextLists = below.Count > 0, onlyMirrored = below.Count > 0, onlyStacks = below.Count > 0;
             foreach (int g in below)
             {
                 int belowStyle = StyleOf(g);
@@ -637,6 +638,7 @@ public sealed partial class ChartLayout
                 traits |= enclosed ? BoxTraits.Encloses : 0;
                 traits |= belowStyle == 2 ? BoxTraits.OverColumnLine : 0;
                 onlyTextLists &= belowStyle == 5;
+                onlyMirrored &= belowStyle == 18;
                 onlyStacks &= ArrangementOf(g) == Arrangement.Stack && !enclosed;
             }
 
@@ -652,7 +654,8 @@ public sealed partial class ChartLayout
             bool textList = IsTextListStyle(style) && !encloses, silent = box.Type == BoxRecord.BoxType.SilentPosition;
             bool stacked = IsStackStyle(style) && !encloses;
             traits |= (textList ? BoxTraits.TextList : 0) | (silent ? BoxTraits.Silent : 0) | (stacked ? BoxTraits.Stacked : 0)
-                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyStacks ? BoxTraits.OverOnlyStacks : 0)
+                | (onlyTextLists ? BoxTraits.OverTextLists : 0) | (onlyMirrored ? BoxTraits.OverMirroredLists : 0)
+                | (onlyStacks ? BoxTraits.OverOnlyStacks : 0)
                 | (box.Record.IsHidden && !silent ? BoxTraits.Hidden : 0);
             _traits[b] = traits;
 

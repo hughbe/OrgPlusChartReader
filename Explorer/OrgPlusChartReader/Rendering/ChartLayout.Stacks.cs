@@ -106,6 +106,9 @@ public sealed partial class ChartLayout
     /// <summary>Whether every group below a box is a text list (style 5).</summary>
     private bool OverTextLists(int box) => (_traits[box] & BoxTraits.OverTextLists) != 0;
 
+    /// <summary>Whether every group below a box is a mirrored text list (style 18).</summary>
+    private bool OverMirroredLists(int box) => (_traits[box] & BoxTraits.OverMirroredLists) != 0;
+
     /// <summary>
     /// Whether what reaches furthest right below a box, at <paramref name="right"/> relative to it, is a column's box
     /// below a text list's rather than a text list's box, at any depth (docs/rendering/lists-and-stacks.md#a-text-list-below).
@@ -178,6 +181,38 @@ public sealed partial class ChartLayout
         }
 
         return right;
+    }
+
+    /// <summary>
+    /// How much nearer than <paramref name="left"/>, relative to a box's centre, its subtree counts on the left in a
+    /// stack: a mirrored text list (style 18) reaching furthest left counts its boxes' own border there, as style 5
+    /// does on the right (docs/rendering/lists-and-stacks.md#style-18); 0 otherwise. <paramref name="atOutline"/>: the
+    /// reach was measured ⌊o/2⌋ outside the list's boxes, as a style 9 stack's is.
+    /// </summary>
+    private int MirroredInset(int box, int left, bool atOutline = false)
+    {
+        if (!OverMirroredLists(box))
+        {
+            return 0;
+        }
+
+        int item = BoxesOf(_chart.Boxes[box].ChildGroups[0])[0];
+        return left == TextListItemsLeft(box) - (atOutline ? SmallerHalf(OwnOuter(item)) : 0) ? TextListInset(item) : 0;
+    }
+
+    /// <summary>How far left of a box's centre its text lists' own boxes reach, not what is below them.</summary>
+    private int TextListItemsLeft(int box)
+    {
+        int left = int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int item in BoxesOf(g))
+            {
+                left = Math.Min(left, _centre[item] + OwnBand(item).Left);
+            }
+        }
+
+        return left;
     }
 
     /// <summary>A box's last group's last box: the lowest of a text list.</summary>
@@ -454,17 +489,18 @@ public sealed partial class ChartLayout
         {
             _top[b] = from + o / 2 + Reach(b).Top;
             bottom = PlaceBoxSubtree(b);
-            if (OverTextLists(b) && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count == 0)
+            bool lists = OverTextLists(b) || OverMirroredLists(b);
+            if (lists && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count == 0)
             {
-                // A text list below counts its boxes' own border at its bottom, unless something hangs below its last
-                // box (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                // A text list below, of either style, counts its boxes' own border at its bottom, unless something
+                // hangs below its last box (docs/rendering/lists-and-stacks.md#a-text-list-below).
                 bottom -= TextListInset(LastTextListBox(b));
             }
 
             endsInBox = EndsLowInBox(b);
             // Below a text list with something hanging from its last box, the larger half of the lowest box's border
             // instead.
-            below = OverTextLists(b) && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count > 0 ? Outer(LowestBox(b)) : o;
+            below = lists && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count > 0 ? Outer(LowestBox(b)) : o;
             from = bottom + SpacingOf(GroupOf(b)).VerticalGap + LargerHalf(below) - (endsInBox ? HairlineUnit(below) : 0);
         }
 
@@ -926,7 +962,8 @@ public sealed partial class ChartLayout
         for (int i = 0; i < boxes.Count; i++)
         {
             int b = boxes[i], rect = _centre[b] - _width[b] / 2;
-            int beyond = HasGroups(b) ? rect - (_centre[b] + EnclosedSubtree(b, shapes[i]).Reach) : 0;
+            int below = HasGroups(b) ? EnclosedSubtree(b, shapes[i]).Reach : 0;
+            int beyond = HasGroups(b) ? rect - (_centre[b] + below + MirroredInset(b, below, atOutline: true)) : 0;
             reach = Math.Min(reach, rect - gap - Math.Max(0, halfPen + whole + beyond));
         }
 
@@ -1133,6 +1170,8 @@ public sealed partial class ChartLayout
                 left = Math.Min(OwnBand(box).Left, _lineX[g] + 1 - Pen(g) / 2 + o / 2 - 1);
             }
         }
+
+        left += MirroredInset(box, left);
 
         int right = shape.Right;
         if (OverTextLists(box) && right == _belowRight[box] && !ColumnBoxReaches(box, right))
