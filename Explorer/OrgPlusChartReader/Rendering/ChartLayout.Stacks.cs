@@ -200,6 +200,60 @@ public sealed partial class ChartLayout
         return left == TextListItemsLeft(box) - (atOutline ? SmallerHalf(OwnOuter(item)) : 0) ? TextListInset(item) : 0;
     }
 
+    /// <summary>
+    /// Where a text list deeper in a box's subtree than its own groups reaches furthest out, as one directly below
+    /// does: the item of a list of <paramref name="style"/> (5 for the right, 18 for the left) whose own band reaches
+    /// furthest that way, relative to the box's centre, and whether any other box or the list's line reaches as far;
+    /// item −1 when there is none (docs/rendering/lists-and-stacks.md#a-text-list-below).
+    /// </summary>
+    private (int Item, int Reach, bool Others) DeepTextList(int box, int style)
+    {
+        bool right = style == 5;
+        int item = -1, reach = right ? int.MinValue : int.MaxValue, others = right ? int.MinValue : int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            foreach (int b in BoxesOf(g))
+            {
+                Walk(b, _centre[b], depth: 1);
+            }
+        }
+
+        return (item, reach, right ? others >= reach : others <= reach);
+
+        void Walk(int b, int dx, int depth)
+        {
+            var own = OwnBand(b);
+            int end = dx + (right ? own.Right : own.Left);
+            if (depth > 1 && StyleOf(GroupOf(b)) == style)
+            {
+                if (right ? end > reach : end < reach)
+                {
+                    item = b;
+                    reach = end;
+                }
+            }
+            else
+            {
+                others = right ? Math.Max(others, end) : Math.Min(others, end);
+            }
+
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                foreach (int c in BoxesOf(g))
+                {
+                    Walk(c, dx + _centre[c], depth + 1);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// How much nearer than <paramref name="reach"/> a box's subtree counts where a text list of <paramref name="style"/>
+    /// deeper in it reaches furthest out alone (see <see cref="DeepTextList"/>); 0 otherwise.
+    /// </summary>
+    private int DeepTextListInset(int box, int style, int reach) =>
+        DeepTextList(box, style) is (int item, int end, false) && item >= 0 && end == reach ? TextListInset(item) : 0;
+
     /// <summary>How far left of a box's centre its text lists' own boxes reach, not what is below them.</summary>
     private int TextListItemsLeft(int box)
     {
@@ -493,8 +547,14 @@ public sealed partial class ChartLayout
             if (lists && _chart.Boxes[LastTextListBox(b)].ChildGroups.Count == 0)
             {
                 // A text list below, of either style, counts its boxes' own border at its bottom, unless something
-                // hangs below its last box (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                // hangs below its last box (docs/rendering/lists-and-stacks.md#a-text-list-below); so does one further
+                // down that reaches lowest.
                 bottom -= TextListInset(LastTextListBox(b));
+            }
+            else if (!lists && HasGroups(b) && LowestBox(b) is int lowest && lowest != b && IsTextListStyle(StyleOf(GroupOf(lowest)))
+                && _chart.Boxes[lowest].ChildGroups.Count == 0)
+            {
+                bottom -= TextListInset(lowest);
             }
 
             endsInBox = EndsLowInBox(b);
@@ -1080,8 +1140,8 @@ public sealed partial class ChartLayout
             }
 
             bool measured = ArrangementOf(g) is not (Arrangement.Row or Arrangement.Pairs or Arrangement.Fours) && !IsPlainStack(g);
-            groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half);
-            groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half);
+            groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half + DeepTextListInset(box, 18, _belowLeft[box]));
+            groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half - DeepTextListInset(box, 5, _belowRight[box]));
         }
 
         if (shape.PointLeft != int.MaxValue)
@@ -1174,16 +1234,18 @@ public sealed partial class ChartLayout
             }
         }
 
-        int inset = MirroredInset(box, left);
+        int inset = OverMirroredLists(box) ? MirroredInset(box, left) : DeepTextListInset(box, 18, left);
         left += inset;
 
         int right = shape.Right;
         if (OverTextLists(box) && right == _belowRight[box] && !ColumnBoxReaches(box, right))
         {
             // A text list reaching furthest right counts its boxes' own border there; a column's box below one counts
-            // as any box does (docs/rendering/lists-and-stacks.md#a-text-list-below).
+            // as any box does (docs/rendering/lists-and-stacks.md#a-text-list-below). So does one further down.
             right -= TextListInset(BoxesOf(below[0])[0]);
         }
+        int deepInset = OverTextLists(box) ? 0 : DeepTextListInset(box, 5, right);
+        right -= deepInset;
 
         if (stack.Listed && below.Count > 0)
         {
@@ -1213,10 +1275,10 @@ public sealed partial class ChartLayout
             var own = StackedBand(box, stack.Narrowing / 2);
             subtree.Left = Math.Min(own.Left + narrower, _belowLeft[box] + framed);
             // Among boxes wider than their groups, a text list still counts its boxes' own border on the right.
-            subtree.Right = Math.Max(own.Right - narrower, (stack.Mixed ? right : _belowRight[box]) - framed);
+            subtree.Right = Math.Max(own.Right - narrower, (stack.Mixed ? right : _belowRight[box] - deepInset) - framed);
             var outer = StackedBand(box, o / 2);
             subtree.PlaceLeft = Math.Min(outer.Left + narrower, _belowLeft[box] + o / 2);
-            subtree.PlaceRight = Math.Max(outer.Right - narrower, (stack.Mixed ? right : _belowRight[box]) - o / 2);
+            subtree.PlaceRight = Math.Max(outer.Right - narrower, (stack.Mixed ? right : _belowRight[box] - deepInset) - o / 2);
             if (stack.Plain && ColumnLineInside(box) is int line)
             {
                 // The frame stays clear of the column as far as the program counts it reaching: (W − o)/2 further
