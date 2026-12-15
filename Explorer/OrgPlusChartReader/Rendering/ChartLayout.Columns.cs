@@ -140,7 +140,7 @@ public sealed partial class ChartLayout
                 continue; // within the box
             }
 
-            if (_reachLeft[g] == int.MinValue || !rows && (ArrangementOf(g) == Arrangement.Row || IsPlainStack(g)))
+            if (_reachLeft[g] == int.MinValue || !rows && (ArrangementOf(g) is Arrangement.Row or Arrangement.Pairs or Arrangement.Fours || IsPlainStack(g)))
             {
                 return null;
             }

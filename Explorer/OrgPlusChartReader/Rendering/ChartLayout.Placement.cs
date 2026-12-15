@@ -231,6 +231,10 @@ public sealed partial class ChartLayout
         // nor through rows, but it is by everything packed beside the column-routine group that holds that box
         // (docs/rendering/columns.md#overhang).
         placed.SettleOverhang(arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows or Arrangement.Column);
+        if (parent >= 0 && arrangement is Arrangement.Pairs or Arrangement.Fours)
+        {
+            MeasureRow(group);
+        }
 
         if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
             && AnyHasGroups(boxes))

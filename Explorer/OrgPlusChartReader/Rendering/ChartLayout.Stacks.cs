@@ -1039,7 +1039,7 @@ public sealed partial class ChartLayout
                 continue;
             }
 
-            bool measured = ArrangementOf(g) != Arrangement.Row && !IsPlainStack(g);
+            bool measured = ArrangementOf(g) is not (Arrangement.Row or Arrangement.Pairs or Arrangement.Fours) && !IsPlainStack(g);
             groupsLeft = Math.Min(groupsLeft, measured && _reachLeft[g] != int.MinValue ? _reachLeft[g] : _belowLeft[box] - half);
             groupsRight = Math.Max(groupsRight, measured && _reachRight[g] != int.MinValue ? _reachRight[g] : _belowRight[box] + half);
         }
