@@ -590,6 +590,9 @@ public sealed partial class ChartLayout
 
         /// <summary>Style 9 over text lists: how far inside the box's rectangle the frame's left line may go.</summary>
         public int ListInside;
+
+        /// <summary>How much nearer <see cref="Left"/> is than the subtree's reach: a mirrored text list's own border.</summary>
+        public int Inset;
     }
 
     /// <summary>A stack's width as its frame is sized, and where it stands relative to the parent's centre.</summary>
@@ -1171,7 +1174,8 @@ public sealed partial class ChartLayout
             }
         }
 
-        left += MirroredInset(box, left);
+        int inset = MirroredInset(box, left);
+        left += inset;
 
         int right = shape.Right;
         if (OverTextLists(box) && right == _belowRight[box] && !ColumnBoxReaches(box, right))
@@ -1197,7 +1201,7 @@ public sealed partial class ChartLayout
             }
         }
 
-        var subtree = new StackedSubtree { Left = left, Right = right, PlaceLeft = left, PlaceRight = right };
+        var subtree = new StackedSubtree { Left = left, Right = right, PlaceLeft = left, PlaceRight = right, Inset = inset };
         if (stack.OverColumns && !stack.Listed)
         {
             // When every box has a column or text list below, the frame is sized as if the groups below and a
@@ -1339,7 +1343,9 @@ public sealed partial class ChartLayout
         {
             var own = OwnBand(boxes[i]);
             ownLeft = Math.Max(ownLeft, -(_width[boxes[i]] / 2) - own.Left);
-            need = Math.Max(need, Clearance(shapes[i], boxes[i], own, true, lineTop, _top[last] + _height[last]));
+            int clearance = Clearance(shapes[i], boxes[i], own, true, lineTop, _top[last] + _height[last]);
+            // A mirrored text list beside the line counts its boxes' own border there too (docs/rendering/lists-and-stacks.md#style-18).
+            need = Math.Max(need, clearance > 0 ? clearance - subtrees[i].Inset : clearance);
             nearer &= i == boxes.Count - 1 || OverColumnOrListedRight(boxes[i]) || BelowStaysRight(boxes[i], shapes[i]);
         }
 
