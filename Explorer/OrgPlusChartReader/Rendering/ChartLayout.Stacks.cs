@@ -1066,6 +1066,29 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
+    /// How far a style 9 stack's boxes, their rectangles' left at <paramref name="rect"/>, must move right for every box
+    /// but the last to keep a style 9 stack below it the gap and the box's W from the line
+    /// (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+    /// </summary>
+    private int NinePush(List<int> boxes, int line, int gap, int rect)
+    {
+        int push = int.MinValue;
+        for (int i = 0; i < boxes.Count - 1; i++)
+        {
+            int b = boxes[i];
+            foreach (int g in _chart.Boxes[b].ChildGroups)
+            {
+                if (StyleOf(g) == 9 && _reachLeft[g] != int.MinValue)
+                {
+                    push = Math.Max(push, line + gap + WholeWidth(b) - (rect + _width[b] / 2 + _reachLeft[g]));
+                }
+            }
+        }
+
+        return push;
+    }
+
+    /// <summary>
     /// How far a style 9 stack below a box reaches left, as the program counts it, and where its frame's left line is
     /// when its boxes have groups below (docs/rendering/lists-and-stacks.md#a-style-9-stack-below). The reach is the
     /// boxes' rectangles' left less the gap and, when more, ⌊p/2⌋ + W + how far any box's subtree reaches left of its
@@ -1500,6 +1523,9 @@ public sealed partial class ChartLayout
         }
         if (!nearer)
         {
+            // A box over a style 9 stack (any but the last) still keeps that stack's reach the gap and W from the line,
+            // its frame staying put (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+            span.BoxShift = Math.Max(0, NinePush(boxes, line, gap, span.Left + span.ReachLeft + span.Shift));
             return;
         }
 
@@ -1577,18 +1603,11 @@ public sealed partial class ChartLayout
 
                 columnPush = Math.Max(columnPush, line + gap + pens + WholeWidth(b) - (rect + _width[b] / 8));
             }
-
-            // A box over a style 9 stack keeps that stack's reach the near gap and W from the line
-            // (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
-            foreach (int g in _chart.Boxes[b].ChildGroups)
-            {
-                if (StyleOf(g) == 9 && _reachLeft[g] != int.MinValue)
-                {
-                    int rect = span.Left + span.ReachLeft + moved;
-                    columnPush = Math.Max(columnPush, line + gap + WholeWidth(b) - (rect + _width[b] / 2 + _reachLeft[g]));
-                }
-            }
         }
+
+        // A box over a style 9 stack keeps that stack's reach the near gap and W from the line
+        // (docs/rendering/lists-and-stacks.md#a-style-9-stack-below).
+        columnPush = Math.Max(columnPush, NinePush(boxes, line, gap, span.Left + span.ReachLeft + moved));
 
         moved += columnPush;
         if (!HasGroupsOutside(last))
