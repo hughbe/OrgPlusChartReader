@@ -457,14 +457,15 @@ public sealed partial class ChartLayout
     /// <summary>
     /// How much narrower a stack's frame is when every box has groups below that lie within its width: the least of
     /// their border's whole width and the room their groups leave them on either side; 0 when any box has none, or
-    /// has a column or text list below (docs/rendering/lists-and-stacks.md#exceptions).
+    /// has a column or text list below. With <paramref name="skipColumns"/> a box over a column doesn't count, and
+    /// with <paramref name="skipNines"/> nor does one over a style 9 stack (docs/rendering/lists-and-stacks.md#exceptions).
     /// </summary>
-    private int WithinBoxes(List<int> boxes, bool skipColumns = false)
+    private int WithinBoxes(List<int> boxes, bool skipColumns = false, bool skipNines = false)
     {
         int narrower = int.MaxValue;
         foreach (int b in boxes)
         {
-            if (skipColumns && OverColumn(b))
+            if (skipColumns && OverColumn(b) || skipNines && OverNine(b))
             {
                 continue;
             }
@@ -480,6 +481,20 @@ public sealed partial class ChartLayout
         }
 
         return narrower;
+    }
+
+    /// <summary>Whether a style 9 stack hangs below a box.</summary>
+    private bool OverNine(int box)
+    {
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (StyleOf(g) == 9)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -810,10 +825,10 @@ public sealed partial class ChartLayout
         if (listed && stack.LeftOfLine && parent >= 0 && !directly)
         {
             // A style 7 stack whose every box is wider than its groups below has its frame's left line as much nearer
-            // as a style 6 frame's would be in all; its boxes and right line keep their place. Not when every box has a
-            // column or style 9 stack right below, whose frame is at the boxes' reach already
-            // (docs/rendering/lists-and-stacks.md#exceptions).
-            span.MarginLeft -= WithinBoxes(boxes);
+            // as a style 6 frame's would be in all; its boxes and right line keep their place. A box over a style 9
+            // stack doesn't count, and nothing narrows it when every box has a column or style 9 stack right below,
+            // whose frame is at the boxes' reach already (docs/rendering/lists-and-stacks.md#exceptions).
+            span.MarginLeft -= WithinBoxes(boxes, skipNines: true);
         }
 
         if (listed)
