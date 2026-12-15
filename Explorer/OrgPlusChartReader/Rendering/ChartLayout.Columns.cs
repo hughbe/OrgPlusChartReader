@@ -1739,10 +1739,11 @@ public sealed partial class ChartLayout
             {
                 // Toward a box packed against it on its left, a column's or text list's line counts ⌊o/2⌋ − 1 nearer
                 // its boxes, so that the box stands the gap + ⌊o/2⌋ + 1 from it, not its near gap; under a box without
-                // a border, at its reach. Toward a line it counts from itself (docs/rendering/columns.md#how-far-a-line-reaches).
-                int nearer = Outer(ParentOf(group)) == 0 ? 0 : Outer(ParentOf(group)) / 2 - 1;
+                // a border, at its reach, but a box packed against it a unit further out. Toward a line it counts from
+                // itself (docs/rendering/columns.md#how-far-a-line-reaches).
+                int po = Outer(ParentOf(group)), nearer = po == 0 ? 0 : po / 2 - 1;
                 left = right + nearer;
-                halfLeft = Band.ColumnLine(nearer);
+                halfLeft = po == 0 ? Band.ReachLine : Band.ColumnLine(nearer);
             }
         }
 

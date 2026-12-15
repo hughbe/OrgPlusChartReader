@@ -42,10 +42,17 @@ public sealed partial class ChartLayout
         /// <paramref name="nearer"/> nearer its boxes than the line; a line packed against it counts from the line
         /// itself, each line as a box with the default border (docs/rendering/columns.md#how-far-a-line-reaches).
         /// </summary>
-        public static short ColumnLine(int nearer) => (short)(-4 - Math.Min(Math.Max(nearer, -1), 11));
+        public static short ColumnLine(int nearer) => (short)(-4 - Math.Min(Math.Max(nearer, -1), 10));
 
-        /// <summary>How much nearer its boxes a <see cref="ColumnLine"/> end counts, or null for any other end.</summary>
-        public static int? ColumnLineNearer(short own) => own <= -3 && own > LineHalf ? -4 - own : null;
+        /// <summary>
+        /// The left end of a column's or text list's line below a box without a border: at the line's reach, but a box
+        /// packed against it stands a unit further off (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public const short ReachLine = -15;
+
+        /// <summary>How much nearer its boxes a <see cref="ColumnLine"/> or <see cref="ReachLine"/> end counts, or null
+        /// for any other end.</summary>
+        public static int? ColumnLineNearer(short own) => own == ReachLine ? 0 : own <= -3 && own > LineHalf ? -4 - own : null;
 
         public Band(int top, int bottom, int left, int right)
             : this(top, bottom, left, right, NoHalf, NoHalf)

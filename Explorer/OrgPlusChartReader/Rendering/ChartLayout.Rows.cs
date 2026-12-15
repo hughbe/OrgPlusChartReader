@@ -152,7 +152,7 @@ public sealed partial class ChartLayout
         int centre = int.MinValue;
         foreach (var b in bands)
         {
-            int right = OwnHalf(b.HalfLeft, half);
+            int right = b.HalfLeft == Band.ReachLine ? 1 : OwnHalf(b.HalfLeft, half);
             foreach (var a in placed)
             {
                 if (a.Overlaps(b))
