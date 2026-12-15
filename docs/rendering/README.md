@@ -15,7 +15,7 @@ A renderer works in this order, and the pages follow it.
 | 1. Measure text: fonts, line heights, wrapping | [Text](text.md) |
 | 2. Size each box from its text, then share sizes across each level | [Box size](box-size.md) |
 | 3. Work out what each box occupies: its outline and its shadow's room | [What a box occupies](reach.md) |
-| 4. Place each group's boxes under its parent, by the group's layout style | [Rows](rows.md), [Columns, pairs and fours](columns.md), [Text lists and stacks](lists-and-stacks.md), [Assistants and co-managers](assistants-and-co-managers.md) |
+| 4. Place each group's boxes under its parent, by the group's layout style, packing subtrees by their [contours](contours.md) | [Rows](rows.md), [Columns, pairs and fours](columns.md), [Text lists and stacks](lists-and-stacks.md), [Assistants and co-managers](assistants-and-co-managers.md) |
 | 5. Place the whole chart on the page | [The page](page.md) |
 | 6. Run the connecting lines between the placed boxes | [Connecting lines](connecting-lines.md) |
 | 7. Route the connectors the user drew | [Connectors](connectors.md) |
@@ -31,6 +31,7 @@ A renderer works in this order, and the pages follow it.
 | rectangle | a box's own rectangle, which its border is drawn around |
 | outline | the outside edge of what the border pen paints |
 | reach | the outline plus the room the box's shadow reserves. Boxes are packed by their reach. |
+| contour | a subtree's left and right sides, as steps of a height and a reach ([contours](contours.md)) |
 | *o* | the outer width of a box's border: 2 for the default 1 point border |
 | stem | the vertical line down from a parent box |
 | joining line | the horizontal line a group's boxes hang from |

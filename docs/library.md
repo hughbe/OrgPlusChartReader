@@ -218,6 +218,8 @@ A `Contour` holds the two things the docs call a subtree's reach and its outline
 - **what it is packed by**: its `Band`s, each a span of heights with the furthest left and right the subtree [reaches](rendering/reach.md) there, and marks for what counts only against some neighbours (a column's line, a row's next box). `Add` and `AddBox` add what is drawn and packed, `Pack` what is only packed against, and `AddUnpacked` what is drawn but not packed against;
 - **the program's outline**, which the chart is [centred on the page](rendering/page.md#centred) by: `OutlineLeft` and `OutlineRight`, with `AddOutline` and `AddOutlinePoint` for what counts only there.
 
+The layout is being rebuilt on the program's own routines, read from its decompiled code (`Harness/orgharness/layout.py`). The first piece is in `Rendering/Layout`: `Contour`, the program's [contour](rendering/contours.md), public for anyone packing subtrees as the program does. It is a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing. `ChartLayout` doesn't use it yet.
+
 ### What the drawing gives
 
 Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a polygon's outline; or a string.
@@ -267,6 +269,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrganizationChartTests.cs` | the reader over every sample |
 | `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
+| `ContourTests.cs` | each `Contour` operation against the program's routine, over the calls recorded in `Data/contours.json` (`python -m orgharness.contours`) |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |

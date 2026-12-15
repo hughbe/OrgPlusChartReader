@@ -200,6 +200,12 @@ scene.boxes                                                        # outlines: (
 .venv/bin/python -m orgharness.layout decompile out/decomp            # C for each routine (needs `brew install ghidra`)
 ```
 
+`python -m orgharness.contours OUT.json CHART.opx... --random N` records calls of the program's [contour](../docs/rendering/contours.md) routines, both made while it lays charts out and made directly on random contours, for the C# tests' `Data/contours.json`:
+
+```bash
+.venv/bin/python -m orgharness.contours ../Explorer/OrgPlusChartReader.Tests/Data/contours.json ../Samples/Generated/**/*.opx --per-chart 40 --random 1500
+```
+
 Coverage says which branches our charts exercise, so a chart can be built for each side no chart takes yet. `state` (the `LayoutState` probe) keeps each group's block as the routine laying it out returns: a port of the routines must leave the same values. `decompile` runs Ghidra's headless analyser with `ghidra/Decomp.java`.
 
 ## Searching for new code

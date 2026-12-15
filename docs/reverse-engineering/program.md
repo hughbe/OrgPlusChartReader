@@ -161,6 +161,11 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x436EB0` | a group's outline, a row at a time (args: group, rows, boxes to a row, bottom, floor, flags): beside each row but the last, down to the next row's top (`+0x34`); beside the last, its rectangles, then down to the group's bottom by its first box's reach (`+0x18`, `+0x14`) when that box's flag `+0xF5` bit 0 is set | [columns](../rendering/columns.md#packing-against-other-columns) |
 | `0x437340` | in `0x436EB0` (called at `0x421492`), which merges a group's contour lists of (height, reach) and sets its rectangle (`+0x1c`, `+0x24`): writes each reach, the larger of a box's left reach and a floor from the column routine (`0x41EF96`); the last box counts its rectangle beside it | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
+| `0x4358DA` | a subtree's clearance from the row so far: the largest sum of overlapping steps' reaches | [contours](../rendering/contours.md) |
+| `0x4367DB` | starts a row's contour with its first subtree's, a step down | [contours](../rendering/contours.md) |
+| `0x435A1E` | merges a subtree's contour into the row's | [contours](../rendering/contours.md) |
+| `0x436768`, `0x435F7C`, `0x436D8E` | clears a contour; makes room for a step below the first; takes the first step off (clearing the left side's step by the right side's count) | [contours](../rendering/contours.md) |
+| `0x4379C0` | a group's box entry by index, from the offsets at `+0xC4`; an entry is `0x208` bytes | [contours](../rendering/contours.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
 | `0x421C7C` | whether a box shows text on a line below its frame on one side: walks its line records from the first at or below the frame's bottom, the even ones for side 1, the odd for side 0; no when the box's `+0xF4` has bit 4 | [lines outside the markers](../rendering/text.md#lines-outside-the-markers) |
 | `0x424003` | in the row routine: starts a group's line below the parent's lines under its frame, when the flag a line beside its parent's side set earlier in the run is set and `0x421C7C` says so | lines outside the markers |
@@ -169,8 +174,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
 | `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
 | `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |
-| `0x436BF7`, `0x436D83` | also sets the chart's outline from the root's left and right contours (`SetRect`) | the page |
-| `0x4358C0` | the right contour of a subtree, per level | the page |
+| `0x436BF7` | sets a group's rectangle (`+0x1C`) from its contour, the widest reach of each side (`SetRect` at `0x436D83`): a stack's frame, and at the root the chart's outline | [contours](../rendering/contours.md#the-outline), [the page](../rendering/page.md) |
+| `0x4358C0` | a contour's right side, `0x40` + 8*d* bytes after its left | [contours](../rendering/contours.md) |
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
 | `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
 | `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
@@ -202,7 +207,6 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42D580` | the corner of a shaped box | drawing |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
-| `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
 | `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |

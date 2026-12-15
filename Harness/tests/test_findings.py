@@ -7671,3 +7671,58 @@ def test_org_plus_3_installer_display_check_runs_from_bbdisp():
     assert w.read(w.lin(out), 8) == bytes([0, 0, 1, 0, 0, 0, 0, 0])
     w.free_module(module)
     assert "BBDISP" not in w.modules and ("FreeModule", "BBDISP") in w.events
+
+
+def _contour(emu, depth, left, right, left_last=None, right_last=None):
+    """A contour in the program's memory: each side a header (height, last step) and depth + 7 steps."""
+    from orgharness import contours
+
+    def side(steps, last):
+        steps = steps + [(0, 0)] * (depth + 7 - len(steps))
+        return [sum(h for h, _ in steps), len([s for s in steps if s[0]]) - 1 if last is None else last] + [
+            v for step in steps for v in step]
+
+    values = side(left, left_last) + side(right, right_last)
+    address = emu.alloc(4 * len(values))
+    emu.write(address, struct.pack(f"<{len(values)}i", *values))
+    return address, lambda: list(struct.unpack(f"<{len(values)}i", emu.read(address, 4 * len(values))))
+
+
+def test_a_contour_packs_by_the_widest_overlap_of_its_steps(chart):
+    # docs/rendering/contours.md#packing-a-row: the clearance is the largest sum of the reaches of overlapping steps,
+    # the row's first (its stem) left out; starting a row moves the first subtree a step down and clamps its reaches
+    # at 2,881; the room is depth + 7 steps a side
+    from orgharness import contours
+
+    emu = chart.emu
+    emu.restore(chart.booted)
+    row, _ = _contour(emu, 1, [(10, 0), (40, 92)], [(10, 999), (40, 92), (30, 60)])
+    nxt, _ = _contour(emu, 0, [(25, 80), (60, 20)], [(85, 0)])
+    assert emu.call(contours.CLEARANCE, row, 1, nxt, 0, 23) == 92 + 80 + 23
+    start, read = _contour(emu, 1, [], [])
+    emu.call(contours.START, start, 1, nxt, 0, 0, 3000)
+    after = read()
+    assert after[0:4] == [85, 2, 0, 0]  # the left side's height and last step; step 0 left for the stem
+    assert after[4:8] == [25, 80 - 3000, 60, 20 - 3000]
+    right = after[2 * (1 + 8):]
+    assert right[1] == 1 and right[4:6] == [85, 2881]  # 0 + 3000, held at one past 2,880
+
+
+def test_taking_a_contours_first_step_off_clears_the_left_side_by_the_right_sides_count(chart):
+    # docs/rendering/contours.md#slips-the-program-makes
+    from orgharness import contours
+
+    emu = chart.emu
+    emu.restore(chart.booted)
+    contour, read = _contour(emu, 0, [(10, 1), (20, 2), (30, 3), (40, 4)], [(10, 5), (20, 6)])
+    group = emu.alloc(0x100)
+    emu.write(group + contours.GROUP_DEPTH, struct.pack("<i", 0))
+    emu.write(group + contours.GROUP_CONTOUR, struct.pack("<i", contour - group))
+    emu.call(contours.DROP_FIRST, group)
+    after = read()
+    left, right = after[:16], after[16:]
+    assert left[:2] == [90, 2] and right[:2] == [20, 0]
+    # The steps move up one, and the left side's old last (3) is cleared; then the left side's step 1, numbered by
+    # the right side's old last, loses its height too, while the right side's old last keeps its stale copy
+    assert left[2:10] == [20, 2, 0, 3, 40, 4, 0, 4]
+    assert right[2:6] == [20, 6, 20, 6]
