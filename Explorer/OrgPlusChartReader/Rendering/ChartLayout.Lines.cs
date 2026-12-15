@@ -217,10 +217,9 @@ public sealed partial class ChartLayout
         int y = int.MaxValue;
         for (int i = 0; i < count; i++)
         {
-            // A text list's manager counts a unit below its top and half its first line, or its whole box when it
-            // shows no text, rounded down.
+            // A text list's manager counts a unit below its top and half its whole box, rounded down.
             y = Math.Min(y, At(i) == parent && IsTextList(parent)
-                ? _top[parent] + 1 + (_firstLine[parent] > 0 ? _firstLine[parent] : _height[parent]) / 2
+                ? _top[parent] + 1 + _height[parent] / 2
                 : Middle(At(i), frame: false));
         }
 

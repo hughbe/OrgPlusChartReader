@@ -1238,6 +1238,14 @@ public sealed partial class ChartLayout
     /// shown and not empty, leaving out lines with none. A text list shows only the lines from the template's first
     /// marker (<c>04</c>) to before its second (<c>05</c>).
     /// </summary>
+    /// <summary>Whether the first template line a box shows has no text, so takes no line.</summary>
+    private bool FirstTemplateLineEmpty()
+    {
+        var texts = _work.TemplateLineTexts;
+        int first = Math.Max(0, _frameFirstTemplateLine);
+        return first < texts.Count && texts[first] < 0;
+    }
+
     private void TemplateLines(int b)
     {
         _lineCount = 0;
@@ -1940,7 +1948,9 @@ public sealed partial class ChartLayout
 
             lineWidth += gaps + wider + _lineExtras[k];
 
-            if (_firstLine[b] == 0)
+            // A text list's box measures its first line from the template's: none when that shows no text, though the
+            // text below it starts as if it weren't there (docs/rendering/lists-and-stacks.md#text-lists).
+            if (_firstLine[b] == 0 && !(IsTextList(b) && FirstTemplateLineEmpty()))
             {
                 _firstLine[b] = lineHeight;
             }
