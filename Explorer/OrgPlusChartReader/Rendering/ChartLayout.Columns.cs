@@ -930,6 +930,30 @@ public sealed partial class ChartLayout
     /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
     /// far as its subtrees need to clear the left side's.
     /// </summary>
+    /// <summary>
+    /// The program's measure of how far left a box's only group reaches, relative to the box's centre, when that group is
+    /// a style 12 column hung below it (docs/rendering/columns.md#how-far-a-column-reaches); null otherwise.
+    /// </summary>
+    private int? HungReach(int box) =>
+        OverHungColumn(box) && OnlyGroup(box) is var hung && !BoxesLeftOfLine(hung) && _reachLeft[hung] != int.MinValue ? _reachLeft[hung] : null;
+
+    /// <summary>
+    /// How far beyond the near gap a box on the right of a pairs line stands for what reaches towards the line, given
+    /// <paramref name="reach"/>, how far its subtree does past its own band: a box over a style 12 column keeps the
+    /// program's measure of that column the gap from the line; a style 18 list deeper down reaching furthest counts its
+    /// boxes' own border where the reach runs past them (docs/rendering/columns.md#pairs-style-3).
+    /// </summary>
+    private int RightOfPairsLine(int group, int box, Contour shape, int reach)
+    {
+        if (HungReach(box) is int hung)
+        {
+            return GapOf(group) - hung - Near(box) + OwnBand(box).Left;
+        }
+
+        // Where the reach runs past that list's own boxes, as a line's kept space does, they count by their own border.
+        return reach > 0 && DeepTextList(box, 18) is (int deep, int end, false) && deep >= 0 && shape.Left < end ? reach - TextListInset(deep) : reach;
+    }
+
     private Contour PlacePairs(int group, int parent, List<int> boxes, Contour[] shapes, int lineBottom)
     {
         int top = LineTop(group, parent), bottom = Math.Max(Middle(boxes[boxes.Count - 1]), lineBottom);
@@ -939,6 +963,7 @@ public sealed partial class ChartLayout
         {
             bool right = OnRight(group, i);
             int need = Clearance(shapes[i], boxes[i], OwnBand(boxes[i]), right, top, bottom);
+            need = right ? RightOfPairsLine(group, boxes[i], shapes[i], need) : need;
             if (right)
             {
                 needRight = Math.Max(needRight, need);
@@ -992,7 +1017,7 @@ public sealed partial class ChartLayout
         {
             if (OnRight(group, i))
             {
-                needRight = Math.Max(needRight, ReachLeftOf(shapes[i], boxes[i]));
+                needRight = Math.Max(needRight, RightOfPairsLine(group, boxes[i], shapes[i], ReachLeftOf(shapes[i], boxes[i])));
             }
         }
 
