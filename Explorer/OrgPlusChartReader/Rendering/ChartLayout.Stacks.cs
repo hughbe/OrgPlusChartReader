@@ -1295,6 +1295,12 @@ public sealed partial class ChartLayout
         }
 
         var subtree = new StackedSubtree { Left = left, Right = right, PlaceLeft = left, PlaceRight = right, Inset = inset };
+        if (HairlineUnit(o) != 0 && OverTextLists(box) && GroupsWithin(box))
+        {
+            // Under a hairline, a box whose text lists lie within its width is centred by its own reach on the right,
+            // a unit past where its subtree's right falls (docs/rendering/lists-and-stacks.md#exceptions).
+            subtree.PlaceRight = Math.Max(subtree.PlaceRight, OwnBand(box).Right);
+        }
         if (stack.OverColumns && !stack.Listed)
         {
             // When every box has a column or text list below, the frame is sized as if the groups below and a
