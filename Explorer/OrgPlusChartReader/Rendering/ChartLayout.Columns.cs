@@ -734,7 +734,7 @@ public sealed partial class ChartLayout
         }
         else if (boxes.Count == 1)
         {
-            PackSide(shape, boxes, shapes, leftOfLine ? 0 : 1, top, bottom, 1);
+            PackSide(shape, boxes, shapes, leftOfLine ? 0 : 1, top, bottom);
         }
         else
         {
@@ -1049,11 +1049,13 @@ public sealed partial class ChartLayout
             shape.AddAll(shapes[i], centre);
         }
 
-        // To what is beside the group, each side counts as a block as far out as its subtrees reach at the heights
-        // the line runs, from its first box's top down (the column routine's needs, docs/rendering/columns.md).
+        // To what is beside the group, a side of a one-sided group counts as a block as far out as its subtrees reach at
+        // the heights the line runs, from its first box's top down (the column routine's needs, docs/rendering/columns.md);
+        // a two-sided group counts only by the program's outline, a pair at a time
+        // (docs/rendering/columns.md#packing-against-other-columns).
         if (oneSided)
         {
-            PackSide(shape, boxes, shapes, OnRight(group, 0) ? 1 : 0, top, bottom, 1);
+            PackSide(shape, boxes, shapes, OnRight(group, 0) ? 1 : 0, top, bottom);
             if (!OnRight(group, 0))
             {
                 // To what is beside it, style 23's empty side counts as far out as a box there would stand, the near
@@ -1064,8 +1066,6 @@ public sealed partial class ChartLayout
         }
         else
         {
-            PackSide(shape, boxes, shapes, 0, top, bottom);
-            PackSide(shape, boxes, shapes, 1, top, bottom);
             PackRows(shape, boxes, shapes, leftOfLine: true, step: 2, both: true);
         }
 
@@ -1437,34 +1437,32 @@ public sealed partial class ChartLayout
         }
     }
 
-    /// <summary>A pairs side's block: the boxes from <paramref name="first"/> on, every other one.</summary>
-    private void PackSide(Contour shape, List<int> boxes, Contour[] shapes, int first, int top, int bottom, int step = 2)
+    /// <summary>
+    /// A column's, or a one-sided pairs group's, block: its boxes from the first one's top down to the bottom of their
+    /// subtrees, as far out as they reach at the line's heights (docs/rendering/columns.md#packing-against-other-columns).
+    /// <paramref name="side"/> is 0 for a block left of the line, 1 for one right of it.
+    /// </summary>
+    private void PackSide(Contour shape, List<int> boxes, Contour[] shapes, int side, int top, int bottom)
     {
         var line = new Band(top, bottom, 0, 0);
         int blockTop = int.MaxValue, blockBottom = int.MinValue, left = int.MaxValue, right = int.MinValue;
-        for (int i = step == 1 ? 0 : first; i < boxes.Count; i += step)
+        for (int i = 0; i < boxes.Count; i++)
         {
             blockTop = Math.Min(blockTop, OwnBand(boxes[i]).Top);
             foreach (var band in shapes[i].Bands)
             {
-                if (step == 1)
-                {
-                    // A column's block runs down to the bottom of its subtrees (docs/rendering/columns.md#packing-against-other-columns).
-                    blockBottom = Math.Max(blockBottom, band.Bottom);
-                }
-
+                blockBottom = Math.Max(blockBottom, band.Bottom);
                 if (band.Overlaps(line))
                 {
-                    blockBottom = Math.Max(blockBottom, band.Bottom);
                     left = Math.Min(left, _centre[boxes[i]] + band.Left);
                     right = Math.Max(right, _centre[boxes[i]] + band.Right);
                 }
             }
         }
 
-        if (blockBottom != int.MinValue)
+        if (left != int.MaxValue)
         {
-            shape.Pack(first == 0 ? new Band(blockTop, blockBottom, left, left + 1) : new Band(blockTop, blockBottom, right - 1, right));
+            shape.Pack(side == 0 ? new Band(blockTop, blockBottom, left, left + 1) : new Band(blockTop, blockBottom, right - 1, right));
         }
     }
 
@@ -1582,7 +1580,6 @@ public sealed partial class ChartLayout
                             : OverColumnsOnly(boxes[i]) ? bounded
                             : Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
                     }
-                    if (Environment.GetEnvironmentVariable("LAYDBG") != null) Console.Error.WriteLine($"DBG fours box {boxes[i]} contour {cleared - centre} block {bounded - centre} reach {ColumnsReach(boxes[i])} reachRows {ColumnsReach(boxes[i], rows: true)} left {own.Left} base {Base(boxes[i])}");
                     if (i >= 4 && i == boxes.Count - 1)
                     {
                         lastPush = Math.Max(0, cleared - bounded);
