@@ -924,12 +924,13 @@ public sealed partial class ChartLayout
             }
         }
 
-        // The line runs on through the silent position to the groups below it, so the boxes' subtrees clear it down
-        // to there.
+        // The line runs on through the silent position, down to the lowest reach of the boxes' subtrees, whether or
+        // not groups hang from it, so those subtrees clear it down to there
+        // (docs/rendering/assistants-and-co-managers.md#the-silent-position-and-what-hangs-from-it).
         int lineBottom = int.MinValue;
         foreach (int b in all)
         {
-            if (IsSilent(b) && HasGroups(b))
+            if (IsSilent(b))
             {
                 lineBottom = Math.Max(lineBottom, _top[b] + _height[b]);
             }
