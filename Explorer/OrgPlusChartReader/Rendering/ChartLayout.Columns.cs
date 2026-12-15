@@ -531,11 +531,11 @@ public sealed partial class ChartLayout
         {
             // The program's own measure of how far the column reaches left: each box's groups' reach (a childless
             // box's outline) the gap and half the pen further left, and a floor half the pen inside the line where
-            // the line would stand without moving nearer; a column (style 2) of one box with groups below counts that
-            // line itself beside its box; a hung column's box counts at its own edge if that is further
+            // the line would stand without moving nearer; a column (style 2 or 12) of one box with groups below counts that
+            // line itself beside its box; a hung column's other boxes count at their own edge if that is further
             // (docs/rendering/columns.md#how-far-a-column-reaches). At the top, a box's groups count as a top-level
             // box's do, a row of one as its box, and unknown where a hung column hangs below it.
-            bool lone = boxes.Count == 1 && StyleOf(group) == 2 && HasGroups(boxes[0]);
+            bool lone = boxes.Count == 1 && (StyleOf(group) == 2 || hung) && HasGroups(boxes[0]);
             int far = line - closer + (lone ? 0 : pen / 2), byGroups = far;
             foreach (int b in boxes)
             {
@@ -548,7 +548,7 @@ public sealed partial class ChartLayout
                 }
 
                 byGroups = Math.Min(byGroups, _centre[b] + at - horizontalGap - pen / 2);
-                if (hung)
+                if (hung && !lone)
                 {
                     at = Math.Min(at, Base(b));
                 }

@@ -193,7 +193,7 @@ public sealed partial class ChartLayout
     {
         if (!OverMirroredLists(box))
         {
-            return 0;
+            return atOutline ? DeepMirroredInsetAtOutline(box, left) : 0;
         }
 
         int item = BoxesOf(_chart.Boxes[box].ChildGroups[0])[0];
@@ -203,7 +203,7 @@ public sealed partial class ChartLayout
         }
 
         // A style 18 list further down reaching furthest left counts its boxes' border as well.
-        return atOutline ? 0 : DeepTextListInset(box, 18, left);
+        return atOutline ? DeepMirroredInsetAtOutline(box, left) : DeepTextListInset(box, 18, left);
     }
 
     /// <summary>
@@ -415,6 +415,14 @@ public sealed partial class ChartLayout
 
     /// <summary>Whether a box's only group is a column hung under its centre (styles 12 and 22).</summary>
     private bool OverHungColumn(int box) => OnlyGroup(box) is >= 0 and var g && HangsFromStem(g);
+
+    /// <summary>
+    /// <see cref="MirroredInset"/> for a reach measured at the outline, from a style 18 list deeper down reaching
+    /// furthest left: its boxes' own border counts wherever the reach is at or beyond its outline there, as where a
+    /// hung column's kept space runs past it (docs/rendering/lists-and-stacks.md#style-18).
+    /// </summary>
+    private int DeepMirroredInsetAtOutline(int box, int left) =>
+        DeepTextList(box, 18) is (int deep, int end, false) && deep >= 0 && left <= end - SmallerHalf(OwnOuter(deep)) ? TextListInset(deep) : 0;
 
     /// <summary>
     /// How far left a stacked box's groups below count as reaching when it is narrowed as wider than them: a staggered
@@ -1350,7 +1358,9 @@ public sealed partial class ChartLayout
             }
             else
             {
-                subtree.Left += subtree.Left == _belowLeft[box] ? toward : 0;
+                int nearer = subtree.Left == _belowLeft[box] ? toward : 0;
+                subtree.Left += nearer;
+                subtree.Inset += nearer; // and so stands that much nearer a style 9 stack's line
             }
 
             subtree.PlaceLeft = subtree.Left;
@@ -1424,7 +1434,15 @@ public sealed partial class ChartLayout
             ownLeft = Math.Max(ownLeft, -(_width[boxes[i]] / 2) - own.Left);
             int clearance = Clearance(shapes[i], boxes[i], own, true, lineTop, _top[last] + _height[last]);
             // A mirrored text list beside the line counts its boxes' own border there too (docs/rendering/lists-and-stacks.md#style-18).
-            need = Math.Max(need, clearance > 0 ? clearance - subtrees[i].Inset : clearance);
+            int past = clearance > 0 ? clearance - subtrees[i].Inset : clearance;
+            if (OverHungColumn(boxes[i]) && OnlyGroup(boxes[i]) is var hung && !BoxesLeftOfLine(hung) && _reachLeft[hung] != int.MinValue)
+            {
+                // A box over a style 12 column reaches towards the line as far as the program measures that column,
+                // from the box's rectangle (docs/rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9).
+                past = -(_width[boxes[i]] / 2) - _reachLeft[hung];
+            }
+
+            need = Math.Max(need, past);
             nearer &= i == boxes.Count - 1 || OverColumnOrListedRight(boxes[i]) || BelowStaysRight(boxes[i], shapes[i]);
         }
 
