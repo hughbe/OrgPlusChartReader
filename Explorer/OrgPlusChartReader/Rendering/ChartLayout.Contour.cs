@@ -165,8 +165,10 @@ public sealed partial class ChartLayout
         /// hairline frame's unit past its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
         Line,
 
-        /// <summary>Bands that only a row packs against, not a frame round the contour: a hairline frame's unit past
-        /// its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+        /// <summary>Bands that only a row packs against, not a frame round the contour nor an assistant chain: a
+        /// hairline frame's unit past its right line (docs/rendering/lists-and-stacks.md#exceptions), and the first row
+        /// of pairs or fours below a silent position from where the line leaves it
+        /// (docs/rendering/columns.md#packing-against-other-columns).</summary>
         Row,
 
         /// <summary>How far a style 16 line to one box with groups below reaches for the <see cref="Parent"/> bands

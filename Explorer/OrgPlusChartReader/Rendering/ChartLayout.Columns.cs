@@ -1603,7 +1603,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// The outline of a group's first row of <paramref name="step"/> boxes from <paramref name="top"/> down to the row's
-    /// top, on both sides, as far out as the row's boxes and their subtrees reach, and on the right at least to
+    /// top, as <see cref="Mark.Row"/> marks, on both sides, as far out as the row's boxes and their subtrees reach, and on the right at least to
     /// <paramref name="shortRow"/>.
     /// </summary>
     private void PackAboveFirstRow(Contour shape, List<int> boxes, Contour[] shapes, int step, int top, int shortRow = int.MinValue)
@@ -1627,8 +1627,10 @@ public sealed partial class ChartLayout
             }
         }
 
-        shape.Pack(new Band(top, from, left, left + 1));
-        shape.Pack(new Band(top, from, right - 1, right));
+        // Only a row packs against it: an assistant chain beside the parent doesn't
+        // (docs/rendering/columns.md#packing-against-other-columns).
+        shape.AddMark(Mark.Row, new Band(top, from, left, left + 1));
+        shape.AddMark(Mark.Row, new Band(top, from, right - 1, right));
     }
 
     /// <summary>
