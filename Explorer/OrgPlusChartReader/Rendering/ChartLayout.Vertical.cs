@@ -331,7 +331,8 @@ public sealed partial class ChartLayout
     /// </summary>
     private int PlaceChainVertically(int group)
     {
-        int parent = ParentOf(group), bottom = int.MinValue;
+        int parent = ParentOf(group), bottom = int.MinValue, rowLineFrom = _chainLineFrom;
+        _chainLineFrom = int.MinValue;
         // Beside a stacked box they stand its border's whole width lower, beside a text list's box a unit more
         // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
         int lower = parent < 0 ? 0 : ChainLower(parent);
@@ -352,6 +353,13 @@ public sealed partial class ChartLayout
             lineFrom = Math.Max(lineFrom, StandsInRow(b) ? low : low + Outer(b) / 2);
         }
 
+        if (rowLineFrom != int.MinValue)
+        {
+            // Under a staggered row's upper box, the assistants' groups hang from below the lower boxes too, as do the
+            // silent position's (docs/rendering/rows.md#staggered-rows).
+            lineFrom = Math.Max(lineFrom, rowLineFrom);
+        }
+
         foreach (int b in Placed(group))
         {
             bottom = Math.Max(bottom, PlaceBoxSubtree(b, StandsInRow(b) ? lineFrom : from, int.MinValue, lineFrom));
@@ -370,7 +378,7 @@ public sealed partial class ChartLayout
         }
 
         // The silent position counts below the chain only when groups hang from it.
-        int below = PlaceSilent(group, silent);
+        int below = PlaceSilent(group, silent, rowLineFrom);
         foreach (int b in BoxesOf(group))
         {
             if (IsSilent(b) && HasGroups(b))
@@ -428,7 +436,7 @@ public sealed partial class ChartLayout
     /// Places a stacked group's silent position, with no height, at <paramref name="top"/>: the parent's other groups hang
     /// from it. Returns the lowest reach of what hangs from it (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
     /// </summary>
-    private int PlaceSilent(int group, int top)
+    private int PlaceSilent(int group, int top, int lineFrom = int.MinValue)
     {
         int bottom = int.MinValue;
         foreach (int b in BoxesOf(group))
@@ -437,7 +445,7 @@ public sealed partial class ChartLayout
             {
                 _top[b] = top;
                 _height[b] = 0;
-                bottom = Math.Max(bottom, PlaceBoxSubtree(b));
+                bottom = Math.Max(bottom, PlaceBoxSubtree(b, int.MinValue, int.MinValue, lineFrom));
             }
         }
 
@@ -458,6 +466,8 @@ public sealed partial class ChartLayout
     /// second row lower, the vertical gap + their outline width below the first row's boxes. Every box's groups hang
     /// from below the lower row (docs/rendering/rows.md#staggered-rows).
     /// </summary>
+    private int _chainLineFrom = int.MinValue; // where a chain's silent position's groups hang from at least: below a staggered row's lower boxes
+
     private int PlaceStaggeredVertically(int group, int line)
     {
         var spacing = SpacingOf(group);
@@ -539,9 +549,10 @@ public sealed partial class ChartLayout
             // A stacked box's groups hang from its rectangle's bottom.
             // So do a chain's silent position's, placed where its lines start.
             int line = IsStacked(box) || IsSilent(box) && ArrangementOf(GroupOf(box)) == Arrangement.Chain
-                ? _top[box] + _height[box] + gap + drop
+                ? Math.Max(_top[box] + _height[box], lineFrom) + gap + drop
                 : Math.Max(lineFrom, bottom + (StandsInRow(box) ? 0 : Outer(box) / 2)) + gap + drop;
             _joining[g] = line;
+            _chainLineFrom = ArrangementOf(g) == Arrangement.Chain ? lineFrom : int.MinValue;
             lowest = Math.Max(lowest, PlaceGroupVertically(g, line));
         }
 

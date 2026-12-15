@@ -90,6 +90,34 @@ public sealed partial class ChartLayout
             int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
             var own = OwnBand(first);
             int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) || StyleOf(below) is 7 or 9 ? _lineX[below] : 0;
+            if (ArrangementOf(below) == Arrangement.Chain && AnythingBelowChain(below))
+            {
+                // A chain counts from its farthest assistant left of the box: twice that assistant's distance, less
+                // that of the farthest with groups below it, each measured between the rectangles' left edges; a
+                // column hung from its silent position moves it as a column below the box would
+                // (docs/rendering/rows.md#the-outline).
+                int far = 0, farWithGroups = 0;
+                foreach (int a in BoxesOf(below))
+                {
+                    if (IsSilent(a))
+                    {
+                        var hung = _chart.Boxes[a].ChildGroups;
+                        if (hung.Count > 0 && (ArrangementOf(hung[0]) == Arrangement.Column && !HangsFromStem(hung[0]) || StyleOf(hung[0]) is 7 or 9))
+                        {
+                            stem += _lineX[hung[0]];
+                        }
+                    }
+                    else if (_centre[a] < 0)
+                    {
+                        int d = -(_width[first] / 2) - (_centre[a] - _width[a] / 2);
+                        far = Math.Max(far, d);
+                        farWithGroups = HasGroups(a) ? Math.Max(farWithGroups, d) : farWithGroups;
+                    }
+                }
+
+                stem += 2 * far - farWithGroups;
+            }
+
             combined.AddOutlinePoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
         }
 
@@ -202,6 +230,20 @@ public sealed partial class ChartLayout
         }
 
         return left;
+    }
+
+    /// <summary>Whether anything hangs below a chain: from its silent position or its assistants.</summary>
+    private bool AnythingBelowChain(int group)
+    {
+        foreach (int b in BoxesOf(group))
+        {
+            if (HasGroups(b))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
