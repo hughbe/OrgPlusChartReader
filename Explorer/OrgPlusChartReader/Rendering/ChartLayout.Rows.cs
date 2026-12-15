@@ -299,10 +299,40 @@ public sealed partial class ChartLayout
         return shape;
     }
 
-    /// <summary>How many of a chain's assistants stand left of their parent: all in 24, none in 32, the larger half in 26.</summary>
+    /// <summary>
+    /// How many of a chain's assistants stand left of their parent: all in 24, none in 32, the larger half in 26. Under
+    /// an assistant of style 23, 25 or 29 they all stand away from that group's line, whatever the chain's style
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
     private int ChainLeftCount(int group)
     {
-        int count = Placed(group).Count;
+        int count = Placed(group).Count, parent = ParentOf(group);
+        if (parent >= 0 && GroupOf(parent) is >= 0 and var assistants && StyleOf(assistants) is 23 or 25 or 29)
+        {
+            return RightOfAssistantsLine(assistants, parent) ? 0 : count;
+        }
+
         return StyleOf(group) switch { 24 => count, 32 => 0, _ => (count + 1) / 2 };
+    }
+
+    /// <summary>Whether an assistant stands right of its group's line: its place among the group's assistants, the
+    /// silent position not counted.</summary>
+    private bool RightOfAssistantsLine(int group, int box)
+    {
+        int index = 0;
+        foreach (int b in BoxesOf(group))
+        {
+            if (b == box)
+            {
+                return OnRight(group, index);
+            }
+
+            if (!IsSilent(b))
+            {
+                index++;
+            }
+        }
+
+        return false;
     }
 }
