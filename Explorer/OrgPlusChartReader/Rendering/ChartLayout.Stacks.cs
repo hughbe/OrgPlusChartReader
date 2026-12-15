@@ -1301,6 +1301,14 @@ public sealed partial class ChartLayout
                 var frame = ListFrame(box, o);
                 subtree.Left = subtree.PlaceLeft = frame.Left + whole;
                 subtree.Right = subtree.PlaceRight = frame.Right - whole + HairlineUnit(o);
+                if (DeepTextList(box, 18) is (int deep, _, _) && deep >= 0 && _belowLeft[box] < own.Left)
+                {
+                    // Where a style 18 list deeper down reaches past the box on the left, the frame is the subtree's
+                    // reach instead: on the left with that list's boxes' own border, on the right with a text list's
+                    // boxes' where they reach furthest (docs/rendering/lists-and-stacks.md#a-text-list-below).
+                    subtree.Left = subtree.PlaceLeft = _belowLeft[box] + TextListInset(deep);
+                    subtree.Right = subtree.PlaceRight = right;
+                }
             }
 
             if (stack.Plain && OverTextLists(box) && TextListsSpan(box) is int lists)
