@@ -653,7 +653,7 @@ public sealed partial class ChartLayout
                 int to = i < boxes.Count - 1 ? Math.Min(bottom, Math.Max(from, OwnBand(boxes[i + 1]).Top)) : bottom;
                 int further = i < boxes.Count - 1
                     ? HasGroups(boxes[i]) && StaysInside(boxes[i], shapes[i]) ? -(width / 2) : 0
-                    : HasGroups(boxes[i]) ? 0 : closer;
+                    : HasGroups(boxes[i]) ? (i > 0 && HasGroups(boxes[i - 1]) && StaysInside(boxes[i - 1], shapes[i - 1]) ? -(width / 2) : 0) : closer;
                 if (to > from || i == boxes.Count - 1)
                 {
                     AddLine(shape, group, from, to, line, halves, leftOfLine, further);
@@ -889,11 +889,7 @@ public sealed partial class ChartLayout
         return shape;
     }
 
-    /// <summary>
-    /// Pairs (style 3): the line comes down from the parent's centre, with the first, third… boxes to its left and
-    /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
-    /// far as its subtrees need to clear the left side's.
-    /// </summary>
+    /// <summary>Whether a box has a text list (style 5 or 18) below it.</summary>
     private bool OverTextList(int box)
     {
         foreach (int g in _chart.Boxes[box].ChildGroups)
@@ -906,10 +902,15 @@ public sealed partial class ChartLayout
         return false;
     }
 
+    /// <summary>
+    /// Pairs (style 3): the line comes down from the parent's centre, with the first, third… boxes to its left and
+    /// the second, fourth… to its right, each side's edges lined up against the line. The right side moves out as
+    /// far as its subtrees need to clear the left side's.
+    /// </summary>
     private Contour PlacePairs(int group, int parent, List<int> boxes, Contour[] shapes, int lineBottom)
     {
         int top = LineTop(group, parent), bottom = Math.Max(Middle(boxes[boxes.Count - 1]), lineBottom);
-        int needLeft = 0, needRight = 0, needLeftOther = 0;
+        int needLeft = 0, needRight = 0, needLeftBesideLists = 0;
         bool oneSided = IsOneSided(group);
         for (int i = 0; i < boxes.Count; i++)
         {
@@ -924,7 +925,7 @@ public sealed partial class ChartLayout
                 needLeft = Math.Max(needLeft, need);
                 if (!OverTextList(boxes[i]))
                 {
-                    needLeftOther = Math.Max(needLeftOther, need);
+                    needLeftBesideLists = Math.Max(needLeftBesideLists, need);
                 }
             }
         }
@@ -991,7 +992,10 @@ public sealed partial class ChartLayout
         int lastPush = 0;
         for (int i = oneSided ? boxes.Count : 1; i < boxes.Count; i += 2)
         {
-            int shift = i == boxes.Count - 1 && boxes.Count > 2 ? needLeft - needLeftOther : 0;
+            // The last box on the right, in a group of more than two, clears the left side as it stood before
+            // text lists below its boxes pushed it out: that push moves the left side only
+            // (docs/rendering/columns.md#the-last-box-keeps-its-own-push).
+            int shift = i == boxes.Count - 1 && boxes.Count > 2 ? needLeft - needLeftBesideLists : 0;
             for (int j = 0; j < left.Count && shift != 0; j++)
             {
                 left[j] = (left[j].Item1, left[j].Item2 + shift);
@@ -1006,7 +1010,9 @@ public sealed partial class ChartLayout
                 // A box with groups below clears the whole subtree beside it in its row, as a bounding box
                 // (docs/rendering/columns.md); a childless one only what is at its own height.
                 var (beside, at) = left[i / 2];
-                cleared = Math.Max(cleared, at + RightBeside(beside, BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
+                cleared = ColumnsReach(boxes[i]) is int reach
+                    ? Math.Max(cleared, ClearLineAtEdge(left, boxes[i], shapes[i], reach, centre))
+                    : Math.Max(cleared, at + RightBeside(beside, BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
             }
 
             if (i == boxes.Count - 1 && boxes.Count > 2)
@@ -1242,6 +1248,21 @@ public sealed partial class ChartLayout
             }
         }
 
+        return centre;
+    }
+
+    /// <summary>
+    /// The least centre at which what is below a pairs or fours box right of its line, over columns, clears the
+    /// subtrees placed on its left, as the program packs it: moved left as far as its measure of those columns is
+    /// inside the box's outline, so that their line counts as if it stood at the box's edge
+    /// (docs/rendering/columns.md#packing-against-other-columns).
+    /// </summary>
+    private int ClearLineAtEdge(List<(Contour Contour, int Centre)> placed, int box, Contour shape, int reach, int centre)
+    {
+        var moved = _work.NewContour();
+        moved.AddBelow(shape, OwnBand(box).Bottom, Base(box) - reach);
+        centre = Clear(placed, moved, box, centre);
+        _work.Release(moved);
         return centre;
     }
 
@@ -1540,8 +1561,11 @@ public sealed partial class ChartLayout
                     {
                         // The box beside counts where it would be without its own column's push.
                         int beside = i - 1;
-                        bounded = Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
+                        bounded = ColumnsReach(boxes[i]) is int reach
+                            ? Math.Max(bounded, ClearLineAtEdge(placed, boxes[i], shapes[i], reach, centre))
+                            : Math.Max(bounded, centres[beside] + need[slot - 1] + RightBeside(shapes[beside], BlockBottom(boxes[i], shapes[i]), own) + Spacing(boxes[i]) - own.Left);
                     }
+                    if (Environment.GetEnvironmentVariable("LAYDBG") != null) Console.Error.WriteLine($"DBG fours box {boxes[i]} contour {cleared - centre} block {bounded - centre} reach {ColumnsReach(boxes[i])} reachRows {ColumnsReach(boxes[i], rows: true)} left {own.Left} base {Base(boxes[i])}");
                     if (i >= 4 && i == boxes.Count - 1)
                     {
                         lastPush = Math.Max(0, cleared - bounded);

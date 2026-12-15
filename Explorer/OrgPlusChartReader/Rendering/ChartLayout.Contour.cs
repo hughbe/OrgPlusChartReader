@@ -522,6 +522,30 @@ public sealed partial class ChartLayout
             _frameRight += _frameRight != int.MinValue ? dx : 0;
         }
 
+        /// <summary>Takes in the bands and marks of another contour that start at or below <paramref name="top"/>,
+        /// moved across by dx, for packing only.</summary>
+        public void AddBelow(Contour other, int top, int dx)
+        {
+            foreach (var band in other.Bands)
+            {
+                if (band.Top >= top)
+                {
+                    Merge(band, dx);
+                }
+            }
+
+            for (int m = 0; m < (int)Mark.OwnOverhang; m++)
+            {
+                foreach (var band in other._marks[m])
+                {
+                    if (band.Top >= top)
+                    {
+                        _marks[m].Add(band.Moved(dx));
+                    }
+                }
+            }
+        }
+
         /// <summary>Takes in another contour, moved across by dx.</summary>
         public void AddAll(Contour other, int dx)
         {
