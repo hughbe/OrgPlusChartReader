@@ -1683,7 +1683,7 @@ public sealed partial class ChartLayout
     private void AddLine(Contour shape, int group, int top, int bottom, int x, int halves = -1, bool mirrored = false, int further = 0)
     {
         int width = Pen(group);
-        int left, right;
+        int left, right, packedRight = int.MinValue;
         if (mirrored)
         {
             left = x - 1 + halves * (width / 2);
@@ -1700,6 +1700,13 @@ public sealed partial class ChartLayout
             // A top-level group's line counts on its left as a column's does, x + 1 − ⌊w/2⌋ (docs/rendering/columns.md);
             // so does style 29's, whose boxes are all right of it (docs/rendering/assistants-and-co-managers.md#other-assistant-styles).
             left = group == _chart.RootGroup || StyleOf(group) == 29 ? x + 1 - width / 2 : right;
+            if (halves < 0 && group != _chart.RootGroup && !HangsFromTrunk(group))
+            {
+                // Toward what is packed against it from the right, a pairs or fours line counts ⌊o/2⌋ − 1 nearer its
+                // boxes, as a column's line does from the left; the chart's outline keeps it at x − 1
+                // (docs/rendering/columns.md#how-far-a-line-reaches).
+                packedRight = right - (Outer(ParentOf(group)) / 2 - 1);
+            }
             if (halves >= 0 && group != _chart.RootGroup && StyleOf(group) != 29 && !HangsFromStem(group))
             {
                 // Toward a box packed against it on its left, a column's or text list's line counts ⌊o/2⌋ − 1 nearer
@@ -1728,6 +1735,13 @@ public sealed partial class ChartLayout
             }
 
             shape.AddUnpacked(left, right);
+            return;
+        }
+
+        if (packedRight != int.MinValue)
+        {
+            shape.Pack(new Band(top, bottom, left, packedRight));
+            shape.AddOutline(left, right);
             return;
         }
 
