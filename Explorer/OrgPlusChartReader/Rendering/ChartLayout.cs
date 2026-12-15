@@ -711,11 +711,11 @@ public sealed partial class ChartLayout
         _chart.Boxes[box].Record.SharesWidth && !(Encloses(box) && IsTextListStyle(StyleOf(GroupOf(box))));
 
     /// <summary>
-    /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the one above
-    /// it, so that it widens the levels above but not its own (docs/rendering/box-size.md#stacked-boxes).
+    /// The level a box gives its width to: its own, or, for a box enclosing a group (styles 19 and 33), the top level,
+    /// so that it widens the top level but neither its own nor those between (docs/rendering/box-size.md#stacked-boxes).
     /// </summary>
     private int GivesTo(int box) =>
-        Encloses(box) ? Math.Max(0, _level[box] - 1) : _level[box];
+        Encloses(box) ? 0 : _level[box];
 
     /// <summary>
     /// The widths enclosed stacks give the levels above, where they would widen a box that shares its level's width,
