@@ -143,7 +143,13 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
 | `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |
 | `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
-| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880 | [rows](../rendering/rows.md) |
+| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880. Ported as `GroupLayout.Row` | [groups](../rendering/groups.md#the-row-routine), [rows](../rendering/rows.md) |
+| `0x4375BE` | the top of the layout: sets the gap between subtrees (`0x5310D0`) from its third argument, the document's `+0x1D2`, makes a top chain style 25 (`0x437669`) and lays the top group out through the style table | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x48D237` | reads `0x0020`: the character set (offset 14), and the gap between subtrees (offset 20), kept in the document at `+0x1D2` (`0x48D320`) in view units (`0x495134`) | [`0x0020`](../format/records/0x0020-page-info.md#the-gap-between-subtrees) |
+| `0x52DE00` | the table of style routines, by internal style: `0x438614` for the row styles, `0x438703` for the column styles | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x438614` | the row styles' routine: sizes the group again when `0x436AE9` says to, then lays it out with `0x421A80`, boxes 0 to 100 | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x4360FD` | puts a row on top of its contour: the row's step and, above it, the stem's; a staggered row's lower boxes' step | [groups](../rendering/groups.md#the-row-routine), [contours](../rendering/contours.md) |
+| `0x42B99F` | a box's shape (`+0x120`), or none in styles 4, 9, 13, 14, 18, 19, 28 and 33 and for a box that encloses its group | [groups](../rendering/groups.md#the-row-routine) |
 | `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
@@ -204,7 +210,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x423BBB`, `0x4236B0`, `0x4237E5` | in the row routine: where the line below leaves a box (`+0x60`), its middle, or a column's line for styles 2, 5, 9 and 7, 16, 18 | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43170A` | the fill painter | drawing |
 | `0x42ECD2` | the outline painter | drawing |
-| `0x42D580` | the corner of a shaped box | drawing |
+| `0x42D580` | the corner of a shaped box: the smaller side times the shape's ratio (at most 0.4), made even upward. The row routine keeps a line beside a box clear of it | drawing, [groups](../rendering/groups.md#evidence) |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
 | `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |

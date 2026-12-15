@@ -206,6 +206,8 @@ scene.boxes                                                        # outlines: (
 .venv/bin/python -m orgharness.contours ../Explorer/OrgPlusChartReader.Tests/Data/contours.json ../Samples/Generated/**/*.opx --per-chart 40 --random 1500
 ```
 
+`python -m orgharness.rows OUT.json.gz CHART.opx... --more @LIST` records calls of the program's row routine (`0x421E72`, [groups](../docs/rendering/groups.md#the-row-routine)): every group block each call reads or writes, before and after, and each group below as it was handed to be laid out and as it came back. Every call the charts make is kept, and from the charts in `--more` (or listed in a file, `@LIST`) only calls that take a branch of the routine no kept call took. The C# tests' `Data/rows.json.gz` is made so, from the generated samples and the probe and corpus charts.
+
 Coverage says which branches our charts exercise, so a chart can be built for each side no chart takes yet. `state` (the `LayoutState` probe) keeps each group's block as the routine laying it out returns: a port of the routines must leave the same values. `decompile` runs Ghidra's headless analyser with `ghidra/Decomp.java`.
 
 ## Searching for new code

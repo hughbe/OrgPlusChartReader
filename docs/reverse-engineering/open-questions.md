@@ -30,7 +30,6 @@ Each is read from the file, kept and written back, and nothing else. None of the
 |---|---|
 | [`0x0042`](../format/records/0x0042-group-layout.md) offset 2 | a stored stem position |
 | [`0x0051`](../format/records/0x0051-box.md) offset 24 | a value kept with the box |
-| [`0x0020`](../format/records/0x0020-page-info.md) offset 20 | the sixth spacing value. Every instruction that touches it only sets, copies, saves or loads it. |
 | [`0x0FFD`](../format/records/0x0ffd-global-info.md) offset 6 | a document flag. Read only by property `0x74`, which nothing asks for. |
 
 The harness's taint trace agrees: all four are saved but not used.

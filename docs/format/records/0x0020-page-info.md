@@ -1,6 +1,6 @@
 # `0x0020` PageInfo
 
-Chart-wide settings: the character set, the background colour, a default number format and two guide positions. The program calls it the "view info".
+Chart-wide settings: the character set, the background colour, the gap between subtrees, a default number format and two guide positions. The program calls it the "view info".
 
 | | |
 |---|---|
@@ -22,7 +22,7 @@ Chart-wide settings: the character set, the background colour, a default number 
 | 12 | u16 | default decimal digits | Always 2. Ignored on read. |
 | 14 | u16 | **character set** | 1 = ANSI, 0 = the OEM code page ([strings](../conventions.md#strings)). The program always writes 1. |
 | 16 | RBG4 | **background colour** | Flag byte 1 = the default. |
-| 20 | u32 | a chart-wide spacing value | View units; 22 in every sample. Stored and written back, but never used by the layout. |
+| 20 | u32 | **gap between subtrees** | View units; 22 in every sample. See [below](#the-gap-between-subtrees). |
 | 24 | u32 | **guide inset 1** | View units. A draggable guide's position, measured in from the page margins. |
 | 28 | u32 | **guide inset 2** | A second guide. |
 | 32 | u16 | background colour `HH` | `0x00FF` with the default white, otherwise 0. Ignored on read. |
@@ -33,11 +33,9 @@ The reader uses only offsets 14–31.
 
 Offsets 4–13 have the same layout as the middle of a [`0x0071` NumberFormat](0x0071-number-format.md): symbol, separators, symbol position, digits. They are the chart's default number format, which Microsoft's edition fixes at `$`, `.`, `,`, symbol first, two digits.
 
-## The spacing value at offset 20
+## The gap between subtrees
 
-It is the chart's copy of a sixth group spacing value, one that isn't in [`0x0054` BoxLayout](0x0054-box-layout.md). When the program opens a chart from another edition it resets this field and each group's spacing together, and reports "Change the spacing between boxes".
-
-Every instruction in the program that touches it only sets, copies, saves or loads it. 🟡 Org Plus probably uses it.
+The layout keeps neighbouring subtrees this far apart beyond what their [contours](../../rendering/contours.md) need, in every group, whatever the group's own spacing in [`0x0054` BoxLayout](0x0054-box-layout.md) ([groups](../../rendering/groups.md#the-order-of-the-layout)). Boxes side by side are still kept the group's gap between boxes apart. No menu or dialog changes it. When the program opens a chart from another edition it resets this field to 22 and each group's spacing together, and reports "Change the spacing between boxes".
 
 ## The guides
 
@@ -54,3 +52,4 @@ No difference is known between the builds. The junk in the last two bytes of off
 ## Evidence
 
 - Offset 2 is the number of `0x0050` records plus the number of co-manager groups in all 796 samples, 687 of them written by the 1995 build; `Generated/Structure/CoManagers` holds three boxes and says 4.
+- The gap between subtrees: the taint trace (`orgharness.probes.ReadTrace`) shows offsets 14 to 19 read by `0x48D237`, which keeps offset 20, in the chart's units (`0x495134`), in the document at `+0x1D2` (`0x48D320`). The layout's top (`0x4375BE`, called at `0x4953BE`) puts it in `0x5310D0`, which the row routine adds to each clearance (`0x42455A`). With offset 20 set to 22, 40 and 100, a tree of two groups of two boxes under a root puts the two groups' nearest boxes 206, 224 and 284 apart.

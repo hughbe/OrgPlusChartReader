@@ -278,7 +278,7 @@ public class OrganizationChartTests
         Assert.Equal(',', info.ThousandsSeparator);
         Assert.True(info.CurrencySymbolFirst);
         Assert.Equal(2, info.DecimalDigits);
-        Assert.Equal(22u, info.Spacing);
+        Assert.Equal(22u, info.SubtreeGap);
     }
 
     [Fact]

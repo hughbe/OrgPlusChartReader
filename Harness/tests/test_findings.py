@@ -7726,3 +7726,34 @@ def test_taking_a_contours_first_step_off_clears_the_left_side_by_the_right_side
     # the right side's old last, loses its height too, while the right side's old last keeps its stale copy
     assert left[2:10] == [20, 2, 0, 3, 40, 4, 0, 4]
     assert right[2:6] == [20, 6, 20, 6]
+
+
+@pytest.mark.parametrize("gap, apart", [(22, 206), (40, 224), (100, 284)])
+def test_the_gap_between_subtrees(chart, gap, apart):
+    # docs/format/records/0x0020-page-info.md#the-gap-between-subtrees: 0x0020 offset 20 is the gap the layout keeps
+    # between neighbouring subtrees (0x5310D0, added to each clearance at 0x42455A); the boxes in a row keep their
+    # group's gap between boxes
+    from orgharness import rows
+
+    data = mutate.edit(trees.build([[[], []], [[], []]]), [f"set=0x0020#0:20:u32={gap}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert struct.unpack("<i", chart.emu.read(rows.SUBTREE_GAP, 4))[0] == gap
+    lefts = sorted(b[0] for b in scene.boxes)
+    assert lefts[4] - lefts[2] == apart  # the two subtrees' nearest boxes
+    assert lefts[1] - lefts[0] == lefts[6] - lefts[5] == 103  # boxes side by side: 81 wide, 22 apart
+
+
+@pytest.mark.parametrize("width, height, ratio, corner", [
+    (100, 50, 0.5, 20),   # held at 0.4: 50 x 0.4
+    (45, 100, 0.1, 4),    # 4.5, truncated
+    (50, 80, 0.15, 8),    # 7.5 -> 7, made even upward
+    (10, 90, 0.3, 4),     # 3.0000000000000004 at 53-bit precision -> 3 -> 4
+])
+def test_a_shaped_boxs_corner(chart, width, height, ratio, corner):
+    # docs/rendering/groups.md#evidence: 0x42D580, the smaller side times the shape's ratio, at most 0.4, made even upward
+    emu = chart.emu
+    emu.restore(chart.booted)
+    rect = emu.alloc(16)
+    emu.write(rect, struct.pack("<4i", 0, 0, width, height))
+    lo, hi = struct.unpack("<2I", struct.pack("<d", ratio))
+    assert emu.call(0x42D580, rect, lo, hi) == corner

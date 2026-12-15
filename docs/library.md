@@ -218,7 +218,7 @@ A `Contour` holds the two things the docs call a subtree's reach and its outline
 - **what it is packed by**: its `Band`s, each a span of heights with the furthest left and right the subtree [reaches](rendering/reach.md) there, and marks for what counts only against some neighbours (a column's line, a row's next box). `Add` and `AddBox` add what is drawn and packed, `Pack` what is only packed against, and `AddUnpacked` what is drawn but not packed against;
 - **the program's outline**, which the chart is [centred on the page](rendering/page.md#centred) by: `OutlineLeft` and `OutlineRight`, with `AddOutline` and `AddOutlinePoint` for what counts only there.
 
-The layout is being rebuilt on the program's own routines, read from its decompiled code (`Harness/orgharness/layout.py`). The first piece is in `Rendering/Layout`: `Contour`, the program's [contour](rendering/contours.md), public for anyone packing subtrees as the program does. It is a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing. `ChartLayout` doesn't use it yet.
+The layout is being rebuilt on the program's own routines, read from its decompiled code (`Harness/orgharness/layout.py`). The first piece is in `Rendering/Layout`: `Contour`, the program's [contour](rendering/contours.md), public for anyone packing subtrees as the program does. It is a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing. On it stand `Group`, a group as the program keeps one (its boxes' `BoxEntry`s, its line `Segment`s and its contour), and `GroupLayout`, which lays groups out by the program's routines; [how the program goes through the groups](rendering/groups.md) describes them. `GroupLayout.Row` is the row routine. `ChartLayout` doesn't use them yet.
 
 ### What the drawing gives
 
@@ -241,6 +241,8 @@ All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) ar
 - the columns 12, 16 and 22, and the text list 18;
 - pairs on a trunk (15);
 - the assistant styles 23, 24, 26, 28, 29, 32 and 33.
+
+Not yet: a chart whose [gap between subtrees](format/records/0x0020-page-info.md#the-gap-between-subtrees) (`0x0020` offset 20) differs from a group's gap between boxes. `ChartLayout` packs subtrees by the group's gap; `GroupLayout`, which is to replace it, keeps the two apart as the program does. Every sample has 22 for both.
 
 ## Tools
 
@@ -270,6 +272,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `ContourTests.cs` | each `Contour` operation against the program's routine, over the calls recorded in `Data/contours.json` (`python -m orgharness.contours`) |
+| `RowTests.cs` | `GroupLayout.Row` against the program's row routine, over the calls recorded in `Data/rows.json.gz` (`python -m orgharness.rows`): every group block it touched, compared byte for byte |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
