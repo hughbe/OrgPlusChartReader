@@ -514,6 +514,7 @@ public sealed partial class ChartLayout
             int aligned = IsSilent(parent) && _chart.Groups[GroupOf(parent)].IsAssistant && ParentOf(GroupOf(parent)) is >= 0 and var manager
                 ? manager : parent;
             var own = OwnBand(aligned);
+            int alignedWidth = _width[aligned];
             if (aligned != parent && IsEnclosed(GroupOf(parent)) && WholeWidth(aligned) != 0)
             {
                 // A bordered manager enclosing its assistants (style 33) is as wide as the widest of them by the time it
@@ -527,6 +528,7 @@ public sealed partial class ChartLayout
 
                 int half = _width[aligned] / 2;
                 own = new Band(own.Top, own.Bottom, own.Left + half - widest / 2, own.Right - (_width[aligned] - half) + widest - widest / 2);
+                alignedWidth = widest;
             }
 
             if (IsTextList(aligned))
@@ -545,7 +547,7 @@ public sealed partial class ChartLayout
                 own = new Band(own.Top, own.Bottom, own.Left, own.Right - shadowRight + shadowLeft);
             }
 
-            line = leftOfLine ? own.Right - _width[aligned] % 2 + (IsStacked(aligned) ? Outer(aligned) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
+            line = leftOfLine ? own.Right - alignedWidth % 2 + (IsStacked(aligned) ? Outer(aligned) % 2 : 0) + Distance(boxes[0]) : own.Left - Distance(boxes[0]);
         }
 
         var shape = _work.NewContour();
