@@ -251,6 +251,10 @@ public sealed partial class ChartLayout
                         int c = boxes[j], low = _top[c] + _height[c] + Reach(c).Bottom;
                         from = Math.Max(from, low);
                         lineFrom = Math.Max(lineFrom, StandsInRow(c) ? low : low + Outer(c) / 2);
+                        // A chain's assistants stand in the row beside their manager, and count as its boxes do
+                        // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                        from = Math.Max(from, ChainBottom(c, outline: false));
+                        lineFrom = Math.Max(lineFrom, ChainBottom(c, outline: true));
                     }
                 }
 
@@ -330,10 +334,7 @@ public sealed partial class ChartLayout
         int parent = ParentOf(group), bottom = int.MinValue;
         // Beside a stacked box they stand its border's whole width lower, beside a text list's box a unit more
         // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
-        int lower = parent < 0 ? 0
-            : IsStacked(parent) ? WholeWidth(parent)
-            : IsTextList(parent) ? OwnWholeWidth(parent) + 1
-            : 0;
+        int lower = parent < 0 ? 0 : ChainLower(parent);
         foreach (int b in Placed(group))
         {
             _top[b] = parent >= 0 ? _top[parent] + lower : 0;
@@ -364,6 +365,34 @@ public sealed partial class ChartLayout
 
         return bottom;
     }
+
+    /// <summary>
+    /// The lowest reach of the assistants a box has in a chain beside it, before they are placed, with
+    /// <paramref name="outline"/> to the smaller half of their outer width further; <see cref="int.MinValue"/> with none.
+    /// </summary>
+    private int ChainBottom(int box, bool outline)
+    {
+        int low = int.MinValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Chain)
+            {
+                continue;
+            }
+
+            foreach (int a in Placed(g))
+            {
+                low = Math.Max(low, _top[box] + ChainLower(box) + _height[a] + Reach(a).Bottom + (outline ? Outer(a) / 2 : 0));
+            }
+        }
+
+        return low;
+    }
+
+    /// <summary>How much lower than its manager a chain's assistants stand: beside a stacked box its border's whole
+    /// width, beside a text list's box a unit more (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).</summary>
+    private int ChainLower(int parent) =>
+        IsStacked(parent) ? WholeWidth(parent) : IsTextList(parent) ? OwnWholeWidth(parent) + 1 : 0;
 
     /// <summary>
     /// Where the line down from a chain's manager starts: the larger half of its outer width below its outline
@@ -426,6 +455,7 @@ public sealed partial class ChartLayout
             // A box enclosing a group counts its own part short of its border's whole width
             // (docs/rendering/rows.md#staggered-rows).
             upper = Math.Max(upper, _top[b] + _height[b] + eb + Outer(b) / 2 - (Encloses(b) ? WholeWidth(b) : 0));
+            upper = Math.Max(upper, ChainBottom(b, outline: true)); // its chain's assistants too
         }
 
         for (int i = 1; i < boxes.Count; i += 2)
@@ -436,6 +466,8 @@ public sealed partial class ChartLayout
             _top[b] = upper + spacing.VerticalGap + Outer(b) / 2 + et;
             lower = Math.Max(lower, _top[b] + _height[b] + eb);
             lineFrom = Math.Max(lineFrom, _top[b] + _height[b] + eb + Outer(b) / 2);
+            lower = Math.Max(lower, ChainBottom(b, outline: false));
+            lineFrom = Math.Max(lineFrom, ChainBottom(b, outline: true));
         }
 
         // A box enclosing a group draws its hairline below the outlines of the upper and lower boxes alike
