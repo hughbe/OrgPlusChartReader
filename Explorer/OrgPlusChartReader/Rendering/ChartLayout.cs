@@ -1186,6 +1186,12 @@ public sealed partial class ChartLayout
     /// <summary>Each line's extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
     private List<int> _lineExtras => _work.TextLineExtras;
 
+    /// <summary>
+    /// Each line's label width, for a labelled field alone on its line: its text is aligned in the room after the
+    /// label, on each line it wraps to (docs/rendering/text.md#field-labels).
+    /// </summary>
+    private List<int> _lineIndents => _work.TextLineIndents;
+
     /// <summary>Each line's section of the template, between the markers or before or after them.</summary>
     private List<int> _lineSections => _work.TextLineSections;
 
@@ -1375,7 +1381,7 @@ public sealed partial class ChartLayout
 
                 var field = default(ChartField);
                 bool has = shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden
-                    && TryGetField(box, instruction.Operand, out field) && (field.Text.Length > 0 || field.Style.Wrap);
+                    && TryGetField(b, instruction.Operand, out field) && (field.Text.Length > 0 || field.Style.Wrap || Labelled(field));
                 if (shown && instruction.Opcode == BoxTemplateRecord.Opcode.Field && !hidden && !has)
                 {
                     // An empty field still takes its share of the line, but no height
@@ -1387,6 +1393,17 @@ public sealed partial class ChartLayout
                 {
                     placed = true;
                     AddEmpty(line);
+                    int label = 0;
+                    if (Labelled(field))
+                    {
+                        // The label first, at the line's start; the text in the room after it
+                        // (docs/rendering/text.md#field-labels).
+                        var piece = LabelPiece(field);
+                        line.Add(piece);
+                        label = LabelWidth(piece);
+                        _lineIndents[_lineCount] = label;
+                    }
+
                     if (!field.Style.Wrap && field.Runs.Length > 0)
                     {
                         // A field with style runs is drawn piece by piece, each in its run's style (docs/rendering/text.md).
@@ -1433,13 +1450,14 @@ public sealed partial class ChartLayout
                         var size = FontFor(field.Style);
                         var words = field.Text.Split(' ');
                         int w = 0;
-                        string piece = NextPiece(size, words, ref w, lineWrap);
+                        string piece = NextPiece(size, words, ref w, lineWrap - label);
                         while (w < words.Length)
                         {
                             line.Add(new ChartField(field.Index, piece, field.Style));
                             _lineCount++;
                             line = NextLine();
-                            piece = NextPiece(size, words, ref w, lineWrap);
+                            _lineIndents[_lineCount] = label;
+                            piece = NextPiece(size, words, ref w, lineWrap - label);
                         }
 
                         line.Add(new ChartField(field.Index, piece, field.Style));
@@ -1503,11 +1521,13 @@ public sealed partial class ChartLayout
             {
                 _lines.Add(new List<ChartField>());
                 _lineExtras.Add(0);
+                _lineIndents.Add(0);
                 _lineSections.Add(1);
             }
 
             _lines[_lineCount].Clear();
             _lineExtras[_lineCount] = 0;
+            _lineIndents[_lineCount] = 0;
             return _lines[_lineCount];
         }
     }
@@ -1606,7 +1626,7 @@ public sealed partial class ChartLayout
                 }
 
                 int width = (_lineSections[k] == 1 ? _wrapWidth : _wrapWidth + outsideWrap) - gaps;
-                int share = width / fields;
+                int share = width / fields - (i > 0 && line[i - 1].IsLabel ? LabelWidth(line[i - 1]) : 0);
                 var size = FontFor(field.Style);
                 var words = field.Text.Split(' ');
                 int w = 0;
@@ -1880,7 +1900,7 @@ public sealed partial class ChartLayout
                 fields++;
             }
 
-            width += IsPlaceholder(line[i]) ? 0 : TextWidth(FontFor(line[i].Style), line[i].Text);
+            width += IsPlaceholder(line[i]) ? 0 : PieceWidth(line[i]);
         }
 
         share = Math.Max(share, width);
@@ -1932,6 +1952,12 @@ public sealed partial class ChartLayout
                     continue;
                 }
 
+                if (field.IsLabel)
+                {
+                    lineWidth += LabelWidth(field); // as wide as it is, but no taller
+                    continue;
+                }
+
                 var size = FontFor(field.Style);
                 var (extraWidth, extraHeight, _) = ShadowRoom(field.Style);
                 lineWidth += TextWidth(size, field.Text);
@@ -1946,7 +1972,7 @@ public sealed partial class ChartLayout
                 lineWidth = fields * share;
             }
 
-            lineWidth += gaps + wider + _lineExtras[k];
+            lineWidth += gaps + wider + _lineExtras[k] + (_lines[k].Count > 0 && _lines[k][0].IsLabel ? 0 : _lineIndents[k]);
 
             // A text list's box measures its first line from the template's: none when that shows no text, though the
             // text below it starts as if it weren't there (docs/rendering/lists-and-stacks.md#text-lists).
@@ -2059,9 +2085,9 @@ public sealed partial class ChartLayout
         _ => (0, 0, 0),
     };
 
-    private static bool TryGetField(ChartBox box, int index, out ChartField field)
+    private bool TryGetField(int b, int index, out ChartField field)
     {
-        foreach (var f in box.Fields)
+        foreach (var f in ShownFields(b))
         {
             if (f.Index == index)
             {

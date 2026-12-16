@@ -21742,6 +21742,40 @@
     "file": "Text/EmptyFieldKeepsItsShare.opx"
   },
   {
+    "name": "Text/FieldLabelsAligned",
+    "base": null,
+    "note": "field labels on fields aligned left and right",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "insert=0x0061#38:0x0061:0700020000000000",
+      "insert=0x0061#28:0x0061:0700020000000000",
+      "insert=0x0061#20:0x0061:0700000000000000",
+      "set=0x0061#3:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsAligned.opx"
+  },
+  {
     "name": "Text/FieldLabelsNameFormat",
     "base": null,
     "note": "field labels with name format 15 on a wrapping Name field",
@@ -21775,6 +21809,176 @@
     "messages": [],
     "dialogs": [],
     "file": "Text/FieldLabelsNameFormat.opx"
+  },
+  {
+    "name": "Text/FieldLabelsRow",
+    "base": null,
+    "note": "field labels on a line of two fields: each label at the start of its field's share",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#3:2:u32=1",
+      "truncate=0x0023#*:10",
+      "extend=0x0023#*:0401000101060102060103060000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsRow.opx"
+  },
+  {
+    "name": "Text/FieldLabelsRuns",
+    "base": null,
+    "note": "field labels on fields whose first run is at 18 points, bold, or at 8 points",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "insert=0x0061#38:0x0061:0900080000000000",
+      "insert=0x0061#28:0x0061:0100000000000600",
+      "insert=0x0061#28:0x0061:0100010000000000",
+      "insert=0x0061#20:0x0061:0900120000000000",
+      "set=0x0061#3:2:u32=1"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsRuns.opx"
+  },
+  {
+    "name": "Text/FieldLabelsShadow",
+    "base": null,
+    "note": "field labels on text with a drop shadow 3 across and 2 down",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#3:2:u32=1",
+      "set=0x0061#6:2:u32=1",
+      "set=0x0061#9:2:u32=2",
+      "set=0x0061#10:2:u32=3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsShadow.opx"
+  },
+  {
+    "name": "Text/FieldLabelsShadow3D",
+    "base": null,
+    "note": "field labels on text with a 3D shadow 2 across and 2 down",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#3:2:u32=1",
+      "set=0x0061#6:2:u32=7",
+      "set=0x0061#9:2:u32=2",
+      "set=0x0061#10:2:u32=2"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsShadow3D.opx"
+  },
+  {
+    "name": "Text/FieldLabelsShadowLeft",
+    "base": null,
+    "note": "field labels on text with a drop shadow 3 left and 2 up",
+    "commands": [],
+    "tree": [
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "John Quincy Public, Jr.",
+        "President"
+      ],
+      "2": [
+        "Ludwig van Beethoven",
+        "Composer"
+      ],
+      "3": [
+        "Mary \\Ann Lee\\",
+        "Painter"
+      ]
+    },
+    "edits": [
+      "set=0x0061#3:2:u32=1",
+      "set=0x0061#6:2:u32=1",
+      "set=0x0061#9:2:i32=-2",
+      "set=0x0061#10:2:i32=-3"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Text/FieldLabelsShadowLeft.opx"
   },
   {
     "name": "Text/FieldLabelsTree",

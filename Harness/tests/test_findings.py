@@ -131,6 +131,49 @@ def test_a_name_formats_separators_take_the_run_before_them(chart):
     assert shown[b"VAN BEETHOVEN, Ludwig"] == [(14, 2, 4), (14, 0, 17)]
 
 
+def _generated_text(chart, name):
+    return Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", name)), metafile=True))
+
+
+def _at(scene, text):
+    return sorted((t.x, t.y) for t in scene.text_at(text))
+
+
+def test_a_field_label_starts_its_line_and_the_text_is_aligned_after_it(chart):
+    """docs/rendering/text.md#field-labels: "Name: " at the left inset (202 + 9), the name in the rest of the line; the
+    widest label and text widen the box. An empty field's row has no height, so its label is drawn where the next row
+    would start, below the box, and the two comments' labels on top of each other."""
+    scene = _generated_text(chart, "FieldLabelsTree.opx")
+    assert (202, 216, 600, 300) in scene.boxes
+    assert (211, 250) in _at(scene, "Name: ") and (302, 250) in _at(scene, "Ludwig van Beethoven")
+    assert (211, 283) in _at(scene, "Title: ") and (370, 283) in _at(scene, "Composer")  # centred after the label
+    assert (211, 316) in _at(scene, "Comment 1: ") and (211, 316) in _at(scene, "Comment 2: ")
+
+
+def test_a_field_label_on_a_line_of_several_starts_its_fields_share(chart):
+    scene = _generated_text(chart, "FieldLabelsRow.opx")
+    assert (442, 217) in _at(scene, "Name: ") and (823, 217) in _at(scene, "Title: ")
+
+
+def test_a_field_label_is_in_the_font_of_its_fields_first_run(chart):
+    scene = _generated_text(chart, "FieldLabelsRuns.opx")
+    fonts = {(t.x, t.y): (t.font["height"], t.font["weight"]) for t in scene.text_at("Name: ")}
+    assert fonts[(370, 128)] == (-36, 400)  # the name at 18 points
+    assert fonts[(200, 260)] == (-28, 700)  # "Ludwig" bold
+    assert (633, 282) in _at(scene, "Title: ")  # "Painter" at 8 points: its label too
+
+
+@pytest.mark.parametrize("name, label", [
+    ("FieldLabelsShadow.opx", [(205, 256), (208, 258)]),  # the label, then its shadow 3 across and 2 down
+    ("FieldLabelsShadowLeft.opx", [(208, 256), (211, 258)]),  # the shadow 3 left and 2 up: the label 3 right of the inset
+    ("FieldLabelsShadow3D.opx", [(205, 262), (206, 263), (207, 264), (208, 265), (209, 266)]),  # 2 right of the inset
+])
+def test_a_field_label_has_its_fields_text_shadow(chart, name, label):
+    """docs/rendering/text.md#field-labels: drawn with the shadow, right of the room the shadow takes left of it."""
+    scene = _generated_text(chart, name)
+    assert [p for p in _at(scene, "Name: ") if p[0] < 400 and p[1] > 200] == label
+
+
 def test_names_are_stored_as_typed(chart):
     saved = chart.open(_named("John Quincy Public, Jr.", 2), save=True).saved
     names = [bytes(r.payload) for r in opx.parse(saved).find(0x0060)]

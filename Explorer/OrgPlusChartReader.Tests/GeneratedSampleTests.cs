@@ -130,6 +130,31 @@ public class GeneratedSampleTests
         Assert.False(chart.Boxes[box].Fields[1].Style.Wrap);
     }
 
+    [Fact]
+    public void FieldLabelsNameFormat_KeepsTheFieldsTheirLabelsAndTheFormatInTheDefaultStyle()
+    {
+        // Set by edit (properties 8 and 5 of the canvas default's style; no menu sets them in this edition). Only the
+        // Name field inherits the format: the program writes 0 into every other style.
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", "FieldLabelsNameFormat.opx"))));
+        Assert.Equal(new[] { "Name", "Title", "Comment 1", "Comment 2" }, chart.FieldDefinitions.Select(d => d.Label));
+        Assert.Equal(new[] { BoxTextPartTypeRecord.BoxTextPartType.Name, BoxTextPartTypeRecord.BoxTextPartType.Text,
+            BoxTextPartTypeRecord.BoxTextPartType.Text, BoxTextPartTypeRecord.BoxTextPartType.Text },
+            chart.FieldDefinitions.Select(d => d.Kind));
+        Assert.Equal(15, chart.DefaultTextStyle.NameFormat);
+        Assert.Equal(new[] { 15, 0, 0, 0 }, chart.Boxes[0].Fields.Select(f => f.Style.NameFormat));
+        Assert.All(chart.Boxes[0].Fields, f => Assert.True(f.Style.ShowsLabel));
+    }
+
+    [Theory]
+    [InlineData("NameFormatInitials", "J. Q. Public, Jr.")]
+    [InlineData("NameFormatLastFirst", "PUBLIC, John Quincy, Jr.")]
+    public void NameFormat_IsShownInTheBox(string name, string shown)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
+        Assert.Equal("John Quincy Public, Jr.", chart.Boxes[0].Fields[0].Text); // stored as typed
+        Assert.Contains(ChartLayout.Compute(chart, FontCatalog.Mac()).Texts, t => t.Box == 0 && t.Text == shown);
+    }
+
     [Theory]
     // The octagonal root sets its level's width itself, so it wraps at its own text width, one word to a line, and is
     // widened by twice its growth; the rounded one is narrower than its children and wraps at the width it shares.

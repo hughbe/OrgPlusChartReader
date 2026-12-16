@@ -139,6 +139,37 @@ public sealed partial class TextControl
     }
 
     /// <summary>
+    /// Takes a text and its runs as the document holds them, each run with its format, start and length; fetches the
+    /// runs' fonts, merges neighbours of one format and lays the text out.
+    /// </summary>
+    public void Load(ReadOnlySpan<byte> text, ReadOnlySpan<TextRun> runs)
+    {
+        Kind = 0;
+        _runCount = Math.Max(runs.Length, 1);
+        if (_runs.Length < _runCount)
+            _runs = new TextRun[_runCount];
+        if (runs.IsEmpty)
+            _runs[0] = default;
+        else
+            runs.CopyTo(_runs);
+        for (int r = 0; r < _runCount; r++)
+            FetchFonts(ref _runs[r]);
+        MergeRuns();
+        _length = text.Length;
+        if (_text.Length < _length)
+            _text = new byte[Math.Max(_length, 2 * _text.Length)];
+        text.CopyTo(_text);
+        Wrap();
+        Flags &= ~(TextFlags)1;
+    }
+
+    /// <summary>The text the control holds.</summary>
+    public ReadOnlySpan<byte> Text => _text.AsSpan(0, _length);
+
+    /// <summary>The text's runs, each with its format, start and length.</summary>
+    public ReadOnlySpan<TextRun> Runs => _runs.AsSpan(0, _runCount);
+
+    /// <summary>
     /// The text as an object (message <c>0x471</c> with <c>0x400</c>, <c>0x4F05E5</c>): its lines, runs and text,
     /// its width (its widest line's), its height, its widest word, the width it was measured at and its format.
     /// </summary>

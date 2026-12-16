@@ -45,6 +45,12 @@ public sealed class Chart
     /// </summary>
     internal Chart? Unconverted { get; private init; }
 
+    /// <summary>
+    /// The document's fields (<c>0x4008</c> in <c>0x4005</c>), as the program takes them when it reads them
+    /// (docs/format/records/0x0010-0x0012-field-definitions.md#reading).
+    /// </summary>
+    public ChartFieldDefinition[] FieldDefinitions { get; private init; } = Array.Empty<ChartFieldDefinition>();
+
     public PageSetupRecord PageSetup { get; }
 
     /// <summary>
@@ -311,7 +317,124 @@ public sealed class Chart
             fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition)
         {
             Unconverted = unconverted,
+            FieldDefinitions = ReadFieldDefinitions(file.Records),
         };
+    }
+
+    /// <summary>
+    /// The document's fields as the program reads them (docs/format/records/0x0010-0x0012-field-definitions.md#reading):
+    /// a kind other than 1, 2 or 4 is a text field, a field from index 30 on is dropped and a label is cut to 255
+    /// characters. Each Name field takes a spare index for its formatted name, or is a text field when none is left;
+    /// with no Name field, the first text field becomes one in the same way.
+    /// </summary>
+    private static ChartFieldDefinition[] ReadFieldDefinitions(IReadOnlyList<OrganizationChartRecord> records)
+    {
+        // Indexed, since a foreach would box the lists' enumerators.
+        var fields = Section(Find(records, OrganizationChartRecordId.GlobalInfoSection)?.Records, OrganizationChartRecordId.BoxTextPartsSection);
+        if (fields == null)
+        {
+            return Array.Empty<ChartFieldDefinition>();
+        }
+
+        // A definition ends with its label; one from index 30 on is dropped.
+        var list = fields.Records;
+        int count = 0, index = -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var record = list[i];
+            if (record is BoxTextPartIndexRecord part)
+                index = (ushort)part.Index;
+            else if (record is TextRecord && index is >= 0 and < 30)
+            {
+                count++;
+                index = -1;
+            }
+        }
+
+        if (count == 0)
+        {
+            return Array.Empty<ChartFieldDefinition>();
+        }
+
+        var result = new ChartFieldDefinition[count];
+        Span<bool> used = stackalloc bool[30];
+        int spare = 30, n = 0;
+        var kind = BoxTextPartTypeRecord.BoxTextPartType.Text;
+        index = -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            switch (list[i])
+            {
+                case BoxTextPartIndexRecord part:
+                    index = (ushort)part.Index;
+                    kind = BoxTextPartTypeRecord.BoxTextPartType.Text;
+                    break;
+                case BoxTextPartTypeRecord type:
+                    kind = type.Type is BoxTextPartTypeRecord.BoxTextPartType.Name or BoxTextPartTypeRecord.BoxTextPartType.Picture
+                        ? type.Type : BoxTextPartTypeRecord.BoxTextPartType.Text;
+                    break;
+                case TextRecord label when index is >= 0 and < 30:
+                    result[n++] = new ChartFieldDefinition(index, kind, label.Value.Length > 255 ? label.Value[..255] : label.Value);
+                    spare -= used[index] ? 0 : 1;
+                    used[index] = true;
+                    index = -1;
+                    break;
+            }
+        }
+
+        // Each Name field's formatted name goes in an index no field has: without one it is a text field. With no
+        // Name field, the first text field becomes one.
+        bool named = false;
+        for (int i = 0; i < result.Length; i++)
+        {
+            if (result[i].Kind == BoxTextPartTypeRecord.BoxTextPartType.Name)
+            {
+                if (spare > 0)
+                {
+                    spare--;
+                    named = true;
+                }
+                else
+                {
+                    result[i] = new ChartFieldDefinition(result[i].Index, BoxTextPartTypeRecord.BoxTextPartType.Text, result[i].Label);
+                }
+            }
+        }
+
+        for (int i = 0; !named && spare > 0 && i < result.Length; i++)
+        {
+            if (result[i].Kind == BoxTextPartTypeRecord.BoxTextPartType.Text)
+            {
+                result[i] = new ChartFieldDefinition(result[i].Index, BoxTextPartTypeRecord.BoxTextPartType.Name, result[i].Label);
+                named = true;
+            }
+        }
+
+        return result;
+
+        // The first section with the id, depth first.
+        static OrganizationChartSubstream? Find(IReadOnlyList<OrganizationChartRecord> records, OrganizationChartRecordId id)
+        {
+            for (int i = 0; i < records.Count; i++)
+            {
+                if (records[i] is OrganizationChartSubstream section && (section.Id == id ? section : Find(section.Records, id)) is { } found)
+                    return found;
+            }
+
+            return null;
+        }
+
+        // A section with the id among the records.
+        static OrganizationChartSubstream? Section(IReadOnlyList<OrganizationChartRecord>? records, OrganizationChartRecordId id)
+        {
+            for (int i = 0; records != null && i < records.Count; i++)
+            {
+                if (records[i] is OrganizationChartSubstream section && section.Id == id)
+                    return section;
+            }
+
+            return null;
+        }
     }
 
     /// <summary>
@@ -755,6 +878,19 @@ public sealed class ChartBox
     public List<int> ChildGroups { get; } = new();
 }
 
+/// <summary>One of the document's fields (docs/format/records/0x0010-0x0012-field-definitions.md).</summary>
+public readonly struct ChartFieldDefinition(int index, BoxTextPartTypeRecord.BoxTextPartType kind, string label)
+{
+    /// <summary>The field's index, which a box's text for it gives.</summary>
+    public int Index { get; } = index;
+
+    /// <summary>Name, Text or Picture: a Name field shows its text in the name format.</summary>
+    public BoxTextPartTypeRecord.BoxTextPartType Kind { get; } = kind;
+
+    /// <summary>The field's label, such as "Name" or "Title", drawn before its text when its style shows it.</summary>
+    public string Label { get; } = label;
+}
+
 /// <summary>One text field of a box: its field index, text and style.</summary>
 public readonly struct ChartField
 {
@@ -777,6 +913,12 @@ public readonly struct ChartField
     public string Text { get; }
 
     public TextStyle Style { get; }
+
+    /// <summary>The runs of a piece of a line that draws a field's label and ": ": none, in an array of its own.</summary>
+    internal static readonly (int Start, TextStyle Style)[] LabelRuns = new (int, TextStyle)[0];
+
+    /// <summary>Whether this is a piece of a line the layout draws as the field's label and ": ".</summary>
+    internal bool IsLabel => ReferenceEquals(Runs, LabelRuns);
 }
 
 /// <summary>The text-style properties that measuring and drawing text need (0x0061 records, docs/format/records/0x0061-text-style.md).</summary>
@@ -786,8 +928,10 @@ public readonly struct TextStyle
 
     public TextStyle(int fontIndex, int pointSize, bool bold, bool italic, bool underline, int alignment, bool wrap,
         int colour, int shadowType = 0, int shadowX = 0, int shadowY = 0, int shadowColour = 0,
-        int shadowColour2 = 0xFFFFFF)
+        int shadowColour2 = 0xFFFFFF, int nameFormat = 0, bool showsLabel = false)
     {
+        _nameFormat = (byte)(nameFormat is >= 0 and <= 28 ? nameFormat : 0);
+        ShowsLabel = showsLabel;
         ShadowType = shadowType;
         ShadowX = shadowX;
         ShadowY = shadowY;
@@ -803,23 +947,17 @@ public readonly struct TextStyle
         Wrap = wrap;
     }
 
+    // The four-byte values first and the one-byte ones after them, so the struct packs to 44 bytes.
+
     public int FontIndex { get; }
 
     public int PointSize { get; }
-
-    public bool Bold { get; }
-
-    public bool Italic { get; }
-
-    public bool Underline { get; }
 
     /// <summary>The value of property 7 as stored. The program takes 1 as centre, 2 as right and anything else as left.</summary>
     public int Alignment { get; }
 
     /// <summary>The text colour (property 3) as a Windows COLORREF (0x00BBGGRR).</summary>
     public int Colour { get; }
-
-    public bool Wrap { get; }
 
     /// <summary>The text shadow (property <c>0x0E</c>): 0 none, 1 drop, 2 block, 7 and 8 the two 3D kinds.</summary>
     public int ShadowType { get; }
@@ -835,6 +973,26 @@ public readonly struct TextStyle
 
     /// <summary>The text shadow's second colour (property <c>0x0B</c>), for the 3D kinds, as a COLORREF.</summary>
     public int ShadowColour2 { get; }
+
+    /// <summary>
+    /// The name format (property <c>0x08</c>), 1 to 28, or 0 for none: the box measure takes any other value as none
+    /// (docs/format/name-formats.md). The canvas default holds the chart's, and every other style stores 0, so only a
+    /// field that inherits it has one; it shows only in the Name field.
+    /// </summary>
+    public int NameFormat => _nameFormat;
+
+    private readonly byte _nameFormat;
+
+    public bool Bold { get; }
+
+    public bool Italic { get; }
+
+    public bool Underline { get; }
+
+    public bool Wrap { get; }
+
+    /// <summary>Whether the field is drawn after its label (property <c>0x05</c>, docs/rendering/text.md#field-labels).</summary>
+    public bool ShowsLabel { get; }
 
     /// <summary>The style runs a style section sets after the first character, each building on the one before.</summary>
     internal static (int Start, TextStyle Style)[]? Runs(TextStyle style, IEnumerable<OrganizationChartRecord> records)
@@ -864,7 +1022,8 @@ public readonly struct TextStyle
     {
         int font = style.FontIndex, size = style.PointSize, alignment = style.Alignment, colour = style.Colour;
         int shadow = style.ShadowType, sx = style.ShadowX, sy = style.ShadowY, sc = style.ShadowColour, sc2 = style.ShadowColour2;
-        bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap;
+        int nameFormat = style.NameFormat;
+        bool bold = style.Bold, italic = style.Italic, underline = style.Underline, wrap = style.Wrap, label = style.ShowsLabel;
         foreach (var record in records)
         {
             if (record is not TextStyleRecord property || property.CharacterPosition != position)
@@ -892,6 +1051,12 @@ public readonly struct TextStyle
                 case TextStyleRecord.TextStyleProperty.WrapText:
                     wrap = value != 0;
                     break;
+                case TextStyleRecord.TextStyleProperty.ShowFieldLabel:
+                    label = value != 0;
+                    break;
+                case TextStyleRecord.TextStyleProperty.NameFormat:
+                    nameFormat = (int)value;
+                    break;
                 case TextStyleRecord.TextStyleProperty.TextColor:
                     colour = (int)(value & 0xFFFFFF); // RGB4: red, green, blue, as a COLORREF
                     break;
@@ -913,6 +1078,6 @@ public readonly struct TextStyle
             }
         }
 
-        return new TextStyle(font, size, bold, italic, underline, alignment, wrap, colour, shadow, sx, sy, sc, sc2);
+        return new TextStyle(font, size, bold, italic, underline, alignment, wrap, colour, shadow, sx, sy, sc, sc2, nameFormat, label);
     }
 }

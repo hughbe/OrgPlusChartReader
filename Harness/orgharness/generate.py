@@ -478,6 +478,24 @@ def _edited_recipes() -> List[Recipe]:
         if labels:
             edits.append("set=0x0061#3:2:u32=1")
         out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=[[], []], texts=names, note=note))
+    # Field labels in other settings: with a text shadow (property 0x0E, offsets 0x0C and 0x0D of the default style),
+    # on a line of two fields, in the font of a field's first run, and aligned left and right
+    labelled = "set=0x0061#3:2:u32=1"
+    for name, edits, tree_texts, note in (
+            ("FieldLabelsShadow", [labelled, "set=0x0061#6:2:u32=1", "set=0x0061#9:2:u32=2", "set=0x0061#10:2:u32=3"],
+             names, "field labels on text with a drop shadow 3 across and 2 down"),
+            ("FieldLabelsShadow3D", [labelled, "set=0x0061#6:2:u32=7", "set=0x0061#9:2:u32=2", "set=0x0061#10:2:u32=2"],
+             names, "field labels on text with a 3D shadow 2 across and 2 down"),
+            ("FieldLabelsShadowLeft", [labelled, "set=0x0061#6:2:u32=1", "set=0x0061#9:2:i32=-2", "set=0x0061#10:2:i32=-3"],
+             names, "field labels on text with a drop shadow 3 left and 2 up"),
+            ("FieldLabelsRow", [labelled, "truncate=0x0023#*:10", "extend=0x0023#*:0401000101060102060103060000"],
+             names, "field labels on a line of two fields: each label at the start of its field's share"),
+            ("FieldLabelsRuns", _run_edits([[], []], names, {(1, 0): [(0, 9, 18)], (2, 0): [(0, 1, 1), (6, 1, 0)],
+                                                             (3, 1): [(0, 9, 8)]}) + [labelled],
+             names, "field labels on fields whose first run is at 18 points, bold, or at 8 points"),
+            ("FieldLabelsAligned", _run_edits([[], []], names, {(1, 0): [(0, 7, 0)], (2, 0): [(0, 7, 2)], (3, 1): [(0, 7, 2)]})
+             + [labelled], names, "field labels on fields aligned left and right")):
+        out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=[[], []], texts=tree_texts, note=note))
     # Names with runs: "Quincy" bold and "Public" at 18 points, "van" italic. The formatter copies each part with its
     # runs and adds the separators in the run before them
     runs = {(1, 0): [(5, 1, 1), (12, 1, 0), (12, 9, 18), (18, 9, 14)], (2, 0): [(7, 1, 2), (11, 1, 0)]}

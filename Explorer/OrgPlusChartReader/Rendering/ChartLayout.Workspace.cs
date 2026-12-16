@@ -24,6 +24,9 @@ public sealed partial class ChartLayout
         /// <summary>Each of those lines' extra natural width beyond its text: 1 when it holds a wrapping field's last word.</summary>
         public List<int> TextLineExtras = new();
 
+        /// <summary>Each line's label width: the room a labelled field's label takes before its text, on each of its lines.</summary>
+        public List<int> TextLineIndents = new();
+
         /// <summary>
         /// Each of those lines' section of the template: 0 before the first marker, 1 between the markers, 2 from the
         /// second on (docs/format/records/0x0023-box-template.md#the-two-markers).
@@ -135,6 +138,7 @@ public sealed partial class ChartLayout
             {
                 TextLines = new List<List<ChartField>>();
                 TextLineExtras = new List<int>();
+                TextLineIndents = new List<int>();
                 TextLineSections = new List<int>();
                 TextFieldGaps = new List<int>();
                 TextLineFirstFields = new List<int>();
