@@ -182,11 +182,41 @@ scene.boxes                                                        # outlines: (
 
 `trees.build` writes the groups and boxes of any tree, with text on chosen boxes and a layout style for every group, so a layout rule can be tested on exactly the shape that shows it. A child written `"M"` is a co-manager, the other children in its list hanging below the co-managers; a child written `"A"` (or `("A", children)`) is an assistant, written as the program writes one: in a style 25 group with a silent position, under which the parent's other children go. `Scene` reads the shapes back in page view units. The [rendering pages](../docs/rendering/README.md) have the rules found this way.
 
-`goldens` records everything the program prints for every sample, over the whole chart (boxes, lines, polygons and text, in page view units, with their pens, brushes and fonts, one primitive per line), into the C# tests' `Data/layouts.json`. `--trees N` first adds N random trees to `Samples/Generated/Trees`, `--styled N` N trees with a random layout style per group to `Samples/Generated/StyledTrees`, and `--jobs N` shares the samples among N copies of the program:
+`goldens` records everything the program prints for every sample, over the whole chart (boxes, lines, polygons and text, in page view units, with their pens, brushes and fonts, one primitive per line), into the C# tests' `Data/layouts.json`. `--trees N` first adds N random trees to `Samples/Generated/Trees`, `--styled N` N trees with a random layout style per group to `Samples/Generated/StyledTrees`, and `--jobs N` shares the samples among N copies of the program. `--missing` records only the samples the file doesn't have yet, and `--only PATH...` only those named (relative to `Samples`), keeping the rest of the file:
 
 ```bash
 .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --jobs 8
+.venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --missing
 ```
+
+## The layout code
+
+`orgharness.layout` works on the program's layout routines themselves: the 69 routines reached from the group layout, the row routine and the column routine, about 16,000 instructions.
+
+```bash
+.venv/bin/python -m orgharness.layout functions                       # the routines and their sizes
+.venv/bin/python -m orgharness.layout coverage cov.json CHART.opx...  # which blocks of them each chart runs
+.venv/bin/python -m orgharness.layout report cov.json                 # blocks run, and branch sides never taken
+.venv/bin/python -m orgharness.layout state CHART.opx                 # each group as the row and column routines leave it
+.venv/bin/python -m orgharness.layout decompile out/decomp            # C for each routine (needs `brew install ghidra`)
+.venv/bin/python -m orgharness.layout decompile out/sizing --roots 0x43F494  # C for what other routines reach (named ones such as TENProc too)
+```
+
+`python -m orgharness.contours OUT.json CHART.opx... --random N` records calls of the program's [contour](../docs/rendering/contours.md) routines, both made while it lays charts out and made directly on random contours, for the C# tests' `Data/contours.json`:
+
+```bash
+.venv/bin/python -m orgharness.contours ../Explorer/OrgPlusChartReader.Tests/Data/contours.json ../Samples/Generated/**/*.opx --per-chart 40 --random 1500
+```
+
+`python -m orgharness.rows OUT.json.gz CHART.opx... --more @LIST` records calls of the program's row routine (`0x421E72`, [groups](../docs/rendering/groups.md#the-row-routine)): every group block each call reads or writes, before and after, and each group below as it was handed to be laid out and as it came back. Every call the charts make is kept, and from the charts in `--more` (or listed in a file, `@LIST`) only calls that take a branch of the routine no kept call took. The C# tests' `Data/rows.json.gz` is made so, from the generated samples and the probe and corpus charts. Each group below's layout also keeps what it returned and the bytes it changed in the other blocks (a column's layout can change its parent's entry).
+
+`python -m orgharness.columns` records the column routine (`0x41D011`, [groups](../docs/rendering/groups.md#the-column-routine)) the same way, into the tests' `Data/columns.json.gz`. The calls a test takes from the recording are the routine's calls of the group layout for each row of boxes (`0x41DA63`, `0x41DB07`) and its call through the style table for a chain's next group (`0x421780`): each keeps the block handed over, what came back, the call's group and any group first seen in it as they were after, and the bytes it changed in the others.
+
+`python -m orgharness.sizing` records the sizing driver (`0x43F494`, [box size](../docs/rendering/box-size.md#how-the-program-sizes-boxes)) the same way, into `Data/sizing.json.gz`: each call's groups and table of levels (document object 100, `0x68`) before and after, and each box it measured (`0x440DAD`, called at `0x440374`) with the block handed over, the block and table it left and its result. `python -m orgharness.measures` records the box measure itself, into `Data/measures.json.gz`: the block, table, compiled template, the box's texts and the document's fields it was handed, each text object it stored (`0x4D9D6A`, by where in the measure: made from the blank text, measured, put through a name format or wrapped) with the text control's width at the time, each label's width (`0x44092D`), the text control's state and the document's fonts, and all of them as it left them. The text control keeps its width from one measure to the next, so the recorder follows message `0x472` from the driver's first. `python -m orgharness.templates` records each box template the program compiles as it opens a chart (`0x49424E`, [box templates](../docs/format/records/0x0023-box-template.md#compiling)), into `Data/templates.json.gz`: the record and the bytes the read buffer holds after it, each field's type, and the compiled block and its copy without picture fields; `python -m orgharness.templates fuzz DIR` writes charts of random templates to record.
+
+`python -m orgharness.textcontrol` records the program's [text control](../docs/rendering/text-control.md) (`TENProc`, `0x4F230D`), into `Data/textcontrol.json.gz`: each sequence of messages sent to it, from the first after an object is read back to the next whole object read back (message `0x471` with `0x400`), with the control's state block, the text, runs and lines it held, the document's font list and face map, each message and the object read back. A sequence the name formatter (`0x444E40`) sends starts at the formatter, before it capitalises the last name, and keeps the format. `--names` also opens a chart for each name format of a box for each of `NAMES`, some with runs of their own, and keeps the formatter's sequences.
+
+Coverage says which branches our charts exercise, so a chart can be built for each side no chart takes yet. `state` (the `LayoutState` probe) keeps each group's block as the routine laying it out returns: a port of the routines must leave the same values. `decompile` runs Ghidra's headless analyser with `ghidra/Decomp.java`.
 
 ## Searching for new code
 

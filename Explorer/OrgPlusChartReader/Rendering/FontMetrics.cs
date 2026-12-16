@@ -95,6 +95,9 @@ public sealed class FontSize
     /// <summary>The cell height (<c>tmHeight</c>): ascent plus descent.</summary>
     public int Height => Ascent + Descent;
 
+    /// <summary><c>tmAveCharWidth</c>: the face's average width scaled to the em size and rounded, at least 1.</summary>
+    public int AverageWidth { get; }
+
     internal FontSize(FontFace face, int logFontHeight)
     {
         Face = face ?? throw new ArgumentNullException(nameof(face));
@@ -106,6 +109,7 @@ public sealed class FontSize
         double scale = Em / face.UnitsPerEm;
         Ascent = (int)Math.Round(face.WinAscent * scale);
         Descent = (int)Math.Round(face.WinDescent * scale);
+        AverageWidth = Math.Max(1, (int)Math.Round(face.AverageWidth * scale));
         for (int b = 0; b < 256; b++)
         {
             _widths[b] = (int)Math.Round(face.AdvanceWidth((byte)b) * Em / face.UnitsPerEm);
@@ -117,6 +121,18 @@ public sealed class FontSize
 
     /// <summary>The width of one character, drawn as its Windows-1252 byte.</summary>
     internal int CharWidth(char c) => _widths[FontCatalog.ToWindows1252(c)];
+
+    /// <summary>The width of Windows-1252 bytes, as <c>GetTextExtentPoint</c> measures them.</summary>
+    public int TextWidth(ReadOnlySpan<byte> text)
+    {
+        int width = 0;
+        foreach (byte b in text)
+        {
+            width += _widths[b];
+        }
+
+        return width;
+    }
 
     /// <summary>The width of a string, as <c>GetTextExtentPoint</c> measures it: the sum of its characters' widths.</summary>
     public int TextWidth(string text)

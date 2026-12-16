@@ -1,6 +1,6 @@
 """Record how the program lays out charts, as golden data for a renderer of our own.
 
-    python -m orgharness.goldens OUT.json [--trees N] [--styled N] [--jobs N]
+    python -m orgharness.goldens OUT.json [--trees N] [--styled N] [--jobs N] [--missing | --only PATH...]
 
 For every sample chart (Samples/**/*.opx and *.ops) the program opens it and prints it, and the
 outline of every box it draws is recorded in page view units (orgharness.scene). With --trees, N
@@ -21,7 +21,9 @@ where a pen is [style, width, colour] and a brush [style, colour] (colours as CO
 each list sorted, so a renderer's output can be compared as a set.
 
 Charts the program refuses are left out. The whole chart is drawn, every page of it (app.WHOLE_CHART).
-With --jobs, that many processes share the samples, each with its own copy of the program.
+With --jobs, that many processes share the samples, each with its own copy of the program. With --missing, only
+the samples OUT doesn't have yet are recorded, and with --only the named ones (paths relative to Samples); the rest of
+OUT is kept.
 """
 
 from __future__ import annotations
@@ -206,6 +208,8 @@ def main(argv: Sequence[str] = None) -> int:
     ap.add_argument("--trees", type=int, default=0)
     ap.add_argument("--styled", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--missing", action="store_true")
+    ap.add_argument("--only", nargs="+", default=())
     args = ap.parse_args(argv)
     chart = OrgChart()
     if args.trees:
@@ -213,6 +217,17 @@ def main(argv: Sequence[str] = None) -> int:
     if args.styled:
         print(f"{len(make_trees(chart, args.styled, 'StyledTrees'))} trees written to {os.path.relpath(STYLED, REPO_DIR)}")
     paths = sample_paths()
+    kept = {}
+    if args.missing or args.only:
+        with open(args.out) as f:
+            kept = json.load(f)
+        key = lambda path: os.path.relpath(path, SAMPLES).replace(os.sep, "/")
+        if args.only:
+            for name in args.only:
+                kept.pop(name, None)
+            paths = [p for p in paths if key(p) in args.only]
+        else:
+            paths = [p for p in paths if key(p) not in kept]
     if args.jobs > 1:
         import multiprocessing
 
@@ -220,7 +235,7 @@ def main(argv: Sequence[str] = None) -> int:
             parts = pool.map(_layouts, [paths[k::args.jobs] for k in range(args.jobs)])
     else:
         parts = [_layouts(paths, chart)]
-    result = {key: entry for part in parts for key, entry in part.items()}
+    result = kept | {key: entry for part in parts for key, entry in part.items()}
     with open(args.out, "w") as f:
         write(result, f)
     print(f"{len(result)} charts written to {args.out}")

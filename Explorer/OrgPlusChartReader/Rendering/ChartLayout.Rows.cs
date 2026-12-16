@@ -89,7 +89,35 @@ public sealed partial class ChartLayout
             // 5 and 12). That moves the chart on the page but packs nothing (docs/rendering/rows.md#staggered-rows).
             int first = boxes[0], o = Outer(first), below = _chart.Boxes[first].ChildGroups[0];
             var own = OwnBand(first);
-            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) ? _lineX[below] : 0;
+            int stem = ArrangementOf(below) == Arrangement.Column && !HangsFromStem(below) || StyleOf(below) is 7 or 9 ? _lineX[below] : 0;
+            if (ArrangementOf(below) == Arrangement.Chain && AnythingBelowChain(below))
+            {
+                // A chain counts from its farthest assistant left of the box: twice that assistant's distance, less
+                // that of the farthest with groups below it, each measured between the rectangles' left edges; a
+                // column hung from its silent position moves it as a column below the box would
+                // (docs/rendering/rows.md#the-outline).
+                int far = 0, farWithGroups = 0;
+                foreach (int a in BoxesOf(below))
+                {
+                    if (IsSilent(a))
+                    {
+                        var hung = _chart.Boxes[a].ChildGroups;
+                        if (hung.Count > 0 && (ArrangementOf(hung[0]) == Arrangement.Column && !HangsFromStem(hung[0]) || StyleOf(hung[0]) is 7 or 9))
+                        {
+                            stem += _lineX[hung[0]];
+                        }
+                    }
+                    else if (_centre[a] < 0)
+                    {
+                        int d = -(_width[first] / 2) - (_centre[a] - _width[a] / 2);
+                        far = Math.Max(far, d);
+                        farWithGroups = HasGroups(a) ? Math.Max(farWithGroups, d) : farWithGroups;
+                    }
+                }
+
+                stem += 2 * far - farWithGroups;
+            }
+
             combined.AddOutlinePoint(centres[0] - stem + 2 * own.Left + 1 - EvenOuter(first));
         }
 
@@ -152,12 +180,15 @@ public sealed partial class ChartLayout
         int centre = int.MinValue;
         foreach (var b in bands)
         {
-            int right = OwnHalf(b.HalfLeft, half);
+            int right = b.HalfLeft == Band.ReachLine ? 1 : OwnHalf(b.HalfLeft, half);
             foreach (var a in placed)
             {
                 if (a.Overlaps(b))
                 {
-                    centre = Math.Max(centre, a.Right - b.Left + spacing + OwnHalf(a.HalfRight, half) + right);
+                    // A column's line facing another line counts from the line itself (Band.ColumnLine).
+                    int facing = Band.ColumnLineNearer(b.HalfLeft) is int nearer && (a.HalfRight <= Band.LineHalf || a.HalfRight == Band.MirroredLine)
+                        ? nearer + Band.LineBeyond(Band.Line(0), half) : right;
+                    centre = Math.Max(centre, a.Right - b.Left + spacing + OwnHalf(a.HalfRight, half) + facing);
                 }
             }
         }
@@ -170,7 +201,50 @@ public sealed partial class ChartLayout
     /// side: a box's band its own ⌊o/2⌋ instead, so that boxes are packed outline to outline whatever their borders
     /// (docs/rendering/reach.md#what-it-counts-as-reaching).
     /// </summary>
-    private static int OwnHalf(short own, int half) => own == Band.NoHalf ? 0 : own - half;
+    private static int OwnHalf(short own, int half) =>
+        own >= 0 ? own - half : Band.LineBeyond(own == Band.MirroredLine ? Band.Line(0) : own, half);
+
+    /// <summary>
+    /// How far left of a box its chain's assistants reach as a row's parent is centred over it: each assistant's
+    /// rectangle grown by its border's whole width; <see cref="int.MaxValue"/> without a chain.
+    /// </summary>
+    private int ChainSpanLeft(int box)
+    {
+        int left = int.MaxValue;
+        foreach (int g in _chart.Boxes[box].ChildGroups)
+        {
+            if (ArrangementOf(g) != Arrangement.Chain)
+            {
+                continue;
+            }
+
+            foreach (int a in BoxesOf(g))
+            {
+                if (!IsSilent(a))
+                {
+                    var (al, _, _, _) = Reach(a);
+                    var (ael, _, _, _) = _extent[a];
+                    left = Math.Min(left, _centre[a] - _width[a] / 2 - WholeWidth(a) - (al - ael));
+                }
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>Whether anything hangs below a chain: from its silent position or its assistants.</summary>
+    private bool AnythingBelowChain(int group)
+    {
+        foreach (int b in BoxesOf(group))
+        {
+            if (HasGroups(b))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Where the parent goes over a row, relative to its first box's centre: midway across the children's own boxes,
@@ -232,6 +306,10 @@ public sealed partial class ChartLayout
                     : (-half - WholeWidth(b) - (rl - el), _width[b] - half + WholeWidth(b) + (rr - el));
                 min = Math.Min(min, centres[i] + left);
                 max = Math.Max(max, centres[i] + right);
+                // A box's chain counts too, on the left only: its assistants as boxes are
+                // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                int chainLeft = ChainSpanLeft(b);
+                min = chainLeft == int.MaxValue ? min : Math.Min(min, centres[i] + chainLeft);
             }
         }
 
@@ -252,7 +330,15 @@ public sealed partial class ChartLayout
         var shape = _work.NewContour();
         if (parent >= 0)
         {
-            shape.AddBox(OwnBand(parent), Outer(parent));
+            var band = OwnBand(parent);
+            if (IsStacked(parent) && ChainLeftCount(group) < Placed(group).Count)
+            {
+                // Assistants right of a stacked hairline box pack against its whole band, not the unit-short one
+                // (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+                band = new Band(band.Top, band.Bottom, band.Left, band.Right + HairlineUnit(Outer(parent)));
+            }
+
+            shape.AddBox(band, Outer(parent));
         }
 
         for (int i = 0; i < all.Count; i++)
@@ -287,10 +373,40 @@ public sealed partial class ChartLayout
         return shape;
     }
 
-    /// <summary>How many of a chain's assistants stand left of their parent: all in 24, none in 32, the larger half in 26.</summary>
+    /// <summary>
+    /// How many of a chain's assistants stand left of their parent: all in 24, none in 32, the larger half in 26. Under
+    /// an assistant of style 23, 25 or 29 they all stand away from that group's line, whatever the chain's style
+    /// (docs/rendering/assistants-and-co-managers.md#chains-styles-24-26-and-32).
+    /// </summary>
     private int ChainLeftCount(int group)
     {
-        int count = Placed(group).Count;
+        int count = Placed(group).Count, parent = ParentOf(group);
+        if (parent >= 0 && GroupOf(parent) is >= 0 and var assistants && StyleOf(assistants) is 23 or 25 or 29)
+        {
+            return RightOfAssistantsLine(assistants, parent) ? 0 : count;
+        }
+
         return StyleOf(group) switch { 24 => count, 32 => 0, _ => (count + 1) / 2 };
+    }
+
+    /// <summary>Whether an assistant stands right of its group's line: its place among the group's assistants, the
+    /// silent position not counted.</summary>
+    private bool RightOfAssistantsLine(int group, int box)
+    {
+        int index = 0;
+        foreach (int b in BoxesOf(group))
+        {
+            if (b == box)
+            {
+                return OnRight(group, index);
+            }
+
+            if (!IsSilent(b))
+            {
+                index++;
+            }
+        }
+
+        return false;
     }
 }

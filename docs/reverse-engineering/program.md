@@ -103,7 +103,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x484776` | `IAterm` | text |
 | `0x484904` | `IALayout`: defines the text import's fields | [text](../format/text.md#the-fields) |
 | `0x47566D`, `0x474064`, `0x474282` | resize a block; refuse more than `0xFFDC` bytes with error `0x1F` | [text](../format/text.md#the-programs-limits) |
-| `0x4E74BD` | how many characters of a text fit a width, for the wrapping loop at `0x4E8390` | [text](../format/text.md#evidence) |
+| `0x4E74BD` | how many characters of a text fit a width, for the wrapping loop at `0x4E8390`: a binary search, one more character when its middle fits. Ported in `TextControl` | [text](../format/text.md#evidence), [the text control](../rendering/text-control.md#laying-out-the-lines) |
 | `0x484F1A` | gives the text import's groups their styles by depth | [text](../format/text.md#styles) |
 | `0x485060` | `IACleanup`: removes the manager's fields | [text](../format/text.md#the-fields) |
 | `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
@@ -117,42 +117,79 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x46F6D2` | whether a line segment differs from the default: its style bits `0x1C00` and its pen | [`.ORG`](../format/org.md#evidence) |
 | `0x533698` | stores Windows's major version at start-up | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 
+### The text control
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x4F230D` | `TENProc`, the window procedure of class `TENClass`, the text control. Its state is a global handle in the window's first long. Ported as `TextControl` | [the text control](../rendering/text-control.md) |
+| `0x4E59F0` | message `0x470`: takes a text object, fetches its runs' fonts, merges its runs, lays it out | [the text control](../rendering/text-control.md#taking-a-text) |
+| `0x4E61FA`, `0x4F05E5` | message `0x471`: gives the selection back, or with `0x400` the whole text as an object, written by `0x4F05E5` | [the text control](../rendering/text-control.md#reading-it-back) |
+| `0x4F1D4F` | message `0x472`: the width and its limit | the text control |
+| `0x4F125F` | message `0x46A`: the alignment; realigns the lines with `0x4F2CED` | the text control |
+| `0x4F2016`, `0x4EE9A2`, `0x4EF9F1` | messages `0x478` (select), `0x47A` (delete) and `0x47B` (insert an object or a string) | the text control |
+| `0x4E794D` | a run's two fonts and metrics; a text shadow adds to its height and ascent | [the text control](../rendering/text-control.md#taking-a-text) |
+| `0x4DEB14` | makes a font from a face index through the document's face map and font list, at −2 × the size | the text control |
+| `0x4ED09F`, `0x4ED01F`, `0x4ECD49` | merges neighbouring runs of one format, and drops an empty last run | the text control |
+| `0x4F03B0` | the widest word, the last word one wider: it adds `GetTextExtentPointA`'s result | [the text control](../rendering/text-control.md#slips-the-program-makes) |
+| `0x4F32A4` | measures characters of the text, by `GetTextExtentPointA` | the text control |
+| `0x444283` | the name formatter's words, at most 25, and where the last name starts; with `0x443AC0` (a Roman numeral), `0x443B4C` (two-word particles) and `0x443D1C` (one-word particles) | [name formats](../format/name-formats.md#step-1-split-the-name) |
+| `0x44448F` | the name formatter's four parts: last name, first name, middle and suffix | [name formats](../format/name-formats.md#step-1-split-the-name) |
+| `0x444CF5`, `0x44486D` | add up to four parts to the end of the text, as they are or as initials, with their separators; then delete the typed text | [name formats](../format/name-formats.md#step-2-rebuild-it) |
+
 ### Sizing and layout
 
 | Address | Routine | Page |
 |---|---|---|
-| `0x43F494` | the sizing driver | [box size](../rendering/box-size.md) |
-| `0x440DAD` | the box measure | box size |
+| `0x43F494` | the sizing driver: makes a text control 32,000 wide (`0x43F7F3`), walks the groups, works shrunk levels out again, then measures the boxes of changed levels again, twice. Ported as `GroupLayout.Size` | [box size](../rendering/box-size.md#how-the-program-sizes-boxes) |
+| `0x440070` | in the sizing driver: walks a group and the groups below it, measuring the boxes marked (entry `+0x2C` bit 2) or every box, going into the groups below marked (bit 8), and no deeper than a given level | box size |
+| `0x440DAD` | the box measure. Ported as `GroupLayout.MeasureBox` | box size |
+| `0x440B25` | in the measure: the face, size, style and colour a text's runs share | box size |
+| `0x44092D` | in the measure: the width of a field's label and ": " (`0x531158`), by `GetTextExtentPointA` in the first run's font, with its shadow. Ported as `TextControl.LabelWidth` | [the text control](../rendering/text-control.md#field-labels) |
+| `0x4F2CED` | aligns a text's lines in a width: right (2), centred (6) or left | box size |
+| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x66`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
 | `0x42A5D6` | the gap after each field of a box's lines, outside the frame and in it; from `0x42A711`, which lines inside the box are drawn, counting the frame's lines from `+0x24` to the smaller of `+0x28` and `+0x30` (`0x42A7E6`: only the frame's lines lose their line-after flags or gain gaps of 4; `0x42A9BD`: a line under the frame's last line only in a frame of one); `0x42A65C` and `0x42A6B1`, for each template line outside the frame, set the first field's gap to 1 and the next field's to 0, writing past the fields into the template lines' rooms (the room the program overwrites) | [text](../rendering/text.md#several-fields-on-a-line) |
-| `0x494380` | reads a box template's instructions into 20-byte field entries (`+0` gap, `+4` line-under, `+8` line-after, `+0xC` operand) and 24-byte line entries (`+0` room, `+4` first field, `+8` count); sets the markers' lines `+0x24` (`0x4946FE`) and `+0x28` (`0x49470C`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x49424E` | compiles a box template (`0x0023`) into its object of class `0x67`: reads the instructions into 20-byte field entries (`+0` gap, `+4` line-under, `+8` line-after, `+0xC` field, `+0x10` flags) and 24-byte line entries (`+0` room, `+4` first field, `+8` count); the markers' lines at `+0x24` (`0x4946FE`) and `+0x28` (`0x49470C`); stores them with `0x42A3A3` and `0x42B30C`, spaces them with `0x42A5D6` again, and has `0x42B674` make the copy without picture fields. Called for each record of `0x400A` by `0x48D15F`. Ported as `TemplateLayout.Compile` | [`0x0023`](../format/records/0x0023-box-template.md#compiling) |
+| `0x42A3A3`, `0x42B30C` | store a compiled template's fields and its lines, moving what follows and resizing the block; the second spaces the fields with `0x42A5D6` | [`0x0023`](../format/records/0x0023-box-template.md#compiling) |
+| `0x42B674`, `0x42B57D` | when a template places a field whose definition is a picture (type 1 in object 100, `0x67`), copies it to class `0x68`, empties the picture fields' places and compiles the copy with `0x42AA07` | [`0x0023`](../format/records/0x0023-box-template.md#compiling), [`0x0087`](../format/records/0x0087-picture-box.md) |
 | `0x442714` | in the measure: adds each line showing text, with its room, to the box's height and to the frame's when it is between `+0x24` and `+0x28`; `0x4428F8` takes the frame as 9 tall when it holds none | [text](../rendering/text.md#lines-outside-the-markers) |
 | `0x432FAE` | in the box painter: the x of a line after a field, the field's place plus its share | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x442F2B`, `0x4434BC` | in the measure: places the box's lines with the room under empty rows, and sets the frame it is drawn by (`+0xE4`..`+0xF0`) from where the markers' lines fall; the top is left unset when the box shows no lines | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x4323A3` | in the box painter: draws the frame from the box's top + `+0xE8` to its top + `+0xF0` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x42A8A6` | gives a field with a line after it a gap of 4 when the frame's rows all hold the same number of fields | [several fields on a line](../rendering/text.md#several-fields-on-a-line) |
 | `0x432886` | in the box draw: sets the window origin to a field's place before drawing it | [text](../rendering/text.md#several-fields-on-a-line) |
-| `0x440CD6` | the corner allowance of a shaped box | box size |
+| `0x440CD6` | the corner allowance of a shaped box: its third argument is the side, which Ghidra drops | box size |
 | `0x44050A` | the table of levels: each level's width and height, the box that set them and changed flags; a box that widens a level gives the width to the levels above but the top | box size |
 | `0x43F098` | in the sizing driver: works a level out again from its boxes when the box that set it shrank, and gives the result to every level above, the top included | [box size](../rendering/box-size.md#stacked-boxes) |
-| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`) | box size |
-| `0x4374AB` | whether any level in the table of levels changed | box size |
+| `0x421A80` | lays a group out and, when an enclosing box in it grew (the row routine returns 107), sizes it again and lays it out again; at a top group, does the same when any level changed (`0x4374AB`). Each retry passes the same boxes, not forced. Ported as `GroupLayout.LayOutRows`, the sizing left to a subclass | [groups](../rendering/groups.md#the-order-of-the-layout), box size |
+| `0x4374AB` | whether any level in the table of levels changed or shrank. Ported as `GroupLayout.SizingPending` | box size |
 | `0x441B1E` | lays the formatted name into the Name field's companion | [field definitions](../format/records/0x0010-0x0012-field-definitions.md) |
-| `0x444E40` | the name formatter | [name formats](../format/name-formats.md) |
-| `0x42AA07` | builds the template that is actually laid out, without hidden rows. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md) |
-| `0x4E7BE0` | the word-wrap loop | [title parts](../format/records/0x0026-title-part-index.md) |
-| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880 | [rows](../rendering/rows.md) |
-| `0x41D011` | the column layout routine (`CHBColumnHandler`) | [columns](../rendering/columns.md) |
+| `0x444E40` | the name formatter: copies the text, capitalises the last name and adds each format's parts. Ported as `TextControl.FormatName` | [name formats](../format/name-formats.md#how-the-program-rebuilds-a-name) |
+| `0x42AA07` | rebuilds a compiled template without its empty places: a place with no field outside the frame goes when it starts its line and the next is also empty, taking the frame's first line back one when above it; one in the frame goes unless the frame shows nothing else; a line left with no field goes. It spaces the frame's lines as `0x42A5D6` does, from the frame's first and with a frame of one taken as having lines after fields, then stores them. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md#compiling) |
+| `0x49C325` | gives every box template 0, unless it is flagged `0x80` or has none; called by the open at `0x48C0E8` when the writer id is 4 (`0x531898` clear) | [text](../rendering/text.md#which-lines-a-box-has) |
+| `0x48DE5F` | reads the groups section (`0x4006`); on a `0x0087` after a box, gives the box the template class `0x68` (`0x48E1BD`) | [`0x0087`](../format/records/0x0087-picture-box.md) |
+| `0x4E7BE0` | the text control's line layout: word by word across runs, each line written by `0x4E6FB1`. Ported in `TextControl` | [title parts](../format/records/0x0026-title-part-index.md), [the text control](../rendering/text-control.md#laying-out-the-lines) |
+| `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880. Ported as `GroupLayout.Row` | [groups](../rendering/groups.md#the-row-routine), [rows](../rendering/rows.md) |
+| `0x4375BE` | the top of the layout: sets the gap between subtrees (`0x5310D0`) from its third argument, the document's `+0x1D2`, makes a top chain style 25 (`0x437669`) and lays the top group out through the style table | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x48D237` | reads `0x0020`: the character set (offset 14), and the gap between subtrees (offset 20), kept in the document at `+0x1D2` (`0x48D320`) in view units (`0x495134`) | [`0x0020`](../format/records/0x0020-page-info.md#the-gap-between-subtrees) |
+| `0x52DE00` | the table of style routines, by internal style: `0x438614` for the row styles, `0x438703` for the column styles | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x438614` | the row styles' routine: sizes the group again when `0x436AE9` says to, then lays it out with `0x421A80`, boxes 0 to 100 | [groups](../rendering/groups.md#the-order-of-the-layout) |
+| `0x4360FD` | puts a row on top of its contour: the row's step and, above it, the stem's; a staggered row's lower boxes' step | [groups](../rendering/groups.md#the-row-routine), [contours](../rendering/contours.md) |
+| `0x42B99F` | a box's shape (`+0x120`), or none in styles 4, 9, 13, 14, 18, 19, 28 and 33 and for a box that encloses its group | [groups](../rendering/groups.md#the-row-routine) |
+| `0x41D011` | the column layout routine (`CHBColumnHandler`): lays out each column of a row with `0x421A80` (`0x41DA63`, `0x41DB07`), then spreads the columns and draws their lines; error `0x67` when the column passes 2160 down or the group 2880 either way. Ported as `GroupLayout.Column` | [groups](../rendering/groups.md#the-column-routine), [columns](../rendering/columns.md) |
 | `0x41DD45`, `0x41F52F` | in the column routine: the `OffsetRect` calls that place the last row and move the right column | columns |
 | `0x420715` | in the column routine: the stack frame's band | [stacks](../rendering/lists-and-stacks.md) |
-| `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
+| `0x41CDD0` | the frame's margins round a stack: *W*, with the parent's shadow's room on its side; the parent box's room inside its border (`0x43833A`) and its `+0x104`, or the first box's room and its lines' room (`0x421DB4`) | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x421343` | in the column routine: centres each box of a stack in its group by its reaches, halves toward zero | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4203E7`–`0x420439` | in the column routine: an enclosed stack's hairline (style 19) or divider (33), a segment from *W* − *k* to *F* − *W* of the frame | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19) |
 | `0x4213C7` | in the column routine: places an enclosed stack's box in its group, −*k* to *F*, by its reaches and the margin | [stacks](../rendering/lists-and-stacks.md#across-1) |
 | `0x436918` | sets one of a group's line segments: y1, y2, x1, x2, then its flags (`+0x10`): `0x4000` from the 7th argument, the 8th OR'd in after clearing `0x2003`; bits 1 and 2 clip the segment at its start and end | stacks |
-| `0x4216EC` | in the row routine: looks up an item of kind `0x65` (`0x476B89`); error 11 when a style 33 encloser is shorter than its row, which refuses the chart | [stacks](../rendering/lists-and-stacks.md#style-33) |
+| `0x4216EC` | ends a chain's column: looks up the group below its link (`0x476B89`, error 11 when it fails, as when a style 33 encloser is shorter than its row, which refuses the chart), lays it out through the style table if it is stale (`0x421780`), sets its top level with the column's bottom and its stem over the parent box (styles 12 and 22), and adds its contour under the column's (`0x4377A6`) | [groups](../rendering/groups.md#the-column-routine), [stacks](../rendering/lists-and-stacks.md#style-33) |
+| `0x4377A6` | adds one group's contour under another's, moved across; a side with no room folds the rest into its last step, the left side replacing that step's height (a slip) | [groups](../rendering/groups.md#slips-the-program-makes) |
+| `0x4384A4` | whether a style ends in a link to the group below: 23 to 26, 28, 29, 32 and 33 | [groups](../rendering/groups.md#the-column-routine) |
+| `0x522431` | `abs` | |
 | `0x4209A2` | in the column routine: a stack group's stem, ⌊width/2⌋ less how far it reaches left of its origin | [stacks](../rendering/lists-and-stacks.md#exceptions) |
 | `0x41ED1E` | in the column routine: adds the gap and half the line's pen to each box's left reach (`+0x18`) | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4244D3` | sets a box's subtree reach (`+0x14` right, `+0x18` left) from its group's rectangle | [columns](../rendering/columns.md#how-far-a-column-reaches) |
@@ -161,6 +198,11 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x436EB0` | a group's outline, a row at a time (args: group, rows, boxes to a row, bottom, floor, flags): beside each row but the last, down to the next row's top (`+0x34`); beside the last, its rectangles, then down to the group's bottom by its first box's reach (`+0x18`, `+0x14`) when that box's flag `+0xF5` bit 0 is set | [columns](../rendering/columns.md#packing-against-other-columns) |
 | `0x437340` | in `0x436EB0` (called at `0x421492`), which merges a group's contour lists of (height, reach) and sets its rectangle (`+0x1c`, `+0x24`): writes each reach, the larger of a box's left reach and a floor from the column routine (`0x41EF96`); the last box counts its rectangle beside it | [columns](../rendering/columns.md#how-far-a-column-reaches) |
 | `0x4383F0` | boxes per row for a style | [layout styles](../format/layout-styles.md) |
+| `0x4358DA` | a subtree's clearance from the row so far: the largest sum of overlapping steps' reaches | [contours](../rendering/contours.md) |
+| `0x4367DB` | starts a row's contour with its first subtree's, a step down | [contours](../rendering/contours.md) |
+| `0x435A1E` | merges a subtree's contour into the row's | [contours](../rendering/contours.md) |
+| `0x436768`, `0x435F7C`, `0x436D8E` | clears a contour; makes room for a step below the first; takes the first step off (clearing the left side's step by the right side's count) | [contours](../rendering/contours.md) |
+| `0x4379C0` | a group's box entry by index, from the offsets at `+0xC4`; an entry is `0x208` bytes | [contours](../rendering/contours.md) |
 | `0x423619` | the column line's position under a shaped box | columns |
 | `0x421C7C` | whether a box shows text on a line below its frame on one side: walks its line records from the first at or below the frame's bottom, the even ones for side 1, the odd for side 0; no when the box's `+0xF4` has bit 4 | [lines outside the markers](../rendering/text.md#lines-outside-the-markers) |
 | `0x424003` | in the row routine: starts a group's line below the parent's lines under its frame, when the flag a line beside its parent's side set earlier in the run is set and `0x421C7C` says so | lines outside the markers |
@@ -169,8 +211,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
 | `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
 | `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |
-| `0x436BF7`, `0x436D83` | also sets the chart's outline from the root's left and right contours (`SetRect`) | the page |
-| `0x4358C0` | the right contour of a subtree, per level | the page |
+| `0x436BF7` | sets a group's rectangle (`+0x1C`) from its contour, the widest reach of each side (`SetRect` at `0x436D83`): a stack's frame, and at the root the chart's outline | [contours](../rendering/contours.md#the-outline), [the page](../rendering/page.md) |
+| `0x4358C0` | a contour's right side, `0x40` + 8*d* bytes after its left | [contours](../rendering/contours.md) |
 | `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
 | `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
 | `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
@@ -199,10 +241,9 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x423BBB`, `0x4236B0`, `0x4237E5` | in the row routine: where the line below leaves a box (`+0x60`), its middle, or a column's line for styles 2, 5, 9 and 7, 16, 18 | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43170A` | the fill painter | drawing |
 | `0x42ECD2` | the outline painter | drawing |
-| `0x42D580` | the corner of a shaped box | drawing |
+| `0x42D580` | the corner of a shaped box: the smaller side times the shape's ratio (at most 0.4), made even upward. The row routine keeps a line beside a box clear of it | drawing, [groups](../rendering/groups.md#evidence) |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
-| `0x436BF7`, `0x436D89` | draws a stack's frame; sets its rectangle | [stacks](../rendering/lists-and-stacks.md) |
 | `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
@@ -293,7 +334,7 @@ The program keeps its objects in a store (a paged file in `C:\TEMP`), each ident
 |---|---|
 | `0x65` | a group |
 | `0x67` | a label setup (box template) |
-| `0x68` | a picture used as a box's template |
+| `0x68` | a box template without its picture fields, for a box marked by `0x0087` |
 | `0x6A`, `0x6C` | a picture stored as a bitmap with a palette |
 | `0x6D`, `0x6E` | a picture stored as plain data: kinds 1 and 0 |
 | `0x6F` | a preserved object, written back as `0x1000 + n`; in Org Plus for Windows 3.0, object 0 is the formulas' calculation order |

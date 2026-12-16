@@ -231,6 +231,10 @@ public sealed partial class ChartLayout
         // nor through rows, but it is by everything packed beside the column-routine group that holds that box
         // (docs/rendering/columns.md#overhang).
         placed.SettleOverhang(arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows or Arrangement.Column);
+        if (parent >= 0 && arrangement is Arrangement.Pairs or Arrangement.Fours)
+        {
+            MeasureRow(group);
+        }
 
         if (arrangement is Arrangement.Pairs or Arrangement.Fours or Arrangement.SplitRows
             && AnyHasGroups(boxes))
@@ -243,6 +247,24 @@ public sealed partial class ChartLayout
                 {
                     var own = OwnBand(b);
                     placed.AddMark(Mark.Parent, new Band(own.Top, own.Bottom, own.Left + _centre[b], own.Right + _centre[b]));
+                }
+            }
+        }
+
+        if (StyleOf(group) is 3 or 4)
+        {
+            // In pairs and fours, what hangs from the silent positions of a box's chain counts the gap further toward
+            // the group's line in the outline the chart is centred by; not in pairs hung from a trunk (style 15)
+            // (docs/rendering/columns.md#overhang).
+            var placedBoxes = Placed(group);
+            for (int i = 0; i < placedBoxes.Count; i++)
+            {
+                var rows = ChainRows(placedBoxes[i], GapOf(group));
+                if (rows.Left != int.MaxValue)
+                {
+                    int centre = _centre[placedBoxes[i]];
+                    bool right = arrangement == Arrangement.Pairs ? OnRight(group, i) : i % 2 == 1;
+                    placed.AddOutline(right ? centre + rows.Left : int.MaxValue, right ? int.MinValue : centre + rows.Right);
                 }
             }
         }

@@ -43,7 +43,7 @@ The box's [template](../format/records/0x0023-box-template.md) decides. Each `06
 - A field flagged hidden (`09`) isn't shown, and a row whose fields are all hidden takes no space.
 - Without wrapping, an empty field takes no height, but on a line of several it keeps its share ([below](#several-fields-on-a-line)); a line of nothing but empty fields takes none.
 - **Trailing spaces** are dropped from a field that doesn't wrap, for its width and when it is drawn: "Box " makes the same box as "Box", and only "Box" is drawn. Leading spaces, spaces between words and a trailing tab are kept. A field of nothing but spaces still counts as text.
-- **The lines come from the master template** (id 0), whatever the box's own template says. A box's own template lists only its non-empty fields. A chart without a master uses the box's own.
+- **The lines come from the master template** (id 0), whatever the box's own template says. A box's own template lists only its non-empty fields. In a chart the 1995 build wrote, every box is given template 0 as the chart opens, and a chart with no template 0 is refused. A chart from another edition without a master uses the box's own.
 
 ### Several fields on a line
 
@@ -87,7 +87,7 @@ A box's [template](../format/records/0x0023-box-template.md#the-two-markers) can
 
 ## Name formats
 
-A Name field's text is passed through its [name format](../format/name-formats.md) before it is measured. The program measures and draws the formatted name, not the stored one.
+A Name field's text is passed through its [name format](../format/name-formats.md) before it is measured. The program measures and draws the formatted name, not the stored one. The formatter rebuilds the name in the [text control](text-control.md), each part keeping its runs.
 
 ## Style runs
 
@@ -97,13 +97,17 @@ A field's formatting can change part-way through ([text styles](../format/record
 
 ## Field labels
 
-When text-style property `0x05` is set, the field definition's label and ": " are drawn at the left inset. The value is aligned in the rest of the line, and the box widens to the widest label plus value.
+When text-style property `0x05` is set, the field definition's label and ": " are drawn at the left inset, or on a line of several fields at the start of the field's share. The text is aligned in the rest of the line or share, and a wrapping field wraps within that room, each of its lines aligned in it. The box widens to the widest label plus text, and on a line of several each share is as wide as the widest label plus text.
+
+The label is in the font of the text's first run and drawn on the line's baseline. It has the text's shadow: the shadow is drawn as the text's is, and the label starts right of the room the shadow takes left of it, which is the offset across for a 3D shadow and for a drop or block shadow pointing left. Its width counts the shadow's offset across once for a drop or block shadow and twice for a 3D one ([the text control](text-control.md#field-labels)).
+
+**An empty field's label is drawn below the box.** A labelled field with no text is shown, but its row has no height. Its label is drawn where the next row would start, on its own font's baseline, so the labels of empty fields at the end of a box fall below the box, one on top of another.
 
 ## Wrapping
 
 Text-style property `0x06` is set on the field. Each field's own style section overrides the canvas default, and the samples' fields have it off.
 
-- **Natural width.** A wrapping field adds only its **widest word** to the box's natural width, counted with the space after it, or one more for the field's last word. "wraps x" gives "wraps " (83); "x wraps" gives 75 + 1.
+- **Natural width.** A wrapping field adds only its **widest word** to the box's natural width, counted with the space after it, or one more for the field's last word ([a slip of the text control](text-control.md#slips-the-program-makes)). "wraps x" gives "wraps " (83); "x wraps" gives 75 + 1.
 - **Then it wraps.** The text is word-wrapped to the box's final width, after the level's widths are [shared](box-size.md#shared-sizes).
 - **Breaks.** The line breaks fit the words without a trailing space: "with a" (74) stays on one line in a width of 79.
 - **Empty fields.** An empty wrapping field still takes a line's height.
@@ -153,7 +157,7 @@ A line of one field is drawn as one string, its style runs one after another.
 ## Evidence
 
 - Measured on all the row-style charts in the goldens.
-- Wrapping: 13 texts and 7 trees. The insets and lines from the master template: a two-line box drawn with insets of 4 when the master's were 4 and its own template's left was 8 (`s_m4` in the harness experiments).
+- Wrapping: 13 texts and 7 trees. The insets and lines from the master template: a two-line box drawn with insets of 4 when the master's were 4 and its own template's left was 8 (`s_m4` in the harness experiments). When the [writer id](../format/records/0x0002-0x0003-version.md) is 4, the open (`0x48C0E8`) calls `0x49C325`, which sets every box's template (`+0xBC`) to 0 unless the box is flagged `0x80` or has none; the box reader had set it from `0x0051` offset 32 (`0x496DD4`). All 5,792 box measures in `Data/measures.json.gz` use template `0x67`, 0. `Generated/Text/FieldLabelsShadow` (boxes naming template 3) with its template 0 deleted is refused.
 - Several fields on a line: `Samples/Generated/Text/TwoFieldsOnALine`, `ThreeFieldsOnALine`, `FieldsSpread`. Wrapping fields and multi-field lines are made by edit, since no menu sets them in Microsoft's edition. Baselines: in the `li` probes that merge a sample's lines into rows (`Box/Title/Size/16ptTitle`, `Box/Title/Style/*Title`), "Name" in 14 pt Arial beside a 16 pt or bold title has its baseline at 120, 25 below the line's top at 95, the title's at 128. The painter keeps a 44-byte entry per field at the box's `+0x158`, its top at `+4` and its own height at `+0x10`.
 - Wrapping on a line of several: samples `Generated/Text/WrapInRow` ("The quick brown fox jumps over" beside "Title", a word a line in the left half, 85 wide, "Title" at the line's top: the box 86 to 302), `WrapInRowSecond` (the wrapping field second), `WrapInRowOverRow` (a comment below the sixth line), `WrapInRowBoth` (both fields wrapping) and `WrapInRowOfThree`; test `test_a_wrapping_field_on_a_line_of_several_wraps_within_its_share`.
 - Gaps: `0x42A5D6` sets each field's gap (offset 0 of its 20-byte entry): for each line above the frame and then each below, 1 after its first field and 0 after the next field, then for the frame's lines 1 after every field but the last. The placing loop in `0x440DAD` (`0x442F2B`) divides the width between the insets less the line's gaps by its fields, and moves on a share and a gap at a time, adding the left inset after an outside line's first field and to its share; the last share gets the right inset. The draw at `0x432886` sets the window origin to each field's place and aligns the text in its share. In `Generated/Text/MarkersFourFieldsOutside` (fields 119, 140, 138 and 70 wide) the gaps are 1, 0, 1, 0, the shares (562 − 2) ÷ 4 = 140, the box 322 to 902 and the texts at 337, 472, 613 and 792; in `MarkersFieldAboveFieldsInFrame` the field above the frame leaves the frame's three fields their gaps of 1, 1, 0. 232 probe charts with 2 to 4 fields on lines above, in and below the frame, 60 of them random templates, matched.
@@ -161,6 +165,7 @@ A line of one field is drawn as one string, its style runs one after another.
 - An empty field keeps its share: sample `Generated/Text/EmptyFieldKeepsItsShare` puts Anna Smith, an empty Title and Note on one line; the box is 381 to 842 and Note is drawn at 729, in the third share. Under an empty line the room of a line under it isn't measured: with the name, a line under an empty row and a fourth row of text, the box is 86 to 170, the height of two rows, though the fourth row is drawn 4 lower (`Generated/Text/LinesInsideHorizontalEmptyRows` and probes).
 - Trailing spaces: boxes named "Box ", "Bo x  ", "Box  " over "VP ", "Box two  ", " A " and "   ", and text-list boxes "List  " and "B ": the program draws "Box" and "Bo x", and sizes each box as without its trailing spaces; "  Box", "Box\t" and "A  B" keep theirs (`test_a_fields_trailing_spaces_dont_count`; sample `Generated/Text/TrailingSpaces`).
 - Text shadows: measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box for size, and with (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind for drawing.
+- Field labels: samples `Generated/Text/FieldLabelsTree` ("Name: " at the inset, 211, and "Ludwig van Beethoven" filling the rest of the 202-to-600 box; "Comment 1: " and "Comment 2: " both at 211, 316, below the box's bottom at 300), `FieldLabelsNameFormat` (a wrapping name in format 15 within the room after its label), `FieldLabelsRow` (labels at 442 and 823, the starts of two shares), `FieldLabelsRuns` (labels at 18 points and bold, as their fields' first runs), `FieldLabelsAligned`, and `FieldLabelsShadow`, `FieldLabelsShadowLeft` and `FieldLabelsShadow3D` (for a drop shadow (3, 2), a drop shadow (−3, −2) and a 3D shadow (2, 2), the label's own text at 205, 211 and 207, the insets at 205, 208 and 205); tests `test_a_field_label_starts_its_line_and_the_text_is_aligned_after_it` and those after it.
 - The missing-face substitution was measured on `Plus/Level2`, whose stored face name is garbage.
 - Lines outside the markers: every sample with `04` and `05` put before the lines holding two of its fields, two placings each of eight (1,318 charts, the harness's `tm` set), match. Samples `Generated/Text/MarkersFrame`, `MarkersWrapOutside`, `Generated/Style/MarkersPairsMeetHighestMiddle`, `MarkersColumnPassesLinesBelow`, `MarkersOrgPlus16StartsAtFrame`, `MarkersEncloserGivesOrdinaryWidth`, `MarkersChainLinksWholeMiddle` and `Generated/Draw/MarkersAnchoredLine`; tests `test_lines_outside_the_template_markers_stand_above_and_below_the_frame` and those after it.
   - In `MarkersFrame` the root's frame is 119 to 170 (rectangle 120 to 169): "Boss" above it on a baseline of 110, so its line ends at 118, 2 above the rectangle; "Notes" below on 196, its line starting at 171.

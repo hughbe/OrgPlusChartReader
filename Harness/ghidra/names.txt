@@ -1,0 +1,50 @@
+# Names and types for the layout routines' decompilation (Decomp.java). docs/reverse-engineering/program.md
+# indexes the routines.
+
+# Routines
+0x4379c0 BoxEntry *EntryOf(Group *group, int index);
+0x421e72 int LayOutRow(int arg1, int document, void *groupHandle, int first, int last, int top, int relayOut, int *errorObject, int progress);
+0x41d011 int LayOutColumn(int arg1, int document, void *groupHandle, int arg4, int arg5, int *errorObject, int progress);
+0x4385d2 int GroupBelow(Group *group, BoxEntry *entry);
+0x421db4 void LineRoom(BoxEntry *entry, RECT *room);
+0x436918 void SetSegment(Group *group, int index, int y1, int y2, int x1, int x2, int set4000, unsigned int flags);
+0x4358c0 Contour *RightSide(Contour *left, int depth);
+0x4358da int Clearance(Contour *row, int rowDepth, Contour *next, int nextDepth, int offset);
+0x4367db void StartContour(Contour *row, int rowDepth, Contour *first, int firstDepth, Group *firstGroup, int offset);
+0x435a1e void MergeContour(Contour *row, int rowDepth, Contour *next, int nextDepth, int offset);
+0x436768 void ClearContour(Contour *contour, int depth);
+0x435f7c void InsertStep(Contour *left, Contour *right, int room);
+0x4360fd void AddRowTop(Contour *contour, int depth, int left, int right, int height, int lowerTop, Group *group, int noStem);
+0x436bf7 void SetOutline(Group *group, Contour *contour);
+0x436d8e void DropFirstStep(Group *group);
+
+# The row routine
+0x421e72 local_20 group Group *
+0x421e72 local_60 entry BoxEntry *
+0x421e72 local_40 other BoxEntry *
+0x421e72 pGVar4 below Group *
+0x421e72 local_30 boxes int
+0x421e72 local_f8 i int
+0x421e72 local_90 x int
+0x421e72 local_50 nextMin int
+0x421e72 local_e4 right int
+0x421e72 local_15c left int
+0x421e72 local_94 rowHeight int
+0x421e72 local_68 lineY int
+0x421e72 local_74 chain int
+0x421e72 local_130 noLines int
+0x421e72 local_7c staggered int
+0x421e72 local_c0 style34 int
+0x421e72 local_100 upperNext int
+0x421e72 local_158 belowStem int
+0x421e72 local_10 placed int
+0x421e72 local_44 hidden int
+0x421e72 local_a4 silent int
+0x421e72 local_5c firstPlaced int
+0x421e72 local_d4 room RECT
+0x421e72 local_124 belowId int
+0x421e72 local_f0 belowStyle int
+0x421e72 local_78 slides int
+
+# The column routine
+0x41d011 local_3c group Group *

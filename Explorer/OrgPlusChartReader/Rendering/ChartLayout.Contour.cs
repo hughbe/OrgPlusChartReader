@@ -15,6 +15,45 @@ public sealed partial class ChartLayout
         /// <summary>The half of a band that isn't a box's: it counts as the half of the box being packed.</summary>
         public const short NoHalf = -1;
 
+        /// <summary>
+        /// A pairs or fours line's right end, which reaches ⌊o/2⌋ − 1 short of x − 1 by its parent's border, but
+        /// toward a box packed against it from the right by its own border counts from x − 1 as a box with the
+        /// default border, ⌊o/2⌋ = 1 (docs/rendering/columns.md#how-far-a-line-reaches). Its half is
+        /// <see cref="LineHalf"/> less how far short it reaches.
+        /// </summary>
+        public const short LineHalf = -16;
+
+        /// <summary>The half of a line whose end reaches <paramref name="short"/> short of where it is packed from.</summary>
+        public static short Line(int @short) => (short)(LineHalf - @short);
+
+        /// <summary>How far a <see cref="Line"/> end is packed against beyond where it reaches, by a box of
+        /// ⌊o/2⌋ <paramref name="half"/>; 0 for one that keeps the spacing (half −1), or for any other band's end.</summary>
+        public static int LineBeyond(short own, int half) => own > LineHalf || half < 0 ? 0 : LineHalf - own + 1 - half;
+
+        /// <summary>
+        /// The right end of a line with its boxes on its left, below a box: what is packed against it from the right
+        /// stands off it as from a box with the default border, as from a <see cref="Line"/> end that reaches to it; its
+        /// parent's line clears it as any band (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public const short MirroredLine = -2;
+
+        /// <summary>
+        /// The left end of a column's or text list's line below a box, which a box packed against it counts
+        /// <paramref name="nearer"/> nearer its boxes than the line; a line packed against it counts from the line
+        /// itself, each line as a box with the default border (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public static short ColumnLine(int nearer) => (short)(-4 - Math.Min(Math.Max(nearer, -1), 10));
+
+        /// <summary>
+        /// The left end of a column's or text list's line below a box without a border: at the line's reach, but a box
+        /// packed against it stands a unit further off (docs/rendering/columns.md#how-far-a-line-reaches).
+        /// </summary>
+        public const short ReachLine = -15;
+
+        /// <summary>How much nearer its boxes a <see cref="ColumnLine"/> or <see cref="ReachLine"/> end counts, or null
+        /// for any other end.</summary>
+        public static int? ColumnLineNearer(short own) => own == ReachLine ? 0 : own <= -3 && own > LineHalf ? -4 - own : null;
+
         public Band(int top, int bottom, int left, int right)
             : this(top, bottom, left, right, NoHalf, NoHalf)
         {
@@ -126,8 +165,10 @@ public sealed partial class ChartLayout
         /// hairline frame's unit past its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
         Line,
 
-        /// <summary>Bands that only a row packs against, not a frame round the contour: a hairline frame's unit past
-        /// its right line (docs/rendering/lists-and-stacks.md#exceptions).</summary>
+        /// <summary>Bands that only a row packs against, not a frame round the contour nor an assistant chain: a
+        /// hairline frame's unit past its right line (docs/rendering/lists-and-stacks.md#exceptions), and the first row
+        /// of pairs or fours below a silent position from where the line leaves it
+        /// (docs/rendering/columns.md#packing-against-other-columns).</summary>
         Row,
 
         /// <summary>How far a style 16 line to one box with groups below reaches for the <see cref="Parent"/> bands
@@ -407,6 +448,14 @@ public sealed partial class ChartLayout
             Math.Max(Past(Bands, own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop),
                 Past(_marks[(int)Mark.Line], own, ownHalf, rightOfLine, lineTop, lineBottom, belowOnly, skipTop));
 
+        /// <summary>
+        /// How far the contour reaches left of <paramref name="own"/>, at any height, each box counted by its own
+        /// border as <see cref="PastLine"/> counts it (docs/rendering/columns.md#subtrees-and-the-line).
+        /// </summary>
+        public int ReachLeftOf(in Band own, int ownHalf) =>
+            Math.Max(Past(Bands, own, ownHalf, true, int.MinValue, int.MaxValue, false, int.MaxValue),
+                _unpackedLeft == int.MaxValue ? int.MinValue : own.Left - _unpackedLeft);
+
         private static int Past(in BandList bands, in Band own, int ownHalf, bool rightOfLine, int lineTop, int lineBottom,
             bool belowOnly, int skipTop)
         {
@@ -418,7 +467,7 @@ public sealed partial class ChartLayout
                 if (b.Overlaps(lineTop, lineBottom) && (!belowOnly || b.Top >= own.Bottom) && !(b.Top >= skipTop && b.Bottom <= own.Bottom))
                 {
                     int half = rightOfLine ? b.HalfLeft : b.HalfRight;
-                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : 0;
+                    int more = half >= 0 && ownHalf >= 0 ? half - ownHalf : Band.LineBeyond((short)half, ownHalf);
                     extra = Math.Max(extra, (rightOfLine ? own.Left - b.Left : b.Right - own.Right) + more);
                 }
             }
@@ -520,6 +569,30 @@ public sealed partial class ChartLayout
 
             _pointLeft += _pointLeft != int.MaxValue ? dx : 0;
             _frameRight += _frameRight != int.MinValue ? dx : 0;
+        }
+
+        /// <summary>Takes in the bands and marks of another contour that start at or below <paramref name="top"/>,
+        /// moved across by dx, for packing only.</summary>
+        public void AddBelow(Contour other, int top, int dx)
+        {
+            foreach (var band in other.Bands)
+            {
+                if (band.Top >= top)
+                {
+                    Merge(band, dx);
+                }
+            }
+
+            for (int m = 0; m < (int)Mark.OwnOverhang; m++)
+            {
+                foreach (var band in other._marks[m])
+                {
+                    if (band.Top >= top)
+                    {
+                        _marks[m].Add(band.Moved(dx));
+                    }
+                }
+            }
         }
 
         /// <summary>Takes in another contour, moved across by dx.</summary>

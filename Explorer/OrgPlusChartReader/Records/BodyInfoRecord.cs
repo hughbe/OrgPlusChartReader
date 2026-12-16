@@ -40,10 +40,10 @@ public class BodyInfoRecord : OrganizationChartRecord
     public Color BackgroundColor { get; set; }
 
     /// <summary>
-    /// A chart-wide spacing measurement in view units (22 in the samples): the chart's copy of one of the
-    /// group spacing values. See <see cref="BoxLayoutRecord"/>.
+    /// The gap the layout keeps between neighbouring subtrees beyond what their contours need, in view units (22 in
+    /// every sample): every group's, whatever its own spacing (docs/rendering/groups.md#the-order-of-the-layout).
     /// </summary>
-    public uint Spacing { get; set; }
+    public uint SubtreeGap { get; set; }
 
     /// <summary>
     /// The position of a draggable guide, in view units measured in from the page margins. Guide lines are drawn at this inset.
@@ -85,7 +85,7 @@ public class BodyInfoRecord : OrganizationChartRecord
         offset += 2;
         BackgroundColor = ReadColor(offset);
 
-        Spacing = ReadUInt32(20);
+        SubtreeGap = ReadUInt32(20);
         GuideInset1 = ReadUInt32(24);
         GuideInset2 = ReadUInt32(28);
         ColorHighByte = ReadUInt16(32);

@@ -1,6 +1,6 @@
 # The C# library
 
-`OrgPlusChartReader` (.NET Standard 2.0, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
+`OrgPlusChartReader` (.NET 9, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
 
 The API is pre-release: names change as findings name fields.
 
@@ -175,7 +175,7 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 
 | Type | What it does | Documented in |
 |---|---|---|
-| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles. It also holds the canvas defaults, fonts, templates, page setup and title parts. | [the structure](format/structure.md) |
+| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles (`TextStyle`, which includes the name format and whether the label is shown). It also holds the canvas defaults, fonts, templates, page setup, title parts and the document's fields (`FieldDefinitions`: each field's index, kind and label, as the program reads them). | [the structure](format/structure.md) |
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
 | `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` places everything. | [rendering](rendering/README.md), steps 1–8 |
@@ -210,6 +210,7 @@ The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another s
 | `ChartLayout.Stacks.cs` | text lists below stacked boxes, stacks, enclosed and listed stacks, and their frames | [lists and stacks](rendering/lists-and-stacks.md) |
 | `ChartLayout.Vertical.cs` | levels: where each group stands down the page | [rows](rendering/rows.md#levels) |
 | `ChartLayout.Page.cs` | resolving the centres and centring the chart on the page | [the page](rendering/page.md) |
+| `ChartLayout.Fields.cs` | the fields a box shows: its Name field put through its name format by `TextControl`, and field labels | [text](rendering/text.md#name-formats) |
 | `ChartLayout.Lines.cs`, `ChartLayout.Connectors.cs`, `ChartLayout.Text.cs` | connecting lines, connectors, and the text, title and shapes | [connecting lines](rendering/connecting-lines.md), [connectors](rendering/connectors.md), [text](rendering/text.md), [shapes](rendering/shapes.md) |
 | `ChartLayout.Workspace.cs` | the lists, buffers and contours a layout borrows while it runs, kept per thread | [performance](#performance) |
 
@@ -217,6 +218,8 @@ A `Contour` holds the two things the docs call a subtree's reach and its outline
 
 - **what it is packed by**: its `Band`s, each a span of heights with the furthest left and right the subtree [reaches](rendering/reach.md) there, and marks for what counts only against some neighbours (a column's line, a row's next box). `Add` and `AddBox` add what is drawn and packed, `Pack` what is only packed against, and `AddUnpacked` what is drawn but not packed against;
 - **the program's outline**, which the chart is [centred on the page](rendering/page.md#centred) by: `OutlineLeft` and `OutlineRight`, with `AddOutline` and `AddOutlinePoint` for what counts only there.
+
+The layout is being rebuilt on the program's own routines, read from its decompiled code (`Harness/orgharness/layout.py`). The first piece is in `Rendering/Layout`: `Contour`, the program's [contour](rendering/contours.md), public for anyone packing subtrees as the program does. It is a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing. On it stand `Group`, a group as the program keeps one (its boxes' `BoxEntry`s, its line `Segment`s and its contour), and `GroupLayout`, which lays groups out by the program's routines; [how the program goes through the groups](rendering/groups.md) describes them. `GroupLayout.Row` is the row routine and `GroupLayout.Column` the column routine; each lays out the groups below through `LayOutBelow`, which a subclass supplies until the style table is ported, and the column each row of its boxes through `LayOutRows`, the group layout. `GroupLayout.Size` is the [sizing](rendering/box-size.md#how-the-program-sizes-boxes): it shares widths and heights through `Levels`, the table of levels, and measures each box with `MeasureBox` from its `TemplateLayout` (its template, compiled) and its `TextObject`s (each field's text as the program's text control measures it, kept as the program lays it out). Templates come from `TemplateLayout.Compile`, the program's [template compiler](format/records/0x0023-box-template.md#compiling), which also gives the copy without picture fields that a box marked by `0x0087` uses, and are looked up in `GroupLayout.Templates` by class and id. It measures text with `TextControl`, [the program's text control](rendering/text-control.md), set in `GroupLayout.Control`: `Load` takes a text object, or a text and its runs, and lays its lines out in the control's width, `Read` gives it back measured, `FormatName` puts it through a [name format](format/name-formats.md) with its runs, and `LabelWidth` measures a field's label. The control measures with a `FontCatalog` and takes face names from the document's fonts. `ChartLayout` doesn't use these routines yet, except the text control's name formatter.
 
 ### What the drawing gives
 
@@ -239,6 +242,8 @@ All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) ar
 - the columns 12, 16 and 22, and the text list 18;
 - pairs on a trunk (15);
 - the assistant styles 23, 24, 26, 28, 29, 32 and 33.
+
+Not yet: a chart whose [gap between subtrees](format/records/0x0020-page-info.md#the-gap-between-subtrees) (`0x0020` offset 20) differs from a group's gap between boxes. `ChartLayout` packs subtrees by the group's gap; `GroupLayout`, which is to replace it, keeps the two apart as the program does. Every sample has 22 for both.
 
 ## Tools
 
@@ -267,6 +272,14 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `OrganizationChartTests.cs` | the reader over every sample |
 | `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
+| `ContourTests.cs` | each `Contour` operation against the program's routine, over the calls recorded in `Data/contours.json` (`python -m orgharness.contours`) |
+| `RowTests.cs` | `GroupLayout.Row` against the program's row routine, over the calls recorded in `Data/rows.json.gz` (`python -m orgharness.rows`): every group block it touched, compared byte for byte |
+| `ColumnTests.cs` | `GroupLayout.Column` against the program's column routine, over the calls recorded in `Data/columns.json.gz` (`python -m orgharness.columns`), the rows and groups below it lays out taken from the recording |
+| `SizingTests.cs` | `GroupLayout.Size` against the program's sizing driver, over the calls recorded in `Data/sizing.json.gz` (`python -m orgharness.sizing`), each box's measure taken from the recording: the groups and the table of levels compared byte for byte |
+| `MeasureTests.cs` | `GroupLayout.MeasureBox` against the program's box measure, over the calls recorded in `Data/measures.json.gz` (`python -m orgharness.measures`), twice: with the text control's results and the labels' widths taken from the recording, and with `TextControl` set up as the program's control was. The group, the table of levels, the template, the box's texts, each text measure and each label's width compared byte for byte, the fonts' handles only as present or not |
+| `TemplateTests.cs` | `TemplateLayout.Compile` against the program's template compiler, over the templates recorded in `Data/templates.json.gz` (`python -m orgharness.templates`): the compiled block and its copy without picture fields, and the templates the program crashes on |
+| `TextControlTests.cs` | `TextControl` against the program's text control, over the sequences of messages recorded in `Data/textcontrol.json.gz` (`python -m orgharness.textcontrol --names`): each replayed on a control in the program's state, and the object it gives back compared byte for byte, the fonts' handles only as present or not. The name formatter's sequences cover 91 names in every format |
+| `Blocks.cs` | Reads and writes a `Group` as the program's group block, and the table of levels, a compiled template and a collection of text objects as the program keeps them, and names the field at an offset, for those tests |
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)) |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |

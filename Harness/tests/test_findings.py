@@ -5,6 +5,7 @@ program does with it: what it draws (the printed, metafile output), what it
 saves, or what its dialogs offer.
 """
 
+import base64
 import os
 import struct
 
@@ -82,11 +83,95 @@ def _named(name, fmt):
     ("Mary\\Ann\\ Lee", 2, "Mary Lee"),
     ("Mary \\Ann Lee\\", 15, "Ann Lee, Mary"),
     ("John Quincy Public, Jr.", 2, "John Q. Public, Jr."),
+    # The rules the formatter's code gives (docs/format/name-formats.md)
+    ("1st 2nd 3rd", 4, "s. 3rd"),  # an initial is the first letter
+    ("\xc9lodie Durand", 4, "l. Durand"),  # E9 isn't a letter to it
+    ("Hans M\xfcller", 8, "Hans M\xfcLLER"),  # capitals: a to z only
+    ("Ann St.John Smith", 7, "St.John Smith"),  # "St." needs no space after it
+    ("Ann Vander Berg", 7, "Vander Berg"),
+    ("Ann D/ Lee", 7, "D/ Lee"),
+    ("John Quincy Public, Jr.", 29, "John Quincy Public, Jr."),  # above 28: none
+    # Its slips: a middle after a comma runs one character past the name, onto what it has added
+    ("A, B, C", 1, "B  CB A"),
+    ("II, Jr.", 1, "II  Jr.I"),
 ])
 def test_name_formats_are_applied_when_drawn(chart, name, fmt, shown):
     verdict = chart.open(_named(name, fmt), metafile=True)
     assert verdict.accepted
     assert shown in _texts(verdict)
+
+
+@pytest.mark.parametrize("name", ["  V", "Lee, " + "Abcdefghijklmnopqrstuvwxyz" * 2 + " Kim"])
+def test_a_middle_of_negative_length_crashes_the_program_in_a_format_that_copies_it(chart, name):
+    """docs/format/name-formats.md#slips: the middle starts one character after the first word and ends where the first
+    name does; when that is before it, format 1 copies the selection backwards and reads bad memory."""
+    verdict = chart.open(_named(name, 1), metafile=True)
+    assert verdict.error is not None and "0x00522272" in str(verdict.error)
+    assert chart.open(_named(name, 4), metafile=True).error is None  # as an initial it is left out
+
+
+def test_a_name_formats_separators_take_the_run_before_them(chart):
+    """docs/format/name-formats.md#step-2-rebuild-it: "Public" at 18 points is followed by ", " at 18 points, "Q" in
+    bold by "." in bold; neighbouring runs of one format merge."""
+    from orgharness.textcontrol import TextControlRecorder
+
+    recorder = TextControlRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", "NameFormatRunsCapitals.opx")), probes=[recorder])
+    shown = {}
+    for case in recorder.cases:
+        if case.get("format") == 23:
+            data = base64.b64decode(case["object"])
+            runs, lines, length = struct.unpack_from("<3i", data, 0x10)
+            at = 0x50 + 0x30 * lines
+            text = data[at + 0x50 * runs:at + 0x50 * runs + length]
+            shown[text] = [struct.unpack_from("<iii", data, at + 0x50 * r)[1:3] + struct.unpack_from("<i", data, at + 0x50 * r + 0x30)
+                           for r in range(runs)]
+    # (size, style, length) of each run
+    assert shown[b"PUBLIC, John Q., Jr."] == [(18, 0, 8), (14, 0, 5), (14, 1, 2), (14, 0, 5)]
+    assert shown[b"VAN BEETHOVEN, Ludwig"] == [(14, 2, 4), (14, 0, 17)]
+
+
+def _generated_text(chart, name):
+    return Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", name)), metafile=True))
+
+
+def _at(scene, text):
+    return sorted((t.x, t.y) for t in scene.text_at(text))
+
+
+def test_a_field_label_starts_its_line_and_the_text_is_aligned_after_it(chart):
+    """docs/rendering/text.md#field-labels: "Name: " at the left inset (202 + 9), the name in the rest of the line; the
+    widest label and text widen the box. An empty field's row has no height, so its label is drawn where the next row
+    would start, below the box, and the two comments' labels on top of each other."""
+    scene = _generated_text(chart, "FieldLabelsTree.opx")
+    assert (202, 216, 600, 300) in scene.boxes
+    assert (211, 250) in _at(scene, "Name: ") and (302, 250) in _at(scene, "Ludwig van Beethoven")
+    assert (211, 283) in _at(scene, "Title: ") and (370, 283) in _at(scene, "Composer")  # centred after the label
+    assert (211, 316) in _at(scene, "Comment 1: ") and (211, 316) in _at(scene, "Comment 2: ")
+
+
+def test_a_field_label_on_a_line_of_several_starts_its_fields_share(chart):
+    scene = _generated_text(chart, "FieldLabelsRow.opx")
+    assert (442, 217) in _at(scene, "Name: ") and (823, 217) in _at(scene, "Title: ")
+
+
+def test_a_field_label_is_in_the_font_of_its_fields_first_run(chart):
+    scene = _generated_text(chart, "FieldLabelsRuns.opx")
+    fonts = {(t.x, t.y): (t.font["height"], t.font["weight"]) for t in scene.text_at("Name: ")}
+    assert fonts[(370, 128)] == (-36, 400)  # the name at 18 points
+    assert fonts[(200, 260)] == (-28, 700)  # "Ludwig" bold
+    assert (633, 282) in _at(scene, "Title: ")  # "Painter" at 8 points: its label too
+
+
+@pytest.mark.parametrize("name, label", [
+    ("FieldLabelsShadow.opx", [(205, 256), (208, 258)]),  # the label, then its shadow 3 across and 2 down
+    ("FieldLabelsShadowLeft.opx", [(208, 256), (211, 258)]),  # the shadow 3 left and 2 up: the label 3 right of the inset
+    ("FieldLabelsShadow3D.opx", [(205, 262), (206, 263), (207, 264), (208, 265), (209, 266)]),  # 2 right of the inset
+])
+def test_a_field_label_has_its_fields_text_shadow(chart, name, label):
+    """docs/rendering/text.md#field-labels: drawn with the shadow, right of the room the shadow takes left of it."""
+    scene = _generated_text(chart, name)
+    assert [p for p in _at(scene, "Name: ") if p[0] < 400 and p[1] > 200] == label
 
 
 def test_names_are_stored_as_typed(chart):
@@ -1133,6 +1218,59 @@ def _set_root_texts(data, texts):
 def test_top_level_trees_are_sized_in_turn(chart, texts, sizes):
     boxes = sorted(_boxes(chart, _set_root_texts(read(CO_WORKERS), texts)))
     assert [(b[2] - b[0], b[3] - b[1]) for b in boxes] == sizes
+
+
+def test_top_level_boxes_share_through_a_level_the_sizing_doesnt_count(chart):
+    """docs/rendering/box-size.md#how-the-program-sizes-boxes: a chart of top-level boxes alone has a table of levels
+    (document object 100, 0x68) that counts no levels but has room for one. The boxes share their sizes through it as
+    they are measured (0x44050A), but the driver (0x43F494) looks only at the levels it counts, so it never measures a
+    box again: each takes only the sizes of the boxes before it."""
+    from orgharness.sizing import SizingRecorder
+
+    recorder = SizingRecorder()
+    chart.open(_set_root_texts(read(CO_WORKERS), [["A", "B", "C", "D"], ["A very very wide line of text"]]),
+               probes=[recorder])
+    case = recorder.cases[0]
+    before, after = (base64.b64decode(case[k]) for k in ("levelsBefore", "levelsAfter"))
+    assert struct.unpack_from("<i", before, 0x10)[0] == 0 and len(before) == 0x14 + 0x28
+    assert len(case["measures"]) == 2  # each box once
+    assert struct.unpack_from("<i", after, 0x14 + 12)[0] == 363 - 2  # level 0's width: the wide box's, inside its border
+
+
+def test_the_text_control_keeps_the_width_a_field_was_wrapped_at(chart):
+    """docs/rendering/box-size.md#slips-the-program-makes: the sizing driver gives its text control a width of 32,000;
+    the measure (0x440DAD) narrows it to wrap a field (message 0x472) and never widens it again, so the boxes measured
+    after a wrapping one are measured at its width. A field that doesn't wrap is as wide either way: the children here
+    show their text as usual."""
+    from orgharness.measures import MeasureRecorder
+
+    recorder = MeasureRecorder()
+    scene = Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Generated", "Text", "WrapOctagonRoot.opx")),
+                                probes=[recorder], metafile=True))
+    stores = [(c["group"], s["where"], s["width"]) for c in recorder.cases for s in c["stores"]]
+    assert stores[:5] == [(0, "measured", 32000)] * 4 + [(0, "wrapped", 85)]
+    assert stores[5:] == [(1, "measured", 85)] * 8
+    assert {"Kid", "Other kid"} <= {t.text for t in scene.texts}
+
+
+@pytest.mark.parametrize("text, widest", [("x wraps", 75 + 1), ("wraps x", 83)])
+def test_the_text_controls_last_word_is_one_wider(chart, text, widest):
+    """docs/rendering/text-control.md#slips-the-program-makes: the widest word (0x4F03B0) counts each word with the
+    space after it, and the last word to the end with GetTextExtentPointA's result, 1, added."""
+    from orgharness.generate import _wrap_edits
+    from orgharness.textcontrol import TextControlRecorder
+
+    recorder = TextControlRecorder()
+    data = mutate.edit(trees.build([[]], texts={2: [text]}), _wrap_edits([[]], {2: [text]}, {(2, 0)}))
+    chart.open(data, probes=[recorder])
+    words = set()
+    for case in recorder.cases:
+        data = base64.b64decode(case["object"])
+        runs, lines, length = struct.unpack_from("<3i", data, 0x10)
+        at = 0x50 + 0x30 * lines + 0x50 * runs
+        if data[at:at + length] == text.encode():
+            words.add(struct.unpack_from("<i", data, 0x40)[0])
+    assert words == {widest}
 
 
 def _tree_scene(chart, name):
@@ -7671,3 +7809,174 @@ def test_org_plus_3_installer_display_check_runs_from_bbdisp():
     assert w.read(w.lin(out), 8) == bytes([0, 0, 1, 0, 0, 0, 0, 0])
     w.free_module(module)
     assert "BBDISP" not in w.modules and ("FreeModule", "BBDISP") in w.events
+
+
+def _contour(emu, depth, left, right, left_last=None, right_last=None):
+    """A contour in the program's memory: each side a header (height, last step) and depth + 7 steps."""
+    from orgharness import contours
+
+    def side(steps, last):
+        steps = steps + [(0, 0)] * (depth + 7 - len(steps))
+        return [sum(h for h, _ in steps), len([s for s in steps if s[0]]) - 1 if last is None else last] + [
+            v for step in steps for v in step]
+
+    values = side(left, left_last) + side(right, right_last)
+    address = emu.alloc(4 * len(values))
+    emu.write(address, struct.pack(f"<{len(values)}i", *values))
+    return address, lambda: list(struct.unpack(f"<{len(values)}i", emu.read(address, 4 * len(values))))
+
+
+def test_a_contour_packs_by_the_widest_overlap_of_its_steps(chart):
+    # docs/rendering/contours.md#packing-a-row: the clearance is the largest sum of the reaches of overlapping steps,
+    # the row's first (its stem) left out; starting a row moves the first subtree a step down and clamps its reaches
+    # at 2,881; the room is depth + 7 steps a side
+    from orgharness import contours
+
+    emu = chart.emu
+    emu.restore(chart.booted)
+    row, _ = _contour(emu, 1, [(10, 0), (40, 92)], [(10, 999), (40, 92), (30, 60)])
+    nxt, _ = _contour(emu, 0, [(25, 80), (60, 20)], [(85, 0)])
+    assert emu.call(contours.CLEARANCE, row, 1, nxt, 0, 23) == 92 + 80 + 23
+    start, read = _contour(emu, 1, [], [])
+    emu.call(contours.START, start, 1, nxt, 0, 0, 3000)
+    after = read()
+    assert after[0:4] == [85, 2, 0, 0]  # the left side's height and last step; step 0 left for the stem
+    assert after[4:8] == [25, 80 - 3000, 60, 20 - 3000]
+    right = after[2 * (1 + 8):]
+    assert right[1] == 1 and right[4:6] == [85, 2881]  # 0 + 3000, held at one past 2,880
+
+
+def test_taking_a_contours_first_step_off_clears_the_left_side_by_the_right_sides_count(chart):
+    # docs/rendering/contours.md#slips-the-program-makes
+    from orgharness import contours
+
+    emu = chart.emu
+    emu.restore(chart.booted)
+    contour, read = _contour(emu, 0, [(10, 1), (20, 2), (30, 3), (40, 4)], [(10, 5), (20, 6)])
+    group = emu.alloc(0x100)
+    emu.write(group + contours.GROUP_DEPTH, struct.pack("<i", 0))
+    emu.write(group + contours.GROUP_CONTOUR, struct.pack("<i", contour - group))
+    emu.call(contours.DROP_FIRST, group)
+    after = read()
+    left, right = after[:16], after[16:]
+    assert left[:2] == [90, 2] and right[:2] == [20, 0]
+    # The steps move up one, and the left side's old last (3) is cleared; then the left side's step 1, numbered by
+    # the right side's old last, loses its height too, while the right side's old last keeps its stale copy
+    assert left[2:10] == [20, 2, 0, 3, 40, 4, 0, 4]
+    assert right[2:6] == [20, 6, 20, 6]
+
+
+@pytest.mark.parametrize("gap, apart", [(22, 206), (40, 224), (100, 284)])
+def test_the_gap_between_subtrees(chart, gap, apart):
+    # docs/format/records/0x0020-page-info.md#the-gap-between-subtrees: 0x0020 offset 20 is the gap the layout keeps
+    # between neighbouring subtrees (0x5310D0, added to each clearance at 0x42455A); the boxes in a row keep their
+    # group's gap between boxes
+    from orgharness import rows
+
+    data = mutate.edit(trees.build([[[], []], [[], []]]), [f"set=0x0020#0:20:u32={gap}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert struct.unpack("<i", chart.emu.read(rows.SUBTREE_GAP, 4))[0] == gap
+    lefts = sorted(b[0] for b in scene.boxes)
+    assert lefts[4] - lefts[2] == apart  # the two subtrees' nearest boxes
+    assert lefts[1] - lefts[0] == lefts[6] - lefts[5] == 103  # boxes side by side: 81 wide, 22 apart
+
+
+@pytest.mark.parametrize("width, height, ratio, corner", [
+    (100, 50, 0.5, 20),   # held at 0.4: 50 x 0.4
+    (45, 100, 0.1, 4),    # 4.5, truncated
+    (50, 80, 0.15, 8),    # 7.5 -> 7, made even upward
+    (10, 90, 0.3, 4),     # 3.0000000000000004 at 53-bit precision -> 3 -> 4
+])
+def test_a_shaped_boxs_corner(chart, width, height, ratio, corner):
+    # docs/rendering/groups.md#evidence: 0x42D580, the smaller side times the shape's ratio, at most 0.4, made even upward
+    emu = chart.emu
+    emu.restore(chart.booted)
+    rect = emu.alloc(16)
+    emu.write(rect, struct.pack("<4i", 0, 0, width, height))
+    lo, hi = struct.unpack("<2I", struct.pack("<d", ratio))
+    assert emu.call(0x42D580, rect, lo, hi) == corner
+
+
+@pytest.mark.parametrize("shadow", [0, 8])
+def test_a_single_columns_lines_allow_for_the_last_boxs_shadow(chart, shadow):
+    # docs/rendering/groups.md#slips-the-program-makes: the line from a single column (style 16) into each box starts
+    # inside it by the room beside the last box's lines, not the box's own. Only the last box has a drop shadow, 8
+    # across: the lines into the two boxes above it start 8 inside them.
+    data = trees.build([[], [], []], style=16)
+    if shadow:
+        data = mutate.edit(data, ["set=0x0092#4:2:u16=1", f"set=0x0092#4:6:i16={shadow}"])
+    scene = Scene.of(chart.open(data, metafile=True))
+    column = sorted(b for b in scene.boxes if b[1] > 250)  # the three children, below the root
+    for left, top, right, bottom in sorted(column, key=lambda b: b[1])[:2]:
+        middle = (top + bottom) // 2
+        starts = [min(a[0], b[0]) for a, b in scene.lines if a[1] == b[1] == middle]
+        assert starts == [right - shadow], (starts, right)
+
+
+# Box templates as the program compiles them (docs/format/records/0x0023-box-template.md#compiling).
+
+TEMPLATE_SAMPLE = os.path.join(REPO, "Samples", "Generated", "Text", "FieldLabelsShadow.opx")
+# A fifth field, a picture, which no box has text for.
+PICTURE_FIELD = ["set=0x0010:0:u16=5", "insert=0x0060#3:0x0011:0400", "insert=0x0011#4:0x0012:0400",
+                 "insert=0x0012#4:0x0060:5069637475726500"]
+
+
+def _measured_templates(chart, data):
+    """Each box measure's template: (box, class, id, the fields it places)."""
+    from orgharness.measures import MeasureRecorder
+
+    recorder = MeasureRecorder()
+    verdict = chart.open(data, probes=[recorder])
+    result = []
+    for case in recorder.cases:
+        block = base64.b64decode(case["template"])
+        count, at = struct.unpack_from("<2i", block, 0x2C)[0], struct.unpack_from("<i", block, 0x34)[0]
+        result.append((case["box"], struct.unpack_from("<H", block, 2)[0], struct.unpack_from("<H", block, 0)[0],
+                       [struct.unpack_from("<i", block, at + 0x14 * k + 12)[0] for k in range(count)]))
+    return verdict, result
+
+
+def test_the_1995_build_lays_every_box_out_with_template_0(chart):
+    """docs/rendering/text.md#which-lines-a-box-has: in a chart the 1995 build wrote, 0x49C325 gives every box
+    template 0 as the chart opens, whatever 0x0051 offset 32 says; with no template 0 the chart is refused."""
+    data = read(TEMPLATE_SAMPLE)
+    assert {struct.unpack_from("<H", bytes(b.payload), 32)[0] for b in opx.parse(data).find(0x51)} == {3}
+    verdict, measured = _measured_templates(chart, data)
+    assert sorted({(box, kind, ident) for box, kind, ident, _ in measured}) == [(0, 0x67, 0), (1, 0x67, 0), (2, 0x67, 0)]
+    assert not chart.open(mutate.edit(data, ["delete=0x0023#0"])).accepted
+
+
+def test_a_box_marked_by_0x0087_is_measured_without_its_picture_fields(chart):
+    """docs/format/records/0x0087-picture-box.md: the program compiles a template that places a picture field twice,
+    the copy (class 0x68) without the picture fields (0x42B674); a box after 0x0087 is measured with the copy."""
+    edits = PICTURE_FIELD + ["truncate=0x0023#0:10", "extend=0x0023#0:0401000601040601010600",
+                             "insert=0x0051#0:0x0087:0000"]
+    verdict, measured = _measured_templates(chart, mutate.edit(read(TEMPLATE_SAMPLE), edits))
+    assert verdict.accepted
+    assert sorted({(box, kind, tuple(fields)) for box, kind, _, fields in measured}) == [
+        (0, 0x68, (0, 1)), (1, 0x67, (0, 4, 1)), (2, 0x67, (0, 4, 1))]
+
+
+def test_a_template_with_no_end_reads_on_into_the_template_before(chart):
+    """docs/format/records/0x0023-box-template.md#compiling: the compiler (0x49424E) reads opcodes up to the record's
+    length from after its header, so template 1 without its 00 runs on into what template 0 left in the read buffer:
+    four lines of one field, as template 0."""
+    from orgharness.templates import TemplateRecorder
+
+    recorder = TemplateRecorder()
+    chart.open(mutate.edit(read(TEMPLATE_SAMPLE), ["truncate=0x0023#1:14"]), probes=[recorder])
+    compiled = {}
+    for case in recorder.cases:
+        block = base64.b64decode(case["compiled"])
+        compiled[struct.unpack_from("<H", block, 0)[0]] = struct.unpack_from("<2i", block, 0x2C)
+    assert compiled[1] == compiled[0] == (4, 4)
+
+
+def test_the_program_crashes_on_a_copy_without_pictures_that_keeps_no_line(chart):
+    """docs/format/records/0x0023-box-template.md#the-copy-without-picture-fields: a template whose only line is
+    empty, its frame from line 1 and its picture field after that line, leaves a copy with no line; spacing it reads
+    line 0 from the block's header and writes far outside it."""
+    edits = PICTURE_FIELD + ["truncate=0x0023#0:10", "extend=0x0023#0:0604010400"]
+    verdict = chart.open(mutate.edit(read(TEMPLATE_SAMPLE), edits))
+    assert not verdict.accepted
+    assert "bad-memory at 0x0042A684" in str(verdict.error)

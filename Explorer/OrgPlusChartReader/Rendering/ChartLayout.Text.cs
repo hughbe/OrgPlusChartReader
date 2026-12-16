@@ -52,9 +52,9 @@ public sealed partial class ChartLayout
                 int width = 0, ascent = 0, height = 0, down = 0, wider = 0;
                 foreach (var field in line)
                 {
-                    if (IsPlaceholder(field))
+                    if (IsPlaceholder(field) || field.IsLabel)
                     {
-                        continue; // an empty field takes its share, but no height
+                        continue; // an empty field takes its share, but no height; a label is placed apart
                     }
 
                     var size = FontFor(field.Style);
@@ -75,8 +75,10 @@ public sealed partial class ChartLayout
                     share = (p.Right - p.Left - left - right - gaps) / fields;
                 }
 
-                int start = p.Left + lineLeft + (shared ? 0 : Align(line[0].Style.Alignment, space, width + gaps));
-                int x = start, field_ = -1, next = start, baseline = ascent, from = start, shareWidth = share;
+                // A labelled field's label starts the line; its text is aligned in the room after it.
+                int indent = shared ? 0 : _lineIndents[k];
+                int start = p.Left + lineLeft + (shared ? 0 : indent + Align(line[0].Style.Alignment, space - indent, width + gaps));
+                int x = start, field_ = -1, next = start, baseline = ascent, from = start, shareWidth = share, label = 0;
                 for (int i = 0; i < line.Count; i++)
                 {
                     var field = line[i];
@@ -88,8 +90,14 @@ public sealed partial class ChartLayout
                         // Each field also has its own baseline, its own tallest font's ascent below the line's top.
                         int fieldWidth = 0;
                         baseline = 0;
+                        label = field.IsLabel ? LabelWidth(field) : 0;
                         for (int j = i; j < line.Count && line[j].Index == field.Index && !IsPlaceholder(line[j]); j++)
                         {
+                            if (line[j].IsLabel)
+                            {
+                                continue;
+                            }
+
                             var fieldSize = FontFor(line[j].Style);
                             fieldWidth += TextWidth(fieldSize, line[j].Text);
                             baseline = Math.Max(baseline, fieldSize.Ascent);
@@ -102,8 +110,25 @@ public sealed partial class ChartLayout
                             shareWidth += (field_ == 0 ? left : 0) + (field_ == fields - 1 ? right : 0);
                         }
 
-                        x = from + Align(field.Style.Alignment, shareWidth, fieldWidth);
+                        x = from + label + Align(field.Style.Alignment, shareWidth - label, fieldWidth);
                         next = from + share + _work.TextFieldGaps[_work.TextLineFirstFields[k] + field_] + (section != 1 && field_ == 0 ? left : 0);
+                    }
+
+                    if (field.IsLabel)
+                    {
+                        // At the start of the line or the field's share, on the line's baseline, or its own when the
+                        // line has no height (an empty field's); with the field's text shadow, and right of the room
+                        // the shadow takes left of it.
+                        int labelX = (shared ? from : p.Left + lineLeft) + field.Style.ShadowType switch
+                        {
+                            1 or 2 => Math.Max(-field.Style.ShadowX, 0),
+                            7 or 8 => Math.Abs(field.Style.ShadowX),
+                            _ => 0,
+                        };
+                        int labelY = y + Math.Max(baseline, FontFor(field.Style).Ascent) + Math.Max(down, ShadowRoom(field.Style).Down);
+                        TextShadow(texts, b, labelX, labelY, field);
+                        texts.Add(Text(b, labelX, labelY, field.Text, field.Style));
+                        continue;
                     }
 
                     if (field.Text.Length == 0)
@@ -119,7 +144,7 @@ public sealed partial class ChartLayout
                         foreach (var part in field.Text.Split('\n'))
                         {
                             var piece = new ChartField(field.Index, part, field.Style);
-                            int partX = from + Align(field.Style.Alignment, shareWidth, size.TextWidth(part));
+                            int partX = from + label + Align(field.Style.Alignment, shareWidth - label, size.TextWidth(part));
                             TextShadow(texts, b, partX, lineY + baseline + down, piece);
                             texts.Add(Text(b, partX, lineY + baseline + down, part, field.Style));
                             lineY += size.Height + 2;
@@ -248,7 +273,7 @@ public sealed partial class ChartLayout
         for (int i = 0, at = -1; i < line.Count; i++)
         {
             at += i == 0 || line[i].Index != line[i - 1].Index ? 1 : 0;
-            if (at == place && !IsPlaceholder(line[i]))
+            if (at == place && !IsPlaceholder(line[i]) && !line[i].IsLabel)
             {
                 height = Math.Max(height, TextLines(line[i].Text) * (FontFor(line[i].Style).Height + 2) + ShadowRoom(line[i].Style).Height);
             }
