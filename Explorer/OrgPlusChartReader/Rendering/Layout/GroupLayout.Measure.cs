@@ -17,9 +17,15 @@ public partial class GroupLayout
     /// <summary>The text a missing field is made from: the text control's, empty.</summary>
     public TextObject? Blank { get; set; }
 
-    /// <summary>A box's compiled template (the document object the entry names).</summary>
+    /// <summary>The document's compiled templates by class and id: each template record's
+    /// (<see cref="TemplateLayout.Class"/>), and its copy without picture fields (<see cref="TemplateLayout.PictureClass"/>)
+    /// when it places one (<see cref="TemplateLayout.Compile(ReadOnlySpan{byte}, uint, out TemplateLayout?)"/>).</summary>
+    public Dictionary<(int Class, int Id), TemplateLayout>? Templates { get; set; }
+
+    /// <summary>A box's compiled template: the document object the entry names, or null when there is none, which the
+    /// measure reports as the program does.</summary>
     protected virtual TemplateLayout? TemplateOf(in BoxEntry entry) =>
-        throw new NotSupportedException("Compiling a template isn't ported yet.");
+        Templates?.GetValueOrDefault((entry.TemplateKind, entry.Template));
 
     /// <summary>A box's texts by field index (its document object <c>0x66</c>), or null when it has none.</summary>
     protected virtual TextObject?[]? TextsOf(int box) =>

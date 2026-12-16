@@ -66,7 +66,7 @@ Every box's copy of a Picture field must lack text, or the file is refused.
 
 The picture is drawn at the size in its `0x0080`, and the box grows to fit it.
 
-A separate record, [`0x0087` PictureBox](records/0x0087-picture-box.md), marks a box that shows a picture in place of its whole template.
+A separate record, [`0x0087` PictureBox](records/0x0087-picture-box.md), marks a box that is laid out with its template's copy without picture fields.
 
 ## Drawing
 

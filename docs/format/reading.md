@@ -38,6 +38,10 @@ Don't treat non-zero reserved bytes as errors, and don't assume strings are prin
 
 **Fields that don't round-trip.** A field marked "ignored on read", and the records the program writes but never reads ([the list](records/README.md#what-each-section-reader-handles)), can't be relied on to survive a trip through the program.
 
+**Boxes use the master template.** The 1995 build lays every box of its own charts out with template 0, whatever template the box names ([text](../rendering/text.md#which-lines-a-box-has)).
+
+**A template with no end reads on.** The program reads a template's opcodes up to the record's length counted from after its 10-byte header, so a program with no `00` runs into whatever an earlier, longer record left in its read buffer ([`0x0023`](records/0x0023-box-template.md#compiling)).
+
 **The page isn't in the file.** The paper size and orientation in the file don't decide the layout ([the page](../rendering/page.md)).
 
 ## What the original program refuses
@@ -60,6 +64,7 @@ A reader of our own can be more lenient about any of these. A [writer](../writin
 | a rectangle or straight line under 10 units | none: the open fails |
 | an anchor that names a missing group or box | "Unable to open file…", or the peer-group message |
 | a chart that lays out too large | "This chart exceeds the maximum size allowed and cannot be opened." |
+| a box template the program crashes compiling ([`0x0023`](records/0x0023-box-template.md#the-copy-without-picture-fields)) | none: the program crashes |
 
 A file edited after it was saved keeps its old checksums, so the program refuses it.
 

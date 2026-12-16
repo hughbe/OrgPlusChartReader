@@ -7911,3 +7911,72 @@ def test_a_single_columns_lines_allow_for_the_last_boxs_shadow(chart, shadow):
         middle = (top + bottom) // 2
         starts = [min(a[0], b[0]) for a, b in scene.lines if a[1] == b[1] == middle]
         assert starts == [right - shadow], (starts, right)
+
+
+# Box templates as the program compiles them (docs/format/records/0x0023-box-template.md#compiling).
+
+TEMPLATE_SAMPLE = os.path.join(REPO, "Samples", "Generated", "Text", "FieldLabelsShadow.opx")
+# A fifth field, a picture, which no box has text for.
+PICTURE_FIELD = ["set=0x0010:0:u16=5", "insert=0x0060#3:0x0011:0400", "insert=0x0011#4:0x0012:0400",
+                 "insert=0x0012#4:0x0060:5069637475726500"]
+
+
+def _measured_templates(chart, data):
+    """Each box measure's template: (box, class, id, the fields it places)."""
+    from orgharness.measures import MeasureRecorder
+
+    recorder = MeasureRecorder()
+    verdict = chart.open(data, probes=[recorder])
+    result = []
+    for case in recorder.cases:
+        block = base64.b64decode(case["template"])
+        count, at = struct.unpack_from("<2i", block, 0x2C)[0], struct.unpack_from("<i", block, 0x34)[0]
+        result.append((case["box"], struct.unpack_from("<H", block, 2)[0], struct.unpack_from("<H", block, 0)[0],
+                       [struct.unpack_from("<i", block, at + 0x14 * k + 12)[0] for k in range(count)]))
+    return verdict, result
+
+
+def test_the_1995_build_lays_every_box_out_with_template_0(chart):
+    """docs/rendering/text.md#which-lines-a-box-has: in a chart the 1995 build wrote, 0x49C325 gives every box
+    template 0 as the chart opens, whatever 0x0051 offset 32 says; with no template 0 the chart is refused."""
+    data = read(TEMPLATE_SAMPLE)
+    assert {struct.unpack_from("<H", bytes(b.payload), 32)[0] for b in opx.parse(data).find(0x51)} == {3}
+    verdict, measured = _measured_templates(chart, data)
+    assert sorted({(box, kind, ident) for box, kind, ident, _ in measured}) == [(0, 0x67, 0), (1, 0x67, 0), (2, 0x67, 0)]
+    assert not chart.open(mutate.edit(data, ["delete=0x0023#0"])).accepted
+
+
+def test_a_box_marked_by_0x0087_is_measured_without_its_picture_fields(chart):
+    """docs/format/records/0x0087-picture-box.md: the program compiles a template that places a picture field twice,
+    the copy (class 0x68) without the picture fields (0x42B674); a box after 0x0087 is measured with the copy."""
+    edits = PICTURE_FIELD + ["truncate=0x0023#0:10", "extend=0x0023#0:0401000601040601010600",
+                             "insert=0x0051#0:0x0087:0000"]
+    verdict, measured = _measured_templates(chart, mutate.edit(read(TEMPLATE_SAMPLE), edits))
+    assert verdict.accepted
+    assert sorted({(box, kind, tuple(fields)) for box, kind, _, fields in measured}) == [
+        (0, 0x68, (0, 1)), (1, 0x67, (0, 4, 1)), (2, 0x67, (0, 4, 1))]
+
+
+def test_a_template_with_no_end_reads_on_into_the_template_before(chart):
+    """docs/format/records/0x0023-box-template.md#compiling: the compiler (0x49424E) reads opcodes up to the record's
+    length from after its header, so template 1 without its 00 runs on into what template 0 left in the read buffer:
+    four lines of one field, as template 0."""
+    from orgharness.templates import TemplateRecorder
+
+    recorder = TemplateRecorder()
+    chart.open(mutate.edit(read(TEMPLATE_SAMPLE), ["truncate=0x0023#1:14"]), probes=[recorder])
+    compiled = {}
+    for case in recorder.cases:
+        block = base64.b64decode(case["compiled"])
+        compiled[struct.unpack_from("<H", block, 0)[0]] = struct.unpack_from("<2i", block, 0x2C)
+    assert compiled[1] == compiled[0] == (4, 4)
+
+
+def test_the_program_crashes_on_a_copy_without_pictures_that_keeps_no_line(chart):
+    """docs/format/records/0x0023-box-template.md#the-copy-without-picture-fields: a template whose only line is
+    empty, its frame from line 1 and its picture field after that line, leaves a copy with no line; spacing it reads
+    line 0 from the block's header and writes far outside it."""
+    edits = PICTURE_FIELD + ["truncate=0x0023#0:10", "extend=0x0023#0:0604010400"]
+    verdict = chart.open(mutate.edit(read(TEMPLATE_SAMPLE), edits))
+    assert not verdict.accepted
+    assert "bad-memory at 0x0042A684" in str(verdict.error)
