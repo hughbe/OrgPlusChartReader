@@ -1,6 +1,6 @@
 """The group blocks as the program's open builds them, for the C# group builder's tests.
 
-    python -m orgharness.opened OUT.json.gz CHART.opx ... [--jobs N]
+    python -m orgharness.opened OUT.json.gz CHART.opx ... [--embed] [--jobs N]
     python -m orgharness.opened fuzz DIR [--count N] [--seed S]   # charts of random texts and pictures to record
 
 When the program opens a chart, the groups reader (0x48DE5F) and the open's later steps build a block for each group
@@ -15,7 +15,8 @@ document's face map ("faces"), the program's font list ("fonts") and the blank t
 "sized", "sizedLevels") and when its layout returns (0x4953C3, "laid", "laidLevels", with its result "laidResult").
 The blocks are read from the emulator's table of moveable blocks, so
 every group is there whether or not the sizing reads it. A chart the program refuses before it sizes the boxes is kept
-as refused ("accepted" false, and no blocks). Each case also has the emulated day ("today"), which a date code shows.
+as refused ("accepted" false, and no blocks). Each case also has the emulated day ("today"), which a date code shows. With --embed, each case also
+holds the chart's bytes ("file"), for charts kept outside the repository, such as fuzzed ones.
 
 `fuzz` writes charts to record: Samples/Lots.opx with a random font table (gaps, faces that aren't installed, character
 sets), sometimes in the OEM code page, some fields made pictures (record 0x0012, kind 4), and each box's texts
@@ -294,6 +295,7 @@ def main(argv=None) -> int:
     p.add_argument("out")
     p.add_argument("charts", nargs="+", help="charts, or @FILE for a file listing them")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    p.add_argument("--embed", action="store_true", help="keep each chart's bytes in its case")
     a = p.parse_args(argv)
     charts: List[str] = []
     for m in a.charts:
@@ -306,6 +308,9 @@ def main(argv=None) -> int:
     with multiprocessing.get_context("spawn").Pool(a.jobs) as pool:
         for done, case in enumerate(pool.imap(_record, charts, chunksize=4), 1):
             if case is not None:
+                if a.embed:
+                    with open(os.path.join(REPO_DIR, case["chart"]), "rb") as f:
+                        case["file"] = base64.b64encode(f.read()).decode()
                 cases.append(case)
             if done * 20 // len(charts) > reported:
                 reported = done * 20 // len(charts)

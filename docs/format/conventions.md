@@ -29,6 +29,8 @@ The code page is set by [`0x0020` PageInfo](records/0x0020-page-info.md) offset 
 
 Every sample uses ANSI and contains only ASCII.
 
+`OemToCharA` converts from code page 437 to Windows-1252 as Windows converts any text, so a character Windows-1252 lacks becomes its best fit, not `?`: the box-drawing lines become `¦`, `-` and `+`, and `ß` stays `ß`. 74 of the 128 OEM bytes above 127 have no character of their own in Windows-1252. The C# reader converts the same way, through .NET's code-page encoder, which uses Windows's tables.
+
 ## Colours
 
 The program holds a colour as a 32-bit value `0xHHBBGGRR`: a Windows `COLORREF` with a high byte `HH`. `HH = 0xFF` means "use the default colour". A file stores a colour in one of two ways:

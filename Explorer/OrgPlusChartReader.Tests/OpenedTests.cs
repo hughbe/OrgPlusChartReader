@@ -15,19 +15,30 @@ namespace OrgPlusChartReader.Tests;
 /// </summary>
 public class OpenedTests
 {
-    private static readonly Lazy<JsonElement[]> s_cases = new(() =>
+    private static JsonElement[] Load(string name)
     {
         using var file = File.OpenRead(Environment.GetEnvironmentVariable("ORGPLUS_OPENED")
-            ?? Path.Combine(AppContext.BaseDirectory, "Data", "opened.json.gz"));
+            ?? Path.Combine(AppContext.BaseDirectory, "Data", name));
         using var stream = new GZipStream(file, CompressionMode.Decompress);
         return JsonDocument.Parse(stream).RootElement.EnumerateArray().Select(c => c.Clone()).ToArray();
-    });
+    }
+
+    private static readonly Lazy<JsonElement[]> s_cases = new(() => Load("opened.json.gz"));
+
+    // Charts of random font tables, texts, run properties, date codes and picture fields
+    // (python -m orgharness.opened fuzz), with their bytes.
+    private static readonly Lazy<JsonElement[]> s_fuzzed = new(() => Load("opened-fuzz.json.gz"));
 
     [Fact]
-    public void MatchesTheProgram()
+    public void MatchesTheProgram() => Check(s_cases.Value);
+
+    [Fact]
+    public void MatchesTheProgramOnFuzzedCharts() => Check(s_fuzzed.Value);
+
+    private static void Check(JsonElement[] cases)
     {
         var failures = new List<string>();
-        foreach (var c in s_cases.Value)
+        foreach (var c in cases)
         {
             string chart = c.GetProperty("chart").GetString()!;
             string? failure;
@@ -44,7 +55,7 @@ public class OpenedTests
                 failures.Add($"{chart}: {failure}");
         }
 
-        Assert.True(failures.Count == 0, $"{failures.Count} of {s_cases.Value.Length} charts differ:\n"
+        Assert.True(failures.Count == 0, $"{failures.Count} of {cases.Length} charts differ:\n"
             + string.Join("\n", failures.Take(int.TryParse(Environment.GetEnvironmentVariable("ORGPLUS_SHOW"), out int show) ? show : 40)));
     }
 
@@ -111,16 +122,18 @@ public class OpenedTests
 
     private static string? Run(JsonElement c, string chart)
     {
-        string path = chart.StartsWith("Samples/", StringComparison.Ordinal)
-            ? Path.Combine(AppContext.BaseDirectory, chart["Samples/".Length..])
-            : Path.Combine(RepositoryRoot, chart);
+        // A chart outside the repository, such as a fuzzed one, comes with its bytes.
+        byte[] data = c.TryGetProperty("file", out var embedded) ? Convert.FromBase64String(embedded.GetString()!)
+            : File.ReadAllBytes(chart.StartsWith("Samples/", StringComparison.Ordinal)
+                ? Path.Combine(AppContext.BaseDirectory, chart["Samples/".Length..])
+                : Path.Combine(RepositoryRoot, chart));
         DateTime? today = c.TryGetProperty("today", out var day) ? DateTime.Parse(day.GetString()!) : null;
         if (!c.TryGetProperty("groups", out _))
         {
             // The program refused the chart before it sized the boxes.
             try
             {
-                GroupReader.Read(new OrganizationChart(File.ReadAllBytes(path)), today);
+                GroupReader.Read(new OrganizationChart(data), today);
                 return "read, where the program refused it";
             }
             catch (InvalidDataException)
@@ -129,7 +142,7 @@ public class OpenedTests
             }
         }
 
-        var read = GroupReader.Read(new OrganizationChart(File.ReadAllBytes(path)), today);
+        var read = GroupReader.Read(new OrganizationChart(data), today);
         var recorded = c.GetProperty("groups");
         var diffs = new List<string>();
         int count = 0;
