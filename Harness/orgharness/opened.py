@@ -13,6 +13,10 @@ At the first box measure (0x440DAD) it also keeps the sizing driver's text contr
 document's face map ("faces"), the program's font list ("fonts") and the blank text the driver read from the control
 ("blank"). It keeps the group blocks and the table of levels again when the open's sizing returns (0x49534E,
 "sized", "sizedLevels") and when its layout returns (0x4953C3, "laid", "laidLevels", with its result "laidResult").
+The chart is then drawn into a metafile, whole, and the first paint walk (0x42BA58) is kept: where it starts the top
+group ("anchor", the document's +0x6E and +0x72), and in the order the walk calls them, the line painter for each group
+(["L", group, x, y]) and the box painter for each box (["B", group, entry, x, y]), each with the group's origin.
+The chart is then drawn again into areas that cut through it ("clipped": each "area", "anchor" and "walk").
 The blocks are read from the emulator's table of moveable blocks, so
 every group is there whether or not the sizing reads it. A chart the program refuses before it sizes the boxes is kept
 as refused ("accepted" false, and no blocks). Each case also has the emulated day ("today"), which a date code shows. With --embed, each case also
@@ -45,6 +49,10 @@ from .sizing import LOOKUP, LOOKUP_RET, SIZE
 
 # Where the open (0x49517E) comes back from the sizing driver and from the layout.
 SIZED, LAID = 0x49534E, 0x4953C3
+# The paint walk, the box painter (DrawPosition) and the line painter (CHFDrawPGLines); and the window origins the walk
+# moves the DC's origin by (0x4379E0): the drawing's own, and the one set for the group being drawn.
+WALK, PAINT_BOX, PAINT_LINES = 0x42BA58, 0x431EDC, 0x4347A6
+DRAWING_ORIGIN, GROUP_ORIGIN = 0x52DE90, 0x52DDF0
 
 GROUP_CLASS, LEVELS_CLASS, LEVELS_ID, FIELDS_ID, TITLE_ID = 0x65, 100, 0x68, 0x67, 0x66
 
@@ -65,6 +73,10 @@ class OpenedRecorder:
         self.duplicates = False
         self.lookups: list = []
         self.current: dict = {}
+        self.painting = False
+        self.walks = 0
+        self.anchor: Optional[list] = None
+        self.walk: list = []
 
     def start(self, emu) -> None:
         if not getattr(emu, "opened_hook", False):
@@ -75,7 +87,35 @@ class OpenedRecorder:
             emu.watch(MEASURE, lambda e: e.opened_recorder and e.opened_recorder._measure(e))
             emu.watch(SIZED, lambda e: e.opened_recorder and e.opened_recorder._after(e, "sized"))
             emu.watch(LAID, lambda e: e.opened_recorder and e.opened_recorder._after(e, "laid"))
+            emu.watch(WALK, lambda e: e.opened_recorder and e.opened_recorder._walk(e))
+            emu.watch(PAINT_BOX, lambda e: e.opened_recorder and e.opened_recorder._painted(e, "B"))
+            emu.watch(PAINT_LINES, lambda e: e.opened_recorder and e.opened_recorder._painted(e, "L"))
         emu.opened_recorder = self
+
+    def phase(self, name: str) -> None:
+        self.painting = name == "metafile"
+
+    def _walk(self, emu) -> None:
+        """Counts the walks from the top group, whose parent's origin (the 7th and 8th arguments) is 0, 0, and keeps
+        where the first starts."""
+        if not self.painting:
+            return
+        esp = emu.reg("esp")
+        x, y, px, py = (struct.unpack("<i", emu.uc.read_bytes(esp + 4 + 4 * i, 4))[0] for i in (4, 5, 6, 7))
+        if px == 0 and py == 0:
+            self.walks += 1
+            if self.walks == 1:
+                self.anchor = [x, y]
+
+    def _painted(self, emu, kind: str) -> None:
+        if not self.painting or self.walks != 1:
+            return
+        esp = emu.reg("esp")
+        group = struct.unpack("<H", emu.uc.read_bytes(emu.u32(esp + 12), 2))[0]
+        drawing = struct.unpack("<2i", emu.uc.read_bytes(DRAWING_ORIGIN, 8))
+        window = struct.unpack("<2i", emu.uc.read_bytes(GROUP_ORIGIN, 8))
+        x, y = drawing[0] - window[0], drawing[1] - window[1]
+        self.walk.append([kind, group, emu.u32(esp + 16), x, y] if kind == "B" else [kind, group, x, y])
 
     def _lookup(self, emu) -> None:
         esp = emu.reg("esp")
@@ -149,14 +189,14 @@ class OpenedRecorder:
 
 
 def _record(path: str) -> Optional[dict]:
-    from .app import OrgChart
+    from .app import WHOLE_CHART, OrgChart
 
     app = _record.app = getattr(_record, "app", None) or OrgChart()
     recorder = OpenedRecorder()
     with open(path, "rb") as f:
         data = f.read()
     try:
-        verdict = app.open(data, probes=[recorder])
+        verdict = app.open(data, probes=[recorder], metafile=True, area=WHOLE_CHART)
     except Exception as e:
         print(path, type(e).__name__, e, file=sys.stderr)
         return None
@@ -165,9 +205,30 @@ def _record(path: str) -> Optional[dict]:
         return {"chart": chart, "accepted": False}
     if recorder.groups is None or recorder.duplicates:
         return None
+    anchor, walk = recorder.anchor, recorder.walk
+    clipped = _clipped(app, recorder) if anchor else []
     return {"chart": chart, "accepted": bool(verdict.accepted), "today": recorder.today.isoformat(),
             "groups": recorder.groups, "levels": recorder.levels, "texts": recorder.texts, "fields": recorder.fields,
-            "title": recorder.title, **(recorder.setup or {}), **recorder.after}
+            "title": recorder.title, **(recorder.setup or {}), **recorder.after,
+            **({"anchor": anchor, "walk": walk, "clipped": clipped} if anchor else {})}
+
+
+def _clipped(app, recorder: OpenedRecorder) -> list:
+    """The paint walk again over areas that cut through the chart: the first page, and rectangles round the top
+    group's stem, so the walk leaves out what is outside them and draws a group partly inside."""
+    x, y = recorder.anchor
+    found = []
+    emu = app.emu
+    for area in ((0, 0, 1224, 1584), (x - 150, y, x + 150, y + 120), (x - 600, y + 150, x + 40, y + 500),
+                 (x + 10, y - 41, x + 900, y + 300)):
+        recorder.walks, recorder.walk, recorder.painting = 0, [], True
+        emu.opened_recorder = recorder
+        try:
+            app.render_metafile(area)
+        finally:
+            emu.opened_recorder = None
+        found.append({"area": list(area), "anchor": recorder.anchor, "walk": recorder.walk})
+    return found
 
 
 FACES = ("Arial", "Times New Roman", "Courier New", "Wingdings", "Verdana", "Nonesuch", "Courier", "Symbol")

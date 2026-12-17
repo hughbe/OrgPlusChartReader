@@ -8064,3 +8064,25 @@ def test_a_face_that_isnt_installed_takes_the_last_font_of_its_character_set(cha
     families = [struct.unpack_from("<i", faces, 4 + 4 * i)[0] for i in range(struct.unpack_from("<i", faces)[0])]
     # The harness's fonts in the order it lists them: Arial 0, Times New Roman 8, Verdana 10, Wingdings 11.
     assert families == [0, 10, 10, -1, 11, 8]
+
+
+def test_the_paint_walk_draws_each_box_after_the_subtree_below_it(chart):
+    """docs/rendering/groups.md#drawing-the-groups: the paint walk (0x42BA58) draws a group's lines, then for each box
+    the subtree below it and then the box; a group's origin is its parent's plus where the line leaves the parent box,
+    less its stem, and down its joining line and level top. In Lots.opx the group below the second box is drawn before
+    that box. A stack (style 14, group 3 of GroupStyle3) has its lines drawn after its boxes."""
+    from orgharness.app import WHOLE_CHART
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Lots.opx")), probes=[recorder], metafile=True, area=WHOLE_CHART)
+    assert recorder.anchor == [612, 41]
+    assert recorder.walk == [["L", 0, 314, 85], ["B", 0, 0, 314, 85], ["L", 1, 406, 169], ["B", 1, 0, 406, 169],
+                             ["B", 1, 1, 406, 169], ["B", 0, 1, 314, 85], ["B", 0, 2, 314, 85]]
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Org", "GroupStyle3.opx")), probes=[recorder],
+               metafile=True, area=WHOLE_CHART)
+    assert recorder.walk == [["L", 1, 562, 700], ["L", 2, 562, 797], ["B", 3, 0, 564, 894], ["B", 3, 1, 564, 894],
+                             ["L", 3, 564, 894], ["B", 2, 0, 562, 797], ["B", 1, 0, 562, 700]]
+

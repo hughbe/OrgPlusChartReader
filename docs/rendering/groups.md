@@ -90,6 +90,30 @@ The column routine lays out every style but the rows and chains. It takes the gr
 
 A chain's column (styles 23, 25, 28, 29 and 33) ends with its link, the silent entry after its boxes: at the end of its line, or under the middle of a stack. The group below the link is then laid out if it is stale, its top set level with the column's bottom, and its contour added under the column's. An enclosed stack (19, or 28 in a chain) under a silent position has nothing to enclose it: it becomes a stack (14, or 33), and its parent's entry stops enclosing.
 
+## Drawing the groups
+
+The program draws a laid-out chart by walking its groups from the top group. Each group's rectangles and line segments are measured from the group's **origin**, which the walk works out as it goes:
+
+- the top group's origin is the chart's **anchor** less the group's stem across, and the anchor's y plus the group's joining line (`+0x18`) and level top (`+0x54`) down. The anchor is where [pagination](page.md) puts the top group's stem on the page (the document's `+0x6E` and `+0x72`);
+- a group below a box has its parent group's origin, plus where the line leaves the parent box (the box's left plus `+0x60`) less the group's stem across, and plus its joining line and level top down.
+
+In each group the walk draws:
+
+1. the group's lines, unless the group is in the stacked styles 4, 9, 14 or 33;
+2. for each box in order, the subtree below the box (when one is shown), and then the box itself. A silent position isn't drawn;
+3. the lines of a group in the styles 4, 9, 14 and 33, after its boxes. Their line painter also draws the stack's frame.
+
+So a box is drawn after everything below it, and a parent's later boxes after the subtrees of its earlier ones.
+
+The walk leaves out what lies outside the area being drawn, a page when printing:
+
+- a group whose rectangle (`+0x1C` to `+0x28`) misses the area isn't drawn, and nor is anything below it;
+- a group whose rectangle lies wholly inside the area is drawn whole, and so is everything below it, without further tests. Inside means both corners inside, the right and bottom edges counting as outside;
+- otherwise the group's lines are drawn only when its row reaches the area: its rectangle cut off at the row's bottom (`+0x4C` less the joining line), two units lower in style 34;
+- a box is drawn only when its rectangle reaches the area. A box that encloses the group below it counts down to the group's bottom (`+0x100` more), unless the groups below it are hidden.
+
+When the program prints one branch only, the walk leaves out the other branches of the chosen group's parent. Those settings aren't in the file.
+
 ## Slips the program makes
 
 - **The lines' room in a single column.** The line from a single column into each box allows for the room beside the last box's lines, not the box's own.
@@ -117,4 +141,6 @@ Only the 1995 build has been read.
 - **The column routine** is `0x41D011`. It calls the group layout at `0x41DA63` and `0x41DB07` for each column of a row, and ends a chain's column with `0x4216EC`, which lays out the group below through the style table at `0x421780` and adds its contour with `0x4377A6`. Its helpers: a stack's frame `0x41CDD0`, a column's contour `0x436EB0`, whether a style ends in a link `0x4384A4` (23 to 26, 28, 29, 32 and 33), and `abs` at `0x522431`. A single column's line allows for the group's line thickness (`+0xA8`) and its shadow's offset across (`+0xBC`) when it has a shadow (`+0xB0`).
 - **The port of it.** `GroupLayout.Column` is the column routine, `0x4216EC`, `0x4377A6`, `0x436EB0` and `0x41CDD0`. `ColumnTests` checks it against 869 calls of the program's routine recorded by `python -m orgharness.columns` (`Data/columns.json.gz`): the 835 the generated samples make, 33 more from 24,303 probe and corpus charts that take a branch no call before them took (1,053 branches in all), and the single column of `test_a_single_columns_lines_allow_for_the_last_boxs_shadow` (style 16, the last box with a drop shadow 8 across). Each call keeps every group block the routine read, and each call it made of the group layout or the style table, with the block it handed over, what came back and every byte that call changed in other blocks. The test takes those calls from the recording, checks the block handed to each, and compares every block at the end byte for byte. Every call matches but the refused one ([above](#slips-the-program-makes)), whose result matches. A line down one unit lower changes 793 of the calls, a row's line one unit lower 409, a single column's reach one unit wider 43, its line kept further from the boxes 60; and taking each box's own line room instead of the last box's changes the call with the shadowed last box.
 - **The spacing fields.** In the group block, `+0x78` is the gap from the parent to the joining line, `+0x84` from the line to the boxes, `+0x7C` between boxes and `+0x80` between stacked boxes: 22, 22, 22 and 14 with the defaults. `+0x70`, the stem above the row, is 0 as each group is built. Harness/ghidra/layout.h lists the block's fields.
+- **Drawing the groups.** The paint walk is `0x42BA58`. `0x42B740` (printing and the OLE picture) and `0x40D027` (erasing) start it at the document's top group (`+0xD6`) with the anchor at `+0x6E` and `+0x72`, after setting its painters with `0x437ADB`: the line painter `CHFDrawPGLines` (`0x4347A6`) and the box painter `DrawPosition` (`0x431EDC`). `0x4379E0` moves the DC's window origin to each group's origin, and `0x437A80` moves it back. The styles whose lines come after the boxes are picked by the switch at `0x42BB94`; the branch printing mode is the global `0x5310E8`, with the branch's group at `0x5310EC`. Pagination (`0x4D2F8C`) sets the anchor's x at `0x4D2F9F`; the anchor starts as the file's (`0x48D3BC`). `OpenedTests` runs `GroupLayout.Walk` over each chart the program opens, from the anchor the program started at, and compares every call of the two painters, in order and with the group's origin, with the program's first walk when it draws the whole chart into a metafile, and again when it draws four areas that cut through the chart (`python -m orgharness.opened`, "walk" and "clipped"). All match: the 841 sample charts the program opens, with 5,768 calls drawing them whole and 14,466 in the areas, and the 292 fuzzed charts it opens, with 2,044 and 4,841.
+- **The selection walk.** `0x438BF4` walks the groups as `0x42BA58` does, but for selecting and hit-testing: its painters are the selection routines (`CHF_SelMsgPos`, `CHF_SetSelPos` and others), it draws a group's lines after its boxes, and it totals each subtree's counts in the entries' `+0x08` and `+0x0C`.
 - **The slip in sliding back.** `0x425F32` compares the group below with 0 where the loop before it, at `0x425DEF`, compares with −1.

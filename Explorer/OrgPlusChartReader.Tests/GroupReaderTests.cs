@@ -61,6 +61,37 @@ public class GroupReaderTests
         Assert.Throws<InvalidDataException>(() => GroupReader.Read(file));
     }
 
+    [Theory]
+    [InlineData("Times", 0)]
+    [InlineData("Arial", 1)]
+    public void AFaceRenamedThroughAnAliasIsWhatALaterTemplateReadsOn(string face, int fields)
+    {
+        // docs/rendering/text.md#faces: the program copies an alias over the face record it renames, in its record
+        // buffer, and a template with no program reads on into what the record before it left there. With the font
+        // table before the templates, a first template of no program reads "w Roman" after "Times" becomes
+        // "Times New Roman", and places no field; after "Arial", which is installed, it reads the 01 00 06 00 the
+        // face record carries after its name, and places field 0. Recorded with orgharness.templates.
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx"));
+        var fontTable = new List<byte>();
+        Record(fontTable, 0x009C, [0, 0, 0, 0]);
+        Record(fontTable, 0x0025, [0, 0, .. Encoding.Latin1.GetBytes(face), 0, .. Enumerable.Repeat((byte)7, 8 - face.Length), 1, 0, 6, 0]);
+        var (templates, templatesEnd) = Section(file, 0x400A);
+        var (fonts, fontsEnd) = Section(file, 0x400B);
+        int first = 4 + BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(templates + 2));
+        var noProgram = new List<byte>();
+        Record(noProgram, 0x0023, [0, 0, 8, 0, 8, 0, 8, 0, 8, 0]);
+        byte[] edited =
+        [
+            .. file.AsSpan(0, templates - 2), 0x0B, 0x40, .. fontTable, 0x0B, 0x60,
+            0x0A, 0x40, .. noProgram, .. file.AsSpan(templates + first, templatesEnd + 2 - templates - first),
+            .. file.AsSpan(templatesEnd + 2, fonts - 2 - templatesEnd - 2), .. file.AsSpan(fontsEnd + 2),
+        ];
+        BinaryPrimitives.WriteInt32LittleEndian(edited.AsSpan(edited.Length - 4), edited.Length - 14);
+
+        var read = GroupReader.Read(new OrganizationChart(edited));
+        Assert.Equal(fields, read.Templates[(TemplateLayout.Class, 0)].Fields.Length);
+    }
+
     /// <summary>The chart with its font table (<c>0x400B</c>) replaced by a <c>0x009C</c> of ANSI and a <c>0x0025</c>
     /// for each font.</summary>
     private static byte[] WithFonts(byte[] file, params (int Index, string Name)[] fonts)

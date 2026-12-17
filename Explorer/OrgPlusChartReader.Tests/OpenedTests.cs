@@ -252,9 +252,47 @@ public class OpenedTests
                     diffs.Add($"layout: {result}, the program {want:X}");
                 else if (DiffAll(layout, read, laid, c.GetProperty("laidLevels"), fieldsBefore) is { } laidDiff)
                     diffs.Add("layout: " + laidDiff);
+                else if (c.TryGetProperty("walk", out var walk))
+                {
+                    if (DiffWalk(layout, read, new Bounds(0, 0, 20 * 1224, 10 * 1584), c.GetProperty("anchor"), walk) is { } walkDiff)
+                        diffs.Add("walk: " + walkDiff);
+                    foreach (var clip in c.GetProperty("clipped").EnumerateArray())
+                    {
+                        var a = clip.GetProperty("area");
+                        var area = new Bounds(a[0].GetInt32(), a[1].GetInt32(), a[2].GetInt32(), a[3].GetInt32());
+                        if (DiffWalk(layout, read, area, clip.GetProperty("anchor"), clip.GetProperty("walk")) is { } clipDiff)
+                            diffs.Add($"walk in {area}: " + clipDiff);
+                    }
+                }
             }
         }
 
         return diffs.Count == 0 ? null : string.Join("; ", diffs.Take(3));
+    }
+
+    // The paint walk over an area (the whole chart is 20 pages across and 10 down, orgharness.app.WHOLE_CHART), from the
+    // anchor the program started it at, against the line and box painters' calls in the program's order.
+    private static string? DiffWalk(GroupLayout layout, ChartGroups read, Bounds area, JsonElement anchor, JsonElement walk)
+    {
+        var painter = new WalkRecorder { Calls = [] };
+        layout.Walk(read.Groups[read.Root]!, anchor[0].GetInt32(), anchor[1].GetInt32(), area, ref painter);
+        var want = walk.EnumerateArray().Select(w => string.Join(" ", w.EnumerateArray().Select(v => v.ToString()))).ToList();
+        for (int i = 0; i < Math.Max(want.Count, painter.Calls.Count); i++)
+        {
+            string? mine = i < painter.Calls.Count ? painter.Calls[i] : null, theirs = i < want.Count ? want[i] : null;
+            if (mine != theirs)
+                return $"call {i}: {mine ?? "none"}, the program {theirs ?? "none"}";
+        }
+
+        return null;
+    }
+
+    private struct WalkRecorder : IGroupPainter
+    {
+        public List<string> Calls;
+
+        public readonly void Lines(Group group, int x, int y, bool whole) => Calls.Add($"L {group.Id} {x} {y}");
+
+        public readonly void Box(Group group, int entry, int x, int y, bool whole) => Calls.Add($"B {group.Id} {entry} {x} {y}");
     }
 }
