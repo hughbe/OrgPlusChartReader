@@ -349,8 +349,19 @@ public class LayoutTests
         layout.LayOut(top, read.SubtreeGap, force: true);
         change?.Invoke(read.Groups);
         var groups = ChartDrawing.Draw(layout, top, x, y, new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
+        // The title, the drawing shapes and the connectors come from ChartLayout, the title's text numbered after the
+        // groups' texts.
+        var texts = groups.Texts.ToList();
         var (expected, actual) = Pictures(Chart.From(new OrganizationChart(file)), golden, d => d.Primitives
-            .Where(p => p.Shape >= 0 || p.Connector >= 0 || p.Kind == PrimitiveKind.Text).Concat(groups.Primitives));
+            .Where(p => p.Shape >= 0 || p.Connector >= 0 || p.Kind == PrimitiveKind.Text && d.Texts[p.Text].Box < 0)
+            .Select(p =>
+            {
+                if (p.Kind != PrimitiveKind.Text)
+                    return p;
+                texts.Add(d.Texts[p.Text]);
+                return new Primitive(p.Kind, p.Box, p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour, text: texts.Count - 1,
+                    shape: p.Shape, connector: p.Connector, clip: p.Clip);
+            }).ToList().Concat(groups.Primitives), () => texts);
         return (expected.Except(actual).ToList(), actual.Except(expected).ToList());
     }
 
@@ -367,7 +378,7 @@ public class LayoutTests
     /// as a sorted list of primitives, for comparing.
     /// </summary>
     internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden,
-        Func<ChartDrawing, IEnumerable<Primitive>>? drawn = null)
+        Func<ChartDrawing, IEnumerable<Primitive>>? drawn = null, Func<IReadOnlyList<TextPlacement>>? texts = null)
     {
         var layout = ChartLayout.Compute(chart, s_fonts);
         var drawing = ChartDrawing.Draw(chart, layout);
@@ -433,7 +444,9 @@ public class LayoutTests
         }
 
         var actual = new List<string>();
-        foreach (var p in drawn?.Invoke(drawing) ?? drawing.Primitives)
+        var primitives = (drawn?.Invoke(drawing) ?? drawing.Primitives).ToList();
+        var strings = texts?.Invoke() ?? drawing.Texts;
+        foreach (var p in primitives)
         {
             actual.Add(p.Kind switch
             {
@@ -445,9 +458,19 @@ public class LayoutTests
                 PrimitiveKind.RoundRectangle => $"roundrect {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Colour:X6}",
                 PrimitiveKind.Arc => $"arc {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Points[2]},{p.Points[3]} " +
                     $"{p.Width}/{p.Colour:X6}" + (p.Clip is { } a ? $" clip {a.Left},{a.Top},{a.Right},{a.Bottom}" : ""),
-                _ => $"text {p.X1},{p.Y1} {layout.Texts[p.Text].Text}",
+                _ => $"text {p.X1},{p.Y1} {Undefined(strings[p.Text].Text)}",
             });
         }
+
+        // The harness records a byte Windows-1252 doesn't define as U+FFFD; the reader keeps it as the control
+        // character of the same number.
+        static string Undefined(string text) =>
+            text.AsSpan().IndexOfAny("\u0081\u008D\u008F\u0090\u009D") < 0 ? text
+                : string.Create(text.Length, text, (to, from) =>
+                {
+                    for (int i = 0; i < from.Length; i++)
+                        to[i] = from[i] is '\u0081' or '\u008D' or '\u008F' or '\u0090' or '\u009D' ? '\uFFFD' : from[i];
+                });
 
         // The program draws some column lines twice, once each way: the same pixels, so lines are compared as a set.
         expected = expected.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();

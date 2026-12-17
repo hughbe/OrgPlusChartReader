@@ -60,7 +60,7 @@ public sealed class ChartRaster
             Math.Max(1, Device(layout.PageHeight, scale)), scale);
         foreach (var p in drawing.Primitives)
         {
-            raster.Draw(p, layout, fonts);
+            raster.Draw(p, drawing, fonts);
         }
 
         return raster;
@@ -69,7 +69,7 @@ public sealed class ChartRaster
     /// <summary>The picture as a PNG file: 8-bit RGB, unfiltered.</summary>
     public byte[] ToPng() => Png.Encode(Width, Height, _pixels);
 
-    private void Draw(Primitive p, ChartLayout layout, FontCatalog fonts)
+    private void Draw(Primitive p, ChartDrawing drawing, FontCatalog fonts)
     {
         var clip = ClipOf(p.Clip);
         _exclude = p.Exclude is { } e ? (D(e.Left), D(e.Top), D(e.Right), D(e.Bottom)) : default;
@@ -104,7 +104,7 @@ public sealed class ChartRaster
                 Stroke((D(p.X1), D(p.Y1)), (D(p.X2), D(p.Y2)), p.Width, colour, clip);
                 break;
             case PrimitiveKind.Text:
-                DrawText(layout.Texts[p.Text], fonts, colour, clip);
+                DrawText(drawing.Texts[p.Text], fonts, colour, clip);
                 break;
         }
     }

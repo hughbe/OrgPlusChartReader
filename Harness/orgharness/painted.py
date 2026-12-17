@@ -1,6 +1,6 @@
 """Charts printed with their groups' drawing changed at random, for the C# painters' tests.
 
-    python -m orgharness.painted OUT.json.gz CHART ... [--variants N] [--seed S] [--jobs N]
+    python -m orgharness.painted OUT.json.gz CHART ... [--variants N] [--seed S] [--jobs N] [--embed]
 
 The program opens each chart, lays it out and prints it whole into a metafile (app.WHOLE_CHART). When the paint walk
 (0x42BA58) first starts at the top group, before any group is drawn, the probe changes the fields of every group block
@@ -10,7 +10,8 @@ thickness, colour and shadow (+0xA8 to +0xC0), each segment's dotted, dashed, bo
 +0x124) and shadow (+0x130 to +0x140). No file record sets the arrowhead flags, and only charts from another edition
 give groups a line shadow, so this is how the tests reach those branches.
 
-Each case is one chart and variant: its path relative to the repository ("chart"), the variant's seed ("seed"), where
+Each case is one chart and variant: its path relative to the repository ("chart"), the variant's seed ("seed"), the
+emulated day, which a date code shows ("today"), with --embed the chart itself, base64 ("file"), where
 the walk started the top group ("anchor"), every group block as the walk found it after the change ("painted", base64
 keyed by group id) and the printed picture in orgharness.goldens' format ("picture"). A chart the program refuses, or
 whose store holds two blocks for one group, is left out.
@@ -84,6 +85,7 @@ class PaintedRecorder:
         self.anchor: Optional[list] = None
         self.painted: Optional[dict] = None
         self.duplicates = False
+        self.today: Optional[str] = None
 
     def start(self, emu) -> None:
         if not getattr(emu, "painted_hook", False):
@@ -95,6 +97,11 @@ class PaintedRecorder:
         self.painting = name == "metafile"
 
     def stop(self, emu) -> None:
+        import datetime
+
+        from windowsharness.winapi import now_filetime
+
+        self.today = (datetime.datetime(1601, 1, 1) + datetime.timedelta(microseconds=now_filetime(emu) // 10)).date().isoformat()
         emu.painted_recorder = None
 
     def _walk(self, emu) -> None:
@@ -128,7 +135,7 @@ def _record(job) -> Optional[dict]:
     from .app import WHOLE_CHART, OrgChart
     from .goldens import picture
 
-    path, seed = job
+    path, seed, embed = job
     app = _record.app = getattr(_record, "app", None) or OrgChart()
     recorder = PaintedRecorder(seed)
     with open(path, "rb") as f:
@@ -140,8 +147,12 @@ def _record(job) -> Optional[dict]:
         return None
     if not verdict.accepted or recorder.painted is None or recorder.duplicates:
         return None
-    return {"chart": os.path.relpath(os.path.abspath(path), REPO_DIR), "seed": seed, "anchor": recorder.anchor,
-            "painted": recorder.painted, "picture": picture(verdict)}
+    case = {"chart": os.path.relpath(os.path.abspath(path), REPO_DIR), "seed": seed, "today": recorder.today,
+            "anchor": recorder.anchor, "painted": recorder.painted, "picture": picture(verdict)}
+    if embed:
+        case["chart"] = "fuzz/" + os.path.basename(path)
+        case["file"] = base64.b64encode(data).decode()
+    return case
 
 
 def main(argv=None) -> int:
@@ -152,6 +163,7 @@ def main(argv=None) -> int:
     p.add_argument("--variants", type=int, default=1, help="how many changed copies of each chart to print")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    p.add_argument("--embed", action="store_true", help="keep each chart in its case, for charts outside the repository")
     a = p.parse_args(argv)
     charts: List[str] = []
     for m in a.charts:
@@ -160,7 +172,7 @@ def main(argv=None) -> int:
                 charts += [line.strip() for line in f if line.strip()]
         else:
             charts.append(m)
-    jobs = [(c, a.seed * 1000 + v) for c in charts for v in range(a.variants)]
+    jobs = [(c, a.seed * 1000 + v, a.embed) for c in charts for v in range(a.variants)]
     cases, reported = [], 0
     with multiprocessing.get_context("spawn").Pool(a.jobs) as pool:
         for done, case in enumerate(pool.imap(_record, jobs, chunksize=4), 1):

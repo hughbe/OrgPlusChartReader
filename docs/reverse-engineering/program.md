@@ -295,6 +295,13 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42D642` | an octagon's eight points, cut by the corner of its own rectangle | drawing |
 | `0x42E965` | a rectangle less a pen's width: half on the left and top, the rest on the right and bottom | drawing |
 | `0x42E9B3` | the inside of a box's shape for a line across it: within a double border's inner line or a single border's line, with that line's corner | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x4ABFC1` | a text object's lines: the first only, unless the text wraps; within a clip, the lines inside it | [text](../rendering/text.md#the-text-painter) |
+| `0x4F3525` | draws a text's lines piece by piece, each line in up to three passes for its runs' shadows | [text](../rendering/text.md#the-text-painter) |
+| `0x4F340A` | how many passes a line takes: 3 for a 3D shadow on one of its runs, 2 for a drop or block shadow, else 1 | [text](../rendering/text.md#the-text-painter) |
+| `0x4F3110`, `0x4F2FF5`, `0x4F2E6B` | draws a piece of text: `TextOut` with no room, else `ExtTextOut` with each character's width less the overhang, half the overhang left | [text](../rendering/text.md#the-text-painter) |
+| `0x430FA4` | a field's label and ": ", with the first run's font, colour and shadow | [text](../rendering/text.md#field-labels) |
+| `0x4E7B63` | makes a run's two fonts through `0x4DEB14`: `+0x34` at its average width, `+0x38` at width 0 | [text](../rendering/text.md#the-text-painter) |
+| `0x4E5808` | a shadow's step: (k + 1) × offset ÷ n, except a first step of an offset of 1 on a screen or printer, which is a device pixel (`LPtoDP`, then `DPtoLP` when that is under a pixel) | [drawing](../rendering/drawing.md#shadows) |
 | `0x4E56ED` | a colour as the painters use it: when printing, `PALETTERGB` (the colour with `0x02000000`) | drawing |
 | `0x42D580` | the corner of a shaped box: the smaller side times the shape's ratio (at most 0.4), made even upward. The row routine keeps a line beside a box clear of it | drawing, [groups](../rendering/groups.md#evidence) |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
@@ -380,6 +387,7 @@ Every `_PG` command that acts on the selection tests property `0x79`.
 | shape | `0x04` | which diagonal a free line is; allow distortion for a picture |
 | template field entry | `0x01` | hidden |
 | number format | `0x01`, `0x10` | currency; an explicit digit count |
+| global `0x53367C` | set | the chart is being drawn into a metafile: the painters select runs' second fonts and take no device pixel for a shadow's step |
 
 ## Object classes
 

@@ -36,9 +36,10 @@ public class TextControlTests
             string? failure;
             try
             {
-                // A case the port doesn't finish fails by itself instead of stopping the run.
+                // A case the port doesn't finish fails by itself instead of stopping the run. The limit allows for
+                // the other tests' load: each case takes milliseconds alone.
                 var run = Task.Run(() => Run(c));
-                failure = run.Wait(TimeSpan.FromSeconds(5)) ? run.Result : "doesn't finish";
+                failure = run.Wait(TimeSpan.FromSeconds(60)) ? run.Result : "doesn't finish";
             }
             catch (AggregateException e) when (e.InnerException is { } inner and not Xunit.Sdk.XunitException)
             {

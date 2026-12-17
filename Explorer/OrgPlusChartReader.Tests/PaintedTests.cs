@@ -7,7 +7,8 @@ namespace OrgPlusChartReader.Tests;
 /// Checks the line and box painters (ChartDrawing.Groups.cs) against charts the program printed after the harness changed
 /// their groups' drawing at random as the print's first walk started (Data/painted.json.gz, made by
 /// Harness/orgharness/painted.py): line shadows, arrowheads, dotted and dashed segments, borders, fills, shapes and box
-/// shadows the samples don't have. Each chart is laid out here, its group blocks are loaded from what the walk found,
+/// shadows the samples don't have; and charts of random texts (Data/opened-fuzz.json.gz's) for the fields' text, labels and
+/// text shadows. Each chart is laid out here, its group blocks are loaded from what the walk found,
 /// and the drawing is compared with the program's picture. <c>ORGPLUS_PAINTED</c> names another recording.
 /// </summary>
 public class PaintedTests
@@ -37,13 +38,16 @@ public class PaintedTests
                 return;
             try
             {
-                byte[] data = File.ReadAllBytes(chart.StartsWith("Samples/", StringComparison.Ordinal)
-                    ? Path.Combine(AppContext.BaseDirectory, chart["Samples/".Length..])
-                    : Path.Combine(OpenedTests.RepositoryRoot, chart));
+                // A chart from outside the repository is kept in its case.
+                byte[] data = c.TryGetProperty("file", out var file) ? Convert.FromBase64String(file.GetString()!)
+                    : File.ReadAllBytes(chart.StartsWith("Samples/", StringComparison.Ordinal)
+                        ? Path.Combine(AppContext.BaseDirectory, chart["Samples/".Length..])
+                        : Path.Combine(OpenedTests.RepositoryRoot, chart));
                 var anchor = c.GetProperty("anchor");
                 var painted = c.GetProperty("painted");
+                DateTime? today = c.TryGetProperty("today", out var day) ? DateTime.Parse(day.GetString()!) : null;
                 var (missing, extra) = LayoutTests.GroupPictures(data, c.GetProperty("picture"), anchor[0].GetInt32(),
-                    anchor[1].GetInt32(), null, groups =>
+                    anchor[1].GetInt32(), today, groups =>
                     {
                         foreach (var block in painted.EnumerateObject())
                         {

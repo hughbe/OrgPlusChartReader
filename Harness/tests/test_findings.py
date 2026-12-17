@@ -8152,3 +8152,26 @@ def test_the_join_across_a_hidden_box_is_drawn_in_the_pages_black_pen(chart):
     frame across a hidden box is black, of width 0, though the border is white."""
     lines = _lines_with_clips(_painted_scene(chart, "Generated/Layout/HiddenBoxStack.opx", 1000))
     assert lines[((612, 238), (612, 375))][:2] == (0, 0)
+
+
+def test_a_shadows_steps_in_a_metafile_are_the_offset_divided(chart):
+    """docs/rendering/drawing.md#shadows: 0x4E5808 makes the first step of an offset of 1 a device pixel only when
+    0x53367C is clear; drawing into a metafile sets it, so a block shadow of (−2, 1) steps (−1, 0) then (−2, 1)."""
+    from orgharness.app import WHOLE_CHART
+    from orgharness.painted import PaintedRecorder
+
+    steps = []
+
+    class Steps:
+        def start(self, emu):
+            emu.watch(0x42FAF7, lambda e: steps.append((e.u32(0x53367C), e.reg("eax"))))
+
+        def stop(self, emu):
+            pass
+
+    verdict = chart.open(read(os.path.join(REPO, "Samples", "Border", "DashedLine.opx")),
+                         probes=[PaintedRecorder(1000), Steps()], metafile=True, area=WHOLE_CHART)
+    # Into the metafile, then on the screen alongside it
+    assert steps == [(1, 0), (1, 1), (0, 1), (0, 1)]
+    outlines = [p[0] for p, brush in zip(Scene.of(verdict).polygons, Scene.of(verdict).polygon_brushes) if brush["style"] == 1]
+    assert (532, 93) in outlines and (531, 94) in outlines

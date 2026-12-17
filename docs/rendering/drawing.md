@@ -111,6 +111,8 @@ A box's [shadow](../format/records/0x0092-shadow.md). "Shape" means the box's ou
 | 8 sunken frame | as 7, with the two colours swapped |
 | 9 outline | one copy of the border's outline moved by (*h*, *v*), unfilled, in the shadow colour. A double border's inner line is in the secondary colour. |
 
+Each step is the program's `(k × offset) ÷ n`, in a metafile and in this documentation. On a screen or printer the program makes the first step of an offset of exactly 1 one device pixel instead, which is 1 on any device finer than 144 dots an inch; text and line shadows step the same way.
+
 The outlines of types 2–8 are drawn with the border's own widths and line style. Those of types 5–8 are drawn as the border is: for a double border, each has the inner line too, in the same colour, and a rounded box's outer line takes its corners from the inner line's, grown by the distance between the lines.
 
 A box with no border has no shadow drawn: it [reserves no room](reach.md#the-room-a-shadow-reserves). A box enclosing a group (style 19) with no border still paints its own part inside the room the shadow would take at the sides.

@@ -334,6 +334,13 @@ public sealed partial class TextControl
         return _fonts.Count;
     }
 
+    /// <summary>The font a run is drawn in (<c>0x4DEB14</c>): its face at
+    /// twice its size in points and in its style, or null when the document names no installed face for it.</summary>
+    public FontSize? FontOf(in TextRun run) => Resolve(run.Face, 2 * run.Size, run.Style);
+
+    /// <summary>The face name a run's face index is drawn in, or null.</summary>
+    public string? FaceName(int face) => _faceName(face);
+
     private FontSize? Resolve(int face, int height, int style) =>
         _faceName(face) is { } name ? _catalog.GetFace(name, (style & 1) != 0, (style & 2) != 0).AtHeight(-height) : null;
 

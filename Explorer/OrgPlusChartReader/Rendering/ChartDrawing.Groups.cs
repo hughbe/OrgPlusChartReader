@@ -69,6 +69,7 @@ public sealed partial class ChartDrawing
     {
         var gathered = _primitives;
         _drawn = gathered.ToArray();
+        Texts = _groupTexts?.ToArray() ?? [];
         _primitives = null!;
         if (gathered.Capacity <= MostKept)
         {
@@ -84,7 +85,11 @@ public sealed partial class ChartDrawing
         public void Box(Group group, int entry, int x, int y, bool whole) => drawing.PaintBox(group, entry, x, y);
     }
 
-    /// <summary>A shadow's step k of n towards <paramref name="offset"/> (<c>0x4E5808</c> when printing).</summary>
+    /// <summary>
+    /// A shadow's step k of n towards <paramref name="offset"/> (<c>0x4E5808</c> drawing into a metafile): (k + 1) ×
+    /// offset ÷ n. On a screen or printer DC the program makes the first step of an offset of 1 a device pixel
+    /// instead; it doesn't in a metafile (docs/rendering/drawing.md#shadows).
+    /// </summary>
     private static int Step(int offset, int n, int k) => (k + 1) * offset / n;
 
     /// <summary>
@@ -695,7 +700,7 @@ public sealed partial class ChartDrawing
             bool white = (e.FillColour & 0xFFFFFF) == 0xFFFFFF;
             if (!transparent)
                 Fill(e.Box, shape, e.ShapeRatio, r, white ? WindowColour : e.FillColour, bordered ? e.BorderOuter : 0, ox, oy);
-            PaintFieldLines(g, e, ox, oy);
+            PaintFields(g, e, ox, oy);
         }
 
         if (!listed && !hidden)
@@ -760,10 +765,11 @@ public sealed partial class ChartDrawing
     }
 
     /// <summary>
-    /// The lines a box's template draws with its fields (<c>DrawPosition</c>), in a hairline of the border's colour:
-    /// under a field across the box (1) or across its shape (2), and after a field down the box.
+    /// A box's fields (<c>DrawPosition</c>), each in turn: its text and label, then the lines its template draws with
+    /// it in a hairline of the border's colour, under it across the box (1) or across its shape (2), and after it down
+    /// the box. All are clipped to the box's rectangle.
     /// </summary>
-    private void PaintFieldLines(Group g, in BoxEntry e, int ox, int oy)
+    private void PaintFields(Group g, in BoxEntry e, int ox, int oy)
     {
         if (_groups!.Templates is not { } templates || !templates.TryGetValue((e.TemplateKind, e.Template), out var template))
             return;
@@ -782,6 +788,7 @@ public sealed partial class ChartDrawing
         {
             ref readonly var place = ref e.Places[f];
             ref readonly var field = ref template.Fields[f];
+            PaintFieldText(e, place, field.Text, ox, oy, within);
             int under = oy + place.Y + e.Rect.Top + place.Height;
             if (field.LineUnder == 1)
             {

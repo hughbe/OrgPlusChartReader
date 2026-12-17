@@ -9,7 +9,7 @@ public enum PrimitiveKind : byte
     /// <summary>A straight line from (X1, Y1) to (X2, Y2) with a pen <see cref="Primitive.Width"/> wide.</summary>
     Line,
 
-    /// <summary>A string: <see cref="ChartLayout.Texts"/>[<see cref="Primitive.Text"/>].</summary>
+    /// <summary>A string: <see cref="ChartDrawing.Texts"/>[<see cref="Primitive.Text"/>].</summary>
     Text,
 
     /// <summary>
@@ -98,7 +98,7 @@ public readonly struct Primitive
     /// <summary>A line's style. The program prints a dotted or dashed line as many short solid lines.</summary>
     public LineStyle Style { get; }
 
-    /// <summary>For text, the index into <see cref="ChartLayout.Texts"/>; otherwise -1.</summary>
+    /// <summary>For text, the index into <see cref="ChartDrawing.Texts"/>; otherwise -1.</summary>
     public int Text { get; }
 
     /// <summary>The clip rectangle a line is drawn in, or null.</summary>
@@ -149,10 +149,14 @@ public sealed partial class ChartDrawing
 
     public IReadOnlyList<Primitive> Primitives => _drawn;
 
+    /// <summary>The strings the text primitives draw, by <see cref="Primitive.Text"/>.</summary>
+    public TextPlacement[] Texts { get; private set; } = [];
+
     private ChartDrawing(Chart chart, ChartLayout layout)
     {
         _chart = chart;
         _layout = layout;
+        Texts = layout.Texts;
         _primitives = t_gathered ?? new List<Primitive>();
         t_gathered = null; // a drawing started while this one runs gets its own
         _linesByGroup = new List<ConnectingLine>[chart.Groups.Length];
