@@ -176,11 +176,18 @@ public static partial class GroupReader
         /// <c>0x491F42</c>), which it finds by the box's number as a group below finds its parent.</summary>
         private void ReadAnchors(IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in records)
+            for (int r = 0; r < records.Count; r++)
             {
+                var record = records[r];
                 if (record is OrganizationChartSubstream section)
                 {
                     ReadAnchors(section.Records);
+                }
+                else if (record.Id == OrganizationChartRecordId.PictureData)
+                {
+                    // A shape's picture, read by the same routine as a picture field's (0x4911BF).
+                    CheckPicture(records, r);
+                    r += Math.Max((int)(short)U16(record.Bytes, 4), 1) - 1;
                 }
                 else if (record is AnchorRecord anchor)
                 {

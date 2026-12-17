@@ -882,6 +882,7 @@ public static partial class GroupReader
         private int ReadPicture(IReadOnlyList<OrganizationChartRecord> list, int at)
         {
             var p = list[at].Bytes;
+            CheckPicture(list, at);
             int count = (short)U16(p, 4), kind = (short)U16(p, 6), cls, width, height;
             if (kind == 0)
             {
@@ -914,6 +915,27 @@ public static partial class GroupReader
             W(d + 0x14, width);
             W(d + 0x18, height);
             return at;
+        }
+
+        /// <summary>
+        /// Refuses a picture (<c>0x0085</c> chunks, <c>0x4911BF</c>) the program can't read: one of a kind other than 0
+        /// or 1, one whose chunks don't follow each other, or a chunk of 32,768 bytes or more. The program takes a
+        /// chunk's length as signed, so the store object it makes for it, 0x28 bytes more, is too big to allocate, or
+        /// small with a negative length to copy (docs/format/records/0x0085-picture-data.md).
+        /// </summary>
+        private static void CheckPicture(IReadOnlyList<OrganizationChartRecord> list, int at)
+        {
+            var p = list[at].Bytes;
+            if (p.Length < 8 || (short)U16(p, 6) is not (0 or 1))
+                throw new InvalidDataException("A picture is neither a bitmap nor a metafile.");
+            int count = (short)U16(p, 4);
+            for (int i = 0; i < count; i++, at++)
+            {
+                if (at >= list.Count || list[at].Id != OrganizationChartRecordId.PictureData)
+                    throw new InvalidDataException("A picture's data is cut short.");
+                if ((short)U16(list[at].Bytes, 2) < 0)
+                    throw new InvalidDataException("A picture's chunk is 32,768 bytes or more, which the program reads as negative.");
+            }
         }
 
         /// <summary>A picture's palette (<c>0x0081</c>, <c>0x490EC6</c>) and its chunks (<c>0x0082</c>), kept as store

@@ -50,6 +50,17 @@ public class GroupReaderTests
         Assert.Equal((0, 14, 0), (blank.Runs[0].Face, blank.Runs[0].Size, blank.Runs[0].Style));
     }
 
+    [Theory]
+    [InlineData("PasteLarge")]
+    [InlineData("PasteScaled")]
+    public void RefusesAPictureChunkOf32768BytesOrMore(string name)
+    {
+        // docs/format/records/0x0085-picture-data.md: the program reads the chunk's length as signed and refuses
+        // the chart. These pictures are drawing shapes.
+        var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Picture", name + ".opx")));
+        Assert.Throws<InvalidDataException>(() => GroupReader.Read(file));
+    }
+
     /// <summary>The chart with its font table (<c>0x400B</c>) replaced by a <c>0x009C</c> of ANSI and a <c>0x0025</c>
     /// for each font.</summary>
     private static byte[] WithFonts(byte[] file, params (int Index, string Name)[] fonts)
