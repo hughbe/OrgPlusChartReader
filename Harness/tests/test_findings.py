@@ -7980,3 +7980,41 @@ def test_the_program_crashes_on_a_copy_without_pictures_that_keeps_no_line(chart
     verdict = chart.open(mutate.edit(read(TEMPLATE_SAMPLE), edits))
     assert not verdict.accepted
     assert "bad-memory at 0x0042A684" in str(verdict.error)
+
+
+def test_a_group_with_assistants_hangs_below_their_silent_position(chart):
+    """docs/rendering/groups.md#reading-the-groups: a 0x0041 with an assistant and a subordinate makes two groups. The
+    assistants' group (style 29 until its 0x0042) ends in a silent position (flag 0x80) whose level step (+0x108) is
+    -1, and hangs below the manager; the subordinate's group hangs below that silent position, on the assistants'
+    level, one group deeper. The top group's box isn't counted in the table of levels."""
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Structure", "AssistantAndSubordinate.opx")),
+               probes=[recorder])
+
+    def field(block, at):
+        return struct.unpack_from("<i", block, at)[0]
+
+    groups = {g: base64.b64decode(b) for g, b in recorder.groups.items()}
+    assistants, subordinates = groups[1], groups[2]
+    silent = field(assistants, 0xC4 + 4 * (field(assistants, 0x8C) - 1))
+    assert field(assistants, 0x90) == 1 and field(assistants, silent + 0xF4) == 0x80
+    assert field(assistants, silent + 0x108) == -1
+    assert (field(assistants, 0x2C), field(assistants, 0x38), field(assistants, 0x3C)) == (0, 1, 1)
+    assert (field(subordinates, 0x2C), field(subordinates, 0x30)) == (1, field(assistants, 0x8C) - 1)
+    assert (field(subordinates, 0x38), field(subordinates, 0x3C)) == (2, 1)
+    levels = base64.b64decode(recorder.levels)
+    assert field(levels, 0x10) == 2 and field(levels, 0x14) == 0 and field(levels, 0x14 + 0x28) == 2
+
+
+def test_the_style_table_has_no_routine_for_some_styles(chart):
+    """docs/rendering/groups.md#the-order-of-the-layout: the table of style routines (0x52DE00, filled at 0x4C46A8)
+    holds 0x438614 for the row styles and 0x438703 for the column styles, and 0 for the styles it leaves out."""
+    chart.open(read(ONE_BOX))
+    table = struct.unpack_from("<35I", chart.emu.uc.read_bytes(0x52DE00, 35 * 4))
+    rows = {i for i, a in enumerate(table) if a == 0x438614}
+    columns = {i for i, a in enumerate(table) if a == 0x438703}
+    assert rows == {0, 1, 2, 24, 26, 32, 34}
+    assert columns == {3, 4, 5, 6, 8, 9, 12, 13, 14, 15, 16, 18, 19, 22, 23, 25, 28, 29, 33}
+    assert {i for i, a in enumerate(table) if a == 0} == {7, 10, 11, 17, 20, 21, 27, 30, 31}

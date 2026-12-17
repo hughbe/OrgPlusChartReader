@@ -106,13 +106,13 @@ public partial class GroupLayout
         {
             ref var entry = ref entries[i];
             int height = entry.Rect.Height;
-            if ((entry.Flags & EntryFlags.GroupsBelow) != 0)
+            if ((entry.Flags & EntryFlags.ChainBelow) != 0)
             {
                 int belowId = group.GroupBelow(entry);
                 if (belowId == -1)
                 {
                     if (entry.Below == -1)
-                        entry.Flags &= ~EntryFlags.GroupsBelow;
+                        entry.Flags &= ~EntryFlags.ChainBelow;
                 }
                 else
                 {
@@ -135,7 +135,7 @@ public partial class GroupLayout
                     }
                     else
                     {
-                        entry.Flags &= ~EntryFlags.GroupsBelow;
+                        entry.Flags &= ~EntryFlags.ChainBelow;
                     }
                 }
             }
@@ -481,7 +481,7 @@ public partial class GroupLayout
                         ref var stem = ref below.Segments[0];
                         stem.Y1 = -(rowHeight - boxHeight) - (below.StemAbove + below.LineToBox + below.ParentToLine)
                             - room.Bottom;
-                        if ((group.Flags & GroupFlags.Flag20) == 0)
+                        if ((group.Flags & GroupFlags.SilentAnywhere) == 0)
                             stem.Flags |= 1;
                         if (sideLines && entry.Frame.Bottom != 0 && !NoLineBelow(entry, lineSide))
                             stem.Y1 += entry.Rect.Height - entry.Frame.Bottom;
@@ -746,7 +746,7 @@ public partial class GroupLayout
                 last--;
             if (right > 2880)
             {
-                Error = group.ErrorObject;
+                Error = group.Depth;
                 return LayoutResult.TooBig;
             }
             i = resume + 1;
@@ -1018,7 +1018,7 @@ public partial class GroupLayout
                 if (group.Segments.Length > 0)
                 {
                     ref var only = ref group.Segments[0];
-                    if (group.ErrorObject == 0)
+                    if (group.Depth == 0)
                     {
                         only.Y1 = 0;
                         only.Y2 = 0;
@@ -1044,7 +1044,7 @@ public partial class GroupLayout
         }
         if (group.Rect.Height > 2160 || group.Rect.Width > 2880)
         {
-            Error = group.ErrorObject;
+            Error = group.Depth;
             result = LayoutResult.TooBig;
         }
         group.Flags &= ~GroupFlags.Stale;
@@ -1069,7 +1069,7 @@ public partial class GroupLayout
             contour.InsertStep();
             ref readonly var second = ref entries[1];
             leftSide[1].Reach = -second.Rect.Left;
-            if ((second.Flags & EntryFlags.GroupsBelow) != 0 && group.GroupBelow(second) is var id && id != -1)
+            if ((second.Flags & EntryFlags.ChainBelow) != 0 && group.GroupBelow(second) is var id && id != -1)
             {
                 var below = this[id];
                 int tail = below.Entries[below.Count - 1].Rect.Left, head = below.Entries[0].Rect.Left;
@@ -1080,7 +1080,7 @@ public partial class GroupLayout
             ref readonly var firstBox = ref entries[0];
             if (group.GroupBelow(firstBox) is var firstBelow && firstBelow != -1)
             {
-                if ((firstBox.Flags & EntryFlags.GroupsBelow) == 0)
+                if ((firstBox.Flags & EntryFlags.ChainBelow) == 0)
                 {
                     leftSide[1].Reach = firstBox.LineX + firstBox.Rect.Left;
                 }
@@ -1096,7 +1096,7 @@ public partial class GroupLayout
             int upper = group.Count % 2 == 0 ? group.Count - 2 : group.Count - 1;
             ref readonly var lastLower = ref entries[lower];
             rightSide[1].Reach = lastLower.Rect.Right;
-            if ((lastLower.Flags & EntryFlags.GroupsBelow) != 0 && group.GroupBelow(lastLower) is var lowerBelow
+            if ((lastLower.Flags & EntryFlags.ChainBelow) != 0 && group.GroupBelow(lastLower) is var lowerBelow
                 && lowerBelow != -1)
             {
                 var below = this[lowerBelow];
@@ -1109,7 +1109,7 @@ public partial class GroupLayout
                 ref readonly var lastBox = ref entries[group.Count - 1];
                 if (group.GroupBelow(lastBox) is var lastBelow && lastBelow != -1)
                 {
-                    if ((lastBox.Flags & EntryFlags.GroupsBelow) == 0)
+                    if ((lastBox.Flags & EntryFlags.ChainBelow) == 0)
                     {
                         rightSide[1].Reach = lastBox.LineX + lastBox.Rect.Left;
                     }
@@ -1130,7 +1130,7 @@ public partial class GroupLayout
             else
             {
                 right = last.Rect.Right;
-                if ((last.Flags & EntryFlags.GroupsBelow) != 0 && group.GroupBelow(last) is var below2 && below2 != -1)
+                if ((last.Flags & EntryFlags.ChainBelow) != 0 && group.GroupBelow(last) is var below2 && below2 != -1)
                 {
                     var below = this[below2];
                     int tail = below.Entries[below.Count - 1].Rect.Right, before = below.Entries[below.Count - 2].Rect.Right;

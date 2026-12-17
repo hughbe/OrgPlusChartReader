@@ -40,18 +40,110 @@ public partial class GroupLayout
     /// then keeps its width.</summary>
     public bool Relaying { get; set; }
 
-    /// <summary>The object of the group that was too big, when the result is <see cref="LayoutResult.TooBig"/>.</summary>
+    /// <summary>The depth of the group that was too big (<see cref="Group.Depth"/>), which the program reports, when the
+    /// result is <see cref="LayoutResult.TooBig"/>.</summary>
     public int Error { get; set; }
 
     /// <summary>A group by id.</summary>
     public Group this[int id] => _groups[id] ?? throw new InvalidOperationException($"No group {id}.");
 
     /// <summary>
-    /// Lays out the group below a box, which a row has found stale or must lay out again. The program goes through
-    /// its table of style routines (<c>0x52DE00</c>).
+    /// Lays out a chart from its top group (<c>0x4375BE</c>), when the group is stale or <paramref name="force"/>d:
+    /// a top chain as style 25, by its style's routine, and again, after the boxes are sized again, when a level's size
+    /// changed and the group is then stale, or was forced. A box that wants another width to enclose its group is no
+    /// failure here.
     /// </summary>
-    protected virtual LayoutResult LayOutBelow(Group below, bool force) =>
-        throw new NotSupportedException($"Style {below.Style} isn't laid out yet.");
+    /// <param name="top">The top group.</param>
+    /// <param name="subtreeGap">The gap between subtrees (<c>0x0020</c> offset 20).</param>
+    /// <param name="force">Whether to lay out every group, stale or not.</param>
+    public LayoutResult LayOut(Group top, int subtreeGap, bool force)
+    {
+        bool stale = (top.Flags & GroupFlags.Stale) != 0;
+        if (!stale && !force)
+            return LayoutResult.Done;
+        if (top.Parent == -1 && top.Style is 24 or 26 or 32)
+            top.Style = 25;
+        SubtreeGap = subtreeGap;
+        var result = ByStyle(top, force);
+        if (SizingPending())
+        {
+            var sized = Size(top, false);
+            if (sized != LayoutResult.Done)
+                return sized;
+            if ((top.Flags & GroupFlags.Stale) == 0 && !stale)
+                return LayoutResult.Done;
+            result = ByStyle(top, false);
+        }
+
+        return result == LayoutResult.EnclosureGrew ? LayoutResult.Done : result;
+    }
+
+    /// <summary>
+    /// Lays out the group below a box, which a row has found stale or must lay out again, through the program's table
+    /// of style routines (<c>0x52DE00</c>).
+    /// </summary>
+    protected virtual LayoutResult LayOutBelow(Group below, bool force) => ByStyle(below, force);
+
+    /// <summary>
+    /// A group's style routine (<c>0x52DE00</c>, filled at <c>0x4C46A8</c>): <c>0x438614</c> for the rows and chains,
+    /// which lays the group out as one row, and <c>0x438703</c> for the others, which lays it out in columns. Each
+    /// first sizes the group's boxes again when a box goes in or out of a stack (<see cref="Relist"/>).
+    /// </summary>
+    private LayoutResult ByStyle(Group group, bool force)
+    {
+        switch (group.Style)
+        {
+            case 0 or 1 or 2 or 24 or 26 or 32 or 34:
+                if (Relist(group, false) && Size(group, false) is var sized and not LayoutResult.Done)
+                    return sized;
+                return LayOutRows(group, 0, 100, 0, force);
+            case 3 or 4 or 5 or 6 or 8 or 9 or 12 or 13 or 14 or 15 or 16 or 18 or 19 or 22 or 23 or 25 or 28 or 29 or 33:
+                if (Relist(group, Stacks(group.Style))
+                    && Size(group, false) is var resized and not LayoutResult.Done)
+                    return resized;
+                return Column(group, Across(group.Style), force);
+            default:
+                // The table has no routine for the style, and the program calls address 0.
+                throw new InvalidDataException($"The program has no layout routine for internal style {group.Style} and crashes.");
+        }
+    }
+
+    /// <summary>Whether a style stacks its boxes one above another (<c>0x438703</c>, <c>0x495F50</c>).</summary>
+    public static bool Stacks(int style) => style is 4 or 9 or 13 or 14 or 18 or 19 or 28 or 33;
+
+    /// <summary>
+    /// Marks each box that goes in or out of a stack to be measured again: in a stacking style (<c>0x436A37</c>) every
+    /// box not yet listed, else (<c>0x436AE9</c>) every listed box but one that encloses its group, and every box that
+    /// encloses its group not yet listed. Silent positions are left alone. Whether any box was marked.
+    /// </summary>
+    internal static bool Relist(Group group, bool stacking)
+    {
+        bool changed = false;
+        int boxes = group.Count - group.Extra;
+        for (int i = 0; i < boxes; i++)
+        {
+            ref var entry = ref group.Entries[i];
+            if ((entry.Flags & EntryFlags.Silent) != 0)
+                continue;
+            bool listed = (entry.Kind & EntryKind.Listed) != 0, encloses = (entry.Kind & EntryKind.Encloses) != 0;
+            if (stacking ? !listed : listed != encloses)
+            {
+                entry.Kind |= EntryKind.Unsized;
+                entry.Kind = stacking || encloses ? entry.Kind | EntryKind.Listed : entry.Kind & ~EntryKind.Listed;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>How many boxes stand across a row of a style's columns (<c>0x4383F0</c>).</summary>
+    public static int Across(int style) => style switch
+    {
+        3 or 8 => 4,
+        5 or 15 or 25 => 2,
+        _ => 1,
+    };
 
     /// <summary>
     /// The group layout (<c>0x421A80</c>): lays out boxes <paramref name="first"/> to <paramref name="last"/> of a group
@@ -63,7 +155,7 @@ public partial class GroupLayout
     protected virtual LayoutResult LayOutRows(Group group, int first, int last, int levelTop, bool force)
     {
         var result = Row(group, first, last, levelTop, force);
-        if (group.ErrorObject == 0 && SizingPending())
+        if (group.Depth == 0 && SizingPending())
         {
             var sized = Size(group, false);
             if (sized != LayoutResult.Done)
