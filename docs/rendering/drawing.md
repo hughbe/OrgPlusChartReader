@@ -4,20 +4,23 @@ What the program draws once everything is placed, and in what order. [Drawing sh
 
 ## Order
 
-The program draws the chart in one walk:
+The program draws a page's background and title first. The [drawing shapes](shapes.md) are drawn in passes of their own, between the walks below.
 
-1. the title;
-2. the root group's own lines, when it has several boxes;
-3. each top-level box in turn.
+It draws the chart by [walking its groups](groups.md#drawing-the-groups) up to three times:
 
-**A box is drawn after everything below it.** For each of its groups in turn, the group's connecting lines are drawn in [segment order](connecting-lines.md#segment-numbers), then the group's boxes, each in the same way. Then the box itself:
+1. **the shadows**: every box's shadow of types 1 to 4 and 9, and every group's line shadow of types 1 and 2;
+2. **the second shadows**, only when the first walk met a box shadow of types 5 to 8 or a line shadow of types 3 or 4: those shadows;
+3. **the chart**: each group's lines and boxes.
 
-1. its shadow;
-2. its fill;
-3. its text;
-4. its border: the outer line, then the inner line.
+So every shadow of the first walk lies under every line and box, not only under its own box.
 
-So boxes overlap their shadows, and a box's text sits under its own border.
+In each walk, **a box is drawn after everything below it.** For each of its groups in turn, the group's connecting lines are drawn in [segment order](connecting-lines.md#segment-numbers), then the group's boxes, each in the same way. The stacked styles 4, 9, 14 and 33 draw their lines after their boxes. Then the box itself:
+
+1. its fill;
+2. its text;
+3. its border: the outer line, then the inner line.
+
+So a box's text sits under its own border.
 
 ## Boxes
 
@@ -142,6 +145,7 @@ A border round the chart at the margins ([`0x0095`, `0x0096`](../format/records/
 
 ## Evidence
 
+- **The passes.** The page painter is `0x4AB1FA`: the background `0x4AA598`, the title `0x4AAC0D`, the drawing shapes `0x4576D0`, then the chart through `0x42B740` with `0x5310A4` set (the shadow walk), again with `0x5310A8` set when a painter set `0x5310B0`, and once with both clear. `DrawPosition` (`0x431EDC`) draws only the box's shadow (`0x42F614`) in the shadow walk, and sets `0x5310B0` for a shadow of types 5 to 8; `CHFDrawPGLines` draws a line shadow of types 1 and 2 in the shadow walk, and sets `0x5310B0` for types 3 and 4.
 - Shadows of double borders: borders 22, 23 and 31 with shadow types 2 to 9, rounded and octagonal boxes with types 5, 7 and 9: 30 charts, every outline where the program draws it. Org Plus for Windows 3.0's `Samples/OrgPlus3/SAMPLE3.OPX` has a double-bordered box with a raised shadow. No border: boxes with each shadow type, none drawn (11 charts).
 - **Boxes and text:** measured on all the row-style charts in the goldens. Default fills: `Generated/Colour/BoxDefault`.
 - **Shapes:** the corner routine is at `0x42D580`. Measured on `Generated/Shape`: both shapes with every border style, every shadow and the dotted border line, and both on `Lots.opx`.
