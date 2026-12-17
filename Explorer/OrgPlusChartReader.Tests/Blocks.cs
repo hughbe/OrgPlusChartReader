@@ -473,6 +473,17 @@ internal static class Blocks
         return texts;
     }
 
+    /// <summary>A collection holding one text object, at index 0, as the program keeps a collection.</summary>
+    public static byte[] TextBlock(byte[] text)
+    {
+        int size = BitConverter.ToInt32(text, 12);
+        var block = new byte[0xAC + size];
+        for (int i = 0; i < 31; i++)
+            BitConverter.TryWriteBytes(block.AsSpan(0x30 + 4 * i), i == 0 ? 0 : -1);
+        text.AsSpan(0, size).CopyTo(block.AsSpan(0xAC));
+        return block;
+    }
+
     /// <summary>Where a collection of text objects differs from the program's, or null.</summary>
     public static string? DiffTexts(TextObject?[] mine, byte[] program)
     {

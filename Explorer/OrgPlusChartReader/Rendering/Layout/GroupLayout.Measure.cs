@@ -29,7 +29,7 @@ public partial class GroupLayout
 
     /// <summary>A box's texts by field index (its document object <c>0x66</c>), or null when it has none.</summary>
     protected virtual TextObject?[]? TextsOf(int box) =>
-        throw new NotSupportedException("A box's texts aren't built yet.");
+        Texts is { } texts && (uint)box < (uint)texts.Length ? texts[box] : null;
 
     /// <summary>The text control's measure of a text at <paramref name="width"/> (messages <c>0x472</c> with a limit
     /// of 32,000, <c>0x470</c> and <c>0x471</c>).</summary>

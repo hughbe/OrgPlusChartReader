@@ -43,8 +43,9 @@ public static partial class GroupReader
         // 0x531884: whether the texts are in the OEM code page (0x0020 offset 14).
         private bool _oem;
 
-        // The document's font table (its +0xB6): whether each font index has a font.
-        private bool[] _fonts = [];
+        /// <summary>The document's face map (its <c>+0xB6</c>): each font index's place in the program's list of
+        /// installed fonts, or -1 for an index the file doesn't give.</summary>
+        public int[] Faces = [];
 
         // The next id the store gives in each class of picture object (0x475DF5).
         private readonly Dictionary<int, int> _nextIds = [];
@@ -290,21 +291,26 @@ public static partial class GroupReader
         private int Font(int index)
         {
             bool found;
-            if (index < 0 || index >= _fonts.Length)
+            if (index < 0 || index >= Faces.Length)
             {
                 found = false;
                 index = 0;
             }
             else
             {
-                found = _fonts[index];
+                found = Faces[index] >= 0;
             }
 
             if (!found)
             {
-                int first = Array.IndexOf(_fonts, true);
-                if (first >= 0)
-                    index = first;
+                for (int i = 0; i < Faces.Length; i++)
+                {
+                    if (Faces[i] >= 0)
+                    {
+                        index = i;
+                        break;
+                    }
+                }
             }
 
             return index;
@@ -320,7 +326,12 @@ public static partial class GroupReader
             _ => 1,
         };
 
-        /// <summary>Reads the font table (<c>0x400B</c>): which font indexes have a font.</summary>
+        /// <summary>
+        /// Reads the font table (<c>0x400B</c>, <c>0x494F52</c>) into the face map: each face looked up among the
+        /// installed fonts by name and the character set of the <c>0x009C</c> before it when that gives the same
+        /// index, then by name alone, then through the program's aliases (<see cref="LookUpAlias"/>). An index the
+        /// table doesn't give is -1 (docs/rendering/text.md#faces).
+        /// </summary>
         private void ReadFonts(IReadOnlyList<OrganizationChartRecord> records)
         {
             int count = 0;
@@ -330,12 +341,202 @@ public static partial class GroupReader
                     count = Math.Max(count, name.Index + 1);
             }
 
-            _fonts = new bool[count];
+            Faces = new int[count];
+            Array.Fill(Faces, -1);
+            FontIndexRecord? info = null;
             foreach (var record in records)
             {
-                if (record is FontNameRecord name)
-                    _fonts[name.Index] = true;
+                if (record is FontIndexRecord index)
+                {
+                    info = index;
+                    continue;
+                }
+
+                if (record is not FontNameRecord font)
+                    continue;
+                var face = FaceName(record.Bytes);
+                int at = info is { } i && i.Index == font.Index ? LookUp(face, (byte)i.CharacterSet) : -1;
+                if (at < 0)
+                    at = LookUp(face, -1);
+                if (at < 0)
+                    at = LookUpAlias(face, out _);
+                Faces[font.Index] = at;
             }
+        }
+
+        /// <summary>A font record's face name: its bytes from offset 2 up to the first NUL, as the program reads
+        /// it as a C string.</summary>
+        private static ReadOnlySpan<byte> FaceName(ReadOnlySpan<byte> payload)
+        {
+            var name = payload.Length > 2 ? payload[2..] : default;
+            int nul = name.IndexOf((byte)0);
+            return nul < 0 ? name : name[..nul];
+        }
+
+        /// <summary>The first installed font with a face name, and a character set unless it is -1 (<c>0x4DDF8C</c>,
+        /// <c>0x4DE01E</c>), compared as <c>lstrcmpiA</c> does; or -1.</summary>
+        private static int LookUp(ReadOnlySpan<byte> face, int characterSet)
+        {
+            var families = FontCatalog.InstalledFamilyNames;
+            for (int i = 0; i < families.Length; i++)
+            {
+                if (WindowsCollation.Compare(face, families[i], ignoreCase: true) == 0
+                    && (characterSet < 0 || FontCatalog.CharacterSet(i) == characterSet))
+                    return i;
+            }
+
+            return -1;
+        }
+
+        // The program's aliases for faces of other systems (0x494AA0): a name, the font it stands for, and the
+        // family and character set wanted when neither is installed.
+        private static readonly (byte[] Name, byte[]? Font, byte Family, byte CharacterSet)[] s_aliases =
+        [
+            ("geneva"u8.ToArray(), null, 0x20, 0), ("san francisco"u8.ToArray(), null, 0x20, 0),
+            ("toronto"u8.ToArray(), null, 0x20, 0), ("los angeles"u8.ToArray(), null, 0x20, 0),
+            ("mobile"u8.ToArray(), null, 0x50, 2), ("cairo"u8.ToArray(), null, 0x50, 2),
+            ("monaco"u8.ToArray(), null, 0x30, 0), ("Avant Garde"u8.ToArray(), "Century Gothic"u8.ToArray(), 0x20, 0),
+            ("Times"u8.ToArray(), "Times New Roman"u8.ToArray(), 0x10, 0),
+            ("Helvetica"u8.ToArray(), "Arial"u8.ToArray(), 0x20, 0), ("Courier"u8.ToArray(), null, 0x30, 0),
+            ("Symbol"u8.ToArray(), null, 0x50, 2), ("Palatino"u8.ToArray(), "Book Antigua"u8.ToArray(), 0x10, 0),
+            ("Bookman"u8.ToArray(), "Bookman Old Style"u8.ToArray(), 0x10, 0),
+            ("New Century Schlbk"u8.ToArray(), "Century Schoolbook"u8.ToArray(), 0x10, 0),
+            ("N Helvetica Narrow"u8.ToArray(), "Arial Narrow"u8.ToArray(), 0x20, 0),
+            ("Zapf Dingbats"u8.ToArray(), "Monotype Sorts"u8.ToArray(), 0x50, 2),
+            ("Zapf Chancery"u8.ToArray(), "Monotype Corsiva"u8.ToArray(), 0x10, 0),
+            ("Fences"u8.ToArray(), null, 0x50, 2), ("MT Extra"u8.ToArray(), null, 0x50, 2),
+        ];
+
+        /// <summary>
+        /// Looks up a face that isn't installed (<c>0x494AA0</c>): through the program's aliases, a name of another
+        /// system becomes the font it stands for, which is looked up by name; failing that, the last installed font
+        /// of the alias's character set (2 for a symbol font, else 0). The program wants that font's family too,
+        /// but tests it against bits no family sets, so the last font of the character set is always taken. The
+        /// program copies a new name over the record, which <paramref name="renamed"/> gives, or null.
+        /// </summary>
+        private static int LookUpAlias(ReadOnlySpan<byte> face, out byte[]? renamed)
+        {
+            renamed = null;
+            byte characterSet = 0;
+            foreach (var (name, font, _, set) in s_aliases)
+            {
+                if (WindowsCollation.Compare(face, name, ignoreCase: true) != 0)
+                    continue;
+                characterSet = set;
+                renamed = font;
+                break;
+            }
+
+            int at = LookUp(renamed ?? face, -1);
+            for (int i = 0; at < 0 && i < FontCatalog.InstalledFamilyNames.Length; i++)
+            {
+                if (FontCatalog.CharacterSet(i) == characterSet)
+                {
+                    at = i;
+                    for (int j = i + 1; j < FontCatalog.InstalledFamilyNames.Length; j++)
+                    {
+                        if (FontCatalog.CharacterSet(j) == characterSet)
+                            at = j;
+                    }
+                }
+            }
+
+            // With no font of the character set, the program looks up a default face set at run time (0x52D810);
+            // every set the aliases want is installed.
+            return at >= 0 ? at : throw new InvalidOperationException("No installed font has the character set.");
+        }
+
+        /// <summary>The document's compiled templates (<c>0x49424E</c>), by class and id: each template, and its copy
+        /// without picture fields when it places one.</summary>
+        public readonly Dictionary<(int Class, int Id), TemplateLayout> Templates = [];
+
+        /// <summary>What the program's record buffer held after each template record: the record, then what longer
+        /// records before it left (docs/format/reading.md).</summary>
+        public Dictionary<OrganizationChartRecord, byte[]> RecordBuffers = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Replays the program's record buffer over the file, keeping what it holds at each template record.
+        /// The readers that turn a text from the OEM code page in place aren't followed.</summary>
+        public void FollowRecordBuffer(IReadOnlyList<OrganizationChartRecord> records)
+        {
+            byte[] buffer = [];
+            Follow(records);
+
+            void Follow(IReadOnlyList<OrganizationChartRecord> items)
+            {
+                foreach (var record in items)
+                {
+                    if (record is OrganizationChartSubstream section)
+                    {
+                        Follow(section.Records);
+                        continue;
+                    }
+
+                    var payload = record.Bytes;
+                    if (payload.Length > buffer.Length)
+                        Array.Resize(ref buffer, payload.Length);
+                    payload.CopyTo(buffer, 0);
+                    // A face looked up through an alias has the alias's font copied over its name, NUL and all.
+                    if (record is FontNameRecord && LookUp(FaceName(payload), -1) < 0 && Renamed(payload) is { } font)
+                    {
+                        if (2 + font.Length + 1 > buffer.Length)
+                            Array.Resize(ref buffer, 2 + font.Length + 1);
+                        font.CopyTo(buffer, 2);
+                        buffer[2 + font.Length] = 0;
+                    }
+                    if (record is BoxTemplateRecord)
+                        RecordBuffers[record] = (byte[])buffer.Clone();
+                }
+            }
+        }
+
+        /// <summary>The font an alias copies over a font record's name, or null. A lookup by name and character set
+        /// finds only what one by name finds, so only the name decides it.</summary>
+        private static byte[]? Renamed(ReadOnlySpan<byte> payload)
+        {
+            LookUpAlias(FaceName(payload), out var renamed);
+            return renamed;
+        }
+
+        /// <summary>Compiles the canvas's templates (<c>0x400A</c>) with the field definitions read before them.</summary>
+        private void ReadTemplates(IReadOnlyList<OrganizationChartRecord> records)
+        {
+            var definitions = TextBlock(FieldTexts);
+            foreach (var record in records)
+            {
+                if (record is not BoxTemplateRecord template)
+                    continue;
+                var buffer = RecordBuffers.GetValueOrDefault(record) ?? record.Bytes;
+                var compiled = TemplateLayout.Compile(buffer, record.Bytes.Length, definitions, out var withoutPictures);
+                Templates[(TemplateLayout.Class, template.TemplateId)] = compiled;
+                if (withoutPictures is not null)
+                    Templates[(TemplateLayout.PictureClass, template.TemplateId)] = withoutPictures;
+            }
+        }
+
+        /// <summary>A collection of texts laid out as the program keeps one: 31 offsets at <c>+0x30</c>, -1 for none,
+        /// each from <c>+0xAC</c>, where the objects follow.</summary>
+        private static byte[] TextBlock(TextObject?[] texts)
+        {
+            int size = 0xAC;
+            foreach (var text in texts)
+                size += text?.Size ?? 0;
+            var block = new byte[size];
+            BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x10), size);
+            int at = 0;
+            for (int i = 0; i < MaxTexts; i++)
+            {
+                if (texts[i] is not { } text)
+                {
+                    BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), -1);
+                    continue;
+                }
+
+                BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), at);
+                text.Bytes.AsSpan(0, text.Size).CopyTo(block.AsSpan(0xAC + at));
+                at += text.Size;
+            }
+
+            return block;
         }
 
         /// <summary>The canvas's text style (<c>0x48DBF4</c>): read as a text, its first run and its own properties

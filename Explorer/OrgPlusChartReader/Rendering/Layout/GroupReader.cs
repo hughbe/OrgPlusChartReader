@@ -12,8 +12,11 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// <param name="Fields">The document's fields by index (its object 100, <c>0x67</c>): each field's label, kind and
 /// name format.</param>
 /// <param name="Title">The title's parts by index (its object 100, <c>0x66</c>).</param>
+/// <param name="Faces">The document's face map: each font index's place in the installed fonts
+/// (<see cref="FontCatalog.InstalledFamilies"/>), or -1.</param>
+/// <param name="Templates">The compiled templates by class and id.</param>
 public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextObject?[][] Texts,
-    TextObject?[] Fields, TextObject?[] Title);
+    TextObject?[] Fields, TextObject?[] Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates);
 
 /// <summary>
 /// Reads a chart's groups as the program's open does (docs/rendering/groups.md#reading-the-groups): the canvas's
@@ -48,6 +51,7 @@ public static partial class GroupReader
         var reader = new Reader();
         if (today is { } date)
             reader.Today = date;
+        reader.FollowRecordBuffer(file.Records);
         reader.ReadSections(file.Records);
 
         // The open then gives every box of a chart Microsoft's edition wrote the chart's one template, template 0
@@ -64,7 +68,7 @@ public static partial class GroupReader
         }
 
         return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
-            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts);
+            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates);
     }
 
     private sealed partial class Reader
@@ -151,6 +155,9 @@ public static partial class GroupReader
                         break;
                     case OrganizationChartSubstream { Id: OrganizationChartRecordId.TitleSection } title:
                         ReadTitle(title.Records);
+                        break;
+                    case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTemplateSection } templates:
+                        ReadTemplates(templates.Records);
                         break;
                     case RootGroupRecord root:
                         Root = root.GroupId;

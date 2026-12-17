@@ -191,7 +191,17 @@ public sealed class FontCatalog
     public static FontCatalog Mac() => new(MacFontDirectories);
 
     /// <summary>The font families offered to the program, in the order GDI lists them (as the harness offers them).</summary>
-    public IReadOnlyList<string> Families { get; } = Array.ConvertAll(s_families, f => f.Name);
+    public IReadOnlyList<string> Families => InstalledFamilies;
+
+    /// <summary>The font families offered to the program, in the order GDI lists them: the program's list of fonts.</summary>
+    public static IReadOnlyList<string> InstalledFamilies { get; } = Array.ConvertAll(s_families, f => f.Name);
+
+    /// <summary>The font families offered to the program, as Windows-1252 bytes.</summary>
+    internal static byte[][] InstalledFamilyNames { get; } = Array.ConvertAll(s_families, f => Encoding.GetBytes(f.Name));
+
+    /// <summary>The character set of an installed family (<c>LOGFONT.lfCharSet</c>): 2 for the symbol font, else 0.</summary>
+    public static int CharacterSet(int family) => s_families[family].Name == "Wingdings" ? 2 : 0;
+
 
     /// <summary>Whether a family is offered.</summary>
     public bool HasFamily(string name)

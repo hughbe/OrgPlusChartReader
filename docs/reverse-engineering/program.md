@@ -133,7 +133,12 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4F125F` | message `0x46A`: the alignment; realigns the lines with `0x4F2CED` | the text control |
 | `0x4F2016`, `0x4EE9A2`, `0x4EF9F1` | messages `0x478` (select), `0x47A` (delete) and `0x47B` (insert an object or a string) | the text control |
 | `0x4E794D` | a run's two fonts and metrics; a text shadow adds to its height and ascent | [the text control](../rendering/text-control.md#taking-a-text) |
-| `0x4DEB14` | makes a font from a face index through the document's face map and font list, at −2 × the size | the text control |
+| `0x4DEB14` | makes a font from a face index through the document's face map and font list, at −2 × the size; an index past the map is entry 0, and an entry of −1 reads before the list | [text](../rendering/text.md#faces) |
+| `0x494F52` | reads a font name (`0x0025`) into the face map: by name and character set, by name, then through the aliases | [text](../rendering/text.md#faces) |
+| `0x494AA0` | the aliases for a face that isn't installed, then the last font of the wanted character set | [text](../rendering/text.md#faces) |
+| `0x4DDF8C`, `0x4DE01E` | a face's place in the font list by name, and by name and character set | [text](../rendering/text.md#faces) |
+| `0x4DE3BF` | a font list entry's slot in the cache of fonts made, kept at the entry's `+0x48` | [text](../rendering/text.md#faces) |
+| `0x49517E` | the open's sizing (`0x43F494`) and layout (`0x4375BE`) of the chart, and the message when either fails | [groups](../rendering/groups.md#the-order-of-the-layout) |
 | `0x4ED09F`, `0x4ED01F`, `0x4ECD49` | merges neighbouring runs of one format, and drops an empty last run | the text control |
 | `0x4F03B0` | the widest word, the last word one wider: it adds `GetTextExtentPointA`'s result | [the text control](../rendering/text-control.md#slips-the-program-makes) |
 | `0x4F32A4` | measures characters of the text, by `GetTextExtentPointA` | the text control |

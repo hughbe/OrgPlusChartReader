@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using OrgPlusChartReader.Rendering;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader.Tests;
@@ -36,7 +37,7 @@ public class OpenedTests
             }
             catch (Exception e) when (e is not Xunit.Sdk.XunitException)
             {
-                failure = e.GetType().Name + ": " + e.Message;
+                failure = e.GetType().Name + ": " + e.Message + e.StackTrace?.Split("\n")[0];
             }
 
             if (failure is not null)
@@ -44,7 +45,57 @@ public class OpenedTests
         }
 
         Assert.True(failures.Count == 0, $"{failures.Count} of {s_cases.Value.Length} charts differ:\n"
-            + string.Join("\n", failures.Take(40)));
+            + string.Join("\n", failures.Take(int.TryParse(Environment.GetEnvironmentVariable("ORGPLUS_SHOW"), out int show) ? show : 40)));
+    }
+
+    /// <summary>Where every group and the table of levels differ from the program's, or null. The places the measure
+    /// leaves as its stack held them are taken from the program's blocks (Blocks.CopyUnplaced).</summary>
+    private static string? DiffAll(GroupLayout layout, ChartGroups read, JsonElement groups, JsonElement levels,
+        Dictionary<(int, int), int> fieldsBefore)
+    {
+        if (Blocks.DiffLevels(layout.Levels!, Convert.FromBase64String(levels.GetString()!)) is { } diff)
+            return "levels: " + diff;
+        foreach (var p in groups.EnumerateObject())
+        {
+            int id = int.Parse(p.Name);
+            var program = Convert.FromBase64String(p.Value.GetString()!);
+            var group = read.Groups[id]!;
+            var mine = (byte[])program.Clone();
+            Blocks.Write(group, mine);
+            for (int i = 0; i < group.Count; i++)
+            {
+                ref var entry = ref group.Entries[i];
+                Blocks.CopyUnplaced(entry, i, fieldsBefore.GetValueOrDefault((id, i)), program, mine);
+                if (read.Templates.GetValueOrDefault((entry.TemplateKind, entry.Template)) is { } template)
+                    Blocks.CopyUnsetFrameTop(entry, i, template, program, mine);
+            }
+
+            if (Blocks.Diff(mine, program, group) is { } groupDiff)
+                return $"group {id}: {groupDiff}";
+        }
+
+        return null;
+    }
+
+    private static readonly Lazy<FontCatalog> s_fonts = new(FontCatalog.Mac);
+
+    /// <summary>The program's text with each run's font handles replaced by the C# text's, where both have one: the
+    /// handles are the program's own, compared only as there or not.</summary>
+    private static byte[] WithHandles(TextObject mine, byte[] program)
+    {
+        var copy = (byte[])program.Clone();
+        int runs = 0x50 + 0x30 * BitConverter.ToInt32(program, 0x14);
+        for (int r = 0; r < BitConverter.ToInt32(program, 0x10); r++)
+        {
+            foreach (int field in (ReadOnlySpan<int>)[0x34, 0x38])
+            {
+                int at = runs + 0x50 * r + field;
+                if (BitConverter.ToInt32(copy, at) != 0 && BitConverter.ToInt32(mine.Bytes, at) != 0)
+                    Array.Copy(mine.Bytes, at, copy, at, 4);
+            }
+        }
+
+        return copy;
     }
 
     private static string RepositoryRoot
@@ -63,7 +114,22 @@ public class OpenedTests
         string path = chart.StartsWith("Samples/", StringComparison.Ordinal)
             ? Path.Combine(AppContext.BaseDirectory, chart["Samples/".Length..])
             : Path.Combine(RepositoryRoot, chart);
-        var read = GroupReader.Read(new OrganizationChart(File.ReadAllBytes(path)));
+        DateTime? today = c.TryGetProperty("today", out var day) ? DateTime.Parse(day.GetString()!) : null;
+        if (!c.TryGetProperty("groups", out _))
+        {
+            // The program refused the chart before it sized the boxes.
+            try
+            {
+                GroupReader.Read(new OrganizationChart(File.ReadAllBytes(path)), today);
+                return "read, where the program refused it";
+            }
+            catch (InvalidDataException)
+            {
+                return null;
+            }
+        }
+
+        var read = GroupReader.Read(new OrganizationChart(File.ReadAllBytes(path)), today);
         var recorded = c.GetProperty("groups");
         var diffs = new List<string>();
         int count = 0;
@@ -120,12 +186,62 @@ public class OpenedTests
                 diffs.Add($"{read.Texts.Length} boxes' texts, the program {boxes}");
         }
 
+        // The sizing driver's setup: the face map, and the blank text its text control gives.
+        if (c.TryGetProperty("faces", out var faces) && faces.ValueKind == JsonValueKind.String)
+        {
+            var program = Convert.FromBase64String(faces.GetString()!);
+            var theirs = new int[BitConverter.ToInt32(program, 0)];
+            for (int i = 0; i < theirs.Length; i++)
+                theirs[i] = BitConverter.ToInt32(program, 4 + 4 * i);
+            if (!theirs.AsSpan().SequenceEqual(read.Faces))
+                diffs.Add($"faces [{string.Join(", ", read.Faces)}], the program's [{string.Join(", ", theirs)}]");
+        }
+
+        if (c.TryGetProperty("blank", out var blank) && blank.ValueKind == JsonValueKind.String)
+        {
+            var layout = GroupLayout.Open(read, s_fonts.Value);
+            layout.MakeControl();
+            var program = Convert.FromBase64String(blank.GetString()!);
+            var mine = new TextObject?[31];
+            mine[0] = layout.Blank;
+            if (Blocks.DiffTexts(mine, Blocks.TextBlock(WithHandles(layout.Blank!, program))) is { } diff)
+                diffs.Add("blank: " + diff);
+        }
+
         foreach (var (name, mine) in new[] { ("fields", read.Fields), ("title", read.Title) })
         {
             if (c.TryGetProperty(name, out var block) && block.ValueKind == JsonValueKind.String
                 && Blocks.DiffTexts(mine, Convert.FromBase64String(block.GetString()!)) is { } diff)
                 diffs.Add($"{name}: {diff}");
         }
+        // The open's sizing from the file: every group and the table of levels as the driver left them.
+        if (diffs.Count == 0 && c.TryGetProperty("sized", out var sized))
+        {
+            var fieldsBefore = new Dictionary<(int, int), int>();
+            foreach (var g in read.Groups)
+            {
+                for (int i = 0; g is not null && i < g.Count; i++)
+                    fieldsBefore[(g.Id, i)] = g.Entries[i].FieldCount;
+            }
+
+            var layout = GroupLayout.Open(read, s_fonts.Value);
+            var result = layout.Size(read.Groups[read.Root]!, force: true);
+            if (result != LayoutResult.Done)
+                diffs.Add($"sizing: {result}");
+            else if (DiffAll(layout, read, sized, c.GetProperty("sizedLevels"), fieldsBefore) is { } diff)
+                diffs.Add("sizing: " + diff);
+            else if (c.TryGetProperty("laid", out var laid))
+            {
+                // Then the open lays the chart out from its top (0x4375BE), sizing again where a level changed.
+                result = layout.LayOut(read.Groups[read.Root]!, read.SubtreeGap, force: true);
+                int want = c.GetProperty("laidResult").GetInt32();
+                if ((int)result != want)
+                    diffs.Add($"layout: {result}, the program {want:X}");
+                else if (DiffAll(layout, read, laid, c.GetProperty("laidLevels"), fieldsBefore) is { } laidDiff)
+                    diffs.Add("layout: " + laidDiff);
+            }
+        }
+
         return diffs.Count == 0 ? null : string.Join("; ", diffs.Take(3));
     }
 }

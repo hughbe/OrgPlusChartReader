@@ -76,6 +76,34 @@ public sealed partial class TextControl
         text.Text.CopyTo(_text);
     }
 
+    /// <summary>
+    /// Makes the control with no text (<c>WM_CREATE</c>, <c>0x4E6261</c>), as the sizing driver does
+    /// (docs/rendering/text-control.md#making-the-control): one empty run in <paramref name="format"/>'s face, size,
+    /// style, colour and shadow, its fonts fetched, and the control as wide as its window, 8,888 by 8, with no
+    /// insets, flags or name format.
+    /// </summary>
+    public void Create(in TextRun format, int kind, int alignment)
+    {
+        Kind = kind;
+        Alignment = alignment;
+        NameFormat = 0;
+        Flags = 0;
+        Field44 = 0;
+        Left = Top = Right = Bottom = 0;
+        Width = 8888;
+        Limit = 8;
+        _selected = null; // a new DC
+        _runCount = 1;
+        ref var run = ref _runs[0];
+        run = format;
+        run.Start = run.Length = 0;
+        run.Font = run.SecondFont = 0;
+        FetchFonts(ref run);
+        _length = 0;
+        Array.Clear(_data);
+        Wrap();
+    }
+
     /// <summary>Sets the width and its limit (message <c>0x472</c>, <c>0x4F1D4F</c>): the low and high halves.</summary>
     public void SetWidth(int lparam)
     {

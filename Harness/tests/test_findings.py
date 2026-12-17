@@ -8043,3 +8043,24 @@ def test_the_open_builds_each_text_from_the_canvas_defaults_and_gives_the_name_f
     assert (runs, lines, struct.unpack_from("<i", box, 0x3C)[0]) == (1, 1, -1)
     assert struct.unpack_from("<i", box, 0x80 + 4)[0] == 14  # the run's size, from the canvas
     assert box[0xD0:0xD0 + length] == b"Name"
+
+
+def test_a_face_that_isnt_installed_takes_the_last_font_of_its_character_set(chart):
+    """docs/rendering/text.md#faces: the open looks each face up by name, then through its aliases for faces of
+    other systems, then takes the last installed font of the alias's character set. Helvetica is looked up as Arial;
+    Courier and a made-up face, which the harness doesn't have, take Verdana, its last ANSI font; Symbol takes
+    Wingdings, its last symbol font, though the 0x009C before it says ANSI. An index the table doesn't give is -1."""
+    from orgharness.opened import OpenedRecorder
+
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Lots.opx")))
+    names = {0: b"Helvetica", 1: b"Courier", 2: b"Nonesuch", 4: b"Symbol", 5: b"times new roman"}
+    tree.find(0x400B)[0].children = [
+        opx.Item(id=ident, offset=0, payload=bytearray(payload)) for index, name in names.items()
+        for ident, payload in ((0x9C, struct.pack("<HH", index, 0)), (0x25, struct.pack("<H", index) + name + b"\0"))]
+    recorder = OpenedRecorder()
+    chart.open(opx.fix_footer(opx.serialize(tree)), probes=[recorder])
+
+    faces = base64.b64decode(recorder.setup["faces"])
+    families = [struct.unpack_from("<i", faces, 4 + 4 * i)[0] for i in range(struct.unpack_from("<i", faces)[0])]
+    # The harness's fonts in the order it lists them: Arial 0, Times New Roman 8, Verdana 10, Wingdings 11.
+    assert families == [0, 10, 10, -1, 11, 8]
