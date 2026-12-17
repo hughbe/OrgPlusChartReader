@@ -282,20 +282,26 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | Address | Routine | Page |
 |---|---|---|
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
+| `0x4AB1FA` | the page painter: the background, the title, the drawing shapes, then the chart's walks for the shadows (`0x5310A4`), for the second shadows (`0x5310A8`, when a painter set `0x5310B0`) and for the chart | [drawing](../rendering/drawing.md#order) |
 | `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
 | `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of where the line below leaves the box (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x432DB4`, `0x432F0A` | in the box painter: a line under a field (`03`), between the insets and to the border, at the field's entry's top (`+4`) and own height (`+0x10`); entries of 44 bytes at the box's `+0x158` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x431B4F` | where a line across a box meets a rounded or octagonal shape at a height | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x43833A` | a box's room inside its border: the border's widths (`+0x70`, `+0x74`, `+0x78`) and the shadow's on each side (`+0x80` to `+0x8C`); kept by stacked and text-list boxes, which draw neither | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x423BBB`, `0x4236B0`, `0x4237E5` | in the row routine: where the line below leaves a box (`+0x60`), its middle, or a column's line for styles 2, 5, 9 and 7, 16, 18 | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
-| `0x43170A` | the fill painter | drawing |
-| `0x42ECD2` | the outline painter | drawing |
+| `0x43170A` | the fill painter: a rounded box's corner from its rectangle before the border's inset, an octagon's from the inset rectangle (`0x42D642`) | drawing |
+| `0x42ECD2` | the outline painter: the outer line and a double border's inner line, in the shape; both lines' patterns in the wider line's unit | [drawing](../rendering/drawing.md#shapes) |
+| `0x42D75D`, `0x42DC14`, `0x42E3B4` | the outlines of a rectangle, a rounded rectangle (four arcs and four edges) and an octagon (a polygon, or for a pattern each cut solid and each edge patterned, after a piece between the corner and the offset `0x42ECD2` passes) | [drawing](../rendering/drawing.md#shapes) |
+| `0x42D642` | an octagon's eight points, cut by the corner of its own rectangle | drawing |
+| `0x42E965` | a rectangle less a pen's width: half on the left and top, the rest on the right and bottom | drawing |
+| `0x42E9B3` | the inside of a box's shape for a line across it: within a double border's inner line or a single border's line, with that line's corner | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x4E56ED` | a colour as the painters use it: when printing, `PALETTERGB` (the colour with `0x02000000`) | drawing |
 | `0x42D580` | the corner of a shaped box: the smaller side times the shape's ratio (at most 0.4), made even upward. The row routine keeps a line beside a box clear of it | drawing, [groups](../rendering/groups.md#evidence) |
 | `0x42F614` | the shadow painter: types 1–4 and 9 | drawing |
 | `0x43006B` | the border painter, which also draws shadow types 5–8 | drawing |
-| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
+| `0x435251`, `0x4345EE`, `0x433B56`, `0x433AEF` | draws a group's line segments, and a box's lines inside it, down to MoveToEx and LineTo, with the pen the DC holds; `0x433AEF` draws once each way when its last argument is set | [stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
-| `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
+| `0x42C754` | the line painter, with the dash patterns. Its last argument but one moves each end in by a unit; it takes a line whose x ends are equal as upright before it moves them | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
 

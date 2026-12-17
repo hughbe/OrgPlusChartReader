@@ -109,7 +109,7 @@ public class OpenedTests
         return copy;
     }
 
-    private static string RepositoryRoot
+    internal static string RepositoryRoot
     {
         get
         {

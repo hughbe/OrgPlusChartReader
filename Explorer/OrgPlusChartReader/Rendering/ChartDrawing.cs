@@ -112,6 +112,12 @@ public readonly struct Primitive
 
     /// <summary>A polygon's corners, as x, y pairs; a rounded rectangle's corner size; an arc's start and end; null for the other kinds.</summary>
     public int[]? Points { get; }
+
+    /// <summary>
+    /// A rectangle the primitive isn't drawn in, as <c>ExcludeClipRect</c> takes it, or null: the box a shadow is
+    /// drawn under (docs/rendering/drawing.md#shadows).
+    /// </summary>
+    public ClipRectangle? Exclude { get; init; }
 }
 
 /// <summary>
@@ -119,7 +125,7 @@ public readonly struct Primitive
 /// title, then the chart from the top-level boxes down. A box is drawn after everything below it: first each of its
 /// groups' connecting lines and that group's boxes, then its own shadow, fill, text and border.
 /// </summary>
-public sealed class ChartDrawing
+public sealed partial class ChartDrawing
 {
     /// <summary>How far a clip reaches beyond a line's sides and its free ends.</summary>
     private const int Margin = 100;
@@ -529,9 +535,9 @@ public sealed class ChartDrawing
     }
 
     /// <summary>An octagon's corners, from the top of its left edge clockwise and back: each corner cut <see cref="Corner"/> along both edges.</summary>
-    private static int[] Octagon(int l, int t, int r, int b)
+    private static int[] Octagon(int l, int t, int r, int b, double ratio = OctagonCorner)
     {
-        int c = Corner(r - l, b - t, OctagonCorner);
+        int c = Corner(r - l, b - t, ratio);
         return new[] { l, t + c, l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c };
     }
 
@@ -1043,20 +1049,27 @@ public sealed class ChartDrawing
             return;
         }
 
-        unit = unit > 0 ? unit : PatternUnit(width);
-        Edge(box, l + h + unit, t, r - h - unit, t, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, r, t + h + unit, r, b - h - unit, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, l + h + unit, b, r - h - unit, b, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, l, t + h + unit, l, b - h - unit, width, colour, style, exact: Exact.Both, unit: unit);
+        unit = PatternUnit(unit > 0 ? unit : width);
+        Edge(box, l + h, t, r - h, t, width, colour, style, unit: unit, trim: true);
+        Edge(box, r, t + h, r, b - h, width, colour, style, unit: unit, trim: true);
+        Edge(box, l + h, b, r - h, b, width, colour, style, unit: unit, trim: true);
+        Edge(box, l, t + h, l, b - h, width, colour, style, unit: unit, trim: true);
     }
+
+    /// <summary>No offset given to <see cref="OctagonLoop"/>.</summary>
+    private const int NoOffset = int.MinValue;
 
     /// <summary>
     /// An octagonal outline (docs/rendering/drawing.md): one polygon with a null brush; a dotted or dashed one is drawn side by
     /// side, each cut corner solid in a clip on its corner and each straight edge patterned a unit clear of them.
     /// </summary>
-    private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int unit = 0, int inset = 0)
+    /// <param name="offset">How much further along the patterned edges start than the outline's own corners, before or
+    /// after them, or <see cref="NoOffset"/> to work it out from <paramref name="inset"/>: where a double border's inner
+    /// line's edges start (<c>0x42E3B4</c>).</param>
+    private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int unit = 0, int inset = 0,
+        double ratio = OctagonCorner, int offset = NoOffset)
     {
-        var points = Octagon(l, t, r, b);
+        var points = Octagon(l, t, r, b, ratio);
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
             _primitives.Add(new Primitive(PrimitiveKind.PolygonOutline, box, l, t, r, b, width, colour, points: points,
@@ -1065,41 +1078,33 @@ public sealed class ChartDrawing
         }
 
         int c = points[1] - t;
-        unit = unit > 0 ? unit : PatternUnit(width);
+        unit = PatternUnit(unit > 0 ? unit : width);
         // A double border's outer line runs its pattern level with the inner line's, back to its own corners
         // (docs/rendering/drawing.md#double-borders).
-        int from = inset > 0 ? inset + Corner(r - l - 2 * inset, b - t - 2 * inset, OctagonCorner) + unit : c + unit;
-        if (from > c + unit)
+        int from = offset != NoOffset ? c + offset + unit
+            : inset > 0 ? inset + Corner(r - l - 2 * inset, b - t - 2 * inset, ratio) + unit : c + unit;
+        if (from != c + unit)
         {
-            Before(l + c, t, l + from, t);
-            Before(r, t + c, r, t + from);
-            Before(l + c, b, l + from, b);
-            Before(l, t + c, l, t + from);
+            // Each edge's run between its corner and where the pattern starts, with both ends exact: the program's
+            // offset is negative when the inner line's corner starts nearer the box's corner.
+            int to = from - unit;
+            Edge(box, l + c, t, l + to, t, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, r, t + c, r, t + to, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, l + c, b, l + to, b, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, l, t + c, l, t + to, width, colour, style, exact: Exact.Both, unit: unit);
         }
 
         void Cut(int x1, int y1, int x2, int y2, ClipRectangle clip) =>
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, clip: clip,
                 shape: _shape, connector: _connector));
         Cut(l, t + c, l + c, t, new ClipRectangle(l - Margin, t - Margin, l + c, t + c));
-        Edge(box, l + from, t, r - c - unit, t, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, l + from - unit, t, r - c, t, width, colour, style, unit: unit, trim: true);
         Cut(r - c, t, r, t + c, new ClipRectangle(r - c, t - Margin, r + Margin, t + c));
-        Edge(box, r, t + from, r, b - c - unit, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, r, t + from - unit, r, b - c, width, colour, style, unit: unit, trim: true);
         Cut(r, b - c, r - c, b, new ClipRectangle(r - c, b - c, r + Margin, b + Margin));
-        Edge(box, l + from, b, r - c - unit, b, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, l + from - unit, b, r - c, b, width, colour, style, unit: unit, trim: true);
         Cut(l + c, b, l, b - c, new ClipRectangle(l - Margin, b - c, l + c, b + Margin));
-        Edge(box, l, t + from, l, b - c - unit, width, colour, style, exact: Exact.Both, unit: unit);
-
-        // The pattern run back from where an edge's starts, to the corner: each piece clipped to itself.
-        void Before(int x1, int y1, int x2, int y2)
-        {
-            int dx = Math.Sign(x2 - x1), dy = Math.Sign(y2 - y1), length = Math.Abs(x2 - x1) + Math.Abs(y2 - y1);
-            int on = style == LineStyle.Dashed ? 3 * unit : unit;
-            for (int end = length - unit; end > 0; end -= on + unit)
-            {
-                int start = Math.Max(0, end - on);
-                Cut(x1 + dx * start, y1 + dy * start, x1 + dx * end, y1 + dy * end, Band(x1, y1, dx, dy, start, end));
-            }
-        }
+        Edge(box, l, t + from - unit, l, b - c, width, colour, style, unit: unit, trim: true);
     }
 
     /// <summary>
@@ -1110,8 +1115,11 @@ public sealed class ChartDrawing
     /// end, whichever way the line goes. The clips reach 100 to the sides, before the start and past the end, so the
     /// round ends stay.
     /// </summary>
+    /// <param name="trim">Whether the pattern starts a unit after the start and stops a unit before the end, both
+    /// then exact, as a shaped box's edges are drawn (<c>0x42C754</c>'s last argument but one). The line's direction
+    /// is taken from its ends before they are moved.</param>
     private void Edge(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style,
-        ClipRectangle? outer = null, Exact exact = Exact.None, int unit = 0)
+        ClipRectangle? outer = null, Exact exact = Exact.None, int unit = 0, bool trim = false)
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
@@ -1125,16 +1133,23 @@ public sealed class ChartDrawing
             return;
         }
 
+        // The painter takes a line with equal x ends as upright, even one of no length.
+        int dx = x1 == x2 ? 0 : 1, dy = 1 - dx;
         if (x2 < x1 || y2 < y1)
         {
             // A patterned line is always cut from its left or top end.
             (x1, y1, x2, y2) = (x2, y2, x1, y1);
         }
 
-        unit = unit > 0 ? unit : PatternUnit(width);
+        unit = PatternUnit(unit > 0 ? unit : width);
+        if (trim)
+        {
+            (x1, y1, x2, y2) = (x1 + dx * unit, y1 + dy * unit, x2 - dx * unit, y2 - dy * unit);
+            exact = Exact.Both;
+        }
+
         int on = style == LineStyle.Dashed ? 3 * unit : unit, period = on + unit;
-        int dx = Math.Sign(x2 - x1), dy = Math.Sign(y2 - y1);
-        int length = Math.Abs(x2 - x1) + Math.Abs(y2 - y1);
+        int length = x2 - x1 + y2 - y1;
         int stop = length - unit;
         if (stop <= 0)
         {

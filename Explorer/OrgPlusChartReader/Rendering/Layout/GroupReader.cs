@@ -417,6 +417,9 @@ public static partial class GroupReader
                 entry.Places = [];
                 ApplyBorder(ref entry, Canvas.Border);
                 ApplyShadow(ref entry, Canvas.Shadow);
+                // A new entry takes the window's colours whatever the canvas's border says (0x4957A4).
+                entry.FillColour = Background;
+                entry.BorderColour = Foreground;
             }
 
             if (parent >= 0 || count > 1)
@@ -674,6 +677,8 @@ public static partial class GroupReader
             Set(ref entry.Flags, EntryFlags.AmountsNotCounted, box.AmountsNotCounted);
             entry.GapBefore = Units(box.SpaceBefore);
             entry.Template = box.TemplateId;
+            // A default fill is the background's colour, flagged in its top byte (0x496B97).
+            entry.FillColour = box.IsDefaultFill ? unchecked((int)0xFF000000) | Background : ColourRef(box.FillColor);
         }
 
         /// <summary>The styles whose last box may be a silent position (<c>0x4384A4</c>): chains, assistants and the
@@ -715,6 +720,25 @@ public static partial class GroupReader
         /// border's shadow edges, and its shape.</summary>
         private static void ApplyBorder(ref BoxEntry entry, BorderRecord? border)
         {
+            entry.BorderPattern = (int)(border?.LineStyle ?? 0) switch { 3 => 2, 4 => 3, _ => 1 };
+            if ((int)(border?.Style ?? 0) == 3)
+                entry.BorderPattern = 3;
+            entry.BorderStyle = (int)(border?.Style ?? 0) switch
+            {
+                0 => 0x5DC,
+                10 => 0x5DD,
+                4 or 5 or 0x16 => 0x5F4,
+                12 => 0x5E0,
+                13 => 0x5E2,
+                14 => 0x5E4,
+                0x17 => 0x5F6,
+                0x18 => 0x5F8,
+                0x1F => 0x606,
+                0x29 => 0x61A,
+                0x33 => 0x62E,
+                _ => 0x5DE,
+            };
+            entry.BorderColour = border is null ? 0 : ColourRef(border.Color);
             (entry.BorderOuter, entry.BorderGap, entry.BorderInner) = (int)(border?.Style ?? 0) switch
             {
                 0 => (0, 0, 0),
@@ -742,15 +766,23 @@ public static partial class GroupReader
                 0x6F => (4, 4, 4),
                 _ => (0, 0, 0),
             };
+            (entry.ShadowType, entry.ShadowColour, entry.ShadowHighlight, entry.ShadowX, entry.ShadowY) =
+                (type, Foreground, Background, x, y);
             entry.Shadow = ShadowRoom(type, x, y);
             entry.Shape = (int)(border?.Shape ?? 0);
             entry.ShapeRatio = entry.Shape switch { 1 => 0.25, 2 => 0.2, _ => 0.0 };
         }
 
         /// <summary>A box's shadow (<c>0x0092</c>, <c>0x49607A</c>): its type, at most 9, and offsets.</summary>
-        private void ApplyShadow(ref BoxEntry entry, ShadowRecord? shadow) =>
-            entry.Shadow = ShadowRoom(Math.Min((int)(shadow?.Type ?? 0), 9), SignedUnits(shadow?.OffsetX ?? 0),
-                SignedUnits(shadow?.OffsetY ?? 0));
+        private void ApplyShadow(ref BoxEntry entry, ShadowRecord? shadow)
+        {
+            entry.ShadowType = Math.Min((int)(shadow?.Type ?? 0), 9);
+            entry.ShadowColour = shadow is null ? 0 : ColourRef(shadow.Color);
+            entry.ShadowHighlight = shadow is null ? 0 : ColourRef(shadow.HighlightColor);
+            entry.ShadowX = SignedUnits(shadow?.OffsetX ?? 0);
+            entry.ShadowY = SignedUnits(shadow?.OffsetY ?? 0);
+            entry.Shadow = ShadowRoom(entry.ShadowType, entry.ShadowX, entry.ShadowY);
+        }
 
         /// <summary>The room a shadow takes beside its box (<c>0x425F90</c>).</summary>
         private static Bounds ShadowRoom(int type, int x, int y)
@@ -815,6 +847,9 @@ public static partial class GroupReader
     };
 
     private static int ColourRef(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
+
+    /// <summary>The window's text and background colours (<c>0x5333DC</c>, <c>0x5334A4</c>), black and white.</summary>
+    private const int Foreground = 0, Background = 0xFFFFFF;
 
     private static void Set(ref EntryFlags flags, EntryFlags flag, bool on) => flags = on ? flags | flag : flags & ~flag;
 

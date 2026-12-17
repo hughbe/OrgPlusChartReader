@@ -45,6 +45,14 @@ def test_insert_adds_a_record_after_the_selection():
     assert bytes(opx.parse(out).find(0x0091)[0].payload) == bytes.fromhex("0600d0021c02")
 
 
+def test_append_adds_a_record_at_the_end_of_the_section():
+    out = mutate.edit(read(ONE_BOX), ["append=0x4003:0x0091:0600d0021c02"])
+    assert opx.footer_status(out)[0]
+    canvas = next(s for s, _ in opx.parse(out).root.walk() if s.is_section and s.id == 0x4003)
+    assert canvas.children[-1].id == 0x0091
+    assert bytes(canvas.children[-1].payload) == bytes.fromhex("0600d0021c02")
+
+
 def test_poke_is_rechecksummed():
     out = mutate.edit(read(ONE_BOX), ["poke=0x10:ff"])
     assert out[0x10] == 0xFF

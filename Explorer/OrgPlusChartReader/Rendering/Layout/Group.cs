@@ -179,6 +179,21 @@ public struct BoxEntry
     /// <summary>The border's gap and inner width.</summary>
     public int BorderGap, BorderInner;
 
+    /// <summary>The border's style as the program names it (<c>+0x7C</c>): the string id of its entry in the Border
+    /// Style menu, <c>0x5DC</c> for none to <c>0x62E</c>.</summary>
+    public int BorderStyle;
+
+    /// <summary>The border's pattern (<c>+0x94</c>): 1 solid, 2 dotted, 3 dashed.</summary>
+    public int BorderPattern;
+
+    /// <summary>The border's colour and the box's fill (<c>+0xB0</c>, <c>+0xB4</c>), as COLORREFs. A fill with
+    /// <c>0xFF</c> in its top byte is the background's colour and isn't drawn.</summary>
+    public int BorderColour, FillColour;
+
+    /// <summary>The box's shadow (<c>+0x130</c>): its type (0 for none, 1 to 9), its colour and its second colour, and
+    /// how far it is offset across and down.</summary>
+    public int ShadowType, ShadowColour, ShadowHighlight, ShadowX, ShadowY;
+
     /// <summary>What the shadow adds on each side: the room the lines allow beside the box (<c>0x421DB4</c>).</summary>
     public Bounds Shadow;
 

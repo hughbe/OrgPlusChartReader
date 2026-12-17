@@ -8086,3 +8086,69 @@ def test_the_paint_walk_draws_each_box_after_the_subtree_below_it(chart):
     assert recorder.walk == [["L", 1, 562, 700], ["L", 2, 562, 797], ["B", 3, 0, 564, 894], ["B", 3, 1, 564, 894],
                              ["L", 3, 564, 894], ["B", 2, 0, 562, 797], ["B", 1, 0, 562, 700]]
 
+
+
+def _lines_with_clips(scene):
+    # {((x1, y1), (x2, y2)): (pen width, pen colour, clip)} for each line as drawn
+    return {line: (pen["width"], pen["colour"] & 0xFFFFFF, clip)
+            for line, pen, clip in zip(scene.lines, scene.line_pens, scene.line_clips)}
+
+
+def test_arrowheads_on_a_groups_segments_go_at_the_ends_that_meet_a_box(chart):
+    """docs/rendering/connecting-lines.md#on-a-groups-lines: a segment's heads go only on an end that meets a box, end 0
+    on its upper end and end 1 on its lower; with both, one head at the box; the line stops a pen short of each head."""
+    def scene(name):
+        verdict = chart.open(read(os.path.join(REPO, "Samples", "Generated", "Lines", name + ".opx")), metafile=True)
+        assert verdict.accepted
+        return Scene.of(verdict)
+
+    drops = scene("ArrowDrops")
+    assert sorted(p[0] for p in drops.polygons if len(p) == 3) == [(406, 86), (612, 86), (818, 86)]
+    assert ((406, 63), (406, 84)) in drops.lines
+    up = scene("ArrowDropsUp")
+    assert sorted(p[0] for p in up.polygons if len(p) == 3) == [(406, 63), (818, 63)]
+    assert ((406, 65), (406, 86)) in up.lines
+    # Both ends of the line down to a pair: one head, at the box, and the line drawn both ways from 126
+    stem = scene("ArrowStem")
+    assert [list(p) for p in stem.polygons if len(p) == 3] == [[(612, 124), (617, 132), (607, 132)]]
+    assert ((612, 126), (612, 245)) in stem.lines and ((612, 245), (612, 126)) in stem.lines
+
+
+def _painted_scene(chart, path, seed):
+    # A sample printed with its groups' drawing changed as orgharness.painted changes it for that seed
+    from orgharness.app import WHOLE_CHART
+    from orgharness.painted import PaintedRecorder
+
+    recorder = PaintedRecorder(seed)
+    verdict = chart.open(read(os.path.join(REPO, "Samples", *path.split("/"))), probes=[recorder], metafile=True,
+                         area=WHOLE_CHART)
+    assert verdict.accepted and recorder.painted is not None
+    return Scene.of(verdict)
+
+
+def test_a_patterned_octagons_outer_line_starts_level_with_its_inner_line(chart):
+    """docs/rendering/drawing.md#shapes: an octagon's double border draws a solid piece over the offset between where
+    its inner and outer edges start, which can be negative, then the pattern from a unit past it; the program tests the
+    inner edge's start for 0 before taking the outer's from it, so an inner edge at the group's x of 0 gives no offset."""
+    lines = _lines_with_clips(_painted_scene(chart, "Connectors/Co6.opx", 1000))
+    # Offset −1: the piece from the corner at 261 back to 260, then dots of 3 from 263
+    assert lines[((260, 119), (261, 119))][2] == (260, 19, 261, 219)
+    assert lines[((263, 119), (266, 119))][2] == (263, 19, 266, 219)
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Style/Style23.opx", 1000))
+    # No piece: the dashes start at 510, a unit of 5 from the corner at 505
+    assert lines[((510, 141), (525, 141))][2] == (510, 41, 525, 241)
+    assert not any(a == (505, 141) for a, _ in lines)
+
+
+def test_a_shaped_edge_cut_to_a_point_keeps_its_direction(chart):
+    """docs/rendering/drawing.md#shapes: the pattern painter (0x42C754) takes a unit off each end of a shaped box's edge
+    after deciding its direction, so a horizontal edge 10 long in a unit of 5 is drawn at a point and clipped across."""
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Layout/HiddenBoxColumn.opx", 1001))
+    assert lines[((623, 482), (623, 482))][2] == (623, 382, 623, 582)
+
+
+def test_the_join_across_a_hidden_box_is_drawn_in_the_pages_black_pen(chart):
+    """docs/rendering/drawing.md#hidden-boxes: 0x433B56 draws with the pen the DC holds, so the line joining a stack's
+    frame across a hidden box is black, of width 0, though the border is white."""
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Layout/HiddenBoxStack.opx", 1000))
+    assert lines[((612, 238), (612, 375))][:2] == (0, 0)

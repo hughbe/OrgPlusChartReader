@@ -327,8 +327,8 @@ def _paste(width: int, height: int, bpp: int = 24):
     return step
 
 
-def _arrow(end: int) -> str:
-    return f"0e000000000000000{end}0000000000"  # 0x0094: cb 14, end, item 0
+def _arrow(end: int, item: int = 0) -> str:
+    return struct.pack("<7H", 14, 0, 0, 0, end, 0, item).hex()  # 0x0094: cb 14, end, item (a segment's number)
 
 
 def _wrap_edits(tree: list, texts: Dict[int, Sequence[str]], fields: Sequence[tuple]) -> List[str]:
@@ -433,6 +433,23 @@ def _edited_recipes() -> List[Recipe]:
         out.append(Recipe(f"Arrow/ConnectorShadow{label}", connector, [],
                           edits=[f"insert=0x0056#1:0x0094:{_arrow(1)}", f"insert=0x0056#1:0x0093:{shadow}"],
                           note=f"an arrowhead at the end of a connector with a {label.lower()} line shadow"))
+    # Arrowheads on a group's segments (0x0094 in its lines section, empty in a chart with solid lines). The first
+    # section is the three top boxes' group, joined from above, segment 0 its stem of no length and 1 to 3 the drops;
+    # the second is the group below the middle top box, segment 0 its stem down from the box
+    solid = "Samples/Generated/Lines/StyleSolid.opx"
+    for name, section, arrows, note in (
+            ("Stem", 1, [(0, 0), (1, 0)], "both ends of the stem below a box"),
+            ("Drops", 0, [(1, 1), (1, 2), (1, 3)], "the lower end of each drop, at the boxes"),
+            ("DropsUp", 0, [(0, 1), (0, 3)], "the upper end of the first and last drops")):
+        out.append(Recipe(f"Lines/Arrow{name}", solid, [],
+                          edits=[f"append=0x400C#{section}:0x0094:{_arrow(e, n)}" for e, n in arrows],
+                          note=f"arrowheads on a group's lines: {note}"))
+    # The canvas's line shadow (0x0093 after the canvas's 0x0056, type 0 in every program-written chart), which every
+    # group's lines take: 3 down and 2 right, colours 11 22 33 and 44 55 66
+    for kind, label in ((1, "Drop"), (2, "Block"), (7, "RaisedFrame"), (8, "SunkenFrame")):
+        shadow = struct.pack("<Hhh", kind, 3, 2).hex() + "1122330044556600"
+        out.append(Recipe(f"Lines/Shadow{label}", solid, [], edits=[f"set=0x0093#0:2:hex={shadow}"],
+                          note=f"a {label.lower()} shadow on every group's lines (the canvas default)"))
     # An anchor (0x0097, which Microsoft's edition has no command for) on a drawn shape: centred on the box + offsets
     for name, base, dx, dy in (("AnchoredRectangle", "Samples/Generated/Draw/Rectangle.opx", 100, 50),
                                ("AnchoredLine", "Samples/Generated/Draw/LineDiagonal.opx", -251, 31)):

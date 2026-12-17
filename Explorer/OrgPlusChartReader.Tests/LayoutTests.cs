@@ -302,6 +302,58 @@ public class LayoutTests
         }
     }
 
+    private static readonly Lazy<Dictionary<string, JsonElement>> s_opened = new(() =>
+    {
+        using var stream = new System.IO.Compression.GZipStream(
+            File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "opened.json.gz")), System.IO.Compression.CompressionMode.Decompress);
+        return JsonDocument.Parse(stream).RootElement.EnumerateArray()
+            .Where(c => c.TryGetProperty("anchor", out _))
+            .ToDictionary(c => c.GetProperty("chart").GetString()!["Samples/".Length..], c => c.Clone());
+    });
+
+    /// <summary>The charts the program printed that it also opened with its paint walk recorded.</summary>
+    public static IEnumerable<object[]> WalkedCharts() => s_goldens.Value.Keys.Where(s_opened.Value.ContainsKey)
+        .OrderBy(p => p, StringComparer.Ordinal).Select(p => new object[] { p });
+
+    /// <summary>
+    /// The program's picture against the chart's groups as the ported painters draw them (ChartDrawing.Groups.cs), laid
+    /// out from the file and walked from the anchor the program used; the title, the drawing shapes, the connectors and
+    /// the text still come from <see cref="ChartLayout"/>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(WalkedCharts))]
+    public void GroupPicture_MatchesTheProgram(string path)
+    {
+        var c = s_opened.Value[path];
+        DateTime? today = c.TryGetProperty("today", out var day) ? DateTime.Parse(day.GetString()!) : null;
+        var anchor = c.GetProperty("anchor");
+        var (missing, extra) = GroupPictures(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)), s_goldens.Value[path],
+            anchor[0].GetInt32(), anchor[1].GetInt32(), today);
+        Assert.True(missing.Count == 0 && extra.Count == 0,
+            $"missing:\n  {string.Join("\n  ", missing)}\nextra:\n  {string.Join("\n  ", extra)}");
+    }
+
+    /// <summary>
+    /// What the program printed that the groups' drawing doesn't, and what it draws that the program didn't: the chart
+    /// laid out from its file, walked from <paramref name="x"/>, <paramref name="y"/> (where the program put the top
+    /// group) and drawn by ChartDrawing.Groups.cs, with the title, the drawing shapes, the connectors and the text from
+    /// <see cref="ChartLayout"/>.
+    /// </summary>
+    internal static (List<string> Missing, List<string> Extra) GroupPictures(byte[] file, JsonElement golden, int x, int y,
+        DateTime? today, Action<Rendering.Layout.Group?[]>? change = null)
+    {
+        var read = Rendering.Layout.GroupReader.Read(new OrganizationChart(file), today);
+        var layout = Rendering.Layout.GroupLayout.Open(read, s_fonts);
+        var top = read.Groups[read.Root]!;
+        layout.Size(top, force: true);
+        layout.LayOut(top, read.SubtreeGap, force: true);
+        change?.Invoke(read.Groups);
+        var groups = ChartDrawing.Draw(layout, top, x, y, new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
+        var (expected, actual) = Pictures(Chart.From(new OrganizationChart(file)), golden, d => d.Primitives
+            .Where(p => p.Shape >= 0 || p.Connector >= 0 || p.Kind == PrimitiveKind.Text).Concat(groups.Primitives));
+        return (expected.Except(actual).ToList(), actual.Except(expected).ToList());
+    }
+
     [Theory]
     [MemberData(nameof(DrawnCharts))]
     public void Picture_MatchesTheProgram(string path)
@@ -314,7 +366,8 @@ public class LayoutTests
     /// The picture the program printed (a golden from Harness/orgharness/goldens.py) and the one the layout draws, each
     /// as a sorted list of primitives, for comparing.
     /// </summary>
-    internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden)
+    internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden,
+        Func<ChartDrawing, IEnumerable<Primitive>>? drawn = null)
     {
         var layout = ChartLayout.Compute(chart, s_fonts);
         var drawing = ChartDrawing.Draw(chart, layout);
@@ -380,7 +433,7 @@ public class LayoutTests
         }
 
         var actual = new List<string>();
-        foreach (var p in drawing.Primitives)
+        foreach (var p in drawn?.Invoke(drawing) ?? drawing.Primitives)
         {
             actual.Add(p.Kind switch
             {
