@@ -151,7 +151,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x440B25` | in the measure: the face, size, style and colour a text's runs share | box size |
 | `0x44092D` | in the measure: the width of a field's label and ": " (`0x531158`), by `GetTextExtentPointA` in the first run's font, with its shadow. Ported as `TextControl.LabelWidth` | [the text control](../rendering/text-control.md#field-labels) |
 | `0x4F2CED` | aligns a text's lines in a width: right (2), centred (6) or left | box size |
-| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x66`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
+| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x67`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |
@@ -175,6 +175,23 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42AA07` | rebuilds a compiled template without its empty places: a place with no field outside the frame goes when it starts its line and the next is also empty, taking the frame's first line back one when above it; one in the frame goes unless the frame shows nothing else; a line left with no field goes. It spaces the frame's lines as `0x42A5D6` does, from the frame's first and with a frame of one taken as having lines after fields, then stores them. On a template with no rows it reads the template's header as its row table (see [`.ORG` marker lines](../format/org.md#marker-lines)) | [`0x0023`](../format/records/0x0023-box-template.md#compiling) |
 | `0x49C325` | gives every box template 0, unless it is flagged `0x80` or has none; called by the open at `0x48C0E8` when the writer id is 4 (`0x531898` clear) | [text](../rendering/text.md#which-lines-a-box-has) |
 | `0x48DE5F` | reads the groups section (`0x4006`), its handlers dispatched at `0x48E9CF` (the table at `0x48EA23` holds `0x0051` to `0x0056`); on a `0x0087` after a box, gives the box the template class `0x68` (`0x48E1BD`). Ported as `GroupReader` | [`0x0087`](../format/records/0x0087-picture-box.md), [groups](../rendering/groups.md#reading-the-groups) |
+| `0x53187C` | the buffer the open builds every text object in; cleared as the open starts | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48EC20` | starts a text in the buffer from the defaults (`0x53163C` to `0x531660`, shadow `0x52DDC0`) | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x46EE16` | sets up a new or opened document: the text defaults (wrapped, centred, 12 points, black), the line and its shadow | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48DBF4` | reads the canvas's text style section (`0x4010`) as a text and makes it the defaults | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48FE71` | reads a text style section into the buffer: run properties at a character, the text's own properties, a date code | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48FCFE` | adds a run after the last, moving the characters along | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48FDB8` | a text style's font: the index when the document has a font there, else its first font | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x4978E0` | a text shadow's kind: 0, 1 and 2 kept, 7 and 8 to 3 and 4, others 1 | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x4D966B` | a text object's size: at least its header, lines, runs, data and characters, rounded to even | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x493749` | reads the field definitions; an amount field is read as text and sets `0x531870` | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x4936F3` | the first field with no definition, a name field's companion | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48EDB9` | reads the title section (`0x4009`) into document object 100, `0x66` | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x48F171` | reads a box's texts (`0x4008`) into its document object `0x66` | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x4911BF`, `0x490EC6`, `0x49145F` | read a picture field's chunks (`0x0085`; `0x0081` with `0x0082`) as store objects of class `0x6E`, `0x6D` or `0x6C`, and its size (`0x0080`) | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x475DF5` | the first of a run of new ids in a class of store objects: one past the class's highest, or 0 | [groups](../rendering/groups.md#reading-the-texts) |
+| `0x438BF4` | walks the groups to draw them: a group's origin is its parent's plus the parent box's left and line, less its stem, and down its line and level top; calls the box and line drawers for each | [groups](../rendering/groups.md) |
+| `0x4E6261` | the text control's `WM_CREATE`: its state, and an empty text whose run comes from the creation block | [the text control](../rendering/text-control.md) |
 | `0x48CA3B` | reads the canvas section (`0x4003`): keeps its `0x0053`, `0x0054` and `0x0092` at `0x52DD60`, `0x52DD90` and `0x52DDB0`, its `0x0056` as the segment template `0x52DD70` with the pen `0x531654` and colour `0x531658`, its `0x0093` at `0x52DD40`, and the top group's id (`0x0024`) at the document's `+0xDE` | [groups](../rendering/groups.md#reading-the-groups) |
 | `0x4957A4` | makes a group's block: its own boxes, or its assistants (style 29) with a silent position after them; each entry from the canvas's defaults | [groups](../rendering/groups.md#reading-the-groups) |
 | `0x495E7E` | reads `0x0042` into a group: stem offset `+0x6C`, the drop above `+0x70`, the style (`0x496F65`), where the parent goes `+0x68`; then the canvas's spacing | [groups](../rendering/groups.md#reading-the-groups) |

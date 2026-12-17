@@ -8018,3 +8018,28 @@ def test_the_style_table_has_no_routine_for_some_styles(chart):
     assert rows == {0, 1, 2, 24, 26, 32, 34}
     assert columns == {3, 4, 5, 6, 8, 9, 12, 13, 14, 15, 16, 18, 19, 22, 23, 25, 28, 29, 33}
     assert {i for i, a in enumerate(table) if a == 0} == {7, 10, 11, 17, 20, 21, 27, 30, 31}
+
+
+def test_the_open_builds_each_text_from_the_canvas_defaults_and_gives_the_name_field_a_companion(chart):
+    """docs/rendering/groups.md#reading-the-texts: the field definitions are kept in document object 100, 0x67, the
+    name field (kind 1) shown through a name format with the first undefined field, 4, as its companion (+0x48). A
+    box's text starts from the canvas's text style, here 14 points, and is left unmeasured (+0x3C is -1) until the
+    sizing; its characters follow one line and one run."""
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Structure", "AssistantAndSubordinate.opx")),
+               probes=[recorder])
+
+    def text(block, index):
+        at = 0xAC + struct.unpack_from("<i", block, 0x30 + 4 * index)[0]
+        return block[at:at + struct.unpack_from("<i", block, at + 12)[0]]
+
+    name = text(base64.b64decode(recorder.fields), 0)
+    assert struct.unpack_from("<i", name, 0x20)[0] & 0x4000 and struct.unpack_from("<i", name, 0x48)[0] == 4
+    assert name[0xD0:0xD4] == b"Name"
+    box = text(base64.b64decode(recorder.texts[0]), 0)
+    runs, lines, length = struct.unpack_from("<3i", box, 0x10)
+    assert (runs, lines, struct.unpack_from("<i", box, 0x3C)[0]) == (1, 1, -1)
+    assert struct.unpack_from("<i", box, 0x80 + 4)[0] == 14  # the run's size, from the canvas
+    assert box[0xD0:0xD0 + length] == b"Name"

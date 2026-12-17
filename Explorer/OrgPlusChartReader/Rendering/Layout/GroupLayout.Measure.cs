@@ -11,7 +11,7 @@ public partial class GroupLayout
     /// <summary>The text control the measure uses to measure each field (docs/rendering/text-control.md).</summary>
     public TextControl? Control { get; set; }
 
-    /// <summary>The document's fields (its object 100, <c>0x66</c>): each field's defaults, by index.</summary>
+    /// <summary>The document's fields (its object 100, <c>0x67</c>): each field's defaults, by index.</summary>
     public TextObject?[]? Fields { get; set; }
 
     /// <summary>The text a missing field is made from: the text control's, empty.</summary>

@@ -8,7 +8,12 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// <param name="Root">The top group's id (<c>0x0024</c>).</param>
 /// <param name="SubtreeGap">The gap the layout keeps between neighbouring subtrees (<c>0x0020</c> offset 20), in view
 /// units.</param>
-public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap);
+/// <param name="Texts">Each box's texts by field index (its document object <c>0x66</c>), by box.</param>
+/// <param name="Fields">The document's fields by index (its object 100, <c>0x67</c>): each field's label, kind and
+/// name format.</param>
+/// <param name="Title">The title's parts by index (its object 100, <c>0x66</c>).</param>
+public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextObject?[][] Texts,
+    TextObject?[] Fields, TextObject?[] Title);
 
 /// <summary>
 /// Reads a chart's groups as the program's open does (docs/rendering/groups.md#reading-the-groups): the canvas's
@@ -17,7 +22,7 @@ public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int S
 /// a chart Microsoft's edition wrote, every box takes template 0 (<c>0x49C325</c>). A chart from another edition is
 /// converted next (<c>0x498AE4</c>, <c>0x49A311</c>), which isn't ported.
 /// </summary>
-public static class GroupReader
+public static partial class GroupReader
 {
     /// <summary>What the canvas section sets for every group and box read after it.</summary>
     private sealed class Defaults
@@ -37,9 +42,12 @@ public static class GroupReader
     /// <exception cref="InvalidDataException">The program refuses the chart: a group or box record out of place, a
     /// group with no boxes, a silent position where the group allows none, a parent box that isn't there, or groups
     /// hung more than 50 deep.</exception>
-    public static ChartGroups Read(OrganizationChart file)
+    /// <param name="today">The date a date code shows (<c>0x0061</c> property 4); now when not given.</param>
+    public static ChartGroups Read(OrganizationChart file, DateTime? today = null)
     {
         var reader = new Reader();
+        if (today is { } date)
+            reader.Today = date;
         reader.ReadSections(file.Records);
 
         // The open then gives every box of a chart Microsoft's edition wrote the chart's one template, template 0
@@ -55,10 +63,11 @@ public static class GroupReader
             }
         }
 
-        return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap);
+        return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
+            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts);
     }
 
-    private sealed class Reader
+    private sealed partial class Reader
     {
         public readonly List<Group?> Groups = [];
         public readonly Levels Levels = new(0, 1);
@@ -87,6 +96,8 @@ public static class GroupReader
                         {
                             if (r.Id == OrganizationChartRecordId.PrintTimeCode)
                                 OlderFormat = true;
+                            else if (r is OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTextPartsSection } fields)
+                                ReadFieldDefinitions(fields.Records);
                         }
 
                         break;
@@ -129,7 +140,17 @@ public static class GroupReader
                         Canvas.LineColour = ColourRef(line.Color);
                         break;
                     case BodyInfoRecord body:
+                        ReadCharacterSet(body);
                         SubtreeGap = Units(body.SubtreeGap);
+                        break;
+                    case OrganizationChartSubstream { Id: OrganizationChartRecordId.FontSection } fonts:
+                        ReadFonts(fonts.Records);
+                        break;
+                    case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles:
+                        ReadTextDefaults(styles.Records);
+                        break;
+                    case OrganizationChartSubstream { Id: OrganizationChartRecordId.TitleSection } title:
+                        ReadTitle(title.Records);
                         break;
                     case RootGroupRecord root:
                         Root = root.GroupId;
@@ -272,9 +293,14 @@ public static class GroupReader
                         case ExcludeFromCalculationsRecord exclude:
                             Set(ref Last().Flags, EntryFlags.Excluded, exclude.Excluded);
                             break;
-                        case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTextPartsSection }:
-                            Last();
+                        case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTextPartsSection } texts:
+                        {
+                            int box = Last().Box;
+                            if (box < 0)
+                                throw new InvalidDataException("A silent position has texts.");
+                            ReadBoxTexts(BoxTexts[box], texts.Records);
                             break;
+                        }
                         case OrganizationChartSubstream { Id: OrganizationChartRecordId.LinesSection } lines:
                         {
                             var (group, placed) = Current();
@@ -622,6 +648,7 @@ public static class GroupReader
             else
             {
                 entry.Box = _boxes++;
+                BoxTexts.Add(new TextObject?[MaxTexts]);
             }
 
             Set(ref entry.Flags, EntryFlags.Hidden, box.IsHidden);

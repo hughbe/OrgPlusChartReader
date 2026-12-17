@@ -6,8 +6,8 @@ When the program opens a chart, the groups reader (0x48DE5F) and the open's late
 (class 0x65) and the table of levels (class 100, id 0x68), and the open then sizes the boxes (0x43F494) and
 lays the chart out (0x4375BE). Each case is one chart: its path relative to the repository, every group block as it
 was when the first sizing started ("groups", base64 keyed by group id), the table of levels then ("levels"), each
-box's text objects (class 0x66, "texts", keyed by box id, as the box text reader 0x48F171 left them) and the
-document's fields (object 100, 0x66, "fields"). The blocks are read from the emulator's table of moveable blocks, so
+box's text objects (class 0x66, "texts", keyed by box id, as the box text reader 0x48F171 left them), the
+document's fields (object 100, 0x67, "fields", from 0x493749) and the title's texts (object 100, 0x66, "title"). The blocks are read from the emulator's table of moveable blocks, so
 every group is there whether or not the sizing reads it.
 """
 
@@ -27,7 +27,7 @@ from . import REPO_DIR
 from .measures import TEXTS_KIND
 from .sizing import LOOKUP, LOOKUP_RET, SIZE
 
-GROUP_CLASS, LEVELS_CLASS, LEVELS_ID, FIELDS_ID = 0x65, 100, 0x68, 0x66
+GROUP_CLASS, LEVELS_CLASS, LEVELS_ID, FIELDS_ID, TITLE_ID = 0x65, 100, 0x68, 0x67, 0x66
 
 
 class OpenedRecorder:
@@ -39,6 +39,7 @@ class OpenedRecorder:
         self.levels: Optional[str] = None
         self.texts: Optional[dict] = None
         self.fields: Optional[str] = None
+        self.title: Optional[str] = None
         self.duplicates = False
         self.lookups: list = []
         self.current: dict = {}
@@ -81,6 +82,8 @@ class OpenedRecorder:
             data = base64.b64encode(bytes(emu.uc.read_bytes(ptr, size))).decode()
             if kind == LEVELS_CLASS and ident == FIELDS_ID:
                 self.fields = data
+            elif kind == LEVELS_CLASS and ident == TITLE_ID:
+                self.title = data
             elif (kind == GROUP_CLASS and size >= 0xC8) or (kind == TEXTS_KIND and size >= 0xAC):
                 blocks = found[kind]
                 if ident in blocks:
@@ -113,7 +116,8 @@ def _record(path: str) -> Optional[dict]:
     if recorder.groups is None or recorder.duplicates:
         return None
     return {"chart": os.path.relpath(os.path.abspath(path), REPO_DIR), "accepted": bool(verdict.accepted),
-            "groups": recorder.groups, "levels": recorder.levels, "texts": recorder.texts, "fields": recorder.fields}
+            "groups": recorder.groups, "levels": recorder.levels, "texts": recorder.texts, "fields": recorder.fields,
+            "title": recorder.title}
 
 
 def main(argv=None) -> int:

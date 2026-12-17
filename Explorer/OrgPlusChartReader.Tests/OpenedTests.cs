@@ -101,6 +101,31 @@ public class OpenedTests
             diffs.Add($"{read.Levels.Count} levels, the program {BitConverter.ToInt32(levels, 0x10)}");
         else if (Blocks.DiffLevels(read.Levels, levels) is { } levelDiff)
             diffs.Add("levels: " + levelDiff);
+
+        // Each box's texts, the fields and the title, where the recording has them.
+        if (c.TryGetProperty("texts", out var texts) && texts.ValueKind == JsonValueKind.Object)
+        {
+            int boxes = 0;
+            foreach (var p in texts.EnumerateObject())
+            {
+                boxes++;
+                int box = int.Parse(p.Name);
+                if (box >= read.Texts.Length)
+                    diffs.Add($"box {box}'s texts missing");
+                else if (Blocks.DiffTexts(read.Texts[box], Convert.FromBase64String(p.Value.GetString()!)) is { } diff)
+                    diffs.Add($"box {box}: {diff}");
+            }
+
+            if (boxes != read.Texts.Length)
+                diffs.Add($"{read.Texts.Length} boxes' texts, the program {boxes}");
+        }
+
+        foreach (var (name, mine) in new[] { ("fields", read.Fields), ("title", read.Title) })
+        {
+            if (c.TryGetProperty(name, out var block) && block.ValueKind == JsonValueKind.String
+                && Blocks.DiffTexts(mine, Convert.FromBase64String(block.GetString()!)) is { } diff)
+                diffs.Add($"{name}: {diff}");
+        }
         return diffs.Count == 0 ? null : string.Join("; ", diffs.Take(3));
     }
 }
