@@ -67,7 +67,7 @@ public class MeasureTests
             Control = withControl ? TextControlTests.Make(Bytes(c, "control"), Bytes(c, "fonts"), Bytes(c, "faces")) : null,
             Levels = Blocks.ReadLevels(Bytes(c, "levelsHanded")),
             Fields = c.GetProperty("fields").ValueKind == JsonValueKind.Null ? null : Blocks.ReadTexts(Bytes(c, "fields")),
-            Blank = c.GetProperty("blank").ValueKind == JsonValueKind.Null ? null : new TextObject(Bytes(c, "blank")),
+            Blank = c.GetProperty("blank").ValueKind == JsonValueKind.Null ? null : TextObject.Copy(Bytes(c, "blank")),
             TextWidth = c.GetProperty("width").GetInt32(),
         };
         var result = layout.Measure(group, c.GetProperty("index").GetInt32());
@@ -94,10 +94,10 @@ public class MeasureTests
     }
 
     /// <summary>The program's texts, with its fonts' handles copied into the C# texts where both have one.</summary>
-    private static byte[] WithHandles(TextObject?[] mine, byte[] program)
+    private static byte[] WithHandles(TextCollection mine, byte[] program)
     {
         var theirs = Blocks.ReadTexts(program);
-        for (int i = 0; i < Math.Min(mine.Length, theirs.Length); i++)
+        for (int i = 0; i < TextCollection.Slots; i++)
         {
             if (mine[i] is not { } a || theirs[i] is not { } b || a.RunCount != b.RunCount || a.LineCount != b.LineCount)
                 continue;
@@ -116,7 +116,7 @@ public class MeasureTests
 
     /// <summary>Measures a box, the text control's measures and the labels' widths taken from the recording, or made by
     /// the C# text control and checked against it.</summary>
-    private sealed class RecordedLayout(Group?[] groups, JsonElement c, TextObject?[] texts, TemplateLayout template, bool withControl) : GroupLayout(groups)
+    private sealed class RecordedLayout(Group?[] groups, JsonElement c, TextCollection texts, TemplateLayout template, bool withControl) : GroupLayout(groups)
     {
         private readonly JsonElement[] _stores = c.GetProperty("stores").EnumerateArray().Where(s => s.GetProperty("where").GetString() != "blank").ToArray();
         private readonly JsonElement[] _labels = c.GetProperty("labels").EnumerateArray().ToArray();
@@ -132,13 +132,30 @@ public class MeasureTests
 
         protected override TemplateLayout? TemplateOf(in BoxEntry entry) => Template;
 
-        protected override TextObject?[]? TextsOf(int box) => texts;
+        protected override TextCollection? TextsOf(int box) => texts;
 
-        protected override TextObject MeasureText(TextObject text, int width) =>
-            Next("measured|wrapped", width, withControl ? base.MeasureText(text, width) : null);
+        protected override Stored MeasureText(TextObject text, int width, out TextObject measured)
+        {
+            var mine = withControl ? Mine(base.MeasureText(text, width, out var made), made, width) : null;
+            measured = Next("measured|wrapped", width, mine, text.Collection, text.Slot);
+            return Stored.Stored;
+        }
 
-        protected override TextObject NameText(int format) =>
-            Next("named", TextWidth, withControl ? base.NameText(format) : null);
+        protected override Stored NameText(TextCollection into, int slot, int format, out TextObject named)
+        {
+            var mine = withControl ? Mine(base.NameText(into, slot, format, out var made), made, TextWidth) : null;
+            named = Next("named", TextWidth, mine, into, slot);
+            return Stored.Stored;
+        }
+
+        /// <summary>The C# text control's object, when it was stored: the recordings hold only stored measures.</summary>
+        private TextObject? Mine(Stored stored, TextObject made, int width)
+        {
+            if (stored == Stored.Stored)
+                return made;
+            Failure ??= $"a text measure at {width} {stored}, which the program stored";
+            return null;
+        }
 
         protected override int LabelWidth(int field, TextObject text)
         {
@@ -154,22 +171,24 @@ public class MeasureTests
             return 0;
         }
 
-        private TextObject Next(string where, int width, TextObject? mine)
+        /// <summary>The program's next text measure, or <paramref name="mine"/> checked against it; the program's is
+        /// stored in the slot the measure stores in.</summary>
+        private TextObject Next(string where, int width, TextObject? mine, TextCollection into, int slot)
         {
             if (_store >= _stores.Length)
             {
                 Failure ??= $"a text measure ({where} at {width}) the program didn't make";
-                return new TextObject(new byte[0xD0]);
+                return into.Store(slot, new byte[0xD0]);
             }
             var store = _stores[_store++];
             if (!where.Split('|').Contains(store.GetProperty("where").GetString()) || store.GetProperty("width").GetInt32() != width)
                 Failure ??= $"text measure {_store}: {where} at {width}, the program {store.GetProperty("where")} at {store.GetProperty("width")}";
             var program = Convert.FromBase64String(store.GetProperty("object").GetString()!);
-            if (mine is null)
-                return new TextObject(program);
-            if (TextControlTests.Diff(mine.Bytes, program) is { } diff)
+            if (mine is not { } made)
+                return into.Store(slot, program);
+            if (TextControlTests.Diff(made.Bytes.ToArray(), program) is { } diff)
                 Failure ??= $"text measure {_store} ({where} at {width}): {diff}";
-            return mine;
+            return made;
         }
     }
 }

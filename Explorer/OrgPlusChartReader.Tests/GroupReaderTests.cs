@@ -45,7 +45,7 @@ public class GroupReaderTests
         var layout = GroupLayout.Open(read, FontCatalog.Mac());
         layout.MakeControl();
 
-        var blank = layout.Blank!;
+        var blank = layout.Blank!.Value;
         Assert.Equal((0, 0, 1, 1, 0), (blank.Kind, blank.Field04, blank.RunCount, blank.LineCount, blank.Length));
         Assert.Equal((0, 14, 0), (blank.Runs[0].Face, blank.Runs[0].Size, blank.Runs[0].Style));
     }

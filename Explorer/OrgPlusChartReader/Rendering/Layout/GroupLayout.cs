@@ -5,6 +5,10 @@ public enum LayoutResult
 {
     Done = 0,
 
+    /// <summary>A box's measure of a text didn't fit in the box's texts, 30,000 bytes (<c>0x4D9D6A</c>), and was the
+    /// last the measure stored.</summary>
+    Refused = 1,
+
     /// <summary>A group the layout looks up isn't there: the program refuses the chart (a style 33 encloser shorter than
     /// its row, say).</summary>
     NotFound = 0x0B,

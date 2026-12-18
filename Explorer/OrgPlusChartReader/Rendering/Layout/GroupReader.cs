@@ -18,8 +18,8 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// <param name="SilentPositions">Each silent position's group and entry, in the order of the file's box records. The
 /// groups number only the boxes that aren't silent positions (<see cref="BoxEntry.Box"/>), so this is how a silent
 /// position's entry is found from its record.</param>
-public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextObject?[][] Texts,
-    TextObject?[] Fields, TextObject?[] Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates,
+public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextCollection[] Texts,
+    TextCollection Fields, TextCollection Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates,
     (int Group, int Entry)[] SilentPositions)
 {
     /// <summary>
@@ -342,7 +342,7 @@ public static partial class GroupReader
                             int box = Last().Box;
                             if (box < 0)
                                 throw new InvalidDataException("A silent position has texts.");
-                            ReadBoxTexts(BoxTexts[box], texts.Records);
+                            ReadBoxTexts(box, texts.Records);
                             break;
                         }
                         case OrganizationChartSubstream { Id: OrganizationChartRecordId.LinesSection } lines:
@@ -696,7 +696,7 @@ public static partial class GroupReader
             else
             {
                 entry.Box = _boxes++;
-                BoxTexts.Add(new TextObject?[MaxTexts]);
+                BoxTexts.Add(new TextCollection());
             }
 
             Set(ref entry.Flags, EntryFlags.Hidden, box.IsHidden);

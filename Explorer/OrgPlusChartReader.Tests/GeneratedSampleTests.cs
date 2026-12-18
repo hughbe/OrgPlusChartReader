@@ -160,6 +160,21 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("WrapTooLong")]
+    [InlineData("WrapRefused")]
+    public void WrappingTextTooLongToStore_KeepsTheNameOnOneLine(string name)
+    {
+        // 10,000 one-letter words at 1 point wrap to an object over 32,767 bytes, which the text control doesn't make;
+        // 8,000 to one the box's texts can't take, past 30,000 bytes. The box keeps the name's first, one-line measure
+        // (docs/rendering/box-size.md).
+        var layout = Layout($"Text/{name}");
+        var box = Assert.Single(layout.Boxes);
+        Assert.Equal(LayoutResult.Done, layout.Result);
+        Assert.Equal(53, box.Bottom - box.Top);
+        Assert.Single(Texts(layout), t => t.Box == 0 && t.Text.StartsWith("a a"));
+    }
+
+    [Theory]
     [InlineData("NameFormatInitials", "J. Q. Public, Jr.")]
     [InlineData("NameFormatLastFirst", "PUBLIC, John Quincy, Jr.")]
     public void NameFormat_IsShownInTheBox(string name, string shown)

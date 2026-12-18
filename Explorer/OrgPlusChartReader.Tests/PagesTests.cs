@@ -26,10 +26,35 @@ public class PagesTests
         layout.LayOut(top, read.SubtreeGap, force: true);
         var pages = Pages.Settle(file, read, layout);
 
-        var title = read.Title[1]!;
+        var title = read.Title[1]!.Value;
         Assert.Equal(72, pages.TopSide);
         Assert.Equal(22, title.LineCount);
         foreach (var line in title.Lines)
             Assert.Equal(1, line.Break);
+    }
+
+    [Fact]
+    public void ChartWithNoCentreTitle_GetsThePlaceholder()
+    {
+        // A chart with no title section has no centre part, and the title layout gives it "Chart Title" (string 720),
+        // which the control holds in one run from its creation (0x4D37AD).
+        var data = Mutate.Edit(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx")), ["delete=0x4009"]);
+        var file = new OrganizationChart(data);
+        var read = GroupReader.Read(file);
+        Assert.False(read.Title.Has(1));
+
+        var settled = Task.Run(() =>
+        {
+            var layout = GroupLayout.Open(read, s_fonts);
+            var top = read.Groups[read.Root]!;
+            layout.Size(top, force: true);
+            layout.LayOut(top, read.SubtreeGap, force: true);
+            return Pages.Settle(file, read, layout);
+        });
+        Assert.True(settled.Wait(TimeSpan.FromSeconds(60)), "the title layout didn't finish");
+
+        var title = read.Title[1]!.Value;
+        Assert.Equal("Chart Title"u8.ToArray(), title.Text.ToArray());
+        Assert.Equal(1, title.LineCount);
     }
 }

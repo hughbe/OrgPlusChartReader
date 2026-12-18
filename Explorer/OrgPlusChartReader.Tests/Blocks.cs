@@ -478,16 +478,16 @@ internal static class Blocks
 
     /// <summary>A collection of text objects (a box's texts, or the document's fields): each slot's offset at
     /// <c>+0x30</c>, -1 for none, from <c>+0xAC</c>; each object as long as its <c>+0xC</c> says.</summary>
-    public static TextObject?[] ReadTexts(byte[] block)
+    public static TextCollection ReadTexts(byte[] block)
     {
-        var texts = new TextObject?[31];
-        for (int i = 0; i < texts.Length; i++)
+        var texts = new TextCollection();
+        for (int i = 0; i < TextCollection.Slots; i++)
         {
             int offset = I(block, 0x30 + 4 * i);
             if (offset < 0)
                 continue;
             int at = 0xAC + offset;
-            texts[i] = new TextObject(block.AsSpan(at, I(block, at + 12)).ToArray());
+            texts.Store(i, block.AsSpan(at, I(block, at + 12)));
         }
 
         return texts;
@@ -505,24 +505,25 @@ internal static class Blocks
     }
 
     /// <summary>Where a collection of text objects differs from the program's, or null.</summary>
-    public static string? DiffTexts(TextObject?[] mine, byte[] program)
+    public static string? DiffTexts(TextCollection mine, byte[] program)
     {
         var theirs = ReadTexts(program);
-        for (int i = 0; i < theirs.Length; i++)
+        for (int i = 0; i < TextCollection.Slots; i++)
         {
-            if (mine[i] is null != theirs[i] is null)
-                return $"text {i} {(mine[i] is null ? "missing" : "there")}, the program's {(theirs[i] is null ? "missing" : "there")}";
+            if (mine.Has(i) != theirs.Has(i))
+                return $"text {i} {(mine.Has(i) ? "there" : "missing")}, the program's {(theirs.Has(i) ? "there" : "missing")}";
             if (theirs[i] is not { } t)
                 continue;
-            var m = mine[i]!.Bytes;
-            for (int at = 0; at < t.Bytes.Length; at++)
+            var m = mine[i]!.Value.Bytes.ToArray();
+            var p = t.Bytes.ToArray();
+            for (int at = 0; at < p.Length; at++)
             {
-                if (at >= m.Length || m[at] != t.Bytes[at])
+                if (at >= m.Length || m[at] != p[at])
                 {
                     int word = at & ~3;
-                    return word + 4 <= m.Length && word + 4 <= t.Bytes.Length
-                        ? $"text {i} +0x{word:X} {I(m, word)}, the program {I(t.Bytes, word)}"
-                        : $"text {i} byte +0x{at:X}, {m.Length} bytes, the program's {t.Bytes.Length}";
+                    return word + 4 <= m.Length && word + 4 <= p.Length
+                        ? $"text {i} +0x{word:X} {I(m, word)}, the program {I(p, word)}"
+                        : $"text {i} byte +0x{at:X}, {m.Length} bytes, the program's {p.Length}";
                 }
             }
         }

@@ -115,9 +115,9 @@ public sealed partial class TextControl
     /// Takes a text object (message <c>0x470</c>, <c>0x4E59F0</c>): its runs, fetching the fonts of any that have none
     /// and merging neighbours of one format, its text, alignment, flags and name format; then lays the text out.
     /// </summary>
-    public void Load(TextObject? text)
+    public void Load(TextObject? loaded)
     {
-        if (text is null)
+        if (loaded is not { } text)
         {
             _runCount = 1;
             _runs[0].Length = 0;
@@ -137,7 +137,7 @@ public sealed partial class TextControl
                 ref var run = ref _runs[r];
                 if (run.SecondFont == 0 || run.Font == 0)
                     FetchFonts(ref run);
-                else if (Field44 != BinaryPrimitives.ReadInt32LittleEndian(text.Bytes.AsSpan(0x44)))
+                else if (Field44 != text.Field44)
                 {
                     // Made again from its format: the same fonts, which the handles stand for here.
                     run.Font = FontToken(run.Face, 2 * run.Size, run.Style, 0);
@@ -197,36 +197,60 @@ public sealed partial class TextControl
     /// <summary>The text's runs, each with its format, start and length.</summary>
     public ReadOnlySpan<TextRun> Runs => _runs.AsSpan(0, _runCount);
 
-    /// <summary>
-    /// The text as an object (message <c>0x471</c> with <c>0x400</c>, <c>0x4F05E5</c>): its lines, runs and text,
-    /// its width (its widest line's), its height, its widest word, the width it was measured at and its format.
-    /// </summary>
-    public TextObject Read() => Read(null);
+    /// <summary>The largest object the control gives back, 32,767 bytes (<c>0x4F05E5</c>): for a text that would make
+    /// a larger one it gives none.</summary>
+    public const int LargestObject = 0x7FFF;
 
     /// <summary>
-    /// The text as an object, as <see cref="Read()"/> gives it, written over <paramref name="into"/> when that object is
-    /// exactly the size the text needs: the sizing replaces a field's text with its measure, and the two are usually
-    /// one size.
+    /// The text as an object (message <c>0x471</c> with <c>0x400</c>, <c>0x4F05E5</c>): its lines, runs and text,
+    /// its width (its widest line's), its height, its widest word, the width it was measured at and its format; or
+    /// none when it would be larger than <see cref="LargestObject"/>.
     /// </summary>
-    public TextObject Read(TextObject? into)
+    public TextObject? Read()
+    {
+        var texts = new TextCollection();
+        return Size > LargestObject ? null : Write(texts, 0);
+    }
+
+    /// <summary>
+    /// The text as an object, as <see cref="Read()"/> gives it, stored in <paramref name="slot"/> of
+    /// <paramref name="into"/> (<c>0x4D9D6A</c>): the sizing stores a field's measure in place of its text. The
+    /// control makes no object larger than <see cref="LargestObject"/>, and the collection takes none that would
+    /// make its block larger than <see cref="TextCollection.Limit"/>; either way the slot keeps what it had.
+    /// </summary>
+    public Stored Read(TextCollection into, int slot, out TextObject text)
+    {
+        text = default;
+        int size = Size;
+        if (size > LargestObject)
+            return Stored.NotMade;
+        if (!into.Fits(slot, size))
+            return Stored.Refused;
+        text = Write(into, slot);
+        return Stored.Stored;
+    }
+
+    /// <summary>The size of the object the text makes: its header, lines, runs and characters (padded to even), a
+    /// special text's padding and a picture's data.</summary>
+    private int Size
+    {
+        get
+        {
+            int even = (_length + 1) & ~1;
+            int extra = Kind == 1 ? 0x28 : Kind == 2 ? 0x20 : 0;
+            int padding = Kind is >= 30000 and <= 30002 ? Math.Max(0, 0x50 - even) : 0;
+            return Header + LineSize * _lineCount + RunSize * _runCount + even + padding + extra;
+        }
+    }
+
+    private TextObject Write(TextCollection into, int slot)
     {
         int even = (_length + 1) & ~1;
         int dataAt = LineSize * _lineCount + RunSize * _runCount + even;
         int extra = Kind == 1 ? 0x28 : Kind == 2 ? 0x20 : 0;
         int padding = Kind is >= 30000 and <= 30002 ? Math.Max(0, 0x50 - even) : 0;
-        int size = Header + dataAt + padding + extra;
-        byte[] bytes;
-        if (into?.Bytes is { } reused && reused.Length == size)
-        {
-            bytes = reused;
-            Array.Clear(bytes);
-        }
-        else
-        {
-            bytes = new byte[size];
-            into = null;
-        }
-        var header = MemoryMarshal.Cast<byte, int>(bytes.AsSpan(0, Header));
+        var bytes = into.Overwrite(slot, Header + dataAt + padding + extra);
+        var header = MemoryMarshal.Cast<byte, int>(bytes[..Header]);
         header[0] = Kind;
         header[1] = extra;
         header[2] = dataAt + padding;
@@ -270,17 +294,20 @@ public sealed partial class TextControl
         header[15] = Width - Left - Right;
         header[16] = Math.Min(WidestWord(), 30000);
         header[17] = Field44;
+        header[18] = 0;
         header[19] = NameFormat;
 
-        var body = bytes.AsSpan(Header);
+        var body = bytes[Header..];
         MemoryMarshal.AsBytes(_lines.AsSpan(0, _lineCount)).CopyTo(body);
         var runs = MemoryMarshal.Cast<byte, TextRun>(body.Slice(LineSize * _lineCount, RunSize * _runCount));
         _runs.AsSpan(0, _runCount).CopyTo(runs);
         runs[^1].Length = _length - runs[^1].Start;
-        _text.AsSpan(0, _length).CopyTo(body[(LineSize * _lineCount + RunSize * _runCount)..]);
+        int textAt = LineSize * _lineCount + RunSize * _runCount;
+        _text.AsSpan(0, _length).CopyTo(body[textAt..]);
+        body[(textAt + _length)..].Clear();
         if (Kind == 2 && extra != 0)
             _data.CopyTo(MemoryMarshal.Cast<byte, int>(body[(dataAt + padding)..]));
-        return into ?? new TextObject(bytes);
+        return new TextObject(into, slot);
     }
 
     /// <summary>
@@ -293,7 +320,7 @@ public sealed partial class TextControl
     {
         ref readonly var run = ref text.Runs[0];
         _labelFont = Resolve(run.Face, 2 * run.Size, run.Style) ?? _labelFont ?? _catalog.GetFace("System", false, false).AtHeight(-13);
-        int width = _labelFont.TextWidth(label.Bytes.AsSpan(0xD0, Math.Min(label.Length, 0x102))) + _labelFont.TextWidth(": "u8);
+        int width = _labelFont.TextWidth(label.Bytes.Slice(0xD0, Math.Min(label.Length, 0x102))) + _labelFont.TextWidth(": "u8);
         return run.Shadow switch
         {
             1 or 2 => width + Math.Abs(run.ShadowAcross),
@@ -761,4 +788,17 @@ public sealed partial class TextControl
 
     private static int IndexOf(byte[] text, byte value, int start, int count) =>
         count <= 0 ? -1 : Array.IndexOf(text, value, start, count);
+}
+
+/// <summary>What became of a text the control was to store in a collection (<c>0x471</c>, then <c>0x4D9D6A</c>).</summary>
+public enum Stored
+{
+    /// <summary>The object is in the slot.</summary>
+    Stored,
+
+    /// <summary>The control made no object: it would have been larger than <see cref="TextControl.LargestObject"/>.</summary>
+    NotMade,
+
+    /// <summary>The collection refused it: its block would have been larger than <see cref="TextCollection.Limit"/>.</summary>
+    Refused,
 }

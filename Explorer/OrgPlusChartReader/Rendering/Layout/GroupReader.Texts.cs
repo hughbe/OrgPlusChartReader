@@ -45,7 +45,17 @@ public static partial class GroupReader
             return scratch;
         }
 
-        public void Dispose() => ArrayPool<byte>.Shared.Return(_scratch);
+        /// <summary>The collection a box's texts are read into, in a rented block with room for the 30,000 bytes a
+        /// collection may take; the box keeps a copy of it.</summary>
+        private readonly TextCollection _building = new(ArrayPool<byte>.Shared.Rent(BuildingSize));
+
+        private const int BuildingSize = 30000;
+
+        public void Dispose()
+        {
+            ArrayPool<byte>.Shared.Return(_scratch);
+            ArrayPool<byte>.Shared.Return(_building.Raw);
+        }
 
         // 0x52DC24: each field's kind, by index.
         private readonly int[] _fieldKinds = CreateFieldKinds();
@@ -69,12 +79,11 @@ public static partial class GroupReader
         /// <summary>Whether a field's text is a print time code (<c>0x5318A0</c>).</summary>
         public bool TimeCoded;
 
-        public readonly TextObject?[] FieldTexts = new TextObject?[MaxTexts];
-        public readonly TextObject?[] TitleTexts = new TextObject?[MaxTexts];
+        public readonly TextCollection FieldTexts = new(), TitleTexts = new();
 
         /// <summary>The pictures in boxes' fields, by class and first store id.</summary>
         public Dictionary<(int Class, int Id), ChartPicture>? Pictures;
-        public readonly List<TextObject?[]> BoxTexts = [];
+        public readonly List<TextCollection> BoxTexts = [];
 
         private const int MaxTexts = 31;
 
@@ -152,7 +161,7 @@ public static partial class GroupReader
 
         /// <summary>Stores the text built into a collection of texts (<c>0x4D9D6A</c>), its size first made at least
         /// its parts' (<c>0x4D966B</c>), rounded up to even.</summary>
-        private void Store(TextObject?[] texts, int index)
+        private void Store(TextCollection texts, int index)
         {
             int parts = Lines * 0x30 + Runs * 0x50 + I(4) + Length + 0x50;
             if ((parts & 1) != 0)
@@ -160,16 +169,9 @@ public static partial class GroupReader
             if (I(0xC) < parts)
                 W(0xC, parts);
             int size = I(0xC);
-            int total = 0xAC + size;
-            for (int i = 0; i < texts.Length; i++)
-            {
-                if (i != index && texts[i] is { } other)
-                    total += other.Size;
-            }
-
-            if (total > 30000)
+            if (texts.SizeWith(index, size) > 30000)
                 throw new InvalidDataException("A box's texts take more than 30,000 bytes.");
-            texts[index] = new TextObject(_scratch.AsSpan(0, size).ToArray());
+            texts.Store(index, _scratch.AsSpan(0, size));
         }
 
         /// <summary>Copies a text record's characters into the text (<c>0x0060</c>): all but the last byte, at most
@@ -514,7 +516,7 @@ public static partial class GroupReader
         /// <summary>Compiles the canvas's templates (<c>0x400A</c>) with the field definitions read before them.</summary>
         private void ReadTemplates(IReadOnlyList<OrganizationChartRecord> records)
         {
-            var definitions = TextBlock(FieldTexts);
+            var definitions = FieldTexts.Bytes;
             foreach (var record in records.AsSpan())
             {
                 if (record is not BoxTemplateRecord template)
@@ -525,32 +527,6 @@ public static partial class GroupReader
                 if (withoutPictures is not null)
                     Templates[(TemplateLayout.PictureClass, template.TemplateId)] = withoutPictures;
             }
-        }
-
-        /// <summary>A collection of texts laid out as the program keeps one: 31 offsets at <c>+0x30</c>, -1 for none,
-        /// each from <c>+0xAC</c>, where the objects follow.</summary>
-        private static byte[] TextBlock(TextObject?[] texts)
-        {
-            int size = 0xAC;
-            foreach (var text in texts)
-                size += text?.Size ?? 0;
-            var block = new byte[size];
-            BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x10), size);
-            int at = 0;
-            for (int i = 0; i < MaxTexts; i++)
-            {
-                if (texts[i] is not { } text)
-                {
-                    BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), -1);
-                    continue;
-                }
-
-                BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), at);
-                text.Bytes.AsSpan(0, text.Size).CopyTo(block.AsSpan(0xAC + at));
-                at += text.Size;
-            }
-
-            return block;
         }
 
         /// <summary>The canvas's text style (<c>0x48DBF4</c>): read as a text, its first run and its own properties
@@ -588,6 +564,14 @@ public static partial class GroupReader
         /// </summary>
         private void ReadFieldDefinitions(IReadOnlyList<OrganizationChartRecord> records)
         {
+            // Read in the builder and kept at its size, as a box's texts are.
+            _building.CopyFrom(FieldTexts);
+            ReadFieldDefinitions(_building, records);
+            FieldTexts.CopyFrom(_building);
+        }
+
+        private void ReadFieldDefinitions(TextCollection fields, IReadOnlyList<OrganizationChartRecord> records)
+        {
             W(0, 0);
             W(4, 0);
             W(8, 0x180);
@@ -610,7 +594,7 @@ public static partial class GroupReader
                         {
                             if (index < Fields)
                             {
-                                Store(FieldTexts, index);
+                                Store(fields, index);
                                 _fieldKinds[index] = kind;
                                 kinds[index] = FieldUse();
                             }
@@ -687,7 +671,7 @@ public static partial class GroupReader
 
             if (open && index < Fields)
             {
-                Store(FieldTexts, index);
+                Store(fields, index);
                 _fieldKinds[index] = I(0) == 1 ? 4 : 2;
                 kinds[index] = FieldUse();
             }
@@ -695,7 +679,7 @@ public static partial class GroupReader
             int named = 0;
             for (int i = 0; i < Fields; i++)
             {
-                if (kinds[i] != 1 || FieldTexts[i] is not { } field)
+                if (kinds[i] != 1 || fields[i] is not { } field)
                     continue;
                 int companion = kinds.IndexOf(0);
                 if (companion < 0)
@@ -716,7 +700,7 @@ public static partial class GroupReader
             {
                 if (kinds[i] != 2)
                     continue;
-                if (FieldTexts[i] is { } field)
+                if (fields[i] is { } field)
                 {
                     int companion = kinds.IndexOf(0);
                     if (companion < 0)
@@ -748,6 +732,14 @@ public static partial class GroupReader
         /// (<c>0x0026</c>).</summary>
         private void ReadTitle(IReadOnlyList<OrganizationChartRecord> records)
         {
+            // Read in the builder and kept at its size, as a box's texts are.
+            _building.CopyFrom(TitleTexts);
+            ReadTitle(_building, records);
+            TitleTexts.CopyFrom(_building);
+        }
+
+        private void ReadTitle(TextCollection title, IReadOnlyList<OrganizationChartRecord> records)
+        {
             Reset();
             int index = -1;
             bool open = false;
@@ -760,7 +752,7 @@ public static partial class GroupReader
                         {
                             EndRun();
                             if (index is >= 0 and < Fields)
-                                Store(TitleTexts, index);
+                                Store(title, index);
                             Reset();
                         }
 
@@ -780,7 +772,7 @@ public static partial class GroupReader
             {
                 EndRun();
                 if (index is >= 0 and < Fields)
-                    Store(TitleTexts, index);
+                    Store(title, index);
             }
         }
 
@@ -788,7 +780,15 @@ public static partial class GroupReader
         /// Reads a box's texts (<c>0x4008</c>, <c>0x48F171</c>): each field's text, by its index (<c>0x0011</c>), and
         /// a picture field's picture. A field past the 30th, or of kind 0, is read but its text is left out.
         /// </summary>
-        private void ReadBoxTexts(TextObject?[] texts, IReadOnlyList<OrganizationChartRecord> records)
+        private void ReadBoxTexts(int box, IReadOnlyList<OrganizationChartRecord> records)
+        {
+            var kept = BoxTexts[box];
+            _building.CopyFrom(kept);
+            ReadBoxTexts(_building, records);
+            kept.CopyFrom(_building);
+        }
+
+        private void ReadBoxTexts(TextCollection texts, IReadOnlyList<OrganizationChartRecord> records)
         {
             Reset();
             int index = -1, kind = 0;

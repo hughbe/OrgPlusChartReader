@@ -3,7 +3,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 public partial class GroupLayout
 {
     /// <summary>Each box's texts by field index, by box: what <see cref="TextsOf"/> gives.</summary>
-    public TextObject?[][]? Texts { get; set; }
+    public TextCollection[]? Texts { get; set; }
 
     /// <summary>The run the sizing driver's text control starts with (the document's <c>+0x24A</c> to <c>+0x252</c>),
     /// or null when the layout is given a control as it is (<see cref="Control"/>).</summary>
@@ -55,7 +55,7 @@ public partial class GroupLayout
             return;
         control.Create(format, 2, ControlAlignment);
         control.SetWidth(32000 | 32000 << 16);
-        var blank = control.Read();
+        var blank = control.Read() ?? throw new InvalidOperationException("The blank text is a few hundred bytes.");
         blank.Kind = 0;
         blank.Field04 = 0;
         Blank = blank;

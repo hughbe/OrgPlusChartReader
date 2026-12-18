@@ -630,6 +630,15 @@ def _edited_recipes() -> List[Recipe]:
         elif name == "WrapOctagonRoot":
             edits.append("set=0x0053#*:4:u16=2")
         out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=tree, texts=texts, note=note))
+    # A wrapping name of one-letter words at 1 point, too long to wrap: 10,000 words would wrap to an object over
+    # 32,767 bytes, which the text control doesn't make (0x4F05E5), and 8,000 to one the box's texts can't take
+    # (30,000 bytes, 0x4D9D6A). Either way the box keeps the name's one-line text
+    for name, words, note in (("WrapTooLong", 10000, "the text control makes no object over 32,767 bytes"),
+                              ("WrapRefused", 8000, "a box's texts take no store past 30,000 bytes")):
+        texts = {1: [" ".join(["a"] * words), "Title"]}
+        edits = _wrap_edits([], texts, {(1, 0)}) + _run_edits([], texts, {(1, 0): [(0, 9, 1)]})
+        out.append(Recipe(f"Text/{name}", None, [], edits=edits, tree=[], texts=texts,
+                          note=f"{words:,} words that wrap at 1 point: {note}, and the box keeps the name unwrapped on one line"))
     # Name formats and field labels (text-style properties 8 and 5 of the canvas's default style, records 1 and 3 of
     # a built tree's 0x0061s; no menu sets them in this edition): the measure puts a Name field through the name
     # formatter (0x444E40) and measures each label (0x44092D)
