@@ -69,7 +69,7 @@ public static partial class GroupReader
     /// <param name="today">The date a date code shows (<c>0x0061</c> property 4); now when not given.</param>
     public static ChartGroups Read(OrganizationChart file, DateTime? today = null)
     {
-        var reader = new Reader();
+        using var reader = new Reader();
         if (today is { } date)
             reader.Today = date;
         reader.FollowRecordBuffer(file.Records);
@@ -112,7 +112,7 @@ public static partial class GroupReader
         /// format, and the canvas holds the groups.</summary>
         public void ReadSections(IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 switch (record)
                 {
@@ -120,7 +120,7 @@ public static partial class GroupReader
                         OtherEdition = version.Writer != VersionBRecord.WriterId.MicrosoftOrganizationChart;
                         break;
                     case OrganizationChartSubstream { Id: OrganizationChartRecordId.GlobalInfoSection } info:
-                        foreach (var r in info.Records)
+                        foreach (var r in info.Records.AsSpan())
                         {
                             if (r.Id == OrganizationChartRecordId.PrintTimeCode)
                                 OlderFormat = true;
@@ -141,7 +141,7 @@ public static partial class GroupReader
 
         private void ReadCanvas(IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 switch (record)
                 {
@@ -261,7 +261,7 @@ public static partial class GroupReader
 
             void Read(IReadOnlyList<OrganizationChartRecord> list)
             {
-                foreach (var record in list)
+                foreach (var record in list.AsSpan())
                 {
                     if (record is OrganizationChartSubstream section
                         && section.Id is not (OrganizationChartRecordId.BoxTextPartsSection or OrganizationChartRecordId.LinesSection))
@@ -720,7 +720,7 @@ public static partial class GroupReader
         /// first line's pen and colour as the group's; selected segments; arrows.</summary>
         private void ReadLines(Group group, IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 switch (record)
                 {

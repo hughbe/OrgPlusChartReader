@@ -58,6 +58,37 @@ public class TextControlTests
         Assert.True(failures.Count == 0, $"{failures.Count} of {s_cases.Value.Length} sequences differ:\n" + string.Join("\n", failures.Take(30)));
     }
 
+    [Fact]
+    public void ReadsOverAnObjectOfItsSizeAsItWouldMakeOne()
+    {
+        // The sizing has the control write a text's measure over the text when the two are one size
+        // (GroupLayout.MeasureText): the bytes are those of a new object, whatever the old held.
+        var read = GroupReader.Read(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx"))));
+        var layout = GroupLayout.Open(read, s_fonts);
+        layout.MakeControl();
+        var control = layout.Control!;
+        int texts = 0;
+        foreach (var text in read.Texts.SelectMany(t => t ?? []).OfType<TextObject>())
+        {
+            control.SetWidth(200 | 32000 << 16);
+            control.Load(text);
+            var made = control.Read();
+
+            var sameSize = new TextObject(Enumerable.Repeat((byte)0xA5, made.Bytes.Length).ToArray());
+            Assert.Same(sameSize, control.Read(into: sameSize));
+            Assert.Equal(made.Bytes, sameSize.Bytes);
+
+            var otherSize = new TextObject(new byte[made.Bytes.Length + 2]);
+            var given = control.Read(into: otherSize);
+            Assert.NotSame(otherSize, given);
+            Assert.Equal(made.Bytes, given.Bytes);
+            Assert.All(otherSize.Bytes, b => Assert.Equal(0, b));
+            texts++;
+        }
+
+        Assert.True(texts > 10);
+    }
+
     private static byte[] Bytes(JsonElement c, string name) => Convert.FromBase64String(c.GetProperty(name).GetString()!);
 
     private static int I(ReadOnlySpan<byte> b, int at) => BinaryPrimitives.ReadInt32LittleEndian(b[at..]);

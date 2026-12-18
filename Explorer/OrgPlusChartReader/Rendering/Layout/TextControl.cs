@@ -201,13 +201,31 @@ public sealed partial class TextControl
     /// The text as an object (message <c>0x471</c> with <c>0x400</c>, <c>0x4F05E5</c>): its lines, runs and text,
     /// its width (its widest line's), its height, its widest word, the width it was measured at and its format.
     /// </summary>
-    public TextObject Read()
+    public TextObject Read() => Read(null);
+
+    /// <summary>
+    /// The text as an object, as <see cref="Read()"/> gives it, written over <paramref name="into"/> when that object is
+    /// exactly the size the text needs: the sizing replaces a field's text with its measure, and the two are usually
+    /// one size.
+    /// </summary>
+    public TextObject Read(TextObject? into)
     {
         int even = (_length + 1) & ~1;
         int dataAt = LineSize * _lineCount + RunSize * _runCount + even;
         int extra = Kind == 1 ? 0x28 : Kind == 2 ? 0x20 : 0;
         int padding = Kind is >= 30000 and <= 30002 ? Math.Max(0, 0x50 - even) : 0;
-        var bytes = new byte[Header + dataAt + padding + extra];
+        int size = Header + dataAt + padding + extra;
+        byte[] bytes;
+        if (into?.Bytes is { } reused && reused.Length == size)
+        {
+            bytes = reused;
+            Array.Clear(bytes);
+        }
+        else
+        {
+            bytes = new byte[size];
+            into = null;
+        }
         var header = MemoryMarshal.Cast<byte, int>(bytes.AsSpan(0, Header));
         header[0] = Kind;
         header[1] = extra;
@@ -262,7 +280,7 @@ public sealed partial class TextControl
         _text.AsSpan(0, _length).CopyTo(body[(LineSize * _lineCount + RunSize * _runCount)..]);
         if (Kind == 2 && extra != 0)
             _data.CopyTo(MemoryMarshal.Cast<byte, int>(body[(dataAt + padding)..]));
-        return new TextObject(bytes);
+        return into ?? new TextObject(bytes);
     }
 
     /// <summary>
@@ -341,8 +359,27 @@ public sealed partial class TextControl
     /// <summary>The face name a run's face index is drawn in, or null.</summary>
     public string? FaceName(int face) => _faceName(face);
 
-    private FontSize? Resolve(int face, int height, int style) =>
-        _faceName(face) is { } name ? _catalog.GetFace(name, (style & 1) != 0, (style & 2) != 0).AtHeight(-height) : null;
+    private FontSize? Resolve(int face, int height, int style)
+    {
+        // The same few fonts are asked for again and again as text is wrapped and measured: the control keeps what
+        // each face, height and style came to.
+        var key = (face, height, style & 3);
+        if (key == _lastResolved && _lastFont is { } last)
+            return last;
+        if (!_resolved.TryGetValue(key, out var font))
+        {
+            font = _faceName(face) is { } name ? _catalog.GetFace(name, (style & 1) != 0, (style & 2) != 0).AtHeight(-height) : null;
+            _resolved[key] = font;
+        }
+
+        _lastResolved = key;
+        _lastFont = font;
+        return font;
+    }
+
+    private readonly Dictionary<(int Face, int Height, int Style), FontSize?> _resolved = [];
+    private (int Face, int Height, int Style) _lastResolved = (-1, -1, -1);
+    private FontSize? _lastFont;
 
     /// <summary>Selects a font to measure with, as <c>SelectObject</c> does: a face the document hasn't leaves the last.</summary>
     private FontSize Select(int face, int height, int style) =>

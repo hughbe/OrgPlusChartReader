@@ -301,17 +301,26 @@ Release build, Apple M4. Timings vary by about a quarter from run to run. `Explo
 dotnet run -c Release --project Explorer/OrgPlusChartReader.Benchmarks -- --filter "*PipelineBenchmarks*"
 ```
 
-Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 21 µs to lay out (allocating 65 KB) and 3 µs to list the drawing's primitives.
+Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 20 µs to lay out (allocating 27 KB) and 3 µs to list the drawing's primitives.
 
 On the largest charts the program opens, built record by record (`SyntheticCharts`): one more box down a column or stack, or one more level of the chain, and the program refuses the chart as [too large](format/reading.md#maximum-chart-size).
 
 | Chart | Parse | `Chart` | Layout | Drawing |
 |---|---|---|---|---|
-| 373 boxes: a row of 12, each over a column of 30 | 0.30 ms | 0.21 ms | 1.2 ms (1.5 MB) | 0.10 ms |
-| 433 boxes: a row of 12, each over a stack of 35 | 0.43 ms | 0.28 ms | 1.4 ms (1.8 MB) | 0.03 ms |
-| a chain 24 deep | 0.02 ms | 0.02 ms | 0.07 ms (0.25 MB) | 0.01 ms |
+| 373 boxes: a row of 12, each over a column of 30 | 0.30 ms | 0.21 ms | 0.7 ms (0.74 MB) | 0.10 ms |
+| 433 boxes: a row of 12, each over a stack of 35 | 0.43 ms | 0.28 ms | 0.8 ms (0.85 MB) | 0.03 ms |
+| a chain 24 deep | 0.02 ms | 0.02 ms | 0.05 ms (0.16 MB) | 0.01 ms |
 
-Most of the layout's time goes to reading the groups, which builds each box's text objects, and to sizing, which measures them through the text control. Laying out the groups takes 31 µs of the 373-box chart's time.
+The layout's times are estimates, and its allocations are exact. The times were measured while the machine was busy with other work, by running this build and the build before it in turn and taking the best of three rounds. On the two large charts this build took 1.1 to 1.3 ms and the build before 1.6 to 2.2 ms. The build before took 1.2 and 1.4 ms on an idle machine, and the table scales those times by the ratio between the two builds.
+
+The layout's time goes mostly to reading the groups, which builds each box's text objects, and to sizing, which measures each text once through the text control. Laying out the groups takes 31 µs of the 373-box chart's time. To keep allocation down:
+
+- the reader rents its 29 KB text buffer (the program's `0x7200` bytes) from the shared pool instead of making one for each chart;
+- the readers walk each section's records as a span, choose the records they want by id before testing their type, and flatten a box's sections into lists they keep between boxes;
+- the sizing writes a text's measure over its text object when the two are the same size, as they usually are;
+- the text control keeps the font it found for each face, height and style.
+
+What a layout still allocates is its model: a text object for each field (about 210 bytes), 31 text slots, an entry and the field places for each box, and the placements it returns.
 
 ## The Swift reader
 

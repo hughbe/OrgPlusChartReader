@@ -127,7 +127,7 @@ public sealed class Chart
         var templates = new Dictionary<int, BoxTemplateRecord>();
         OrganizationChartSubstream? groupsSection = null, shapesSection = null, connectorsSection = null;
 
-        foreach (var record in canvas.Records)
+        foreach (var record in canvas.Records.AsSpan())
         {
             switch (record)
             {
@@ -153,7 +153,7 @@ public sealed class Chart
                     defaultStyle = TextStyle.Apply(defaultStyle, styles.Records);
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.FontSection } fontSection:
-                    foreach (var font in fontSection.Records)
+                    foreach (var font in fontSection.Records.AsSpan())
                     {
                         if (font is FontNameRecord name)
                         {
@@ -172,7 +172,7 @@ public sealed class Chart
                     connectorsSection = section;
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.BoxTemplateSection } templateSection:
-                    foreach (var template in templateSection.Records)
+                    foreach (var template in templateSection.Records.AsSpan())
                     {
                         if (template is BoxTemplateRecord t)
                         {
@@ -463,7 +463,7 @@ public sealed class Chart
         BorderRecord defaultBorder, TextStyle defaultStyle)
     {
         ChartGroup? group = null;
-        foreach (var record in section.Records)
+        foreach (var record in section.Records.AsSpan())
         {
             switch (record)
             {
@@ -481,7 +481,7 @@ public sealed class Chart
                     ReadBoxes(boxSection, group, groups.Count - 1, boxes, defaultBorder, defaultStyle);
                     break;
                 case OrganizationChartSubstream { Id: OrganizationChartRecordId.LinesSection } lines when group != null:
-                    foreach (var line in lines.Records)
+                    foreach (var line in lines.Records.AsSpan())
                     {
                         if (line is LineRecord l)
                         {
@@ -509,7 +509,7 @@ public sealed class Chart
     {
         ChartBox? box = null;
         int number = 0;
-        foreach (var record in section.Records)
+        foreach (var record in section.Records.AsSpan())
         {
             switch (record)
             {
@@ -543,7 +543,7 @@ public sealed class Chart
     {
         var connectors = new List<ChartConnector>();
         ChartConnector? connector = null;
-        foreach (var record in section.Records)
+        foreach (var record in section.Records.AsSpan())
         {
             switch (record)
             {
@@ -581,7 +581,7 @@ public sealed class Chart
         BitmapHeaderRecord? bitmap = null;
         List<BitmapDataRecord>? bands = null;
         List<PictureDataRecord>? chunks = null;
-        foreach (var record in section.Records)
+        foreach (var record in section.Records.AsSpan())
         {
             switch (record)
             {
@@ -666,7 +666,7 @@ public sealed class Chart
             runs = null;
         }
 
-        foreach (var record in section.Records)
+        foreach (var record in section.Records.AsSpan())
         {
             switch (record)
             {

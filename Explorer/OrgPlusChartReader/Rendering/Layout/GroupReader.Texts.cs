@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
@@ -28,13 +29,23 @@ public static partial class GroupReader
     /// <summary>The field kinds the open starts from (<c>0x48BAB5</c>), before the field definitions set them.</summary>
     private const int UnsetField = 5;
 
-    private sealed partial class Reader
+    private sealed partial class Reader : IDisposable
     {
         // The program's buffer for building a text object (0x53187C): a header of 0x50 bytes, 0x30 bytes a line,
         // 0x50 a run, then the characters and a picture's data. It is cleared when the open starts and kept from one
         // text to the next, so what one text leaves past its end can be stored with the next.
         private const int ScratchSize = 0x7200, TextLimit = 29000, Fields = 30;
-        private readonly byte[] _scratch = new byte[ScratchSize];
+        /// <summary>The program's text buffer, rented for the read and zeroed as a new one is.</summary>
+        private readonly byte[] _scratch = Rent();
+
+        private static byte[] Rent()
+        {
+            var scratch = ArrayPool<byte>.Shared.Rent(ScratchSize);
+            Array.Clear(scratch, 0, ScratchSize);
+            return scratch;
+        }
+
+        public void Dispose() => ArrayPool<byte>.Shared.Return(_scratch);
 
         // 0x52DC24: each field's kind, by index.
         private readonly int[] _fieldKinds = CreateFieldKinds();
@@ -198,7 +209,7 @@ public static partial class GroupReader
         /// character after the last run's start starts a new run there; the text's own properties apply to it all.</summary>
         private void ReadStyles(IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in Flatten(records, OrganizationChartRecordId.TextStyleSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.TextStyleSection, _flatStyles))
             {
                 if (record.Id != OrganizationChartRecordId.TextStyle)
                     continue;
@@ -338,7 +349,7 @@ public static partial class GroupReader
         private void ReadFonts(IReadOnlyList<OrganizationChartRecord> records)
         {
             int count = 0;
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 if (record is FontNameRecord name)
                     count = Math.Max(count, name.Index + 1);
@@ -347,7 +358,7 @@ public static partial class GroupReader
             Faces = new int[count];
             Array.Fill(Faces, -1);
             FontIndexRecord? info = null;
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 if (record is FontIndexRecord index)
                 {
@@ -466,7 +477,7 @@ public static partial class GroupReader
 
             void Follow(IReadOnlyList<OrganizationChartRecord> items)
             {
-                foreach (var record in items)
+                foreach (var record in items.AsSpan())
                 {
                     if (record is OrganizationChartSubstream section)
                     {
@@ -504,7 +515,7 @@ public static partial class GroupReader
         private void ReadTemplates(IReadOnlyList<OrganizationChartRecord> records)
         {
             var definitions = TextBlock(FieldTexts);
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 if (record is not BoxTemplateRecord template)
                     continue;
@@ -589,7 +600,7 @@ public static partial class GroupReader
             int index = -1, kind = 0;
             bool labelled = true, kinded = true, open = false;
 
-            foreach (var record in Flatten(records, OrganizationChartRecordId.BoxTextPartsSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.BoxTextPartsSection, _flat))
             {
                 var p = record.Bytes;
                 switch (record.Id)
@@ -740,7 +751,7 @@ public static partial class GroupReader
             Reset();
             int index = -1;
             bool open = false;
-            foreach (var record in Flatten(records, OrganizationChartRecordId.TitleSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.TitleSection, _flat))
             {
                 switch (record)
                 {
@@ -782,7 +793,7 @@ public static partial class GroupReader
             Reset();
             int index = -1, kind = 0;
             bool open = false;
-            var list = Flatten(records, OrganizationChartRecordId.BoxTextPartsSection);
+            var list = Flatten(records, OrganizationChartRecordId.BoxTextPartsSection, _flat);
             for (int r = 0; r < list.Count; r++)
             {
                 var record = list[r];
@@ -983,32 +994,37 @@ public static partial class GroupReader
         }
 
         /// <summary>A section's records as the program's stream gives them: the records of sections inside it in
-        /// line, but a text style section whole, and nothing after a section that ends as this one does.</summary>
+        /// line, but a text style section whole, and nothing after a section that ends as this one does. Filled into
+        /// <paramref name="into"/>, which the reader keeps between boxes.</summary>
         private static List<OrganizationChartRecord> Flatten(IReadOnlyList<OrganizationChartRecord> records,
-            OrganizationChartRecordId ends)
+            OrganizationChartRecordId ends, List<OrganizationChartRecord> into)
         {
-            var list = new List<OrganizationChartRecord>(records.Count);
-            Add(records);
-            return list;
+            into.Clear();
+            Add(records.AsSpan(), ends, into);
+            return into;
 
-            bool Add(IReadOnlyList<OrganizationChartRecord> items)
+            static bool Add(ReadOnlySpan<OrganizationChartRecord> items, OrganizationChartRecordId ends,
+                List<OrganizationChartRecord> into)
             {
                 foreach (var record in items)
                 {
                     if (record is OrganizationChartSubstream section && section.Id != OrganizationChartRecordId.TextStyleSection)
                     {
-                        if (!Add(section.Records) || section.Id == ends)
+                        if (!Add(section.Records.AsSpan(), ends, into) || section.Id == ends)
                             return false;
                     }
                     else
                     {
-                        list.Add(record);
+                        into.Add(record);
                     }
                 }
 
                 return true;
             }
         }
+
+        /// <summary>The flattened records of the section being read, and of the text style section inside it.</summary>
+        private readonly List<OrganizationChartRecord> _flat = [], _flatStyles = [];
 
         private static int U16(byte[] p, int at) => at + 2 <= p.Length ? BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(at)) : 0;
 

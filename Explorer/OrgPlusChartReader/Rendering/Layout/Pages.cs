@@ -134,14 +134,16 @@ public sealed class Pages
 
     private void Read(IReadOnlyList<OrganizationChartRecord> records)
     {
-        foreach (var record in records)
+        // Every record of the file passes through here, so the id picks the few this wants before any type test.
+        foreach (var record in records.AsSpan())
         {
-            switch (record)
+            switch (record.Id)
             {
-                case ViewUnitsRecord units when units.BaseUnits * units.Scale / 100 != 0:
+                case OrganizationChartRecordId.ViewUnits when record is ViewUnitsRecord units
+                                                              && units.BaseUnits * units.Scale / 100 != 0:
                     _viewUnits = units.BaseUnits * units.Scale / 100;
                     break;
-                case PageSetupRecord setup:
+                case OrganizationChartRecordId.PageSetup when record is PageSetupRecord setup:
                     CentreDown = setup.CenterVertically;
                     CentreAcross = setup.CenterHorizontally;
                     MarginLeft = Units(setup.LeftMargin);
@@ -152,17 +154,17 @@ public sealed class Pages
                     AnchorX = Units(setup.AnchorX);
                     AnchorY = Units(setup.AnchorY);
                     break;
-                case FitToPagesRecord fit:
+                case OrganizationChartRecordId.FitToPages when record is FitToPagesRecord fit:
                     Fit = fit.Enabled;
                     Scale = fit.Scale;
                     FitAcross = fit.PagesAcross;
                     FitDown = fit.PagesDown;
                     break;
-                case BodyInfoRecord body:
+                case OrganizationChartRecordId.BodyInfo when record is BodyInfoRecord body:
                     TopSide = Units(body.TitleSideWidth);
                     BottomSide = Units(body.FooterSideWidth);
                     break;
-                case OrganizationChartSubstream section:
+                case >= (OrganizationChartRecordId)0x4000 when record is OrganizationChartSubstream section:
                     Read(section.Records);
                     break;
             }

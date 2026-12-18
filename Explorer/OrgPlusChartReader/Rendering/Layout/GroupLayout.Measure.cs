@@ -32,13 +32,14 @@ public partial class GroupLayout
         Texts is { } texts && (uint)box < (uint)texts.Length ? texts[box] : null;
 
     /// <summary>The text control's measure of a text at <paramref name="width"/> (messages <c>0x472</c> with a limit
-    /// of 32,000, <c>0x470</c> and <c>0x471</c>).</summary>
+    /// of 32,000, <c>0x470</c> and <c>0x471</c>), written over the text when it is the same size: the sizing replaces
+    /// the text with it.</summary>
     protected virtual TextObject MeasureText(TextObject text, int width)
     {
         var control = TheControl;
         control.SetWidth(width | 32000 << 16);
         control.Load(text);
-        return control.Read();
+        return control.Read(into: text);
     }
 
     /// <summary>The text the control measured last, put through a name format (<c>0x444E40</c>) and measured again.</summary>
