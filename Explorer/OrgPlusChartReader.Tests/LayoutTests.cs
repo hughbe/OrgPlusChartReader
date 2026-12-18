@@ -342,18 +342,21 @@ public class LayoutTests
     internal static (List<string> Missing, List<string> Extra) GroupPictures(byte[] file, JsonElement golden, int x, int y,
         DateTime? today, Action<Rendering.Layout.Group?[]>? change = null)
     {
-        var read = Rendering.Layout.GroupReader.Read(new OrganizationChart(file), today);
+        var chart = new OrganizationChart(file);
+        var read = Rendering.Layout.GroupReader.Read(chart, today);
         var layout = Rendering.Layout.GroupLayout.Open(read, s_fonts);
         var top = read.Groups[read.Root]!;
         layout.Size(top, force: true);
         layout.LayOut(top, read.SubtreeGap, force: true);
+
+        // The pages put the top group where the program's walk started it.
+        var pages = Rendering.Layout.Pages.Settle(chart, read, layout);
         change?.Invoke(read.Groups);
-        var groups = ChartDrawing.Draw(layout, top, x, y, new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
-        // The title, the drawing shapes and the connectors come from ChartLayout, the title's text numbered after the
-        // groups' texts.
+        var groups = ChartDrawing.Draw(read, layout, pages, new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
+        // The drawing shapes and the connectors come from ChartLayout, their texts numbered after the groups' texts.
         var texts = groups.Texts.ToList();
         var (expected, actual) = Pictures(Chart.From(new OrganizationChart(file)), golden, d => d.Primitives
-            .Where(p => p.Shape >= 0 || p.Connector >= 0 || p.Kind == PrimitiveKind.Text && d.Texts[p.Text].Box < 0)
+            .Where(p => p.Shape >= 0 || p.Connector >= 0)
             .Select(p =>
             {
                 if (p.Kind != PrimitiveKind.Text)
@@ -362,7 +365,14 @@ public class LayoutTests
                 return new Primitive(p.Kind, p.Box, p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour, text: texts.Count - 1,
                     shape: p.Shape, connector: p.Connector, clip: p.Clip);
             }).ToList().Concat(groups.Primitives), () => texts);
-        return (expected.Except(actual).ToList(), actual.Except(expected).ToList());
+        var only = (Missing: expected.Except(actual).ToList(), Extra: actual.Except(expected).ToList());
+        if (pages.AnchorX != x || pages.AnchorY != y)
+        {
+            only.Missing.Insert(0, $"anchor {x},{y}");
+            only.Extra.Insert(0, $"anchor {pages.AnchorX},{pages.AnchorY}");
+        }
+
+        return only;
     }
 
     [Theory]

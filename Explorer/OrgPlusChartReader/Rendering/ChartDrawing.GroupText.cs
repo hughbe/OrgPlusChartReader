@@ -45,6 +45,48 @@ public sealed partial class ChartDrawing
             PaintLabel(e.Box, index, text, x - place.LabelWidth, y, within);
     }
 
+    /// <summary>
+    /// The title's parts (<c>0x4AAC0D</c>, <c>0x4AC1DE</c>, docs/rendering/drawing.md#the-title): each part whose
+    /// rectangle, with its right and bottom edges, meets <paramref name="area"/>, its text drawn by the text painter
+    /// from the rectangle's corner with the rectangle's width as its room, unclipped in a metafile. A centre title
+    /// that is the placeholder "Chart Title" (string 720), in any case, is drawn with no characters in its first line.
+    /// A picture in a part isn't drawn, as a box's isn't here.
+    /// </summary>
+    private void PaintTitle(Pages pages, TextObject?[] title, in Bounds area)
+    {
+        for (int p = 0; p < pages.Parts.Length; p++)
+        {
+            var r = pages.Parts[p];
+            int right = r.Right + 1, bottom = r.Bottom + 1;
+            if (Math.Max(r.Left, area.Left) >= Math.Min(right, area.Right) || Math.Max(r.Top, area.Top) >= Math.Min(bottom, area.Bottom))
+                continue;
+            if ((uint)p >= (uint)title.Length || title[p] is not { Kind: not 1 } text)
+                continue;
+            if (p == 1 && IsPlaceholder(text.Text) && text.LineCount > 0)
+            {
+                text = text.Clone();
+                text.Lines[0].Break = 0;
+            }
+
+            PaintText(-1, text, r.Left, r.Top, right - r.Left - 1, null);
+        }
+    }
+
+    /// <summary>Whether a title is "Chart Title", as <c>lstrcmpiA</c> compares it.</summary>
+    private static bool IsPlaceholder(ReadOnlySpan<byte> text)
+    {
+        var placeholder = "Chart Title"u8;
+        if (text.Length != placeholder.Length)
+            return false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if ((text[i] | 0x20) != (placeholder[i] | 0x20) || (text[i] | 0x20) is < (byte)'a' or > (byte)'z' && text[i] != placeholder[i])
+                return false;
+        }
+
+        return true;
+    }
+
     private TextObject? TextOf(int box, int index) =>
         _groups!.Texts is { } all && (uint)box < (uint)all.Length && all[box] is { } texts && (uint)index < (uint)texts.Length
             ? texts[index]
@@ -57,7 +99,7 @@ public sealed partial class ChartDrawing
     /// is raised or sunken, then the text itself; each pass piece by piece, a piece running to the end of its run or
     /// to the line's last break, from the line's left, each after the last by its width.
     /// </summary>
-    private void PaintText(int box, TextObject text, int x, int y, int room, ClipRectangle within)
+    private void PaintText(int box, TextObject text, int x, int y, int room, ClipRectangle? within)
     {
         var lines = text.Lines;
         var runs = text.Runs;
@@ -278,7 +320,7 @@ public sealed partial class ChartDrawing
     /// overhang of the measuring DC's font, from half that overhang (at most half the average width) to the left.
     /// Nothing for no characters.
     /// </summary>
-    private void Out(int box, int x, int y, ReadOnlySpan<byte> piece, in TextRun run, int colour, int room, ClipRectangle within)
+    private void Out(int box, int x, int y, ReadOnlySpan<byte> piece, in TextRun run, int colour, int room, ClipRectangle? within)
     {
         if (piece.IsEmpty)
             return;

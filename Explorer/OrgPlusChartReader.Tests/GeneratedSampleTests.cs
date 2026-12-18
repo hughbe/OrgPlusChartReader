@@ -2766,7 +2766,7 @@ public class GeneratedSampleTests
         // docs/rendering/assistants-and-co-managers.md#a-lone-co-manager: no second joining line; the stem from 1 below
         // its outline (234) to the row's joining line at 257.
         var (chart, layout) = Laid("Structure", "LoneCoManager");
-        Assert.False(chart.Groups.Any(g => g.IsCoManager));
+        Assert.DoesNotContain(chart.Groups, g => g.IsCoManager);
         Assert.True(HasLine(layout, 612, 235, 612, 257));
         Assert.Equal((556, 314), TextAt(layout, "B3"));
     }

@@ -66,8 +66,14 @@ public sealed class TextObject(byte[] bytes)
 
     public int Height { get => I(0x28); set => W(0x28, value); }
 
-    /// <summary>Where its lines are placed from.</summary>
+    /// <summary>The control's insets it was laid out within: its lines are placed from the left one.</summary>
     public int Left => I(0x2C);
+
+    public int Top => I(0x30);
+
+    public int Right => I(0x34);
+
+    public int Bottom => I(0x38);
 
     /// <summary>The width it was measured at, or -1 when it is to be measured again.</summary>
     public int MeasuredAt { get => I(0x3C); set => W(0x3C, value); }

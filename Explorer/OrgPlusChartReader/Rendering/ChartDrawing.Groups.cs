@@ -39,6 +39,22 @@ public sealed partial class ChartDrawing
     }
 
     /// <summary>
+    /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units: the title, then the
+    /// groups from the top group at the anchor the pages settled.
+    /// </summary>
+    public static ChartDrawing Draw(ChartGroups read, GroupLayout layout, Pages pages, in Bounds area)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(pages);
+        var drawing = new ChartDrawing { _groups = layout };
+        drawing.PaintTitle(pages, read.Title, area);
+        if ((uint)read.Root < (uint)read.Groups.Length && read.Groups[read.Root] is { } top)
+            drawing.PaintGroups(top, pages.AnchorX, pages.AnchorY, area);
+        drawing.Finish();
+        return drawing;
+    }
+
+    /// <summary>
     /// Draws a chart's groups as the program prints them: a walk for the shadows, a walk for the shadows in a second
     /// colour when there are any, then a walk for the lines and boxes, each from the top group with its origin at
     /// (<paramref name="x"/>, <paramref name="y"/>), over <paramref name="area"/> in page view units.
@@ -48,6 +64,16 @@ public sealed partial class ChartDrawing
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(top);
         var drawing = new ChartDrawing { _groups = layout };
+        drawing.PaintGroups(top, x, y, area);
+        drawing.Finish();
+        return drawing;
+    }
+
+    /// <summary>The page painter's walks of the groups (<c>0x4AB1FA</c>).</summary>
+    private void PaintGroups(Group top, int x, int y, in Bounds area)
+    {
+        var layout = _groups!;
+        var drawing = this;
         var painter = new GroupPainter(drawing);
         drawing._walk = Walk.Shadows;
         layout.Walk(top, x, y, area, ref painter);
@@ -61,8 +87,6 @@ public sealed partial class ChartDrawing
         drawing._walk = Walk.Chart;
         drawing._afterSecond = second;
         layout.Walk(top, x, y, area, ref painter);
-        drawing.Finish();
-        return drawing;
     }
 
     private void Finish()

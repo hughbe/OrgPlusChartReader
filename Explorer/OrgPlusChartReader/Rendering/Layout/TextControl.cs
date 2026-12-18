@@ -540,6 +540,13 @@ public sealed partial class TextControl
                             breakAt++;
                             keep = keep < 0 ? 0 : -1;
                         }
+                        if (breakAt <= segment)
+                        {
+                            // At a negative width the program takes nothing and loops forever, so it can't open the
+                            // chart (docs/rendering/text-control.md#laying-out-the-lines); one character is taken.
+                            breakAt = segment + 1;
+                            keep = -1;
+                        }
                         if (keep < 0)
                             fitted = Extent(segment, breakAt - segment);
                         pending = pending + fitted - overhang;

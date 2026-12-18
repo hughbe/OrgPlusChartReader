@@ -46,12 +46,14 @@ public class BodyInfoRecord : OrganizationChartRecord
     public uint SubtreeGap { get; set; }
 
     /// <summary>
-    /// The position of a draggable guide, in view units measured in from the page margins. Guide lines are drawn at this inset.
+    /// How wide the left and right parts of the title's top row may be, in view units: the title layout narrows them
+    /// to leave the centre title its text's width and 10, and at least 72 (docs/rendering/drawing.md#the-title).
     /// </summary>
-    public uint GuideInset1 { get; set; }
+    public uint TitleSideWidth { get; set; }
 
-    /// <summary>The position of a second draggable guide. See <see cref="GuideInset1"/>.</summary>
-    public uint GuideInset2 { get; set; }
+    /// <summary>How wide the left and right parts of the title's bottom row, the footers, may be. See
+    /// <see cref="TitleSideWidth"/>.</summary>
+    public uint FooterSideWidth { get; set; }
 
     /// <summary>
     /// The high byte of the program's internal colour value. 0xFF means the default colour,
@@ -86,8 +88,8 @@ public class BodyInfoRecord : OrganizationChartRecord
         BackgroundColor = ReadColor(offset);
 
         SubtreeGap = ReadUInt32(20);
-        GuideInset1 = ReadUInt32(24);
-        GuideInset2 = ReadUInt32(28);
+        TitleSideWidth = ReadUInt32(24);
+        FooterSideWidth = ReadUInt32(28);
         ColorHighByte = ReadUInt16(32);
     }
 

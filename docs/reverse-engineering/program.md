@@ -222,7 +222,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4E7BE0` | the text control's line layout: word by word across runs, each line written by `0x4E6FB1`. Ported in `TextControl` | [title parts](../format/records/0x0026-title-part-index.md), [the text control](../rendering/text-control.md#laying-out-the-lines) |
 | `0x421E72` | the row layout routine (`CHBHorizHandler`); error `0x67` when a group passes 2880 × 2160 or a row's width so far passes 2880. Ported as `GroupLayout.Row` | [groups](../rendering/groups.md#the-row-routine), [rows](../rendering/rows.md) |
 | `0x4375BE` | the top of the layout: sets the gap between subtrees (`0x5310D0`) from its third argument, the document's `+0x1D2`, makes a top chain style 25 (`0x437669`) and lays the top group out through the style table | [groups](../rendering/groups.md#the-order-of-the-layout) |
-| `0x48D237` | reads `0x0020`: the character set (offset 14), and the gap between subtrees (offset 20), kept in the document at `+0x1D2` (`0x48D320`) in view units (`0x495134`) | [`0x0020`](../format/records/0x0020-page-info.md#the-gap-between-subtrees) |
+| `0x48D237` | reads `0x0020`: the character set (offset 14), the gap between subtrees (offset 20), kept in the document at `+0x1D2` (`0x48D320`) in view units (`0x495134`), and the title and footer side widths (offsets 24 and 28) at `+0xA6` and `+0xAA` | [`0x0020`](../format/records/0x0020-page-info.md#the-gap-between-subtrees) |
 | `0x52DE00` | the table of style routines, by internal style: `0x438614` for the row styles, `0x438703` for the column styles | [groups](../rendering/groups.md#the-order-of-the-layout) |
 | `0x438614` | the row styles' routine: sizes the group again when `0x436AE9` says to, then lays it out with `0x421A80`, boxes 0 to 100 | [groups](../rendering/groups.md#the-order-of-the-layout) |
 | `0x4360FD` | puts a row on top of its contour: the row's step and, above it, the stem's; a staggered row's lower boxes' step | [groups](../rendering/groups.md#the-row-routine), [contours](../rendering/contours.md) |
@@ -257,12 +257,18 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x424003` | in the row routine: starts a group's line below the parent's lines under its frame, when the flag a line beside its parent's side set earlier in the run is set and `0x421C7C` says so | lines outside the markers |
 | `0x41DA68`, `0x41DB0C` | in the column routine: hand the row routine one box, and then the last row, of the group | lines outside the markers |
 | `0x423612`, `0x42373C` | in the row routine: set the side passed to `0x421C7C`, 1 (left: styles 2, 5, 9) and 0 (right: 7, 16, 18), from the style switch at `0x423C4B` | lines outside the markers |
-| `0x4D23C0` | pagination: reads the two centring flags | [the page](../rendering/page.md) |
+| `0x4D23C0` | pagination, across (second argument 0) or down (1): fits the chart to pages when `+0x2A` has flag 4, counts the pages and places the chart. Ported in `Pages` | [the page](../rendering/page.md#how-the-pages-are-settled), [fitting to pages](../rendering/page.md#fitting-to-pages) |
 | `0x4D2F8C` | in pagination: centres the chart on its outline | [the page](../rendering/page.md#centred) |
-| `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) for pagination | the page |
+| `0x41A77F` | reads the chart's outline from its block (offset `0x1C`) into the document (`+0x4E`, `+0x52`, the stem at `+0x76`), then paginates across and lays the title out | [the page](../rendering/page.md#how-the-pages-are-settled) |
+| `0x4D440A` | paginates across and lays the title out a second time as the chart opens | [the page](../rendering/page.md#how-the-pages-are-settled) |
+| `0x48BA35` | sets the pages' first span, 5000 each way, and 10 pages each way | [the page](../rendering/page.md#evidence) |
+| `0x48C9D2` | reads `0x009B`: enabled into `+0x2A` flag 4, the scale into `+0x1F2`, the pages into `+0x3A` and `+0x26E` | [`0x009B`](../format/records/0x009b-fit-to-pages.md#reading) |
 | `0x436BF7` | sets a group's rectangle (`+0x1C`) from its contour, the widest reach of each side (`SetRect` at `0x436D83`): a stack's frame, and at the root the chart's outline | [contours](../rendering/contours.md#the-outline), [the page](../rendering/page.md) |
 | `0x4358C0` | a contour's right side, `0x40` + 8*d* bytes after its left | [contours](../rendering/contours.md) |
-| `0x4D3558` | the title layout | [drawing](../rendering/drawing.md#the-title) |
+| `0x4D3558` | the title layout: the six parts' rectangles from the side widths, then the pagination down. Ported in `Pages` | [drawing](../rendering/drawing.md#the-other-parts) |
+| `0x470629` | a title part's height at a width: lays its text out again unless it was laid out at that width less 8 | [drawing](../rendering/drawing.md#the-other-parts) |
+| `0x4AC1DE` | draws one title part, through `0x4ABFC1`, from its rectangle's corner | [drawing](../rendering/drawing.md#printing-it) |
+| `0x4AA598` | the page's background on screen: the page breaks, the margins and the dotted guides at each title side width | [`0x0020`](../format/records/0x0020-page-info.md#the-title-side-widths) |
 | `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
 | `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
 | `0x41E25F` and 15 more in the column routine | a branch to a hidden box that has a group below it (`0x4385D2`): to its `+0x60` instead of its side, unclipped (`0x436918`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |

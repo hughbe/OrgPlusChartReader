@@ -1,0 +1,35 @@
+using OrgPlusChartReader.Rendering;
+using OrgPlusChartReader.Rendering.Layout;
+
+namespace OrgPlusChartReader.Tests;
+
+/// <summary>The pagination and the title's layout (<see cref="Pages"/>) where the program never finishes.</summary>
+public class PagesTests
+{
+    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+
+    [Fact]
+    public void TitleOfNegativeWidth_TakesACharacterALine()
+    {
+        // On a page 58 wide a title side width of 100 leaves the centre title a negative width, at which the program
+        // wraps for ever (docs/rendering/text-control.md#laying-out-the-lines). The reader takes a character a line.
+        var data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", "TitleWrappedInWords.opx"));
+        int record = data.AsSpan().IndexOf((ReadOnlySpan<byte>)[0x20, 0x00, 0x22, 0x00, 0x22, 0x00]);
+        Assert.True(record > 0);
+        BitConverter.TryWriteBytes(data.AsSpan(record + 4 + 24), 100);
+
+        var file = new OrganizationChart(data);
+        var read = GroupReader.Read(file);
+        var layout = GroupLayout.Open(read, s_fonts);
+        var top = read.Groups[read.Root]!;
+        layout.Size(top, force: true);
+        layout.LayOut(top, read.SubtreeGap, force: true);
+        var pages = Pages.Settle(file, read, layout);
+
+        var title = read.Title[1]!;
+        Assert.Equal(72, pages.TopSide);
+        Assert.Equal(22, title.LineCount);
+        foreach (var line in title.Lines)
+            Assert.Equal(1, line.Break);
+    }
+}

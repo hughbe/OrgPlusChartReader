@@ -103,6 +103,31 @@ The program stores an anchor y for a centred chart only when it [converts](../fo
 
 with *T*, *H*, *B* and *a* as above.
 
+## How the pages are settled
+
+The program settles the pages as the chart opens, after the layout: it counts the pages across and places the chart across them, lays the [title](drawing.md#the-other-parts) out on that span, which ends by counting the pages down and placing the chart down them, and then does all of that once more with the title as laid out. Each count works the same way along its direction:
+
+- The margins are never less than the printer's unprintable strips.
+- A page's **step** is the page less both strips and twice the edge allowance.
+- The chart needs its outline and both margins; down the page, also the tallest part of the title's top row that overlaps the chart across, and the tallest of its bottom row.
+- That fits one page, or two pages less their overlap (twice the page, less twice the edge allowance and both strips), or else two such pages and as many steps more as cover the rest.
+- The count is made again only when the chart no longer fits the pages, the step has changed, or the chart would fit one page fewer.
+- When the pages down change, the title's bottom row moves with their bottom.
+
+The chart is then [centred](#centred) or [kept on the pages](#not-centred) as the sections above say.
+
+## Fitting to pages
+
+With fit to pages set ([`0x009B`](../format/records/0x009b-fit-to-pages.md)), each count first works out how small the chart must be printed to fit the pages asked for:
+
+1. The margins are taken at the stored scale, when there is one.
+2. The room is the pages across (or down) asked for, less the overlaps between them, less both margins. Down the pages, the title's rows also take their room.
+3. The scale is the smaller of the room across over the outline's width + 36 and the room down over its height + 36.
+4. At 1 or more, or 0, the chart is printed at its own size and the stored scale is 0. Otherwise the page, the printer's strips and the edge allowance are enlarged by the inverse of the scale for the count, the margins are enlarged with them, and the scale is stored in thousandths, rounded down.
+5. The margins are kept, rounded half up.
+
+So the pages are counted as if they were larger, and the chart is printed smaller to fill them. `MarginsTwoPages`, two pages wide, fitted to one page puts its stem at 812 instead of 1274.
+
 ## What is printed
 
 The metafile holds what is in the area the host asks for.
@@ -116,6 +141,9 @@ So with the first page as the area, which lines beyond its right edge are printe
 The program refuses a chart larger than about 20 × 15 inches ([maximum chart size](../format/reading.md#maximum-chart-size)).
 
 ## Evidence
+
+- **The passes:** the open calls `0x41A77F`, which sets the document's outline (`+0x4E`, `+0x52`) and stem (`+0x76`) and calls the pagination across (`0x4D23C0` with its second argument 0) and the title layout (`0x4D3558`), which ends with the pagination down (second argument 1); then `0x4D440A` runs the pagination across and the title layout again. The anchor is the document's `+0x6E` and `+0x72`, the span `+0x56` and `+0x5A` (5000 at first, from `0x48BA35`), the step `+0x5E` and `+0x62`, the margins `+0x7A` to `+0x86`, the strips `+0x8A` to `+0x96`, the counts `+0x9A` and `+0x9E` (10 at first) and the edge allowance `+0xA2`. The C# `Pages` ports them and gives the walk's anchor for all 848 program-written samples (`GroupPicture_MatchesTheProgram`), the 13,858 corpus charts (`CorpusGroups_MatchTheProgram`) and 292 charts of random text (`PaintedTests`).
+- **Fitting to pages:** the start of `0x4D23C0` (`0x4D2531` to `0x4D2D45`) when the document's `+0x2A` has flag 4; the constants are 1000.0 (`0x530130`), 1.0 (`0x530138`), 0.0 (`0x530140`) and 0.5 (`0x530148`). Measured on five charts, each fitted to one, two and three pages across and down with stored scales of 0, 500 and 750 (`PaintedTests`, `test_fitting_to_pages_scales_the_margins_with_the_chart`).
 
 - **Pages that overlap:** Org Plus for Windows 3.0's `Samples/OrgPlus3/TUTOR1.OPX` and `TUTOR2.OPX`, landscape with margins of 72 and a printer edge allowance of 7, are wider than a page: the program centres them across pages that overlap by 14 and wraps their titles to that span, and the C# layout draws both as it does.
 - **The title's text shadow:** `Samples/OrgPlus3/SAMPLE2.OPX` has a title with a text shadow; its chart starts that much lower on each title line.

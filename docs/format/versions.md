@@ -109,7 +109,7 @@ Without a message, it also:
 
 - sets the writer id to 4;
 - clears the branch markers, page breaks and the flag after them ([`0x0FFD`](records/0x0ffd-global-info.md) offsets 2, 4 and 6) and sets the default styles (offsets 14 and 18) to 0 and 25;
-- zeroes the two guide insets ([`0x0020`](records/0x0020-page-info.md) offsets 24 and 28) and sets offset 20 to 22;
+- zeroes the title and footer side widths ([`0x0020`](records/0x0020-page-info.md) offsets 24 and 28) and sets offset 20 to 22;
 - clears [`0x0022`](records/0x0022-page-setup.md) offset 8 (centre vertically) and sets offset 10 (centre horizontally). A chart that was centred vertically keeps its place: before converting, the program stores at offset 40 the anchor y that [centring gave it](../rendering/page.md#the-saved-anchor-y);
 - replaces the templates with template 0 and one template for each set of the four fields that a box has text in (its id is that set, as bits in the order the fields were kept, or 1 for none), and gives each box the template of its set. Every template's insets are 8. The canvas's template is the top box's;
 - keeps the field definitions of the four fields only, as text fields named Name, Title, Comment 1 and Comment 2 in the order kept, numbered in the order of their old numbers;

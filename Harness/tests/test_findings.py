@@ -8175,3 +8175,66 @@ def test_a_shadows_steps_in_a_metafile_are_the_offset_divided(chart):
     assert steps == [(1, 0), (1, 1), (0, 1), (0, 1)]
     outlines = [p[0] for p, brush in zip(Scene.of(verdict).polygons, Scene.of(verdict).polygon_brushes) if brush["style"] == 1]
     assert (532, 93) in outlines and (531, 94) in outlines
+
+
+def _walk_anchor(chart, data, monkeypatch):
+    """Where the program's walk starts the top group when it prints the chart, its groups left as they are."""
+    from orgharness import painted
+    from orgharness.app import WHOLE_CHART
+
+    monkeypatch.setattr(painted, "_change", lambda block, rng: None)
+    recorder = painted.PaintedRecorder(1000)
+    assert chart.open(data, probes=[recorder], metafile=True, area=WHOLE_CHART).accepted
+    return tuple(recorder.anchor)
+
+
+@pytest.mark.parametrize("scale, across, down, anchor", [
+    (0, 1, 1, (812, 41)), (0, 1, 2, (812, 41)), (0, 2, 1, (1274, 41)), (500, 1, 1, (674, 41)), (750, 1, 1, (739, 41)),
+])
+def test_fitting_to_pages_scales_the_margins_with_the_chart(chart, monkeypatch, scale, across, down, anchor):
+    """docs/rendering/page.md#fitting-to-pages: with 0x009B on, 0x4D23C0 finds the scale (under 1) at which the chart
+    fits the pages, enlarges the page by its inverse and keeps the margins so; two pages of 1-inch margins on one page
+    move the chart's stem from 1274 to 812. The stored scale is the last one, by which the margins are taken first."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Layout", "MarginsTwoPages.opx"))
+    assert _walk_anchor(chart, data, monkeypatch) == (1274, 41)
+    fitted = mutate.edit(data, ["set=0x009B:2:u16=1", f"set=0x009B:4:u16={scale}", f"set=0x009B:6:u16={across}",
+                                f"set=0x009B:8:u16={down}"])
+    assert _walk_anchor(chart, fitted, monkeypatch) == anchor
+
+
+@pytest.mark.parametrize("side, anchor", [(300, (612, 41)), (500, (612, 74)), (1000, (612, 734))])
+def test_the_title_side_width_narrows_the_centre_title(chart, monkeypatch, side, anchor):
+    """docs/format/records/0x0020-page-info.md: offset 24 of 0x0020 is the title's side width (0x48D237 to +0xA6),
+    which 0x4D3558 takes off each side of the centre part, at most what leaves its text and 10; a narrower centre
+    title wraps taller and pushes the chart down."""
+    data = mutate.edit(read(os.path.join(REPO, "Samples", "Lots.opx")), [f"set=0x0020:24:u32={side}"])
+    assert _walk_anchor(chart, data, monkeypatch) == anchor
+
+
+def test_a_title_part_of_negative_width_never_finishes_wrapping(chart):
+    """docs/rendering/text-control.md#laying-out-the-lines: on a page 58 wide a side width over 25 leaves the centre
+    title, less its insets of 4, a negative width, at which 0x4E7BE0 breaks a word before its first character and
+    loops, fitting characters (0x4E74BD) for ever; at a side width of 20 it lays the title out."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Layout", "TitleWrappedInWords.opx"))
+
+    def fits(side):
+        calls = []
+
+        class Fits:
+            def start(self, emu):
+                def fit(e):
+                    calls.append(1)
+                    if len(calls) == 10_000:
+                        e.uc.emu_stop()
+                emu.watch(0x4E74BD, fit)
+
+            def stop(self, emu):
+                pass
+
+        verdict = chart.open(mutate.edit(data, [f"set=0x0020:24:u32={side}"]), probes=[Fits()])
+        return len(calls), verdict.accepted
+
+    calls, accepted = fits(20)
+    assert accepted and calls < 100
+    calls, accepted = fits(100)
+    assert not accepted and calls > 5_000
