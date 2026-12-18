@@ -578,6 +578,9 @@ public sealed class Chart
     {
         var shapes = new List<ChartShape>();
         ChartShape? shape = null;
+        BitmapHeaderRecord? bitmap = null;
+        List<BitmapDataRecord>? bands = null;
+        List<PictureDataRecord>? chunks = null;
         foreach (var record in section.Records)
         {
             switch (record)
@@ -585,6 +588,27 @@ public sealed class Chart
                 case ShapeRecord r:
                     shape = new ChartShape(r, defaultStyle);
                     shapes.Add(shape);
+                    break;
+                // A picture's records, closed by its size (docs/format/pictures.md#the-records).
+                case BitmapHeaderRecord header when shape != null:
+                    bitmap = header;
+                    (bands ??= []).Clear();
+                    break;
+                case BitmapDataRecord band when bitmap != null:
+                    bands!.Add(band);
+                    break;
+                case PictureDataRecord chunk when shape != null:
+                    if (chunk.ChunkCount != 0)
+                        (chunks ??= []).Clear();
+                    (chunks ??= []).Add(chunk);
+                    break;
+                case PictureSizeRecord when shape != null:
+                    if (bitmap != null)
+                        shape.Picture = ChartPicture.FromBitmap(bitmap, bands!);
+                    else if (chunks is { Count: > 0 })
+                        shape.Picture = ChartPicture.FromChunks(chunks);
+                    bitmap = null;
+                    chunks?.Clear();
                     break;
                 case BorderRecord border when shape != null && border.Id == OrganizationChartRecordId.Border:
                     shape.Border = border;
@@ -762,6 +786,9 @@ public sealed class ChartShape
 
     /// <summary>The shape's anchor (<c>0x0097</c>), or null: it is centred on <see cref="AnchorBox"/>'s centre plus the anchor's offsets.</summary>
     public AnchorRecord? Anchor { get; internal set; }
+
+    /// <summary>A picture shape's picture (types 6 and 8), or null.</summary>
+    public ChartPicture? Picture { get; internal set; }
 
     /// <summary>The box the shape is anchored to (an index in <see cref="Chart.Boxes"/>), or -1.</summary>
     public int AnchorBox { get; internal set; } = -1;

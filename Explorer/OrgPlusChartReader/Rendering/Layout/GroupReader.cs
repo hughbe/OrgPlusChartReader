@@ -28,6 +28,12 @@ public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int S
     /// the chart has no frame.
     /// </summary>
     public BoxEntry Frame { get; init; }
+
+    /// <summary>
+    /// The pictures in boxes' fields, by the class and first store id a picture field's data holds (<c>+0</c> and
+    /// <c>+4</c>), or null when no box has one.
+    /// </summary>
+    public Dictionary<(int Class, int Id), ChartPicture>? Pictures { get; init; }
 }
 
 /// <summary>
@@ -84,7 +90,7 @@ public static partial class GroupReader
 
         return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
             reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates,
-            reader.SilentPositions.ToArray()) { Frame = reader.Frame };
+            reader.SilentPositions.ToArray()) { Frame = reader.Frame, Pictures = reader.Pictures };
     }
 
     private sealed partial class Reader

@@ -179,14 +179,15 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
 | `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
-| `ChartDrawing` | `ChartDrawing.Draw(layout)` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text and labels included. `Draw(layout, area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
+| `ChartDrawing` | `ChartDrawing.Draw(layout)` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `Draw(layout, area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw and `Images` the bitmaps its image primitives draw, both by the primitive's `Item`. A picture is drawn as the program prints it: bitmaps by `StretchDIBits`' rules and frames round pictures in boxes, but no metafiles. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
 | `ChartRaster` | `ChartRaster.Render(layout, drawing, fonts, dpi)` paints the primitives by GDI's rules; `ToPng()` encodes the result. | [rasterising](rendering/rasterising.md) |
+| `ChartPicture`, `DrawnImage` | A picture as its records hold it: a packed bitmap, a bitmap with a palette in bands, or a metafile (`ChartShape.Picture` for a picture shape, `ChartGroups.Pictures` for pictures in boxes). A `DrawnImage` is one `StretchDIBits` call's bitmap; `ToRgb()` decodes it as Windows does: 1, 4, 8, 16, 24 and 32 bits a pixel, run-length encoded 4 and 8 bits, either way up. | [pictures](format/pictures.md), [drawing them](rendering/shapes.md#pictures) |
 
 ### What the layout gives
 
 | `ChartLayout` property | Holds |
 |---|---|
-| `Read` | the chart's groups as the program reads them (`ChartGroups`): the groups by id, the table of levels, the top group, each box's texts, the fields, the title's parts, the face map and the compiled templates |
+| `Read` | the chart's groups as the program reads them (`ChartGroups`): the groups by id, the table of levels, the top group, each box's texts, the fields, the title's parts, the face map, the compiled templates and the pictures in boxes |
 | `Groups` | the `GroupLayout` that laid them out, its groups as the program keeps them |
 | `Result` | what laying out came to: `Done`, or the error the program stops opening the chart with |
 | `Pages` | the pages across and down, the margins, the title's parts and the anchor the walk starts the top group at |
@@ -280,7 +281,7 @@ The samples sit in a synced folder that makes "Name 2.ext" copies; the tests ski
 - **Box outlines.** Every outline it computes is printed, as a rectangle or as four lines, and every rectangle printed is a box or a drop shadow.
 - **Connecting lines.** Every line printed that isn't the edge of a rectangle, with its pen's width and colour.
 - **Text.** Every string, at its position, in its font and colour.
-- **The whole picture.** Every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, and every string.
+- **The whole picture.** Every fill with its colour, every arrowhead, every rounded rectangle and arc, every line (borders, double borders, dashes and dots, stepped shadows, connecting lines, connectors and drawn lines) with its width, colour and clip, every string, every picture's frame, and every bitmap with its place, its size and a digest of its pixels as Windows decodes them.
 
 The first two leave out shaped boxes, whose outlines aren't rectangles. The program's primitives are compared as a set: the drawing order was read from the program but isn't compared.
 

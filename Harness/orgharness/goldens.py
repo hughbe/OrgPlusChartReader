@@ -36,7 +36,7 @@ import random
 import sys
 from typing import Dict, List, Sequence
 
-from . import trees
+from . import dib, trees
 from .app import WHOLE_CHART, OrgChart
 from . import REPO_DIR
 from .scene import Scene
@@ -160,7 +160,7 @@ def picture(verdict) -> Dict[str, list]:
     key = lambda item: json.dumps(item)
     polygons = sorted(zip(([list(p) for p in poly] for poly in scene.polygons), map(_brush, scene.polygon_brushes),
                           map(_pen, scene.polygon_pens)), key=key)
-    return {
+    result = {
         "boxes": sorted(([*b, _pen(p), _brush(r)] for b, p, r in scene.fills), key=key),
         "lines": sorted(([list(a), list(b), _pen(p)] + ([list(c)] if c else [])
                          for (a, b), p, c in zip(scene.lines, scene.line_pens, scene.line_clips)), key=key),
@@ -171,6 +171,15 @@ def picture(verdict) -> Dict[str, list]:
         "arcs": sorted(([*a, _pen(p)] + ([list(c)] if c else []) for a, p, c in zip(scene.arcs, scene.arc_pens, scene.arc_clips)), key=key),
         "texts": sorted(([t.x, t.y, t.text, _font(t.font)] for t in scene.texts), key=key),
     }
+    # A chart with pictures has rectangles (a picture's frame) and bitmaps; others have neither, and no key for them.
+    rectangles = sorted(([*r, _pen(p), _brush(b)] + ([list(c)] if c else []) for r, p, b, c in scene.frames), key=key)
+    if rectangles:
+        result["rectangles"] = rectangles
+    images = sorted(([*r, *dib.decode(bmp)[:2], dib.digest(bmp)] + ([list(c)] if c else []) for r, bmp, c in scene.images),
+                    key=key)
+    if images:
+        result["images"] = images
+    return result
 
 
 def write(result: Dict[str, dict], f) -> None:

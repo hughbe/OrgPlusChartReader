@@ -294,6 +294,6 @@ public sealed partial class ChartLayout
     }
 
     private const int ShapeEdge = 6;
-    private const int ShapeInset = 4;
+    internal const int ShapeInset = 4;
     private const int MinimumShapeSize = 10;
 }

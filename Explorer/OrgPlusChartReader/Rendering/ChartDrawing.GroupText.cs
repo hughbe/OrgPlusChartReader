@@ -39,18 +39,48 @@ public sealed partial class ChartDrawing
             return;
 
         int x = ox + e.Rect.Left + place.X, y = oy + e.Rect.Top + place.Y;
-        if (text.Kind != 1)
+        if (text.Kind == 1)
+            PaintFieldPicture(e, text, x, y, place.Room, within);
+        else
             PaintText(e.Box, text, x, y, place.Room, within);
         if (place.Labelled != 0)
             PaintLabel(e.Box, index, text, x - place.LabelWidth, y, within);
     }
 
     /// <summary>
+    /// A picture field (DrawPosition, <c>0x432A9F</c> to <c>0x432BB0</c>, docs/rendering/drawing.md#pictures-in-boxes):
+    /// its picture at its shown size, at the field's left, its right edge at the field's room, or halfway between by
+    /// its alignment, then a frame round it one unit wide in the box's border colour, whether or not there is a
+    /// picture to draw.
+    /// </summary>
+    private void PaintFieldPicture(in BoxEntry e, TextObject text, int x, int y, int room, ClipRectangle within)
+    {
+        ReadOnlySpan<int> data = text.Data;
+        // An empty picture field's object can end before its last words: the program reads what follows it in
+        // memory, which the harness has as 0 (docs/rendering/drawing.md#pictures-in-boxes).
+        data = data[..Math.Min(data.Length, Math.Max(0, (text.Size - 0x50 - text.DataAt) / 4))];
+        int width = Word(data, 3), height = Word(data, 4);
+        int left = x + Word(data, 8) switch
+        {
+            0 => 0,
+            6 => (room - width) / 2,
+            _ => room - width,
+        };
+        if (Word(data, 1) >= 0 && _layout.Read.Pictures is { } pictures
+            && pictures.TryGetValue((Word(data, 0), Word(data, 1)), out var picture))
+            DrawPicture(picture, left, y, left + width, y + height, within);
+        _primitives.Add(new Primitive(PrimitiveKind.Rectangle, e.Box, left, y, left + width, y + height, 1, e.BorderColour,
+            clip: within));
+    }
+
+    private static int Word(ReadOnlySpan<int> data, int k) => k < data.Length ? data[k] : 0;
+
+    /// <summary>
     /// The title's parts (<c>0x4AAC0D</c>, <c>0x4AC1DE</c>, docs/rendering/drawing.md#the-title): each part whose
     /// rectangle, with its right and bottom edges, meets <paramref name="area"/>, its text drawn by the text painter
     /// from the rectangle's corner with the rectangle's width as its room, unclipped in a metafile. A centre title
     /// that is the placeholder "Chart Title" (string 720), in any case, is drawn with no characters in its first line.
-    /// A picture in a part isn't drawn, as a box's isn't here.
+    /// The title's reader skips pictures, so a part is never one.
     /// </summary>
     private void PaintTitle(Pages pages, TextObject?[] title, in Bounds area)
     {
@@ -329,7 +359,7 @@ public sealed partial class ChartDrawing
         var texts = _groupTexts ??= [];
         texts.Add(new TextPlacement(box, x, y, s_ansi.GetString(piece), _face, -2 * _fontSize, (_fontStyle & 1) != 0,
             (_fontStyle & 2) != 0, (_fontStyle & 4) != 0, colour & 0xFFFFFF));
-        _primitives.Add(new Primitive(PrimitiveKind.Text, box, x, y, 0, 0, 0, colour & 0xFFFFFF, text: texts.Count - 1,
+        _primitives.Add(new Primitive(PrimitiveKind.Text, box, x, y, 0, 0, 0, colour & 0xFFFFFF, item: texts.Count - 1,
             clip: within));
     }
 }

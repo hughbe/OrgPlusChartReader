@@ -60,6 +60,9 @@ public static partial class GroupReader
 
         public readonly TextObject?[] FieldTexts = new TextObject?[MaxTexts];
         public readonly TextObject?[] TitleTexts = new TextObject?[MaxTexts];
+
+        /// <summary>The pictures in boxes' fields, by class and first store id.</summary>
+        public Dictionary<(int Class, int Id), ChartPicture>? Pictures;
         public readonly List<TextObject?[]> BoxTexts = [];
 
         private const int MaxTexts = 31;
@@ -914,6 +917,10 @@ public static partial class GroupReader
             W(d, cls);
             W(d + 0x14, width);
             W(d + 0x18, height);
+            var chunks = new PictureDataRecord[count];
+            for (int i = 0; i < count; i++)
+                chunks[i] = (PictureDataRecord)list[at - count + 1 + i];
+            (Pictures ??= [])[(cls, first)] = ChartPicture.FromChunks(chunks);
             return at;
         }
 
@@ -944,14 +951,18 @@ public static partial class GroupReader
         {
             int count = (short)U16(list[at].Bytes, 4);
             int first = Allocate(0x6C, count + 1);
+            var header = (BitmapHeaderRecord)list[at];
+            var bands = new List<BitmapDataRecord>(Math.Max(count, 0));
             for (int i = 0; i < count; i++)
             {
                 if (at + 1 >= list.Count)
                     break;
                 if (list[++at].Id != OrganizationChartRecordId.BitmapData)
                     throw new InvalidDataException("A palette's data is cut short.");
+                bands.Add((BitmapDataRecord)list[at]);
             }
 
+            (Pictures ??= [])[(0x6C, first)] = ChartPicture.FromBitmap(header, bands);
             int d = DataAt;
             W(d + 4, first);
             W(d + 8, count);

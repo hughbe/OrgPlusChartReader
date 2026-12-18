@@ -78,7 +78,7 @@ Microsoft's edition can't put a picture in a box: Paste is greyed out while a bo
 
 Every box's copy of a Picture field must lack text, or the file is refused.
 
-The picture is drawn at the size in its `0x0080`, and the box grows to fit it.
+The picture is drawn at the size in its `0x0080`, aligned in the field by its offset `0x26`, and the box grows to fit it ([drawing](../rendering/drawing.md#pictures-in-boxes)). A picture in a title part is skipped when the chart is read.
 
 ### Pasting over a picture in a box
 
@@ -101,7 +101,7 @@ A separate record, [`0x0087` PictureBox](records/0x0087-picture-box.md), marks a
 
 ## Drawing
 
-See [pictures](../rendering/shapes.md#pictures).
+A picture shape is drawn over its rectangle less an inset of 4, and a picture in a box at its shown size inside a frame. A metafile is drawn on screen but not printed. See [shape pictures](../rendering/shapes.md#pictures) and [pictures in boxes](../rendering/drawing.md#pictures-in-boxes).
 
 ## Versions
 

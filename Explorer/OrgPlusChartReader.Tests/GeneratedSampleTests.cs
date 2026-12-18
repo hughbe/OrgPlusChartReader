@@ -1637,6 +1637,152 @@ public class GeneratedSampleTests
         Assert.Equal((width + 8, height + 8), ((int)(shape.Right - shape.Left), (int)(shape.Bottom - shape.Top)));
     }
 
+    [Theory]
+    [InlineData("BoxBitmap", 24, 0)]
+    [InlineData("BoxBitmap8", 8, 256)]
+    public void DeviceBitmapPastedIntoABox_IsABitmapInTheField(string name, int bitsPerPixel, int colours)
+    {
+        // docs/format/pictures.md#pasting-over-a-picture-in-a-box: a CF_BITMAP pasted over a box's picture replaces
+        // its 0x0085s with a 0x0081 and its 0x0082s, and keeps the size it was shown at
+        var records = Records($"Picture/{name}");
+        Assert.Empty(records.OfType<PictureDataRecord>());
+        var header = records.OfType<BitmapHeaderRecord>().Single();
+        Assert.Equal((64, 32, colours), ((int)header.PixelWidth, (int)header.PixelHeight, (int)header.ColorCount));
+        Assert.Equal(bitsPerPixel, BitConverter.ToUInt16(header.BitmapStart, 14));
+        var size = records.OfType<PictureSizeRecord>().Last();
+        Assert.Equal((200u, 100u), (size.Width, size.Height));
+
+        var layout = Layout($"Picture/{name}");
+        var picture = Assert.Single(layout.Read.Pictures!.Values);
+        Assert.Equal((PictureFormat.Bitmap, 64, 32), (picture.Format, picture.Width, picture.Height));
+        Assert.Equal(32, picture.Bands.Sum(b => b.Rows));
+    }
+
+    [Theory]
+    [InlineData("Paste24Bit", PictureFormat.PackedBitmap, 64, 32, 0)]
+    [InlineData("PasteBitmap8", PictureFormat.Bitmap, 64, 32, 1)]
+    [InlineData("PasteBitmapLarge", PictureFormat.Bitmap, 400, 100, 6)]
+    public void PictureShape_HasItsPicture(string name, PictureFormat format, int width, int height, int bands)
+    {
+        var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Picture", name + ".opx"))));
+        var picture = chart.Shapes.Single().Picture!;
+        Assert.Equal((format, width, height, bands), (picture.Format, picture.Width, picture.Height, picture.Bands.Count));
+    }
+
+    [Fact]
+    public void PictureShape_IsDrawnBeforeTheOtherShapes()
+    {
+        // docs/rendering/shapes.md#pictures: Picture/AfterRectangle stores its picture after its rectangle
+        var drawing = ChartDrawing.Draw(Layout("Picture/AfterRectangle"));
+        var primitives = drawing.Primitives.ToList();
+        int image = primitives.FindIndex(p => p.Kind == PrimitiveKind.Image);
+        int rectangle = primitives.FindIndex(p => p.Shape == 0);
+        Assert.Equal(1, primitives[image].Shape);
+        Assert.True(image < rectangle);
+        Assert.All(primitives.Take(image), p => Assert.Equal(PrimitiveKind.Text, p.Kind));
+    }
+
+    [Fact]
+    public void PictureShape_IsDrawnABandAtATime()
+    {
+        // docs/rendering/shapes.md#pictures: PasteBitmapLarge's 100 rows in bands of 17, over 100 view units from the
+        // shape's top less its inset, the last band taking the rest
+        var drawing = ChartDrawing.Draw(Layout("Picture/PasteBitmapLarge"));
+        var images = drawing.Primitives.Where(p => p.Kind == PrimitiveKind.Image).ToList();
+        Assert.Equal([150, 167, 184, 201, 218, 235], images.Select(p => p.Y1));
+        Assert.Equal(250, images[^1].Y2);
+        Assert.All(images, p => Assert.Equal((150, 550), (p.X1, p.X2)));
+
+        // the top band is the blue stripe, the bottom one the red
+        Assert.Equal(new byte[] { 0, 0, 0xFF }, drawing.Images[images[0].Item].ToRgb()[..3]);
+        Assert.Equal(new byte[] { 0xFF, 0, 0 }, drawing.Images[images[^1].Item].ToRgb()[^3..]);
+    }
+
+    [Theory]
+    [InlineData("BoxDibActualSize", 0)]
+    [InlineData("BoxDibCentred", 32)] // (105 - 40) / 2
+    [InlineData("BoxDibRight", 65)]
+    public void PictureField_IsDrawnByItsAlignmentInAFrame(string name, int offset)
+    {
+        // docs/rendering/drawing.md#pictures-in-boxes: the picture at its shown size, moved across by its alignment,
+        // then a frame one unit wide round it in the box's border colour
+        var drawing = ChartDrawing.Draw(Layout($"Picture/{name}"));
+        var frame = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle);
+        Assert.Equal(1, frame.Width);
+        var image = Assert.Single(drawing.Primitives, p => p.Kind == PrimitiveKind.Image);
+        Assert.Equal((frame.X1, frame.Y1, frame.X2, frame.Y2), (image.X1, image.Y1, image.X2, image.Y2));
+        int fieldLeft = ChartDrawing.Draw(Layout("Picture/BoxDibActualSize")).Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle).X1;
+        Assert.Equal(fieldLeft + offset, frame.X1);
+    }
+
+    [Theory]
+    [InlineData("BoxMetafile")]
+    [InlineData("BoxMetafileUnsized")]
+    public void MetafileInABox_IsOnlyItsFrame(string name)
+    {
+        // docs/rendering/drawing.md#pictures-in-boxes: the program plays no metafile into the metafile it prints to
+        var drawing = ChartDrawing.Draw(Layout($"Picture/{name}"));
+        Assert.Single(drawing.Primitives, p => p.Kind == PrimitiveKind.Rectangle);
+        Assert.DoesNotContain(drawing.Primitives, p => p.Kind == PrimitiveKind.Image);
+    }
+
+    [Theory]
+    [InlineData("BoxDib1Bit")]
+    [InlineData("BoxDib4Bit")]
+    [InlineData("BoxDib8Bit")]
+    [InlineData("BoxDib32Bit")]
+    [InlineData("BoxDibRle8")]
+    [InlineData("BoxDibTopDown")]
+    public void PackedBitmap_DecodesAsWindowsDoes(string name)
+    {
+        var image = ChartDrawing.Draw(Layout($"Picture/{name}")).Images.Single();
+        var rgb = image.ToRgb();
+        Assert.Equal(3 * 64 * 32, rgb.Length);
+        byte[] info = image.Info.ToArray();
+        int bits = BitConverter.ToUInt16(info, 14);
+        (byte, byte, byte) Pixel(int x, int y) => (rgb[3 * (y * 64 + x)], rgb[3 * (y * 64 + x) + 1], rgb[3 * (y * 64 + x) + 2]);
+        switch (name)
+        {
+            case "BoxDib32Bit":
+                // blue across, green down from the bottom row, red 128 (generate.py's _dib32)
+                Assert.Equal(((byte)128, (byte)(31 * 255 / 32), (byte)0), Pixel(0, 0));
+                Assert.Equal(((byte)128, (byte)0, (byte)(63 * 255 / 64)), Pixel(63, 31));
+                break;
+            case "BoxDibRle8":
+            {
+                // each row's left half one run of colour y * 8, counted from the bottom row; the right half colours x
+                (byte, byte, byte) Entry(int i) => (info[40 + 4 * i + 2], info[40 + 4 * i + 1], info[40 + 4 * i]);
+                Assert.Equal(Entry(31 * 8), Pixel(0, 0));
+                Assert.Equal(Entry(0), Pixel(31, 31));
+                Assert.Equal(Entry(40), Pixel(40, 5));
+                break;
+            }
+
+            case "BoxDibTopDown":
+            {
+                // stored top row first: its first stored row is the top one
+                Assert.True(image.Height < 0);
+                var first = image.Pixels.Span;
+                Assert.Equal((first[2], first[1], first[0]), Pixel(0, 0));
+                break;
+            }
+
+            default:
+            {
+                // every pixel one of the colour table's 2, 16 or 256 entries
+                var table = Enumerable.Range(0, 1 << bits).Select(i => (info[40 + 4 * i + 2], info[40 + 4 * i + 1], info[40 + 4 * i])).ToHashSet();
+                for (int y = 0; y < 32; y++)
+                    for (int x = 0; x < 64; x++)
+                        Assert.Contains(Pixel(x, y), table);
+                Assert.True(Enumerable.Range(0, 64).Select(x => Pixel(x, 0)).Distinct().Count() > 1);
+                break;
+            }
+        }
+    }
+
+    private static ChartLayout Layout(string sample) => ChartLayout.Compute(Chart.From(new OrganizationChart(
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", sample + ".opx")))), FontCatalog.Mac());
+
     [Fact]
     public void GeneratedSample_HasTheProgramsHeaderAndSettings()
     {
