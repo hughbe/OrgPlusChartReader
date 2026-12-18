@@ -34,7 +34,7 @@ STORE = 0x4D9D6A           # a text object stored in a collection (collection, i
 SET_WIDTH = 0x441C30       # SendMessageA(control, 0x472, 0, width | 32000 << 16): the width to measure at
 START_WIDTH = 0x43F7F3     # the sizing driver's, 32000, when it makes the text control
 LABEL, LABELLED = 0x44211A, 0x44211F  # the call of the label's width (0x44092D), and where it returns
-FIELDS = 0x5310E4          # the handle of the document's fields (object 100, 0x66)
+FIELDS = 0x5310E4          # the handle of the document's fields (object 100, 0x67)
 TEXTS_KIND = 0x66
 # The stores' places in the measure: a missing field made from the blank text, the text control's measure of a
 # field, of a field put through its name format, and of a field at the width it is to wrap at.

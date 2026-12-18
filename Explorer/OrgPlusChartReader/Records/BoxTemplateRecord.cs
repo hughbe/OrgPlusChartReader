@@ -20,7 +20,9 @@ public class BoxTemplateRecord : OrganizationChartRecord
     public IReadOnlyList<ushort> Margins { get; set; }
 
     /// <summary>
-    /// The layout program, in order, ending before the <see cref="Opcode.End"/> instruction.
+    /// The layout program, in order, ending before the <see cref="Opcode.End"/> instruction or at the record's end. A
+    /// program with no <see cref="Opcode.End"/> is accepted: the program compiles on past the record into what its
+    /// record buffer holds (docs/format/records/0x0023-box-template.md#compiling).
     /// </summary>
     public IReadOnlyList<Instruction> Instructions { get; set; }
 
@@ -50,7 +52,7 @@ public class BoxTemplateRecord : OrganizationChartRecord
         var instructions = new List<Instruction>();
         int offset = 10;
         UnparsedBytes = Array.Empty<byte>();
-        while (true)
+        while (offset < Bytes.Length)
         {
             var opcode = (Opcode)ReadByte(offset);
             offset++;
@@ -64,6 +66,13 @@ public class BoxTemplateRecord : OrganizationChartRecord
                 case Opcode.Field:
                 case Opcode.VerticalLine:
                 case Opcode.HorizontalLine:
+                    if (offset == Bytes.Length)
+                    {
+                        UnparsedBytes = [(byte)opcode];
+                        Instructions = instructions;
+                        return;
+                    }
+
                     instructions.Add(new Instruction(opcode, ReadByte(offset)));
                     offset++;
                     break;

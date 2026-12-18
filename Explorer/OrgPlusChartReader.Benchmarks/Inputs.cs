@@ -7,9 +7,9 @@ internal static class Inputs
 {
     public const string Lots = "Lots";
     public const string Samples = "Samples";
-    public const string Tree1111 = "Tree1111";
-    public const string Row3001 = "Row3001";
-    public const string Chain402 = "Chain402";
+    public const string Columns373 = "Columns373";
+    public const string Stacks433 = "Stacks433";
+    public const string Chain24 = "Chain24";
     public const string Corpus = "Corpus";
 
     /// <summary>The inputs every run measures; the corpus too when <c>ORGPLUS_CORPUS</c> names its folder.</summary>
@@ -17,9 +17,9 @@ internal static class Inputs
     {
         yield return Lots;
         yield return Samples;
-        yield return Tree1111;
-        yield return Row3001;
-        yield return Chain402;
+        yield return Columns373;
+        yield return Stacks433;
+        yield return Chain24;
         if (CorpusFolder != null) yield return Corpus;
     }
 
@@ -36,9 +36,9 @@ internal static class Inputs
         Lots => [File.ReadAllBytes(Path.Combine(Repo, "Samples", "Lots.opx"))],
         // Samples holds Samples/Generated; .ops is a style file, read like a chart (OrganizationChartTests.cs).
         Samples => Files(Path.Combine(Repo, "Samples"), [".opx", ".ops"]),
-        Tree1111 => [SyntheticCharts.Wide(Repo)],
-        Row3001 => [SyntheticCharts.Row(Repo)],
-        Chain402 => [SyntheticCharts.Chain(Repo)],
+        Columns373 => [SyntheticCharts.Columns(Repo)],
+        Stacks433 => [SyntheticCharts.Stacks(Repo)],
+        Chain24 => [SyntheticCharts.Chain(Repo)],
         Corpus => Files(CorpusFolder ?? throw new InvalidOperationException("ORGPLUS_CORPUS is not set"), [".opx"], "sweeps", "probes"),
         _ => throw new ArgumentException($"no input named {name}", nameof(name)),
     };
@@ -100,7 +100,7 @@ internal sealed class Prepared
         if (through >= Step.Drawing)
         {
             var drawn = Keep(p, Step.Drawing, Enumerable.Range(0, p.Charts.Length).ToArray(),
-                i => (i, Drawing: ChartDrawing.Draw(p.Charts[i], p.Layouts[i])));
+                i => (i, Drawing: ChartDrawing.Draw(p.Layouts[i])));
             p.Charts = drawn.Select(x => p.Charts[x.i]).ToArray();
             p.Layouts = drawn.Select(x => p.Layouts[x.i]).ToArray();
             p.Drawings = drawn.Select(x => x.Drawing).ToArray();

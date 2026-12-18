@@ -359,6 +359,121 @@
     "file": "Border/BorderLineSolid.opx"
   },
   {
+    "name": "Border/ChartFrameDrop",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a chart frame of border style 12, shape 0, with a shadow of type 1 offset 4 across and 4 down",
+    "commands": [],
+    "edits": [
+      "set=0x0022:12:u32=144",
+      "set=0x0022:16:u32=144",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "set=0x0095:2:u16=12",
+      "set=0x0095:4:u16=0",
+      "set=0x0095:10:hex=00800000",
+      "set=0x0096:2:u16=1",
+      "set=0x0096:4:i16=4",
+      "set=0x0096:6:i16=4",
+      "set=0x0096:8:hex=80000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ChartFrameDrop.opx"
+  },
+  {
+    "name": "Border/ChartFrameFlared",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a chart frame of border style 14, shape 1, with a shadow of type 4 offset 6 across and -2 down",
+    "commands": [],
+    "edits": [
+      "set=0x0022:12:u32=144",
+      "set=0x0022:16:u32=144",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "set=0x0095:2:u16=14",
+      "set=0x0095:4:u16=1",
+      "set=0x0095:10:hex=00800000",
+      "set=0x0096:2:u16=4",
+      "set=0x0096:4:i16=-2",
+      "set=0x0096:6:i16=6",
+      "set=0x0096:8:hex=80000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ChartFrameFlared.opx"
+  },
+  {
+    "name": "Border/ChartFrameFramed",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a chart frame of border style 22, shape 0, with a shadow of type 7 offset -4 across and 6 down",
+    "commands": [],
+    "edits": [
+      "set=0x0022:12:u32=144",
+      "set=0x0022:16:u32=144",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "set=0x0095:2:u16=22",
+      "set=0x0095:4:u16=0",
+      "set=0x0095:10:hex=00800000",
+      "set=0x0096:2:u16=7",
+      "set=0x0096:4:i16=6",
+      "set=0x0096:6:i16=-4",
+      "set=0x0096:8:hex=80000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ChartFrameFramed.opx"
+  },
+  {
+    "name": "Border/ChartFrameOutline",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a chart frame of border style 10, shape 2, with a shadow of type 9 offset 4 across and 4 down",
+    "commands": [],
+    "edits": [
+      "set=0x0022:12:u32=144",
+      "set=0x0022:16:u32=144",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "set=0x0095:2:u16=10",
+      "set=0x0095:4:u16=2",
+      "set=0x0095:10:hex=00800000",
+      "set=0x0096:2:u16=9",
+      "set=0x0096:4:i16=4",
+      "set=0x0096:6:i16=4",
+      "set=0x0096:8:hex=80000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ChartFrameOutline.opx"
+  },
+  {
+    "name": "Border/ChartFrameRaised",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a chart frame of border style 31, shape 0, with a shadow of type 5 offset 4 across and 4 down",
+    "commands": [],
+    "edits": [
+      "set=0x0022:12:u32=144",
+      "set=0x0022:16:u32=144",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "set=0x0095:2:u16=31",
+      "set=0x0095:4:u16=0",
+      "set=0x0095:10:hex=00800000",
+      "set=0x0096:2:u16=5",
+      "set=0x0096:4:i16=4",
+      "set=0x0096:6:i16=4",
+      "set=0x0096:8:hex=80000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Border/ChartFrameRaised.opx"
+  },
+  {
     "name": "Border/ColumnBorder1",
     "base": "Samples/Lots.opx",
     "note": "Styles > 2, then Boxes > Border Style > 1",
@@ -2361,6 +2476,60 @@
     "file": "Draw/Rectangle.opx"
   },
   {
+    "name": "Edition/ChartFrame",
+    "base": "Samples/Generated/Draw/Rectangle.opx",
+    "note": "a 2 pt chart frame with a drop shadow, its shadow summary 152: saved as 72, from the shadow",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0095:2:u16=12",
+      "set=0x0095:6:u16=152",
+      "set=0x0096:2:u16=1",
+      "set=0x0096:4:i16=4",
+      "set=0x0096:6:i16=4"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/ChartFrame.opx"
+  },
+  {
+    "name": "Edition/FitToPages",
+    "base": "Samples/Generated/Layout/MarginsTwoPages.opx",
+    "note": "fitted to one page: the open fits it, and the conversion turns fitting off but keeps the margins and scale it fitted with",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x009B:2:u16=1",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/FitToPages.opx"
+  },
+  {
+    "name": "Edition/FitToPagesShape",
+    "base": "Samples/Generated/Layout/MarginsTwoPages.opx",
+    "note": "fitted to one page, with a rectangle near the bottom: kept inside the fitted page as the chart opens (925 left), then inside the enlarged bottom margin after the conversion (11 up)",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x009B:2:u16=1",
+      "set=0x0022:20:u32=72",
+      "set=0x0022:24:u32=72",
+      "append=0x400E:0x0083:1600010064050000d0070000fc080000dc0500000000",
+      "append=0x400E:0x0053:10000100000000000100000000000900",
+      "append=0x400E:0x0092:100000000000000000000000ffffff00",
+      "append=0x400E:0x0084:0a000000ffffff01ff00"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/FitToPagesShape.opx"
+  },
+  {
     "name": "Edition/HiddenAssistant",
     "base": "Samples/Generated/Structure/AssistantAndSubordinate.opx",
     "note": "the only assistant hidden: its group goes, and the subordinate below its silent position hangs from the top box",
@@ -2473,6 +2642,60 @@
     ],
     "dialogs": [],
     "file": "Edition/HiddenTopBoxLines.opx"
+  },
+  {
+    "name": "Edition/OrgPlus4Records",
+    "base": "Samples/Generated/Structure/CoManagers.opx",
+    "note": "OrgPlus 4's backgrounds, its calculation order, the older calculation order and a changed banner: the program reads none of them and writes its own banner",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "insert=0x0051#0:0x00A1:5861ed02",
+      "append=0x4003:0x00A2:5861ed02",
+      "append=0x4003:0x4016:",
+      "append=0x4016:0x4020:",
+      "append=0x4020:0x00A4:3a000000",
+      "append=0x4020:0x00A3:5861ed0200000000",
+      "append=0x4003:0x2000:00000000",
+      "append=0x4003:0x1000:0000",
+      "set=0x0D0A:4:hex=4f"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/OrgPlus4Records.opx"
+  },
+  {
+    "name": "Edition/Recalculation",
+    "base": "Samples/Generated/Structure/CoManagers.opx",
+    "note": "automatic recalculation: saved off",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "set=0x0098:2:u16=0"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/Recalculation.opx"
+  },
+  {
+    "name": "Edition/SelectedDrawing",
+    "base": "Samples/Generated/Connector/BottomToBottom.opx",
+    "note": "a connector and a shape, neither selected: the open selects the shape, the second of the drawing objects",
+    "commands": [],
+    "edits": [
+      "set=0x0002:2:u16=2",
+      "delete=0x0088#*",
+      "append=0x400E:0x0083:160001002c010000be000000ea010000c20100000000",
+      "append=0x400E:0x0053:10000100000000000100000000000900",
+      "append=0x400E:0x0092:100000000000000000000000ffffff00",
+      "append=0x400E:0x0084:0a000000ffffff01ff00"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Edition/SelectedDrawing.opx"
   },
   {
     "name": "Edition/Spacing",
@@ -3444,6 +3667,101 @@
     "messages": [],
     "dialogs": [],
     "file": "Layout/TitleWrappedInWords.opx"
+  },
+  {
+    "name": "Lines/ArrowDrops",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "arrowheads on a group's lines: the lower end of each drop, at the boxes",
+    "commands": [],
+    "edits": [
+      "append=0x400C#0:0x0094:0e00000000000000010000000100",
+      "append=0x400C#0:0x0094:0e00000000000000010000000200",
+      "append=0x400C#0:0x0094:0e00000000000000010000000300"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ArrowDrops.opx"
+  },
+  {
+    "name": "Lines/ArrowDropsUp",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "arrowheads on a group's lines: the upper end of the first and last drops",
+    "commands": [],
+    "edits": [
+      "append=0x400C#0:0x0094:0e00000000000000000000000100",
+      "append=0x400C#0:0x0094:0e00000000000000000000000300"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ArrowDropsUp.opx"
+  },
+  {
+    "name": "Lines/ArrowStem",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "arrowheads on a group's lines: both ends of the stem below a box",
+    "commands": [],
+    "edits": [
+      "append=0x400C#1:0x0094:0e00000000000000000000000000",
+      "append=0x400C#1:0x0094:0e00000000000000010000000000"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ArrowStem.opx"
+  },
+  {
+    "name": "Lines/ShadowBlock",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "a block shadow on every group's lines (the canvas default)",
+    "commands": [],
+    "edits": [
+      "set=0x0093#0:2:hex=0200030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ShadowBlock.opx"
+  },
+  {
+    "name": "Lines/ShadowDrop",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "a drop shadow on every group's lines (the canvas default)",
+    "commands": [],
+    "edits": [
+      "set=0x0093#0:2:hex=0100030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ShadowDrop.opx"
+  },
+  {
+    "name": "Lines/ShadowRaisedFrame",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "a raisedframe shadow on every group's lines (the canvas default)",
+    "commands": [],
+    "edits": [
+      "set=0x0093#0:2:hex=0700030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ShadowRaisedFrame.opx"
+  },
+  {
+    "name": "Lines/ShadowSunkenFrame",
+    "base": "Samples/Generated/Lines/StyleSolid.opx",
+    "note": "a sunkenframe shadow on every group's lines (the canvas default)",
+    "commands": [],
+    "edits": [
+      "set=0x0093#0:2:hex=0800030002001122330044556600"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Lines/ShadowSunkenFrame.opx"
   },
   {
     "name": "Lines/StyleDashed",
@@ -14214,6 +14532,118 @@
     "messages": [],
     "dialogs": [],
     "file": "Style/OrgPlus22UnderDropShadowRight.opx"
+  },
+  {
+    "name": "Style/OrgPlus24OnBoxAlone",
+    "base": null,
+    "note": "style 24 on a group of one box: the chain's shift is read from the segment before the first, the last place of the box's entry",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#2:12:u16=24"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus24OnBoxAlone.opx"
+  },
+  {
+    "name": "Style/OrgPlus26OnOrdinaryGroup",
+    "base": null,
+    "note": "style 26 on an ordinary group of three: the link at the turn starts from what lies where an assistant group keeps its silent position, at the offset the first box's group below gives",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=26"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus26OnOrdinaryGroup.opx"
+  },
+  {
+    "name": "Style/OrgPlus32OnBoxAlone",
+    "base": null,
+    "note": "style 32 on a group of one box: what trails the chain is read from the entry before the first, at the offset the header's last dword gives",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#2:12:u16=32"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus32OnBoxAlone.opx"
   },
   {
     "name": "Style/OrgPlus6DoubleBorder",

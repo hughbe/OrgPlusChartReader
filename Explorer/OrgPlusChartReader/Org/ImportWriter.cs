@@ -19,11 +19,11 @@ internal static class ImportWriter
     /// <summary>The copyright, password and version records.</summary>
     public static void WriteHeader(OpxWriter w)
     {
-        w.Record(OrganizationChartRecordId.Copyright, s_banner);
+        w.Record(OrganizationChartRecordId.Copyright, CopyrightRecord.ProgramBanner);
         w.Start();
         w.U16(0x90);
         w.U16(0);
-        w.Bytes(s_banner.AsSpan(4, 140));
+        w.Bytes(CopyrightRecord.ProgramBanner.Slice(4, 140));
         w.Close(OrganizationChartRecordId.Password);
         w.Record(OrganizationChartRecordId.VersionA, [8, 0, 0xE9, 3, 26, 12, 92, 0]);
         w.Record(OrganizationChartRecordId.VersionB, [10, 0, 4, 0, 0xF2, 3, 26, 12, 92, 0]);
@@ -240,22 +240,6 @@ internal static class ImportWriter
         w.U16(offset);
         w.Bytes([0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0]);
         w.Close(OrganizationChartRecordId.Shadow);
-    }
-
-    private static readonly byte[] s_banner = Banner();
-
-    private static byte[] Banner()
-    {
-        const string text = "(c) Copyright 1992 Banner Blue Software Incorporated.\r\nAll rights reserved.\r\n" +
-            "The OPX file format is the confidential and proprietary property of\r\n" +
-            "Banner Blue.  Banner Blue requires prior written consent and advanced\r\n" +
-            "royalty payment to use this format.  A violation of these rights is\r\n" +
-            "against the law and Banner Blue will aggressively pursue prosecution.\r\n\x1A";
-        var bytes = new byte[text.Length + 3];
-        bytes[0] = 8;
-        bytes[1] = 8;
-        Encoding.ASCII.GetBytes(text, 0, text.Length, bytes, 2);
-        return bytes;
     }
 
     private static byte[] Hex(string hex)

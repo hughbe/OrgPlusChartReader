@@ -403,6 +403,89 @@ public static class OtherEditionConversion
             WriteTemplates();
             WriteFieldDefinitions();
             WriteGroups();
+            Reopen();
+        }
+
+        // What every open of a chart, and its save, sets whatever the file held (docs/format/versions.md#what-the-open-and-save-set):
+        // the records the program ignores are lost, and it writes its own banner, recalculation off, the chart frame's
+        // shadow summary from its shadow, and its last drawing object selected.
+        private void Reopen()
+        {
+            Drop(_nodes);
+            ClearBorderHighBytes(_nodes);
+            foreach (var node in _nodes)
+            {
+                if (node.Id == OrganizationChartRecordId.Copyright)
+                {
+                    node.Payload = CopyrightRecord.ProgramBanner.ToArray();
+                }
+            }
+
+            if (First(_canvas, OrganizationChartRecordId.Recalculation) is { } recalculation)
+            {
+                recalculation.SetU16(2, 1);
+            }
+
+            if (First(_canvas, OrganizationChartRecordId.ChartFrameBorder) is { } frame)
+            {
+                // 0 with no border or no shadow; else 70 with the base of docs/format/records/0x0053-border.md#shadow-summary.
+                int type = First(_canvas, OrganizationChartRecordId.ChartFrameShadow)?.U16(2) ?? 0;
+                frame.SetU16(6, frame.U16(2) == 0 || type == 0 ? 0 : type is >= 2 and <= 4 ? 71 : 72);
+            }
+
+            SelectLastDrawing();
+        }
+
+        // A border's colour HH, 9 on a shape the user drew, isn't read, so it is saved as 0 (docs/format/records/0x0053-border.md).
+        private static void ClearBorderHighBytes(List<RecordNode> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Id is OrganizationChartRecordId.Border or OrganizationChartRecordId.ChartFrameBorder)
+                {
+                    node.SetU16(14, 0);
+                }
+                else if (node.Children is { } children)
+                {
+                    ClearBorderHighBytes(children);
+                }
+            }
+        }
+
+        // docs/format/records/README.md#what-each-section-reader-handles: the records no reader takes, which no writer makes again.
+        private static void Drop(List<RecordNode> nodes)
+        {
+            nodes.RemoveAll(static n => n.Id is OrganizationChartRecordId.DocumentHeader or OrganizationChartRecordId.Formula
+                or OrganizationChartRecordId.NumericValue or OrganizationChartRecordId.NumberFormat
+                or OrganizationChartRecordId.FieldFlags or OrganizationChartRecordId.Link or OrganizationChartRecordId.LinkLength
+                or >= OrganizationChartRecordId.BackgroundKey and <= OrganizationChartRecordId.BackgroundLength
+                or OrganizationChartRecordId.EmbeddedDocumentData or OrganizationChartRecordId.BackgroundsSection
+                or OrganizationChartRecordId.BackgroundSection or OrganizationChartRecordId.EmbeddedDocumentSection
+                or >= (OrganizationChartRecordId)0x1000 and <= (OrganizationChartRecordId)0x13E7
+                or >= (OrganizationChartRecordId)0x2000 and <= (OrganizationChartRecordId)0x23E7);
+            foreach (var node in nodes)
+            {
+                if (node.Children is { } children)
+                {
+                    Drop(children);
+                }
+            }
+        }
+
+        // The open selects the drawing object it read last, and no other: the last shape, or with none the last connector.
+        // The selection's value is its place among the connectors and shapes together (docs/format/records/0x0088-selected.md).
+        private void SelectLastDrawing()
+        {
+            var shapes = _canvas == null ? null : RecordNode.Find(_canvas.Children!, OrganizationChartRecordId.ShapesSection);
+            var connectors = _canvas == null ? null : RecordNode.Find(_canvas.Children!, OrganizationChartRecordId.ConnectorsSection);
+            shapes?.Children!.RemoveAll(static n => n.Id == OrganizationChartRecordId.Selected);
+            connectors?.Children!.RemoveAll(static n => n.Id == OrganizationChartRecordId.Selected);
+            int shapeCount = shapes?.Children!.Count(static n => n.Id == OrganizationChartRecordId.Shape) ?? 0;
+            int connectorCount = connectors?.Children!.Count(static n => n.Id == OrganizationChartRecordId.Connector) ?? 0;
+            if (shapeCount + connectorCount > 0)
+            {
+                (shapeCount > 0 ? shapes! : connectors!).Children!.Add(U16Node(OrganizationChartRecordId.Selected, shapeCount + connectorCount - 1));
+            }
         }
 
         // docs/format/versions.md#opening-a-chart-from-another-edition: the chart-wide settings.
@@ -434,6 +517,13 @@ public static class OtherEditionConversion
             {
                 setup.SetU16(8, 0);
                 setup.SetU16(10, 1);
+            }
+
+            // Fitting to pages is turned off (the document's +0x2A becomes 3). The open has already fitted the chart, so
+            // the program keeps the margins and scale it fitted with: the layout finds them (ChartLayout.Compute).
+            if (First(_canvas, OrganizationChartRecordId.FitToPages) is { } fit)
+            {
+                fit.SetU16(2, 0);
             }
 
             if (First(_canvas, OrganizationChartRecordId.StartGroupStyle) is { } start)

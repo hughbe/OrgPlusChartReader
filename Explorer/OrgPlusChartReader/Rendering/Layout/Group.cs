@@ -38,8 +38,12 @@ public enum GroupFlags : uint
     /// <summary>The last layout slid a group below one of the boxes, and the next keeps the slides.</summary>
     Slid = 0x8,
 
-    /// <summary>❓ The groups below keep the start of the line down to them.</summary>
-    Flag20 = 0x20,
+    /// <summary>A silent position may stand anywhere in the group, not only last (<c>0x0041</c> offset 14). The groups
+    /// below its boxes stay on its level, and the line down to each starts at the box's bottom.</summary>
+    SilentAnywhere = 0x20,
+
+    /// <summary>The parent group has <see cref="SilentAnywhere"/>.</summary>
+    ParentSilentAnywhere = 0x40,
 }
 
 /// <summary>What a box entry is (its flags at <c>+0x2C</c>).</summary>
@@ -48,12 +52,28 @@ public enum EntryKind : uint
 {
     None = 0,
 
+    /// <summary>The box is selected (<c>0x0088</c>).</summary>
+    Selected = 0x1,
+
     /// <summary>The box is to be measured again (<c>0x440DAD</c>): its level's size changed, or it wants another width
     /// to enclose its group (<see cref="BoxEntry.WantedWidth"/>).</summary>
     Unsized = 0x2,
 
     /// <summary>A group below the box has boxes to be measured again.</summary>
     UnsizedBelow = 0x8,
+
+    /// <summary>A field of the box shows text or a label. The paint walk (<c>0x42BA58</c>) reads the box's texts only
+    /// when it is set, so a box without it is drawn with no text.</summary>
+    Shown = 0x10,
+
+    /// <summary>The box isn't painted (<c>0x42BA58</c>); the open never sets it.</summary>
+    Unpainted = 0x20,
+
+    /// <summary>Every field of the box wraps.</summary>
+    AllWrap = 0x40,
+
+    /// <summary>A field of the box was sized.</summary>
+    Sized = 0x100,
 
     /// <summary>A box in a stack or a text list: its rectangle is its height, not its frame.</summary>
     Listed = 0x800,
@@ -87,8 +107,14 @@ public enum EntryFlags : uint
     /// <summary>A silent position: a place in the row with no box of its own.</summary>
     Silent = 0x80,
 
-    /// <summary>The box has groups below it.</summary>
-    GroupsBelow = 0x100,
+    /// <summary>A chain hangs below the box: the group below is of style 24, 26 or 32 (<c>0x4281FA</c>).</summary>
+    ChainBelow = 0x100,
+
+    /// <summary>The box is left out of calculations (<c>0x0051</c> offset 18, or <c>0x009A</c>).</summary>
+    Excluded = 0x200,
+
+    /// <summary>The box's amounts stop counting when the chart is opened (<c>0x0051</c> offset 14).</summary>
+    AmountsNotCounted = 0x800,
 }
 
 /// <summary>One of a group's line segments, from (<see cref="X1"/>, <see cref="Y1"/>) to (<see cref="X2"/>, <see cref="Y2"/>).</summary>
@@ -113,6 +139,9 @@ public struct BoxEntry
 {
     /// <summary>The group below the box, or -1.</summary>
     public int Below;
+
+    /// <summary>How many levels of groups hang below the box: 0 for none.</summary>
+    public int DepthBelow;
 
     /// <summary>The box's index, or -1 for a silent position.</summary>
     public int Box;
@@ -144,6 +173,9 @@ public struct BoxEntry
     /// <summary>Added before the box when it isn't the first.</summary>
     public int GapBefore;
 
+    /// <summary>The box's number in the file (<c>0x0050</c>): how a group below names its parent box.</summary>
+    public int Order;
+
     /// <summary>Where the line down to the group below leaves the box, from its left.</summary>
     public int LineX;
 
@@ -160,11 +192,26 @@ public struct BoxEntry
     /// <summary>The border's gap and inner width.</summary>
     public int BorderGap, BorderInner;
 
+    /// <summary>The border's style as the program names it (<c>+0x7C</c>): the string id of its entry in the Border
+    /// Style menu, <c>0x5DC</c> for none to <c>0x62E</c>.</summary>
+    public int BorderStyle;
+
+    /// <summary>The border's pattern (<c>+0x94</c>): 1 solid, 2 dotted, 3 dashed.</summary>
+    public int BorderPattern;
+
+    /// <summary>The border's colour and the box's fill (<c>+0xB0</c>, <c>+0xB4</c>), as COLORREFs. A fill with
+    /// <c>0xFF</c> in its top byte is the background's colour and isn't drawn.</summary>
+    public int BorderColour, FillColour;
+
+    /// <summary>The box's shadow (<c>+0x130</c>): its type (0 for none, 1 to 9), its colour and its second colour, and
+    /// how far it is offset across and down.</summary>
+    public int ShadowType, ShadowColour, ShadowHighlight, ShadowX, ShadowY;
+
     /// <summary>What the shadow adds on each side: the room the lines allow beside the box (<c>0x421DB4</c>).</summary>
     public Bounds Shadow;
 
-    /// <summary>❓ <c>+0x90</c>: an object told where the box was placed.</summary>
-    public int Placed;
+    /// <summary>How many drawing objects are anchored to the box (<c>0x0097</c>, <c>0x491F42</c>).</summary>
+    public int Anchored;
 
     /// <summary>The box's text as the Format menu shows it, the same in every field or a value saying not: its face,
     /// size, style and colour (-1, -1, <c>0x4000</c> and <c>-0x1000000</c> when the fields differ), its name format
@@ -201,6 +248,10 @@ public struct BoxEntry
 
     /// <summary>❓ <c>+0x118</c>.</summary>
     public int Field118;
+
+    /// <summary>Added to the level below the box: -1 keeps a group below on the box's own level (a silent position
+    /// anywhere, and an assistants' silent position), 0 puts it one level down.</summary>
+    public int LevelBelow;
 
     /// <summary>The box's shape, and how much of the smaller side its corners take.</summary>
     public int Shape;
@@ -275,8 +326,9 @@ public sealed class Group
     /// <summary>The internal layout style (docs/rendering/README.md).</summary>
     public int Style;
 
-    /// <summary>Reported when the group is too big.</summary>
-    public int ErrorObject;
+    /// <summary>How many groups are above the group: 0 for a top group. The program refuses to hang a group whose
+    /// subtree would go 50 groups deep (<c>0x4281FA</c>), and reports the depth when a group is too big.</summary>
+    public int Depth;
 
     /// <summary>The group's level: 0 at the top, one more below a box, the same below a chain's link, an assistants'
     /// silent position or a silent position anywhere (docs/rendering/box-size.md#shared-sizes). It indexes the table
@@ -301,6 +353,9 @@ public sealed class Group
     /// <summary>The stem above the row, from the parent's line.</summary>
     public int StemAbove;
 
+    /// <summary>❓ The group's stem offset (<c>0x0042</c> offset 2), which the layout doesn't read.</summary>
+    public int StemOffset;
+
     /// <summary>The gap from the parent down to the joining line, and from it down to the boxes.</summary>
     public int ParentToLine, LineToBox;
 
@@ -309,6 +364,10 @@ public sealed class Group
 
     /// <summary>❓ <c>+0x88</c>.</summary>
     public int Field88;
+
+    /// <summary>❓ <c>+0x40</c>: 2 when the group is made (<c>0x4957A4</c>). None of the routines ported reads it; a
+    /// stray link can clear it (docs/rendering/groups.md#slips-the-program-makes).</summary>
+    public int Field40 = 2;
 
     /// <summary>The boxes, in order.</summary>
     public BoxEntry[] Entries;
@@ -349,7 +408,7 @@ public sealed class Group
     /// </summary>
     public void SetSegment(int index, int y1, int y2, int x1, int x2, bool clipped, uint flags)
     {
-        if (ErrorObject == 0 && index == 0)
+        if (Depth == 0 && index == 0)
             y1 = y2;
         else if (Parent < 0 && index == 1 && Count == 1 && Style is 6 or 16)
             x1 = x2;

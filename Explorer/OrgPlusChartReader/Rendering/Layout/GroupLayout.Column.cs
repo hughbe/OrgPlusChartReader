@@ -309,7 +309,7 @@ public partial class GroupLayout
             }
             if (y > 2160 || y < 0)
             {
-                Error = group.ErrorObject;
+                Error = group.Depth;
                 return LayoutResult.TooBig;
             }
         }
@@ -394,7 +394,7 @@ public partial class GroupLayout
                         ? group.Segments[0].Y2
                         : group.Segments[row + rowBase].Y2;
                     int to = Shown(group, second) ? second.Rect.Left
-                        : (second.Flags & EntryFlags.GroupsBelow) == 0 ? second.LineX + second.Rect.Left
+                        : (second.Flags & EntryFlags.ChainBelow) == 0 ? second.LineX + second.Rect.Left
                         : second.Rect.Right;
                     group.SetSegment(at + boxBase, lineAt, lineAt, first.Rect.Right, to, true, 0);
                 }
@@ -671,7 +671,7 @@ public partial class GroupLayout
                 int lineEnd = group.Segments[line].Y2, lineStart = group.Segments[line].Y1;
                 if (!stacked)
                 {
-                    bool shown = Shown(group, first), below = (first.Flags & EntryFlags.GroupsBelow) != 0;
+                    bool shown = Shown(group, first), below = (first.Flags & EntryFlags.ChainBelow) != 0;
                     if (!lineLeft)
                     {
                         if (shown)
@@ -802,7 +802,7 @@ public partial class GroupLayout
                 {
                     ref var entry = ref entries[i];
                     int left = Math.Max(entry.ReachLeft, room.Left);
-                    if ((entry.Flags & EntryFlags.GroupsBelow) != 0)
+                    if ((entry.Flags & EntryFlags.ChainBelow) != 0)
                         continue;
                     if (entry.Alignment == 0)
                         entry.Rect.Offset(group.Rect.Left + left, 0);
@@ -816,21 +816,14 @@ public partial class GroupLayout
 
         if (group.Rect.Height > 2880 || group.Rect.Width > 2880)
         {
-            Error = group.ErrorObject;
+            Error = group.Depth;
             result = LayoutResult.TooBig;
         }
 
         // A chain's link: the place its next group hangs from.
         int next = -1;
         if (linked && result == LayoutResult.Done && boxes >= group.Count)
-        {
-            // A style 33 group with no link after its boxes (an ordinary group given style 33): the program takes the
-            // entry past its last, at whatever offset the dword after its entry offsets holds, writes zeros there, and
-            // fails to find the group it names, refusing the chart (docs/rendering/lists-and-stacks.md#style-33). The
-            // stray writes aren't copied: docs/rendering/groups.md#slips-the-program-makes.
-            group.Flags &= ~GroupFlags.Stale;
-            return LayoutResult.NotFound;
-        }
+            return StrayLink(group, rows, rowBase, room, force);
         if (linked && result == LayoutResult.Done)
         {
             ref var link = ref entries[boxes];
@@ -901,7 +894,7 @@ public partial class GroupLayout
         group.SetSegment(line, lineStart, lineEnd, x, x, columns - 1 == col, (row == 0 ? 1u : 0) | 0x2000);
         ref readonly var before = ref entries[at - 1];
         int from = Shown(group, before) ? before.Middle + before.Rect.Left
-            : (before.Flags & EntryFlags.GroupsBelow) == 0 ? before.LineX + before.Rect.Left
+            : (before.Flags & EntryFlags.ChainBelow) == 0 ? before.LineX + before.Rect.Left
             : before.Rect.Left;
         group.SetSegment(at + boxBase - 1 + boxes, lineEnd, lineEnd, from, x, rows - 1 == row, 0);
         if (at >= boxes)
@@ -932,7 +925,7 @@ public partial class GroupLayout
         var beforeLines = LineRoom(before);
         if (Shown(group, before))
             group.SetSegment(at + boxBase - 1, lineEnd, lineEnd, prevRight - beforeLines.Right, x, true, 1);
-        else if ((before.Flags & EntryFlags.GroupsBelow) == 0)
+        else if ((before.Flags & EntryFlags.ChainBelow) == 0)
             group.SetSegment(at + boxBase - 1, lineEnd, lineEnd, before.Rect.Left + prevRight - before.Rect.Right + before.LineX, x, true, 0);
         else
             group.SetSegment(at + boxBase - 1, lineEnd, lineEnd, before.Rect.Left + prevRight - before.Rect.Right + beforeLines.Left, x, true, 0);
@@ -942,7 +935,7 @@ public partial class GroupLayout
             var lines = LineRoom(entry);
             if (Shown(group, entry))
                 group.SetSegment(at + boxBase, lineEnd, lineEnd, x, lines.Left + offset, true, 2);
-            else if ((entry.Flags & EntryFlags.GroupsBelow) == 0)
+            else if ((entry.Flags & EntryFlags.ChainBelow) == 0)
                 group.SetSegment(at + boxBase, lineEnd, lineEnd, x, entry.LineX + offset, true, 0);
             else
                 group.SetSegment(at + boxBase, lineEnd, lineEnd, x, entry.LineX * 2 + offset - lines.Right, true, 0);
@@ -951,7 +944,7 @@ public partial class GroupLayout
         {
             ref readonly var next = ref entries[at + 1];
             int to = Shown(group, next) ? next.Rect.Left
-                : (next.Flags & EntryFlags.GroupsBelow) == 0 ? next.LineX + next.Rect.Left
+                : (next.Flags & EntryFlags.ChainBelow) == 0 ? next.LineX + next.Rect.Left
                 : next.LineX * 2 + next.Rect.Left;
             group.SetSegment(at + boxBase + 1, lineEnd, lineEnd, entries[at].Rect.Right, to, true, 0);
         }
@@ -1002,7 +995,7 @@ public partial class GroupLayout
                 ref readonly var second = ref entries[1];
                 var lines = LineRoom(second);
                 s[2].X2 = second.Rect.Left + (Shown(group, second) ? lines.Left
-                    : (second.Flags & EntryFlags.GroupsBelow) == 0 ? second.LineX
+                    : (second.Flags & EntryFlags.ChainBelow) == 0 ? second.LineX
                     : second.LineX * 2 - lines.Right);
             }
         }
@@ -1130,9 +1123,9 @@ public partial class GroupLayout
                         if (bottom < entry.Rect.Bottom)
                             bottom = entry.Rect.Bottom;
                         if (j == across * row)
-                            leftReach = (entry.Flags & EntryFlags.GroupsBelow) == 0 ? -entry.Rect.Left : Reaches(first, lineX, lineLeft, lineRight).Left;
+                            leftReach = (entry.Flags & EntryFlags.ChainBelow) == 0 ? -entry.Rect.Left : Reaches(first, lineX, lineLeft, lineRight).Left;
                         if (j == boxes - 1)
-                            rightReach = (entry.Flags & EntryFlags.GroupsBelow) == 0 ? entry.Rect.Right : Reaches(first, lineX, lineLeft, lineRight).Right;
+                            rightReach = (entry.Flags & EntryFlags.ChainBelow) == 0 ? entry.Rect.Right : Reaches(first, lineX, lineLeft, lineRight).Right;
                     }
                     if (height - group.LineY == bottom)
                     {

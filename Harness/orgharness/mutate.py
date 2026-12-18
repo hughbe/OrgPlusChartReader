@@ -19,6 +19,7 @@ Edit operations (applied in order):
     delete=SEL               remove the record or section
     dup=SEL                  insert a copy right after it
     insert=SEL:ID:HEX        insert a new record ID with payload HEX right after it
+    append=SEL:ID:HEX        add a new record ID with payload HEX at the end of the section SEL
     truncate=SEL:LEN         cut the payload to LEN bytes
     extend=SEL:HEX           append bytes to the payload
     poke=FILEOFF:HEX         overwrite raw file bytes (footer is still fixed)
@@ -98,6 +99,10 @@ def apply_op(tree: opx.OpxFile, op: str) -> None:
         for item in select(tree, sel):
             siblings = _parent_of(tree, item).children
             siblings.insert(siblings.index(item) + 1, opx.Item(id=_int(ident), offset=0, payload=bytearray.fromhex(raw)))
+    elif name == "append":
+        sel, ident, raw = arg.split(":")
+        for item in select(tree, sel):
+            item.children.append(opx.Item(id=_int(ident), offset=0, payload=bytearray.fromhex(raw)))
     elif name == "truncate":
         sel, length = arg.split(":")
         for item in select(tree, sel):

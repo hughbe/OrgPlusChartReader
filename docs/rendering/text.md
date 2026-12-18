@@ -22,9 +22,20 @@ The cell height is 31 for 14 point Arial, 16 at 6 points and 163 at 72.
 
 ### Faces
 
-A face name from the [font table](../format/records/0x0025-0x009c-fonts.md) is matched against the installed fonts.
+When the file is read, each face name in the [font table](../format/records/0x0025-0x009c-fonts.md) is looked up in the program's list of installed fonts, which holds the system's font families in the order the system lists them. The place it finds goes in the document's face map, under the font's index. The lookup tries, in turn:
 
-- **A face that isn't installed** is replaced when the file is read: by the last family the system lists that isn't a symbol font. Which face that is depends on the machine. With the harness's alphabetical list it is Verdana; with the list reversed, Arial; without Verdana, Trebuchet MS.
+1. the name and character set, when the `0x009C` before the name gives the same index;
+2. the name alone. Names are compared as `lstrcmpi` compares them, ignoring case;
+3. the program's aliases for faces of other systems: Times is looked up as Times New Roman, Helvetica as Arial, N Helvetica Narrow as Arial Narrow, Avant Garde as Century Gothic, Palatino as Book Antigua, Bookman as Bookman Old Style, New Century Schlbk as Century Schoolbook, Zapf Chancery as Monotype Corsiva and Zapf Dingbats as Monotype Sorts. The program copies the new name over the record in its read buffer. A [template](../format/records/0x0023-box-template.md#compiling) read after it with no end to its program reads on into the new name;
+4. the last installed font in the list of the wanted character set: the symbol set for Symbol, Zapf Dingbats, Fences, MT Extra, mobile and cairo, and ANSI for every other face. The program also wants a family for each alias, but it tests the family against bits that no family sets, so the family never decides.
+
+Which face replaces a missing one depends on the machine. With the harness's alphabetical list it is Verdana, and Wingdings for a symbol face; with the list reversed, Arial; without Verdana, Trebuchet MS. Courier, which the harness doesn't have, becomes Verdana too.
+
+A text's font index then goes through the face map:
+
+- an index past the end of the map is the first installed font;
+- for an index the table doesn't give, the program reads a font from the bytes before the start of its font list, which aren't a font. In the harness they name a face that isn't installed, so GDI gives Arial.
+
 - Beyond that, GDI turns a proportional face it doesn't have into Arial, and a fixed-pitch one (Courier, Fixedsys, Terminal) into Courier New.
 - Bold and italic pick the matching font file, falling back to the regular one.
 
@@ -154,6 +165,23 @@ The text keeps its x: a centred line is centred in the wider box.
 
 A line of one field is drawn as one string, its style runs one after another.
 
+### The text painter
+
+The box painter draws each field's text, then its label, then the field's [lines](drawing.md#lines-inside-boxes), with the origin at the field's place in the box and everything clipped to the box's rectangle. A field shown in a [name format](#name-formats) draws the formatted text. A picture field draws its picture and a frame instead of text.
+
+- **Which lines.** All of a wrapping field's lines; only the first line of any other field.
+- **Where.** A line starts at its own left, after its alignment, with its baseline its ascent below its top.
+- **Pieces.** A line is drawn piece by piece. A piece runs to the end of its style run or to the line's last break, whichever comes first, so the spaces after the last word aren't drawn. Each piece starts where the last ended, by the last piece's width in its run's font. A line that starts inside a run carries on with that run's style.
+- **Passes.** A line is drawn in up to three passes, the text's shadow first:
+  1. when a run on the line has a shadow, the copies of each run with one, in the shadow colour (the second colour for kind 8), at its offsets;
+  2. when a run on the line has a 3D shadow (kinds 7 and 8), those runs' copies again, in the other colour and the other way;
+  3. the text, in each run's colour.
+
+  A run without a shadow isn't drawn in the first two passes. A drop shadow is one copy at the offsets. A block or 3D shadow is *n* copies, copy *k* (1 to *n*) at *k*/*n* of the offsets, truncated, *n* the larger offset.
+- **The call.** A piece is drawn with `ExtTextOut`, starting half the font's overhang to the left (at most half its average width), each character as wide as `GetCharWidth` gives less the overhang; a piece with no shadow starts the overhang further left. TrueType fonts have no overhang. A field with no room across is drawn with `TextOut`.
+
+**Labels.** A labelled field's label and ": " are drawn left of the field by the label's width, on the text's first baseline, in the font and colour of its first run. Its shadow is drawn first: for a drop or block shadow pointing left and for a 3D shadow, the label starts right of that by the offset across.
+
 ## Evidence
 
 - Measured on all the row-style charts in the goldens.
@@ -166,7 +194,10 @@ A line of one field is drawn as one string, its style runs one after another.
 - Trailing spaces: boxes named "Box ", "Bo x  ", "Box  " over "VP ", "Box two  ", " A " and "   ", and text-list boxes "List  " and "B ": the program draws "Box" and "Bo x", and sizes each box as without its trailing spaces; "  Box", "Box\t" and "A  B" keep theirs (`test_a_fields_trailing_spaces_dont_count`; sample `Generated/Text/TrailingSpaces`).
 - Text shadows: measured with offsets (1, 1), (2, 2), (3, 1) and (−2, −2) on a two-line box for size, and with (2, 2), (3, 1), (−2, −2), (1, 3), (0, −4) and (2, −2) of every kind for drawing.
 - Field labels: samples `Generated/Text/FieldLabelsTree` ("Name: " at the inset, 211, and "Ludwig van Beethoven" filling the rest of the 202-to-600 box; "Comment 1: " and "Comment 2: " both at 211, 316, below the box's bottom at 300), `FieldLabelsNameFormat` (a wrapping name in format 15 within the room after its label), `FieldLabelsRow` (labels at 442 and 823, the starts of two shares), `FieldLabelsRuns` (labels at 18 points and bold, as their fields' first runs), `FieldLabelsAligned`, and `FieldLabelsShadow`, `FieldLabelsShadowLeft` and `FieldLabelsShadow3D` (for a drop shadow (3, 2), a drop shadow (−3, −2) and a 3D shadow (2, 2), the label's own text at 205, 211 and 207, the insets at 205, 208 and 205); tests `test_a_field_label_starts_its_line_and_the_text_is_aligned_after_it` and those after it.
+- The text painter: the box painter (`0x431EDC`) sets the window origin to each field's place (its entry at `+0x158`, 44 bytes), takes the text at the field's index or, when the entry's name format (`+0x1C`) is set, the text its `+0x48` names, and calls `0x4ABFC1`, which asks for one line unless the text's flags (`+0x20`) have `0x02`. `0x4F3525` draws the lines: `0x4F340A` counts a line's passes over its runs, from its first to the next line's first, and that one too when the next line starts inside it; a piece is the line's characters before its break (`+0x28`) or the run's rest (`+0x2C`, `+0x30`), and each is advanced by `GetTextExtentPoint` on the measuring DC. `0x4F3110` draws a piece; `0x4F2FF5` gives each character its `GetCharWidth` less the overhang and `0x4F2E6B` spreads the difference from the extent. `0x430FA4` draws a label from the field definition's text (`+0xD0`, at most 258 characters). Into a metafile (`0x53367C` set, as when the harness renders one) the painter selects each run's second font (`+0x34`, made by `0x4E7B63` at the run's size and as wide as its average character) and subtracts its overhang (`+0x20`); on a screen or printer, the first font (`+0x38`) and its overhang (`+0x24`). A selected box's text is drawn inverted only on screen. `ChartDrawing.Draw(GroupLayout, …)` ports these and matches the program's text on the 848 samples, the 13,858 corpus charts and the 292 charts of `Data/opened-fuzz.json.gz` that the program opens, which have random fonts, sizes, colours, shadows of every kind, labels, wrapping and several runs a field (60 of them in `Data/painted.json.gz`). The fuzzed charts' titles, which `ChartLayout` places in these tests, aren't compared.
 - The missing-face substitution was measured on `Plus/Level2`, whose stored face name is garbage.
+- Faces: the font table's names are read at `0x494F52`, which looks a face up by name and character set (`0x4DE01E`; `lfCharSet` is at `+0x17` of each 76-byte entry's `LOGFONT`), by name (`0x4DDF8C`) and through the aliases (`0x494AA0`). The alias routine keeps the last entry of the wanted character set and stops early only when `(family << 2) & lfPitchAndFamily` is set, which needs bit 6 or 7 of `lfPitchAndFamily`; the families (`FF_ROMAN` to `FF_DECORATIVE`) and pitches set neither. When it finds no font of the set, or one named System, it looks up a face set at run time (`0x52D810`), then calls `0x4DEF48`; every set the aliases want is installed in the harness. `0x4DEB14` makes a text's font: an index past the face map is entry 0, and an entry of −1 is used as an index into the list unchecked, so the `LOGFONT` is copied from 68 bytes before the list's block and the font's cache slot (`0x4DE3BF`, `+0x48` of an entry) is the list's `+4`. In the harness that `LOGFONT` names the face "@". 600 charts with random font tables (`python -m orgharness.opened fuzz`, with gaps, faces that aren't installed and character sets) give the program's face maps (`OpenedTests`).
+- The alias over the record: with the font table moved before the templates, a face record of `Times`, `07 07 07` and then `01 00 06 00`, and a first template of no program, the program's record buffer holds `w Roman` after the template, which compiles with no field; with `Arial` in place of `Times` it holds `07 01 00 06 00` and places field 0 (`orgharness.templates`). `GroupReaderTests.AFaceRenamedThroughAnAliasIsWhatALaterTemplateReadsOn` checks both.
 - Lines outside the markers: every sample with `04` and `05` put before the lines holding two of its fields, two placings each of eight (1,318 charts, the harness's `tm` set), match. Samples `Generated/Text/MarkersFrame`, `MarkersWrapOutside`, `Generated/Style/MarkersPairsMeetHighestMiddle`, `MarkersColumnPassesLinesBelow`, `MarkersOrgPlus16StartsAtFrame`, `MarkersEncloserGivesOrdinaryWidth`, `MarkersChainLinksWholeMiddle` and `Generated/Draw/MarkersAnchoredLine`; tests `test_lines_outside_the_template_markers_stand_above_and_below_the_frame` and those after it.
   - In `MarkersFrame` the root's frame is 119 to 170 (rectangle 120 to 169): "Boss" above it on a baseline of 110, so its line ends at 118, 2 above the rectangle; "Notes" below on 196, its line starting at 171.
   - A line beside the parent: at `0x424003` the row routine adds the box's height below its frame (`+0x3C` − `+0x34` − `+0xF0`) when `0x421C7C` says so. That routine walks the box's line records (`+0x158`, 44 bytes each, one per template line, `+0x114` of them; `+4` the line's top, `+0x20` set when it shows no text) from the first at or below the frame's bottom (`+0xF0`), and finds one with text at an even offset when its second argument is 1 (styles 2, 5 and 9) or an odd one when it is 0 (7, 16 and 18). With a 4-line template and markers on line 1, style 2 starts at 212 for texts N, T, H, "" and N, T, "", C alike; style 16 at 212 for the first and at the frame, 146, for the second.

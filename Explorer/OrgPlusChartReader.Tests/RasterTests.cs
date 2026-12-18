@@ -15,7 +15,7 @@ public class RasterTests
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
         var layout = ChartLayout.Compute(chart, s_fonts);
-        return (chart, layout, ChartDrawing.Draw(chart, layout));
+        return (chart, layout, ChartDrawing.Draw(layout));
     }
 
     private const uint White = 0xFFFFFFFF, Black = 0xFF000000;
@@ -61,7 +61,7 @@ public class RasterTests
     {
         var (_, layout, drawing) = Load("Layout/OneBox.opx");
         var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
-        var text = layout.Texts.First(t => t.Box == 0 && t.Text.Length > 0);
+        var text = drawing.Texts.First(t => t.Box == 0 && t.Text.Length > 0);
         var size = s_fonts.GetFace(text.Face, text.Bold, text.Italic).AtHeight(text.Height);
         int width = size.TextWidth(text.Text), painted = 0;
         for (int y = text.Y - size.Ascent; y < text.Y + size.Descent; y++)
@@ -105,7 +105,7 @@ public class RasterTests
         }
     }
 
-    public static IEnumerable<object[]> AllCharts() => LayoutTests.RowStyleCharts();
+    public static IEnumerable<object[]> AllCharts() => LayoutTests.Charts();
 
     [Theory]
     [MemberData(nameof(AllCharts))]

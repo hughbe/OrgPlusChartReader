@@ -76,6 +76,34 @@ public sealed partial class TextControl
         text.Text.CopyTo(_text);
     }
 
+    /// <summary>
+    /// Makes the control with no text (<c>WM_CREATE</c>, <c>0x4E6261</c>), as the sizing driver does
+    /// (docs/rendering/text-control.md#making-the-control): one empty run in <paramref name="format"/>'s face, size,
+    /// style, colour and shadow, its fonts fetched, and the control as wide as its window, 8,888 by 8, with no
+    /// insets, flags or name format.
+    /// </summary>
+    public void Create(in TextRun format, int kind, int alignment)
+    {
+        Kind = kind;
+        Alignment = alignment;
+        NameFormat = 0;
+        Flags = 0;
+        Field44 = 0;
+        Left = Top = Right = Bottom = 0;
+        Width = 8888;
+        Limit = 8;
+        _selected = null; // a new DC
+        _runCount = 1;
+        ref var run = ref _runs[0];
+        run = format;
+        run.Start = run.Length = 0;
+        run.Font = run.SecondFont = 0;
+        FetchFonts(ref run);
+        _length = 0;
+        Array.Clear(_data);
+        Wrap();
+    }
+
     /// <summary>Sets the width and its limit (message <c>0x472</c>, <c>0x4F1D4F</c>): the low and high halves.</summary>
     public void SetWidth(int lparam)
     {
@@ -306,6 +334,13 @@ public sealed partial class TextControl
         return _fonts.Count;
     }
 
+    /// <summary>The font a run is drawn in (<c>0x4DEB14</c>): its face at
+    /// twice its size in points and in its style, or null when the document names no installed face for it.</summary>
+    public FontSize? FontOf(in TextRun run) => Resolve(run.Face, 2 * run.Size, run.Style);
+
+    /// <summary>The face name a run's face index is drawn in, or null.</summary>
+    public string? FaceName(int face) => _faceName(face);
+
     private FontSize? Resolve(int face, int height, int style) =>
         _faceName(face) is { } name ? _catalog.GetFace(name, (style & 1) != 0, (style & 2) != 0).AtHeight(-height) : null;
 
@@ -504,6 +539,13 @@ public sealed partial class TextControl
                         {
                             breakAt++;
                             keep = keep < 0 ? 0 : -1;
+                        }
+                        if (breakAt <= segment)
+                        {
+                            // At a negative width the program takes nothing and loops forever, so it can't open the
+                            // chart (docs/rendering/text-control.md#laying-out-the-lines); one character is taken.
+                            breakAt = segment + 1;
+                            keep = -1;
                         }
                         if (keep < 0)
                             fitted = Extent(segment, breakAt - segment);

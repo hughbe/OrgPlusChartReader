@@ -98,11 +98,6 @@ public class ColumnTests
         if (layout.Error != c.GetProperty("error").GetInt32())
             return $"error {layout.Error}, the program {c.GetProperty("error").GetInt32()}";
 
-        // A refused chart: the program has written where a missing entry led (GroupLayout.Column, a style 33 group
-        // with no link), which the port doesn't copy.
-        if (want == (int)LayoutResult.NotFound)
-            return null;
-
         foreach (var p in c.GetProperty("after").EnumerateObject())
         {
             int id = int.Parse(p.Name);

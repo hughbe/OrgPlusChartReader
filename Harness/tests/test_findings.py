@@ -2260,6 +2260,102 @@ def test_another_editions_hidden_boxes_counts_and_selections(chart):
     assert (sum(r.id == 0x0050 for r in saved.records()), box_count(saved)) == (2, 3)
 
 
+def _recipe_input(name):
+    """The bytes a generated sample's recipe gives the program: its base with its edits."""
+    recipe = next(r for r in generate.RECIPES if r.name == name)
+    return mutate.edit(read(os.path.join(REPO, recipe.base)), list(recipe.edits))
+
+
+def _shape_rects(saved):
+    return [struct.unpack_from("<4i", r.payload, 4) for r in saved.find(0x0083)]
+
+
+def test_another_editions_fitted_chart_keeps_the_margins_and_scale_it_was_fitted_with(chart):
+    """docs/format/versions.md#opening-a-chart-from-another-edition: the open fits the chart to its one page, then the
+    conversion turns fitting off. The program saves the scale and the enlarged margins it fitted with. The same chart as
+    Microsoft's own stays fitted."""
+    data = _recipe_input("Edition/FitToPages")
+    saved = opx.parse(chart.open(data, save=True).saved)
+    fit, setup = saved.find(0x009B)[0], saved.find(0x0022)[0]
+    assert (_u16(fit, 2), _u16(fit, 4)) == (0, 813)
+    assert [_u32(setup, o) for o in (12, 16, 20, 24)] == [244, 123, 89, 89]
+    own = opx.parse(chart.open(mutate.edit(data, ["set=0x0002:2:u16=4"]), save=True).saved)
+    assert _u16(own.find(0x009B)[0], 2) == 1
+
+
+def test_another_editions_shapes_are_kept_inside_the_fitted_page_then_the_enlarged_margins(chart):
+    """docs/rendering/shapes.md#kept-on-the-page and docs/format/versions.md#opening-a-chart-from-another-edition: a
+    rectangle at 2000 to 2300 across and 1380 to 1500 down is kept inside the fitted page as the chart opens, then
+    inside the enlarged bottom margin after the conversion, and saved there."""
+    saved = opx.parse(chart.open(_recipe_input("Edition/FitToPagesShape"), save=True).saved)
+    assert _shape_rects(saved) == [(1369, 1075, 1375, 1489)]  # top, left, right, bottom
+
+
+def test_shapes_are_kept_6_inside_the_margins(chart):
+    """docs/rendering/shapes.md#kept-on-the-page: the open moves a shape to stay 6 inside the margins (0x4D4060), not
+    the page, and saves it moved."""
+    base = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))  # 300 wide, 150 high
+    margins = ["set=0x0022:12:u32=144", "set=0x0022:16:u32=100", "set=0x0022:20:u32=72", "set=0x0022:24:u32=50"]
+    for rect, kept in (((300, 100, 400, 450), (300, 150, 450, 450)), ((1500, 190, 490, 1600), (1428, 190, 490, 1528)),
+                       ((300, 1000, 1300, 450), (300, 818, 1118, 450))):
+        edits = margins + [f"set=0x0083:{4 * (k + 1)}:i32={v}" for k, v in enumerate(rect)]
+        saved = opx.parse(chart.open(mutate.edit(base, edits), save=True).saved)
+        assert _shape_rects(saved) == [kept]
+
+
+def test_the_open_selects_the_last_drawing_object(chart):
+    """docs/format/records/0x0088-selected.md: after a connector and a shape, neither selected, the shape is saved
+    selected with the value 1, its place among the connectors and shapes together; a chart's own selection of a shape
+    goes the same way."""
+    def selections(saved):
+        return {hex(path[-1]): [_u16(r, 0) for r in s.children if r.id == 0x0088]
+                for s, path in _sections(saved) if path[-1] in (0x400E, 0x4012)}
+
+    assert selections(opx.parse(chart.open(_recipe_input("Edition/SelectedDrawing"), save=True).saved)) == \
+        {"0x4012": [], "0x400e": [1]}
+    rectangle = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+    unselected = mutate.edit(rectangle, ["delete=0x0088#*"])
+    assert selections(opx.parse(chart.open(unselected, save=True).saved)) == {"0x4012": [], "0x400e": [0]}
+
+
+def test_the_chart_frames_shadow_summary_is_written_from_its_shadow(chart):
+    """docs/format/records/0x0053-border.md#shadow-summary: the save writes the frame's 0x0095 offset 6 from its
+    0x0096, whatever the file held: 0 without a border or a shadow, else 71 for shadow types 2 to 4 and 72 for the
+    others, whatever the offsets."""
+    base = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+
+    def summary(style, kind):
+        edits = [f"set=0x0095:2:u16={style}", "set=0x0095:6:u16=152", f"set=0x0096:2:u16={kind}", "set=0x0096:4:i16=-4",
+                 "set=0x0096:6:i16=6"]
+        return _u16(opx.parse(chart.open(mutate.edit(base, edits), save=True).saved).find(0x0095)[0], 6)
+
+    assert [summary(12, kind) for kind in range(10)] == [0, 72, 71, 71, 71, 72, 72, 72, 72, 72]
+    assert summary(0, 1) == 0
+
+
+def test_the_save_drops_the_records_the_program_doesnt_read(chart):
+    """docs/format/versions.md#what-the-open-and-save-set: OrgPlus 4's backgrounds and calculation order, and the older
+    calculation order, are lost; the banner is the program's own; recalculation is saved off; a border's HH is 0."""
+    saved = opx.parse(chart.open(_recipe_input("Edition/OrgPlus4Records"), save=True).saved)
+    assert not [r for r, _ in saved.root.walk() if r.id in (0x00A1, 0x00A2, 0x00A3, 0x00A4, 0x4016, 0x4020, 0x1000, 0x2000)]
+    assert bytes(saved.find(0x0D0A)[0].payload).startswith(b"\x08\x08(c) Copyright 1992 Banner Blue Software")
+    saved = opx.parse(chart.open(_recipe_input("Edition/Recalculation"), save=True).saved)
+    assert _u16(saved.find(0x0098)[0], 2) == 1
+    # docs/format/records/0x0053-border.md: a drawn shape's border HH of 9 isn't read, so the chart saved again holds 0
+    rectangle = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+    assert _u16(opx.parse(rectangle).find(0x0053)[-1], 14) == 9
+    assert _u16(opx.parse(chart.open(rectangle, save=True).saved).find(0x0053)[-1], 14) == 0
+
+
+def test_the_chart_frame_is_drawn_round_the_margins(chart):
+    """docs/rendering/drawing.md#the-chart-frame: a 4-wide frame round margins of 144 across and 72 down, with a drop
+    shadow 4 right and 4 down: its lines run 3 outside the margins across and 2 outside them down (0x4AAED6)."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Border", "ChartFrameDrop.opx"))
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert {141, 1083} <= {l[0][0] for l in scene.vertical()}
+    assert {70, 1514} <= {l[0][1] for l in scene.horizontal()}
+
+
 def test_a_text_list_box_is_two_narrower_than_an_ordinary_one(chart):
     """docs/rendering/lists-and-stacks.md: a text-list box is its text + 14, so a row of one box under it reaches two left of it and
     pushes the column: its boxes stand 25 from the line when a box above the last has such a row, 23 otherwise."""
@@ -5704,6 +5800,20 @@ def test_a_style33_divider_is_drawn_in_the_groups_pen_below_the_rows_height(char
     assert dividers == [(((406, 292), (596, 292)), 2)]
 
 
+@pytest.mark.parametrize("name, boxes", [
+    ("NestedEnclosuresWidenRoot", [(580, 185, 643, 234), (580, 238, 643, 287), (580, 290, 614, 323), (593, 86, 629, 137),
+                                   (606, 368, 642, 419)]),
+    ("EnclosedLeafInColumn", [(575, 89, 617, 146), (590, 257, 616, 282), (602, 198, 644, 247), (615, 334, 657, 391)]),
+])
+def test_a_style33_group_of_one_box_takes_a_stray_link_and_is_laid_out_again(chart, name, boxes):
+    # docs/rendering/groups.md#slips-the-program-makes: the column routine writes a link past the group's one box into
+    # its block's header, clearing the group's style, and fails to find the group the link names; the open lays the
+    # group out again as a row and accepts the chart
+    recipe = next(r for r in generate.RECIPES if r.name == "Style/" + name)
+    scene = _style33_scene(chart, generate._base(recipe), recipe.edits)
+    assert scene is not None and sorted(scene.boxes) == boxes
+
+
 @pytest.mark.parametrize("encloser, beside, enclosed, accepted", [
     (1, 1, 1, True), (1, 2, 5, False), (0, 1, 0, False), (0, 3, 1, True), (0, 0, 0, True)])
 def test_the_program_refuses_a_style33_encloser_shorter_than_its_row(chart, encloser, beside, enclosed, accepted):
@@ -5724,6 +5834,34 @@ def test_an_ordinary_group_in_a_chain_style_draws_its_last_box_on_its_parent(cha
     tops = {t.text: t for t in scene.texts if t.text.startswith("B")}
     assert tops["B1"].x == tops["B3"].x and tops["B1"].y == tops["B3"].y == tops["B2"].y
     assert sorted(b[0] for b in scene.boxes) == sorted([last] + others)
+
+
+@pytest.mark.parametrize("style", [24, 26, 32])
+def test_an_ordinary_group_in_a_chain_style_is_saved_as_assistants(chart, style):
+    # docs/format/layout-styles.md#an-assistant-style-on-an-ordinary-group: the save writes every box of the group as
+    # an assistant (0x0041 offset 12 the group's count, 0x0051 offset 2 type 2), with no silent position, and keeps the
+    # style
+    data = mutate.edit(trees.build([[], [], []], texts={1: ["B1"], 2: ["B2"], 3: ["B3"], 4: ["B4"]}),
+                       ["set=0x0042#*:12:u16=0", f"set=0x0042#1:12:u16={style}"])
+    saved = opx.parse(chart.open(data, save=True).saved)
+    groups = [(_u16(r, 10), _u16(r, 12)) for r in saved.records() if r.id == 0x0041]
+    types = [_u16(r, 2) for r in saved.records() if r.id == 0x0051]
+    styles = [_u16(r, 12) for r in saved.records() if r.id == 0x0042]
+    assert (groups, types, styles) == ([(1, 0), (3, 3)], [0, 2, 2, 2], [0, style])
+
+
+@pytest.mark.parametrize("name, boxes", [
+    ("OrgPlus26OnOrdinaryGroup", [(504, 86, 560, 170), (584, 86, 640, 137), (664, 86, 720, 170)]),
+    ("OrgPlus24OnBoxAlone", [(504, 183, 560, 267), (584, 86, 640, 137), (584, 183, 640, 267), (664, 183, 720, 267)]),
+    ("OrgPlus32OnBoxAlone", [(532, 183, 588, 267), (556, 183, 612, 267), (584, 86, 640, 137), (636, 183, 692, 267)]),
+])
+def test_a_chain_style_reads_past_the_entries_of_its_group(chart, name, boxes):
+    # docs/format/layout-styles.md#an-assistant-style-on-an-ordinary-group: with no box before the one it needs, the
+    # row routine reads the block where that box would be; for 32 the entry before the first starts at the header's
+    # last dword, so what trails the chain is the header's depth, and the boxes below overlap
+    with open(os.path.join(GENERATED, "Style", name + ".opx"), "rb") as f:
+        verdict = chart.open(f.read(), metafile=True)
+    assert verdict.accepted and sorted(Scene.of(verdict).boxes) == boxes
 
 
 def test_a_wide_encloser_in_a_column_lets_the_boxes_stand_nearer(chart):
@@ -8206,3 +8344,261 @@ def test_the_program_crashes_on_a_copy_without_pictures_that_keeps_no_line(chart
     verdict = chart.open(mutate.edit(read(TEMPLATE_SAMPLE), edits))
     assert not verdict.accepted
     assert "bad-memory at 0x0042A684" in str(verdict.error)
+
+
+def test_a_group_with_assistants_hangs_below_their_silent_position(chart):
+    """docs/rendering/groups.md#reading-the-groups: a 0x0041 with an assistant and a subordinate makes two groups. The
+    assistants' group (style 29 until its 0x0042) ends in a silent position (flag 0x80) whose level step (+0x108) is
+    -1, and hangs below the manager; the subordinate's group hangs below that silent position, on the assistants'
+    level, one group deeper. The top group's box isn't counted in the table of levels."""
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Structure", "AssistantAndSubordinate.opx")),
+               probes=[recorder])
+
+    def field(block, at):
+        return struct.unpack_from("<i", block, at)[0]
+
+    groups = {g: base64.b64decode(b) for g, b in recorder.groups.items()}
+    assistants, subordinates = groups[1], groups[2]
+    silent = field(assistants, 0xC4 + 4 * (field(assistants, 0x8C) - 1))
+    assert field(assistants, 0x90) == 1 and field(assistants, silent + 0xF4) == 0x80
+    assert field(assistants, silent + 0x108) == -1
+    assert (field(assistants, 0x2C), field(assistants, 0x38), field(assistants, 0x3C)) == (0, 1, 1)
+    assert (field(subordinates, 0x2C), field(subordinates, 0x30)) == (1, field(assistants, 0x8C) - 1)
+    assert (field(subordinates, 0x38), field(subordinates, 0x3C)) == (2, 1)
+    levels = base64.b64decode(recorder.levels)
+    assert field(levels, 0x10) == 2 and field(levels, 0x14) == 0 and field(levels, 0x14 + 0x28) == 2
+
+
+def test_the_style_table_has_no_routine_for_some_styles(chart):
+    """docs/rendering/groups.md#the-order-of-the-layout: the table of style routines (0x52DE00, filled at 0x4C46A8)
+    holds 0x438614 for the row styles and 0x438703 for the column styles, and 0 for the styles it leaves out."""
+    chart.open(read(ONE_BOX))
+    table = struct.unpack_from("<35I", chart.emu.uc.read_bytes(0x52DE00, 35 * 4))
+    rows = {i for i, a in enumerate(table) if a == 0x438614}
+    columns = {i for i, a in enumerate(table) if a == 0x438703}
+    assert rows == {0, 1, 2, 24, 26, 32, 34}
+    assert columns == {3, 4, 5, 6, 8, 9, 12, 13, 14, 15, 16, 18, 19, 22, 23, 25, 28, 29, 33}
+    assert {i for i, a in enumerate(table) if a == 0} == {7, 10, 11, 17, 20, 21, 27, 30, 31}
+
+
+def test_the_open_builds_each_text_from_the_canvas_defaults_and_gives_the_name_field_a_companion(chart):
+    """docs/rendering/groups.md#reading-the-texts: the field definitions are kept in document object 100, 0x67, the
+    name field (kind 1) shown through a name format with the first undefined field, 4, as its companion (+0x48). A
+    box's text starts from the canvas's text style, here 14 points, and is left unmeasured (+0x3C is -1) until the
+    sizing; its characters follow one line and one run."""
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Structure", "AssistantAndSubordinate.opx")),
+               probes=[recorder])
+
+    def text(block, index):
+        at = 0xAC + struct.unpack_from("<i", block, 0x30 + 4 * index)[0]
+        return block[at:at + struct.unpack_from("<i", block, at + 12)[0]]
+
+    name = text(base64.b64decode(recorder.fields), 0)
+    assert struct.unpack_from("<i", name, 0x20)[0] & 0x4000 and struct.unpack_from("<i", name, 0x48)[0] == 4
+    assert name[0xD0:0xD4] == b"Name"
+    box = text(base64.b64decode(recorder.texts[0]), 0)
+    runs, lines, length = struct.unpack_from("<3i", box, 0x10)
+    assert (runs, lines, struct.unpack_from("<i", box, 0x3C)[0]) == (1, 1, -1)
+    assert struct.unpack_from("<i", box, 0x80 + 4)[0] == 14  # the run's size, from the canvas
+    assert box[0xD0:0xD0 + length] == b"Name"
+
+
+def test_a_face_that_isnt_installed_takes_the_last_font_of_its_character_set(chart):
+    """docs/rendering/text.md#faces: the open looks each face up by name, then through its aliases for faces of
+    other systems, then takes the last installed font of the alias's character set. Helvetica is looked up as Arial;
+    Courier and a made-up face, which the harness doesn't have, take Verdana, its last ANSI font; Symbol takes
+    Wingdings, its last symbol font, though the 0x009C before it says ANSI. An index the table doesn't give is -1."""
+    from orgharness.opened import OpenedRecorder
+
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Lots.opx")))
+    names = {0: b"Helvetica", 1: b"Courier", 2: b"Nonesuch", 4: b"Symbol", 5: b"times new roman"}
+    tree.find(0x400B)[0].children = [
+        opx.Item(id=ident, offset=0, payload=bytearray(payload)) for index, name in names.items()
+        for ident, payload in ((0x9C, struct.pack("<HH", index, 0)), (0x25, struct.pack("<H", index) + name + b"\0"))]
+    recorder = OpenedRecorder()
+    chart.open(opx.fix_footer(opx.serialize(tree)), probes=[recorder])
+
+    faces = base64.b64decode(recorder.setup["faces"])
+    families = [struct.unpack_from("<i", faces, 4 + 4 * i)[0] for i in range(struct.unpack_from("<i", faces)[0])]
+    # The harness's fonts in the order it lists them: Arial 0, Times New Roman 8, Verdana 10, Wingdings 11.
+    assert families == [0, 10, 10, -1, 11, 8]
+
+
+def test_the_paint_walk_draws_each_box_after_the_subtree_below_it(chart):
+    """docs/rendering/groups.md#drawing-the-groups: the paint walk (0x42BA58) draws a group's lines, then for each box
+    the subtree below it and then the box; a group's origin is its parent's plus where the line leaves the parent box,
+    less its stem, and down its joining line and level top. In Lots.opx the group below the second box is drawn before
+    that box. A stack (style 14, group 3 of GroupStyle3) has its lines drawn after its boxes."""
+    from orgharness.app import WHOLE_CHART
+    from orgharness.opened import OpenedRecorder
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Lots.opx")), probes=[recorder], metafile=True, area=WHOLE_CHART)
+    assert recorder.anchor == [612, 41]
+    assert recorder.walk == [["L", 0, 314, 85], ["B", 0, 0, 314, 85], ["L", 1, 406, 169], ["B", 1, 0, 406, 169],
+                             ["B", 1, 1, 406, 169], ["B", 0, 1, 314, 85], ["B", 0, 2, 314, 85]]
+
+    recorder = OpenedRecorder()
+    chart.open(read(os.path.join(REPO, "Samples", "Generated", "Org", "GroupStyle3.opx")), probes=[recorder],
+               metafile=True, area=WHOLE_CHART)
+    assert recorder.walk == [["L", 1, 562, 700], ["L", 2, 562, 797], ["B", 3, 0, 564, 894], ["B", 3, 1, 564, 894],
+                             ["L", 3, 564, 894], ["B", 2, 0, 562, 797], ["B", 1, 0, 562, 700]]
+
+
+
+def _lines_with_clips(scene):
+    # {((x1, y1), (x2, y2)): (pen width, pen colour, clip)} for each line as drawn
+    return {line: (pen["width"], pen["colour"] & 0xFFFFFF, clip)
+            for line, pen, clip in zip(scene.lines, scene.line_pens, scene.line_clips)}
+
+
+def test_arrowheads_on_a_groups_segments_go_at_the_ends_that_meet_a_box(chart):
+    """docs/rendering/connecting-lines.md#on-a-groups-lines: a segment's heads go only on an end that meets a box, end 0
+    on its upper end and end 1 on its lower; with both, one head at the box; the line stops a pen short of each head."""
+    def scene(name):
+        verdict = chart.open(read(os.path.join(REPO, "Samples", "Generated", "Lines", name + ".opx")), metafile=True)
+        assert verdict.accepted
+        return Scene.of(verdict)
+
+    drops = scene("ArrowDrops")
+    assert sorted(p[0] for p in drops.polygons if len(p) == 3) == [(406, 86), (612, 86), (818, 86)]
+    assert ((406, 63), (406, 84)) in drops.lines
+    up = scene("ArrowDropsUp")
+    assert sorted(p[0] for p in up.polygons if len(p) == 3) == [(406, 63), (818, 63)]
+    assert ((406, 65), (406, 86)) in up.lines
+    # Both ends of the line down to a pair: one head, at the box, and the line drawn both ways from 126
+    stem = scene("ArrowStem")
+    assert [list(p) for p in stem.polygons if len(p) == 3] == [[(612, 124), (617, 132), (607, 132)]]
+    assert ((612, 126), (612, 245)) in stem.lines and ((612, 245), (612, 126)) in stem.lines
+
+
+def _painted_scene(chart, path, seed):
+    # A sample printed with its groups' drawing changed as orgharness.painted changes it for that seed
+    from orgharness.app import WHOLE_CHART
+    from orgharness.painted import PaintedRecorder
+
+    recorder = PaintedRecorder(seed)
+    verdict = chart.open(read(os.path.join(REPO, "Samples", *path.split("/"))), probes=[recorder], metafile=True,
+                         area=WHOLE_CHART)
+    assert verdict.accepted and recorder.painted is not None
+    return Scene.of(verdict)
+
+
+def test_a_patterned_octagons_outer_line_starts_level_with_its_inner_line(chart):
+    """docs/rendering/drawing.md#shapes: an octagon's double border draws a solid piece over the offset between where
+    its inner and outer edges start, which can be negative, then the pattern from a unit past it; the program tests the
+    inner edge's start for 0 before taking the outer's from it, so an inner edge at the group's x of 0 gives no offset."""
+    lines = _lines_with_clips(_painted_scene(chart, "Connectors/Co6.opx", 1000))
+    # Offset −1: the piece from the corner at 261 back to 260, then dots of 3 from 263
+    assert lines[((260, 119), (261, 119))][2] == (260, 19, 261, 219)
+    assert lines[((263, 119), (266, 119))][2] == (263, 19, 266, 219)
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Style/Style23.opx", 1000))
+    # No piece: the dashes start at 510, a unit of 5 from the corner at 505
+    assert lines[((510, 141), (525, 141))][2] == (510, 41, 525, 241)
+    assert not any(a == (505, 141) for a, _ in lines)
+
+
+def test_a_shaped_edge_cut_to_a_point_keeps_its_direction(chart):
+    """docs/rendering/drawing.md#shapes: the pattern painter (0x42C754) takes a unit off each end of a shaped box's edge
+    after deciding its direction, so a horizontal edge 10 long in a unit of 5 is drawn at a point and clipped across."""
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Layout/HiddenBoxColumn.opx", 1001))
+    assert lines[((623, 482), (623, 482))][2] == (623, 382, 623, 582)
+
+
+def test_the_join_across_a_hidden_box_is_drawn_in_the_pages_black_pen(chart):
+    """docs/rendering/drawing.md#hidden-boxes: 0x433B56 draws with the pen the DC holds, so the line joining a stack's
+    frame across a hidden box is black, of width 0, though the border is white."""
+    lines = _lines_with_clips(_painted_scene(chart, "Generated/Layout/HiddenBoxStack.opx", 1000))
+    assert lines[((612, 238), (612, 375))][:2] == (0, 0)
+
+
+def test_a_shadows_steps_in_a_metafile_are_the_offset_divided(chart):
+    """docs/rendering/drawing.md#shadows: 0x4E5808 makes the first step of an offset of 1 a device pixel only when
+    0x53367C is clear; drawing into a metafile sets it, so a block shadow of (−2, 1) steps (−1, 0) then (−2, 1)."""
+    from orgharness.app import WHOLE_CHART
+    from orgharness.painted import PaintedRecorder
+
+    steps = []
+
+    class Steps:
+        def start(self, emu):
+            emu.watch(0x42FAF7, lambda e: steps.append((e.u32(0x53367C), e.reg("eax"))))
+
+        def stop(self, emu):
+            pass
+
+    verdict = chart.open(read(os.path.join(REPO, "Samples", "Border", "DashedLine.opx")),
+                         probes=[PaintedRecorder(1000), Steps()], metafile=True, area=WHOLE_CHART)
+    # Into the metafile, then on the screen alongside it
+    assert steps == [(1, 0), (1, 1), (0, 1), (0, 1)]
+    outlines = [p[0] for p, brush in zip(Scene.of(verdict).polygons, Scene.of(verdict).polygon_brushes) if brush["style"] == 1]
+    assert (532, 93) in outlines and (531, 94) in outlines
+
+
+def _walk_anchor(chart, data, monkeypatch):
+    """Where the program's walk starts the top group when it prints the chart, its groups left as they are."""
+    from orgharness import painted
+    from orgharness.app import WHOLE_CHART
+
+    monkeypatch.setattr(painted, "_change", lambda block, rng: None)
+    recorder = painted.PaintedRecorder(1000)
+    assert chart.open(data, probes=[recorder], metafile=True, area=WHOLE_CHART).accepted
+    return tuple(recorder.anchor)
+
+
+@pytest.mark.parametrize("scale, across, down, anchor", [
+    (0, 1, 1, (812, 41)), (0, 1, 2, (812, 41)), (0, 2, 1, (1274, 41)), (500, 1, 1, (674, 41)), (750, 1, 1, (739, 41)),
+])
+def test_fitting_to_pages_scales_the_margins_with_the_chart(chart, monkeypatch, scale, across, down, anchor):
+    """docs/rendering/page.md#fitting-to-pages: with 0x009B on, 0x4D23C0 finds the scale (under 1) at which the chart
+    fits the pages, enlarges the page by its inverse and keeps the margins so; two pages of 1-inch margins on one page
+    move the chart's stem from 1274 to 812. The stored scale is the last one, by which the margins are taken first."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Layout", "MarginsTwoPages.opx"))
+    assert _walk_anchor(chart, data, monkeypatch) == (1274, 41)
+    fitted = mutate.edit(data, ["set=0x009B:2:u16=1", f"set=0x009B:4:u16={scale}", f"set=0x009B:6:u16={across}",
+                                f"set=0x009B:8:u16={down}"])
+    assert _walk_anchor(chart, fitted, monkeypatch) == anchor
+
+
+@pytest.mark.parametrize("side, anchor", [(300, (612, 41)), (500, (612, 74)), (1000, (612, 734))])
+def test_the_title_side_width_narrows_the_centre_title(chart, monkeypatch, side, anchor):
+    """docs/format/records/0x0020-page-info.md: offset 24 of 0x0020 is the title's side width (0x48D237 to +0xA6),
+    which 0x4D3558 takes off each side of the centre part, at most what leaves its text and 10; a narrower centre
+    title wraps taller and pushes the chart down."""
+    data = mutate.edit(read(os.path.join(REPO, "Samples", "Lots.opx")), [f"set=0x0020:24:u32={side}"])
+    assert _walk_anchor(chart, data, monkeypatch) == anchor
+
+
+def test_a_title_part_of_negative_width_never_finishes_wrapping(chart):
+    """docs/rendering/text-control.md#laying-out-the-lines: on a page 58 wide a side width over 25 leaves the centre
+    title, less its insets of 4, a negative width, at which 0x4E7BE0 breaks a word before its first character and
+    loops, fitting characters (0x4E74BD) for ever; at a side width of 20 it lays the title out."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Layout", "TitleWrappedInWords.opx"))
+
+    def fits(side):
+        calls = []
+
+        class Fits:
+            def start(self, emu):
+                def fit(e):
+                    calls.append(1)
+                    if len(calls) == 10_000:
+                        e.uc.emu_stop()
+                emu.watch(0x4E74BD, fit)
+
+            def stop(self, emu):
+                pass
+
+        verdict = chart.open(mutate.edit(data, [f"set=0x0020:24:u32={side}"]), probes=[Fits()])
+        return len(calls), verdict.accepted
+
+    calls, accepted = fits(20)
+    assert accepted and calls < 100
+    calls, accepted = fits(100)
+    assert not accepted and calls > 5_000

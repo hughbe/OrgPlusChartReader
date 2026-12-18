@@ -1,3 +1,5 @@
+using OrgPlusChartReader.Rendering.Layout;
+
 namespace OrgPlusChartReader.Rendering;
 
 /// <summary>What a drawing primitive is.</summary>
@@ -9,7 +11,7 @@ public enum PrimitiveKind : byte
     /// <summary>A straight line from (X1, Y1) to (X2, Y2) with a pen <see cref="Primitive.Width"/> wide.</summary>
     Line,
 
-    /// <summary>A string: <see cref="ChartLayout.Texts"/>[<see cref="Primitive.Text"/>].</summary>
+    /// <summary>A string: <see cref="ChartDrawing.Texts"/>[<see cref="Primitive.Text"/>].</summary>
     Text,
 
     /// <summary>
@@ -98,7 +100,7 @@ public readonly struct Primitive
     /// <summary>A line's style. The program prints a dotted or dashed line as many short solid lines.</summary>
     public LineStyle Style { get; }
 
-    /// <summary>For text, the index into <see cref="ChartLayout.Texts"/>; otherwise -1.</summary>
+    /// <summary>For text, the index into <see cref="ChartDrawing.Texts"/>; otherwise -1.</summary>
     public int Text { get; }
 
     /// <summary>The clip rectangle a line is drawn in, or null.</summary>
@@ -112,14 +114,20 @@ public readonly struct Primitive
 
     /// <summary>A polygon's corners, as x, y pairs; a rounded rectangle's corner size; an arc's start and end; null for the other kinds.</summary>
     public int[]? Points { get; }
+
+    /// <summary>
+    /// A rectangle the primitive isn't drawn in, as <c>ExcludeClipRect</c> takes it, or null: the box a shadow is
+    /// drawn under (docs/rendering/drawing.md#shadows).
+    /// </summary>
+    public ClipRectangle? Exclude { get; init; }
 }
 
 /// <summary>
-/// A laid-out chart as the list of primitives the program draws, in the order it draws them (docs/rendering/drawing.md): the
-/// title, then the chart from the top-level boxes down. A box is drawn after everything below it: first each of its
-/// groups' connecting lines and that group's boxes, then its own shadow, fill, text and border.
+/// A laid-out chart as the list of primitives the program draws, in the order it draws them when it prints
+/// (docs/rendering/drawing.md#the-passes): the title, the shadows of the drawing shapes and connectors, the groups'
+/// shadows, the shapes and connectors, then the groups' lines and boxes.
 /// </summary>
-public sealed class ChartDrawing
+public sealed partial class ChartDrawing
 {
     /// <summary>How far a clip reaches beyond a line's sides and its free ends.</summary>
     private const int Margin = 100;
@@ -133,168 +141,77 @@ public sealed class ChartDrawing
 
     private const int MostKept = 4096;
     private List<Primitive> _primitives;
-    private Primitive[] _drawn = Array.Empty<Primitive>();
-    private readonly List<ConnectingLine>[] _linesByGroup;
-    private readonly List<int>[] _textsByBox;
-    private readonly int[] _frameByGroup;
+    private Primitive[] _drawn = [];
     private int _shape = -1; // the shape being drawn, which its primitives are tagged with
     private int _connector = -1; // likewise the connector
-    private BorderRecord.BoxShape _boxShape; // the shape of the box being drawn, which its fill and outlines follow
+    private Part _part; // which of a shape's or connector's primitives this pass draws
+
+    /// <summary>The parts of a drawing shape or connector a pass of the page painter draws.</summary>
+    private enum Part : byte
+    {
+        Shadow,
+        Body,
+    }
 
     public IReadOnlyList<Primitive> Primitives => _drawn;
+
+    /// <summary>The strings the text primitives draw, by <see cref="Primitive.Text"/>.</summary>
+    public TextPlacement[] Texts { get; private set; } = [];
 
     private ChartDrawing(Chart chart, ChartLayout layout)
     {
         _chart = chart;
         _layout = layout;
+        _groups = layout.Groups;
         _primitives = t_gathered ?? new List<Primitive>();
         t_gathered = null; // a drawing started while this one runs gets its own
-        _linesByGroup = new List<ConnectingLine>[chart.Groups.Length];
-        foreach (var line in layout.Lines)
-        {
-            (_linesByGroup[line.Group] ??= new List<ConnectingLine>()).Add(line);
-        }
-
-        _frameByGroup = new int[chart.Groups.Length];
-        _frameByGroup.AsSpan().Fill(-1);
-        for (int f = 0; f < layout.Frames.Length; f++)
-        {
-            _frameByGroup[layout.Frames[f].Group] = f;
-        }
-
-        _textsByBox = new List<int>[chart.Boxes.Length];
-        for (int t = 0; t < layout.Texts.Length; t++)
-        {
-            int box = layout.Texts[t].Box;
-            if (box >= 0)
-            {
-                (_textsByBox[box] ??= new List<int>()).Add(t);
-            }
-            else if (layout.Texts[t].Shape < 0)
-            {
-                _primitives.Add(new Primitive(PrimitiveKind.Text, -1, layout.Texts[t].X, layout.Texts[t].Y, 0, 0, 0,
-                    layout.Texts[t].Colour, text: t));
-            }
-        }
     }
 
-    public static ChartDrawing Draw(Chart chart, ChartLayout layout)
+    /// <summary>Draws the whole chart, every page of it.</summary>
+    public static ChartDrawing Draw(ChartLayout layout) =>
+        Draw(layout, new Bounds(0, 0, layout.PagesAcross * layout.PageWidth, layout.PagesDown * layout.PageHeight));
+
+    /// <summary>
+    /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units, by the page painter's
+    /// passes (<c>0x4AB1FA</c>): the title; the chart frame's shadow; each drawing shape's and connector's shadow; the
+    /// groups' shadows; the chart frame; the shapes and connectors; then the groups' second shadows, lines and boxes. The program draws pictures (shape
+    /// types 6 and 8) before them all; the reader doesn't draw pictures.
+    /// </summary>
+    public static ChartDrawing Draw(ChartLayout layout, in Bounds area)
     {
-        var drawing = new ChartDrawing(chart ?? throw new ArgumentNullException(nameof(chart)),
-            layout ?? throw new ArgumentNullException(nameof(layout)));
-        if (chart.RootGroup >= 0)
-        {
-            drawing.DrawGroup(chart.RootGroup);
-        }
-
-        for (int s = 0; s < chart.Shapes.Length; s++)
-        {
-            drawing.DrawShape(s);
-        }
-
-        foreach (var path in layout.Connectors)
-        {
-            drawing.DrawConnector(path);
-        }
-
-        var gathered = drawing._primitives;
-        drawing._drawn = gathered.ToArray();
-        drawing._primitives = null!;
-        if (gathered.Capacity <= MostKept)
-        {
-            gathered.Clear();
-            t_gathered = gathered;
-        }
-
+        ArgumentNullException.ThrowIfNull(layout);
+        var drawing = new ChartDrawing(layout.Chart, layout);
+        drawing.PaintTitle(layout.Pages, layout.Read.Title, area);
+        var read = layout.Read;
+        if (read.Frame.ShadowType != 0)
+            drawing.PaintFrame(layout.Pages, Walk.Shadows);
+        drawing._part = Part.Shadow;
+        drawing.DrawShapesAndConnectors();
+        Group? top = (uint)read.Root < (uint)read.Groups.Length ? read.Groups[read.Root] : null;
+        if (top != null)
+            drawing.PaintShadows(top, layout.Pages.AnchorX, layout.Pages.AnchorY, area);
+        if (read.Frame.ShadowType is > 4 and < 9)
+            drawing.PaintFrame(layout.Pages, Walk.SecondShadows);
+        drawing.PaintFrame(layout.Pages, Walk.Chart);
+        drawing._part = Part.Body;
+        drawing.DrawShapesAndConnectors();
+        if (top != null)
+            drawing.PaintRest(top, layout.Pages.AnchorX, layout.Pages.AnchorY, area);
+        drawing.Finish();
         return drawing;
     }
 
-    private void DrawGroup(int group)
+    private void DrawShapesAndConnectors()
     {
-        if (_frameByGroup[group] >= 0)
-        {
-            // A stack's frame has its first box's shadow, under everything in it.
-            var frame = _layout.Frames[_frameByGroup[group]];
-            var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
-            DrawShadow(-1, _chart.Boxes[_chart.Groups[group].Boxes[0]].Shadow,
-                new BoxPlacement(frame.Left, frame.Top, frame.Right, frame.Bottom, frame.Left, frame.Top, frame.Right, frame.Bottom),
-                ChartLayout.BorderWidths(border.Style).Outer);
-        }
-
-        var lines = _linesByGroup[group];
-        if (lines != null)
-        {
-            lines.Sort((a, b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Layer.CompareTo(b.Layer));
-            foreach (var line in lines)
-            {
-                if (line.Style == LineStyle.None)
-                {
-                    continue;
-                }
-
-                // A line that meets a box is clipped at the box's outline, so its round end stays out of the box;
-                // its other end and its sides get the margin.
-                ClipRectangle? clip = line.Part switch
-                {
-                    ConnectingLinePart.Single => new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2),
-                    ConnectingLinePart.Stem or ConnectingLinePart.Rise =>
-                        new ClipRectangle(line.X1 - Margin, line.Y1, line.X1 + Margin, line.Y2 + Margin),
-                    ConnectingLinePart.Drop => new ClipRectangle(line.X1 - Margin, line.Y1 - Margin, line.X1 + Margin, line.Y2),
-                    ConnectingLinePart.Link => new ClipRectangle(Math.Min(line.X1, line.X2), line.Y1 - Margin, Math.Max(line.X1, line.X2), line.Y1 + Margin),
-                    // From the box's side to the margin beyond the line, away from the box.
-                    ConnectingLinePart.Branch => new ClipRectangle(
-                        line.BoxLeft ? Math.Min(line.X2, line.X1 + Margin) : line.X1 - Margin, line.Y1 - Margin,
-                        line.BoxLeft ? Math.Max(line.X2, line.X1 + Margin) : line.X2, line.Y1 + Margin),
-                    _ => null,
-                };
-
-                Edge(-1, line.X1, line.Y1, line.X2, line.Y2, line.Thickness, line.Colour, line.Style, clip);
-            }
-        }
-
-        foreach (int box in _chart.Groups[group].Boxes)
-        {
-            DrawBox(box);
-        }
-
-        foreach (int below in _chart.Groups[group].CoManagerChildren)
-        {
-            DrawGroup(below);
-        }
-
-        if (_frameByGroup[group] >= 0)
-        {
-            // A stack's frame is drawn with its first box's border.
-            var frame = _layout.Frames[_frameByGroup[group]];
-            var border = _chart.Boxes[_chart.Groups[group].Boxes[0]].Border;
-            var (outer, gap, inner) = ChartLayout.BorderWidths(border.Style);
-            int top = frame.Top, colour = ToColorRef(border.Color);
-            var cuts = frame.Cuts;
-            for (int c = 0; cuts != null && c < cuts.Length; c += 2)
-            {
-                // Hidden boxes cut the frame in pieces, with a hairline down its middle across each cut
-                // (docs/rendering/drawing.md#hidden-boxes).
-                FramePiece(frame, top, cuts[c], outer, gap, inner, colour, Pattern(border));
-                int x = (frame.Left + frame.Right + outer % 2) / 2; // the middle of the frame's rectangle, its lines ⌊o/2⌋ and ⌈o/2⌉ in
-                Edge(-1, x, cuts[c] + outer - outer / 2, x, cuts[c + 1] - outer / 2, 0, colour, LineStyle.Solid);
-                top = cuts[c + 1];
-            }
-
-            FramePiece(frame, top, frame.Bottom, outer, gap, inner, colour, Pattern(border));
-        }
+        for (int s = 0; s < _chart.Shapes.Length; s++)
+            DrawShape(s);
+        foreach (var path in _layout.Connectors)
+            DrawConnector(path);
     }
 
-    /// <summary>A stack's frame, or a piece of it from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
-    private void FramePiece(GroupFrame frame, int top, int bottom, int outer, int gap, int inner, int colour, LineStyle pattern)
-    {
-        Loop(-1, frame.Left, top, frame.Right, bottom, outer, colour, pattern);
-        if (inner > 0)
-        {
-            // A double border's inner line, as a box's is drawn.
-            int inset = outer / 2 + gap + inner / 2;
-            Loop(-1, frame.Left + inset, top + inset, frame.Right - inset, bottom - inset, inner, colour, pattern);
-        }
-    }
+    private bool Shadows => _part == Part.Shadow;
+
+    private bool Bodies => _part == Part.Body;
 
     /// <summary>
     /// A border's pattern: its line style when dotted or dashed; border style 3 is always dashed
@@ -303,195 +220,7 @@ public sealed class ChartDrawing
     private static LineStyle Pattern(BorderRecord border) =>
         (int)border.Style == 3 ? LineStyle.Dashed : IsPatterned(border.LineStyle) ? border.LineStyle : LineStyle.Solid;
 
-    private void DrawBox(int b)
-    {
-        foreach (int group in _chart.Boxes[b].ChildGroups)
-        {
-            DrawGroup(group);
-        }
-
-        var box = _chart.Boxes[b];
-        if (box.Type == BoxRecord.BoxType.SilentPosition)
-        {
-            return; // a silent position isn't drawn
-        }
-
-        var p = _layout.DrawnBox(b);
-        if (box.Record.IsHidden)
-        {
-            // Nor is a hidden box, but for the hairline under its own part when it encloses a group
-            // (docs/rendering/drawing.md#hidden-boxes).
-            if (p.Divider != int.MinValue && !Encloses33(b))
-            {
-                Edge(b, p.DividerLeft, p.Divider, p.DividerRight, p.Divider, 1, ToColorRef(box.Border.Color), LineStyle.Solid);
-            }
-
-            return;
-        }
-
-        if (p.OutlineTop > p.OutlineBottom)
-        {
-            // A frame drawn upside down fills and borders the span between its lines (docs/rendering/text.md#lines-outside-the-markers).
-            p = new BoxPlacement(p.Left, p.Bottom, p.Right, p.Top, p.OutlineLeft, p.OutlineBottom, p.OutlineRight, p.OutlineTop,
-                p.Divider, p.OwnBottom, p.DividerLeft, p.DividerRight);
-        }
-
-        int style = _chart.Groups[box.Group].LaidOutStyle;
-        bool textList = ChartLayout.IsTextListStyle(style) && p.Divider == int.MinValue; // drawn as text alone
-        // A fill and text, in its stack's frame or its parent's box, unless it encloses a group itself; but a box of a
-        // style 33 group is drawn with its border, ⌊o/2⌋ inside its rectangle (docs/rendering/lists-and-stacks.md#style-33).
-        bool bordered33 = style == 33 && !_chart.Groups[box.Group].IsAssistant && (p.Divider == int.MinValue || !Encloses33(b))
-            && box.ChildGroups.Count > 0 && _chart.Groups[box.Group].Boxes.Count == 1;
-        bool stacked = ChartLayout.IsStackStyle(style) && p.Divider == int.MinValue && !bordered33;
-        var (outer, gap, inner) = textList || stacked ? (0, 0, 0) : ChartLayout.BorderWidths(box.Border.Style);
-        bool encloses33 = p.Divider != int.MinValue && Encloses33(b);
-        _boxShape = textList || stacked || (p.Divider != int.MinValue && !encloses33) ? BorderRecord.BoxShape.Rectangle : box.Border.Shape;
-        if (bordered33)
-        {
-            // Its outline is its rectangle less half its outer width, the larger half on the right and bottom.
-            // One enclosing a style 19 group keeps its outline, down to its own part.
-            p = p.Divider != int.MinValue
-                ? new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
-                    p.OwnBottom - (outer - outer / 2), p.Divider, p.OwnBottom, p.DividerLeft, p.DividerRight)
-                : new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + outer / 2, p.OutlineTop + outer / 2,
-                    p.OutlineRight - (outer - outer / 2), p.OutlineBottom - (outer - outer / 2));
-        }
-        else if (encloses33)
-        {
-            // A box enclosing a style 33 group is drawn as a box of its own width, centred, down to its own part; only
-            // the divider spans the enclosure (docs/rendering/lists-and-stacks.md#style-33).
-            DrawDivider33(b, p);
-            p = new BoxPlacement(p.Left, p.Top, p.Right, p.OwnBottom, p.OutlineLeft, p.OutlineTop, p.OutlineRight,
-                p.Divider - (outer - outer / 2), p.Divider, p.OwnBottom);
-        }
-
-        int borderColour = ToColorRef(box.Border.Color);
-        if (!textList && !stacked && outer > 0)
-        {
-            DrawShadow(b, p, outer, gap, inner); // a box with no border has no shadow (docs/rendering/drawing.md#shadows)
-        }
-
-        // A text list's box is never filled, even one enclosing a group (docs/rendering/lists-and-stacks.md#enclosed-stack-style-19).
-        if (!box.Record.IsDefaultFill && !ChartLayout.IsTextListStyle(style))
-        {
-            // A box enclosing a style 19 group fills only its own part, down to the larger half of its outer width
-            // above its own rectangle's bottom (docs/rendering/lists-and-stacks.md#enclosed-stacks).
-            // A shadow's room below shortens it too.
-            var room = ChartLayout.ShadowRoom(box.Shadow);
-            int fillBottom = p.Divider != int.MinValue ? p.OwnBottom - (outer - outer / 2) - room.Bottom : p.OutlineBottom;
-            // One with no border, whose shadow takes no room in the layout, keeps that room inside its fill at the sides.
-            int fillLeft = p.OutlineLeft, fillRight = p.OutlineRight;
-            if (p.Divider != int.MinValue && outer == 0)
-            {
-                fillLeft += room.Left;
-                fillRight -= room.Right;
-            }
-
-            Fill(b, outer, fillLeft, p.OutlineTop, fillRight, fillBottom, ToColorRef(box.Record.FillColor));
-        }
-
-        // A box of a style 33 group shows no text (docs/rendering/lists-and-stacks.md#style-33).
-        if (_textsByBox[b] != null && !bordered33)
-        {
-            foreach (int t in _textsByBox[b])
-            {
-                var text = _layout.Texts[t];
-                _primitives.Add(new Primitive(PrimitiveKind.Text, b, text.X, text.Y, 0, 0, 0, text.Colour, text: t));
-            }
-        }
-
-        // The lines inside it between its fields, after its text (docs/rendering/drawing.md#lines-inside-boxes).
-        if (!bordered33)
-        {
-            foreach (var rule in _layout.Rules)
-            {
-                if (rule.Box == b)
-                {
-                    Edge(b, rule.X1, rule.Y1, rule.X2, rule.Y2, 1, borderColour, LineStyle.Solid,
-                        new ClipRectangle(rule.ClipLeft, rule.ClipTop, rule.ClipRight, rule.ClipBottom));
-                }
-            }
-        }
-
-        if (bordered33 && outer == 0)
-        {
-            // Its border is drawn even when it has no width.
-            Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, 0, borderColour, Pattern(box.Border));
-        }
-
-        if (outer > 0)
-        {
-            var pattern = Pattern(box.Border);
-            if (inner == 0)
-            {
-                Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern);
-            }
-            else
-            {
-                // The inner line's centre is half of each line and the gap inside the outer line's centre. A rounded
-                // box's inner line is drawn first, and its outer line's corners are the inner's, grown by that.
-                // A pattern's unit is the wider line's (docs/rendering/drawing.md#double-borders).
-                int inset = outer / 2 + gap + inner / 2, unit = PatternUnit(Math.Max(outer, inner));
-                int l = p.OutlineLeft + inset, t = p.OutlineTop + inset, r = p.OutlineRight - inset, bottom = p.OutlineBottom - inset;
-                if (_boxShape == BorderRecord.BoxShape.Rounded)
-                {
-                    int diameter = 2 * Corner(r - l, bottom - t, RoundedCorner);
-                    Loop(b, l, t, r, bottom, inner, borderColour, pattern, unit: unit);
-                    Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern,
-                        diameter + 2 * inset, unit);
-                }
-                else
-                {
-                    Loop(b, p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.OutlineBottom, outer, borderColour, pattern,
-                        unit: unit, inset: inset);
-                    Loop(b, l, t, r, bottom, inner, borderColour, pattern, unit: unit);
-                }
-            }
-        }
-
-        if (p.Divider != int.MinValue && !encloses33)
-        {
-            // The hairline under its own part, across the innermost line of its border: one to the right for a
-            // hairline border (docs/rendering/lists-and-stacks.md#enclosed-stacks).
-            Edge(b, p.DividerLeft, p.Divider, p.DividerRight, p.Divider, 1, borderColour, LineStyle.Solid);
-        }
-
-        _boxShape = BorderRecord.BoxShape.Rectangle;
-    }
-
-    /// <summary>
-    /// Under a box enclosing a style 33 group, the divider across the enclosure, in the group's line pen
-    /// (docs/rendering/lists-and-stacks.md#style-33).
-    /// </summary>
-    private void DrawDivider33(int box, in BoxPlacement p)
-    {
-        foreach (int group in _chart.Boxes[box].ChildGroups)
-        {
-            if (_chart.Groups[group].LaidOutStyle == 33 && !_chart.Groups[group].IsAssistant)
-            {
-                var pens = new ChartLayout.GroupPens(_chart, _chart.Groups[group]);
-                Edge(box, p.DividerLeft, p.Divider, p.DividerRight, p.Divider,
-                    pens.Thickness, pens.Colour, LineStyle.Solid);
-                return;
-            }
-        }
-    }
-
-    /// <summary>Whether a box encloses a group of the Org Plus style 33 of boxes other than assistants.</summary>
-    private bool Encloses33(int box)
-    {
-        foreach (int group in _chart.Boxes[box].ChildGroups)
-        {
-            if (_chart.Groups[group].LaidOutStyle == 33 && !_chart.Groups[group].IsAssistant)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    internal const double RoundedCorner = 0.25, OctagonCorner = 0.2;
+    internal const double OctagonCorner = 0.2;
 
     /// <summary>
     /// The size of a shaped box's corner (the program's <c>0x42D580</c>): the shorter side × the factor (at most
@@ -503,46 +232,22 @@ public sealed class ChartDrawing
         return size % 2 != 0 ? size + 1 : size;
     }
 
-    /// <summary>
-    /// A box's fill, or a drop shadow, over its outline from (l, t) to (r, b): a rectangle, a rounded rectangle whose
-    /// corners are sized from the outline grown by half the border's outer width each side, or an octagon cut from
-    /// the outline.
-    /// </summary>
-    private void Fill(int box, int outer, int l, int t, int r, int b, int colour)
-    {
-        switch (_boxShape)
-        {
-            case BorderRecord.BoxShape.Rounded:
-                int diameter = 2 * Corner(r - l + outer, b - t + outer, RoundedCorner);
-                _primitives.Add(new Primitive(PrimitiveKind.RoundRectangle, box, l, t, r + 1, b + 1, 0, colour,
-                    points: new[] { diameter, diameter }, shape: _shape, connector: _connector));
-                break;
-            case BorderRecord.BoxShape.Octagon:
-                _primitives.Add(new Primitive(PrimitiveKind.Polygon, box, l, t, r, b, 0, colour,
-                    points: Octagon(l, t, r, b), shape: _shape, connector: _connector));
-                break;
-            default:
-                _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, box, l, t, r, b, 0, colour, shape: _shape,
-                    connector: _connector));
-                break;
-        }
-    }
+    /// <summary>A shape's fill, or a drop shadow, over its outline from (l, t) to (r, b).</summary>
+    private void Fill(int box, int l, int t, int r, int b, int colour) =>
+        _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, box, l, t, r, b, 0, colour, shape: _shape, connector: _connector));
 
     /// <summary>An octagon's corners, from the top of its left edge clockwise and back: each corner cut <see cref="Corner"/> along both edges.</summary>
-    private static int[] Octagon(int l, int t, int r, int b)
+    private static int[] Octagon(int l, int t, int r, int b, double ratio = OctagonCorner)
     {
-        int c = Corner(r - l, b - t, OctagonCorner);
+        int c = Corner(r - l, b - t, ratio);
         return new[] { l, t + c, l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c };
     }
 
     /// <summary>
-    /// The shadow under a box (docs/rendering/drawing.md): a drop shadow is a filled copy of the outline one unit further out
+    /// The shadow under a shape (docs/rendering/drawing.md): a drop shadow is a filled copy of the outline one unit further out
     /// than its offsets; a block, tapered or flared shadow is n stepped outlines in the shadow colour, nearest first.
     /// </summary>
-    private void DrawShadow(int b, BoxPlacement p, int outer, int gap, int inner) =>
-        DrawShadow(b, _chart.Boxes[b].Shadow, p, outer, gap, inner);
-
-    private void DrawShadow(int b, ShadowRecord? shadow, BoxPlacement p, int outer, int gap = 0, int inner = 0)
+    private void DrawShadow(int b, ShadowRecord? shadow, BoxPlacement p, int outer)
     {
         if (shadow == null)
         {
@@ -558,7 +263,7 @@ public sealed class ChartDrawing
         switch (shadow.Type)
         {
             case ShadowRecord.ShadowType.Drop:
-                Fill(b, outer, l + h + sh, t + v + sv, r + h + sh, bottom + v + sv, colour);
+                Fill(b, l + h + sh, t + v + sv, r + h + sh, bottom + v + sv, colour);
                 break;
             case ShadowRecord.ShadowType.Block:
                 for (int k = 1; k <= n; k++)
@@ -595,8 +300,8 @@ public sealed class ChartDrawing
                 {
                     int dx = k * h / n, dy = k * v / n;
                     int towards = raised ? colour : highlight, away = raised ? highlight : colour;
-                    BorderOutline(b, l + dx, t + dy, r + dx, bottom + dy, width, gap, inner, towards, towards);
-                    BorderOutline(b, l - dx, t - dy, r - dx, bottom - dy, width, gap, inner, away, away);
+                    Loop(b, l + dx, t + dy, r + dx, bottom + dy, width, towards, LineStyle.Solid);
+                    Loop(b, l - dx, t - dy, r - dx, bottom - dy, width, away, LineStyle.Solid);
                 }
 
                 break;
@@ -612,45 +317,17 @@ public sealed class ChartDrawing
                 {
                     int dx = k * h / n, dy = k * v / n;
                     int towards = raised ? colour : highlight, away = raised ? highlight : colour;
-                    BorderOutline(b, l + Math.Min(dx, 0), t + Math.Min(dy, 0), r + Math.Max(dx, 0), bottom + Math.Max(dy, 0),
-                        width, gap, inner, towards, towards);
-                    BorderOutline(b, l - Math.Max(dx, 0), t - Math.Max(dy, 0), r - Math.Min(dx, 0), bottom - Math.Min(dy, 0),
-                        width, gap, inner, away, away);
+                    Loop(b, l + Math.Min(dx, 0), t + Math.Min(dy, 0), r + Math.Max(dx, 0), bottom + Math.Max(dy, 0), width, towards, LineStyle.Solid);
+                    Loop(b, l - Math.Max(dx, 0), t - Math.Max(dy, 0), r - Math.Min(dx, 0), bottom - Math.Min(dy, 0), width, away, LineStyle.Solid);
                 }
 
                 break;
             }
 
             case ShadowRecord.ShadowType.Outline:
-                BorderOutline(b, l + h, t + v, r + h, bottom + v, width, gap, inner, colour, ToColorRef(shadow.HighlightColor));
+                Loop(b, l + h, t + v, r + h, bottom + v, width, colour, LineStyle.Solid);
                 break;
         }
-    }
-
-    /// <summary>
-    /// One of a shadow's outlines as the box's border is drawn: for a double border, its inner line too, in
-    /// <paramref name="innerColour"/>, a rounded box's outer corners grown from the inner line's
-    /// (docs/rendering/drawing.md#shadows).
-    /// </summary>
-    private void BorderOutline(int b, int l, int t, int r, int bottom, int outer, int gap, int inner, int colour, int innerColour)
-    {
-        if (inner == 0)
-        {
-            Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid);
-            return;
-        }
-
-        int inset = outer / 2 + gap + inner / 2;
-        if (_boxShape == BorderRecord.BoxShape.Rounded)
-        {
-            int diameter = 2 * Corner(r - l - 2 * inset, bottom - t - 2 * inset, RoundedCorner);
-            Loop(b, l + inset, t + inset, r - inset, bottom - inset, inner, innerColour, LineStyle.Solid);
-            Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid, diameter + 2 * inset);
-            return;
-        }
-
-        Loop(b, l, t, r, bottom, outer, colour, LineStyle.Solid);
-        Loop(b, l + inset, t + inset, r - inset, bottom - inset, inner, innerColour, LineStyle.Solid);
     }
 
     /// <summary>
@@ -678,11 +355,22 @@ public sealed class ChartDrawing
                 var border = shape.Border ?? _chart.DefaultBorder;
                 int outer = ChartLayout.ShapeOuter(shape, border);
                 var o = _layout.Shapes[s];
-                DrawShadow(-1, shape.Shadow, o, outer);
+                if (Shadows)
+                {
+                    DrawShadow(-1, shape.Shadow, o, outer);
+                    break;
+                }
+
                 if (shape.Fill is { IsDefault: false } fill)
                 {
                     _primitives.Add(new Primitive(PrimitiveKind.FillRectangle, -1, o.OutlineLeft, o.OutlineTop,
                         o.OutlineRight, o.OutlineBottom, 0, ToColorRef(fill.Color), shape: s));
+                }
+
+                if (outer > 0)
+                {
+                    Loop(-1, o.OutlineLeft, o.OutlineTop, o.OutlineRight, o.OutlineBottom, outer, ToColorRef(border.Color),
+                        Pattern(border));
                 }
 
                 for (int t = 0; t < _layout.Texts.Length; t++)
@@ -690,14 +378,11 @@ public sealed class ChartDrawing
                     if (_layout.Texts[t].Shape == s)
                     {
                         var text = _layout.Texts[t];
-                        _primitives.Add(new Primitive(PrimitiveKind.Text, -1, text.X, text.Y, 0, 0, 0, text.Colour, text: t, shape: s));
+                        var texts = _groupTexts ??= [];
+                        texts.Add(text);
+                        _primitives.Add(new Primitive(PrimitiveKind.Text, -1, text.X, text.Y, 0, 0, 0, text.Colour,
+                            text: texts.Count - 1, shape: s));
                     }
-                }
-
-                if (outer > 0)
-                {
-                    Loop(-1, o.OutlineLeft, o.OutlineTop, o.OutlineRight, o.OutlineBottom, outer, ToColorRef(border.Color),
-                        Pattern(border));
                 }
 
                 break;
@@ -741,7 +426,7 @@ public sealed class ChartDrawing
             int k = first ? 0 : p.Length - 2, j = first ? 2 : p.Length - 4;
             int tx = p[k], ty = p[k + 1];
             int dx = Math.Sign(p[j] - tx), dy = Math.Sign(p[j + 1] - ty);
-            if (connector.LineShadow is { } headShadow)
+            if (Shadows && connector.LineShadow is { } headShadow)
             {
                 // The shadow's copies of the head, moved as the line's end is (a frame's not along the end's piece).
                 foreach (var (sx, sy, shade, frame) in ShadowSteps(headShadow))
@@ -751,13 +436,15 @@ public sealed class ChartDrawing
                 }
             }
 
-            Head(tx, ty, tx + dx, ty + dy, false, width, colour);
+            if (Bodies)
+                Head(tx, ty, tx + dx, ty + dy, false, width, colour);
             p[k] += dx * width;
             p[k + 1] += dy * width;
         }
 
-        // Its shadow's copies first, each the whole path moved (a frame's keep the ends on the boxes; docs/rendering/connectors.md).
-        if (connector.LineShadow is { } shadow)
+        // Its shadow's copies in the shadow pass, each the whole path moved (a frame's keep the ends on the boxes;
+        // docs/rendering/connectors.md).
+        if (Shadows && connector.LineShadow is { } shadow)
         {
             foreach (var (dx, dy, shade, frame) in ShadowSteps(shadow))
             {
@@ -775,7 +462,8 @@ public sealed class ChartDrawing
             }
         }
 
-        DrawPath(p, colour);
+        if (Bodies)
+            DrawPath(p, colour);
         _connector = -1;
 
         void DrawPath(int[] points, int stroke)
@@ -903,7 +591,7 @@ public sealed class ChartDrawing
                 (sx2, sy2) = (x2 + (int)(back * dx), y2 + (int)(back * dy));
             }
 
-            if (shape.LineShadow is { } headShadow)
+            if (Shadows && shape.LineShadow is { } headShadow)
             {
                 foreach (var (sx, sy, shade, _) in ShadowSteps(headShadow))
                 {
@@ -911,7 +599,8 @@ public sealed class ChartDrawing
                 }
             }
 
-            Head(x1, y1, x2, y2, !start, width, colour);
+            if (Bodies)
+                Head(x1, y1, x2, y2, !start, width, colour);
         }
 
         ClipRectangle? clip = shape.Type switch
@@ -921,9 +610,9 @@ public sealed class ChartDrawing
             _ => null,
         };
         var pattern = style == LineStyle.Dotted || style == LineStyle.Dashed ? style : LineStyle.Solid;
-        if (shape.LineShadow is { } shadow)
+        if (Shadows && shape.LineShadow is { } shadow)
         {
-            // Copies of the line, clip and all, each moved by its step, drawn first (docs/rendering/connecting-lines.md).
+            // Copies of the line, clip and all, each moved by its step, in the shadow pass (docs/rendering/connecting-lines.md).
             foreach (var (dx, dy, shade, _) in ShadowSteps(shadow))
             {
                 var moved = clip is { } c ? new ClipRectangle(c.Left + dx, c.Top + dy, c.Right + dx, c.Bottom + dy) : (ClipRectangle?)null;
@@ -931,7 +620,8 @@ public sealed class ChartDrawing
             }
         }
 
-        Edge(-1, sx1, sy1, sx2, sy2, width, colour, pattern, clip);
+        if (Bodies)
+            Edge(-1, sx1, sy1, sx2, sy2, width, colour, pattern, clip);
     }
 
     /// <summary>
@@ -971,19 +661,9 @@ public sealed class ChartDrawing
     /// patterned side's first <paramref name="inset"/> as a line of its own, so its pattern starts level with the inner
     /// line's (docs/rendering/drawing.md#double-borders).
     /// </summary>
-    private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int diameter = -1,
+    private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style,
         int unit = 0, int inset = 0)
     {
-        switch (_boxShape)
-        {
-            case BorderRecord.BoxShape.Rounded:
-                Rounded(box, l, t, r, b, width, colour, style, diameter >= 0 ? diameter : 2 * Corner(r - l, b - t, RoundedCorner), unit);
-                return;
-            case BorderRecord.BoxShape.Octagon:
-                OctagonLoop(box, l, t, r, b, width, colour, style, unit, inset);
-                return;
-        }
-
         if (inset > 0 && IsPatterned(style))
         {
             Edge(box, l, t, l + inset, t, width, colour, style, exact: Exact.Start, unit: unit);
@@ -1043,20 +723,27 @@ public sealed class ChartDrawing
             return;
         }
 
-        unit = unit > 0 ? unit : PatternUnit(width);
-        Edge(box, l + h + unit, t, r - h - unit, t, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, r, t + h + unit, r, b - h - unit, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, l + h + unit, b, r - h - unit, b, width, colour, style, exact: Exact.Both, unit: unit);
-        Edge(box, l, t + h + unit, l, b - h - unit, width, colour, style, exact: Exact.Both, unit: unit);
+        unit = PatternUnit(unit > 0 ? unit : width);
+        Edge(box, l + h, t, r - h, t, width, colour, style, unit: unit, trim: true);
+        Edge(box, r, t + h, r, b - h, width, colour, style, unit: unit, trim: true);
+        Edge(box, l + h, b, r - h, b, width, colour, style, unit: unit, trim: true);
+        Edge(box, l, t + h, l, b - h, width, colour, style, unit: unit, trim: true);
     }
+
+    /// <summary>No offset given to <see cref="OctagonLoop"/>.</summary>
+    private const int NoOffset = int.MinValue;
 
     /// <summary>
     /// An octagonal outline (docs/rendering/drawing.md): one polygon with a null brush; a dotted or dashed one is drawn side by
     /// side, each cut corner solid in a clip on its corner and each straight edge patterned a unit clear of them.
     /// </summary>
-    private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int unit = 0, int inset = 0)
+    /// <param name="offset">How much further along the patterned edges start than the outline's own corners, before or
+    /// after them, or <see cref="NoOffset"/> to work it out from <paramref name="inset"/>: where a double border's inner
+    /// line's edges start (<c>0x42E3B4</c>).</param>
+    private void OctagonLoop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style, int unit = 0, int inset = 0,
+        double ratio = OctagonCorner, int offset = NoOffset)
     {
-        var points = Octagon(l, t, r, b);
+        var points = Octagon(l, t, r, b, ratio);
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
             _primitives.Add(new Primitive(PrimitiveKind.PolygonOutline, box, l, t, r, b, width, colour, points: points,
@@ -1065,41 +752,33 @@ public sealed class ChartDrawing
         }
 
         int c = points[1] - t;
-        unit = unit > 0 ? unit : PatternUnit(width);
+        unit = PatternUnit(unit > 0 ? unit : width);
         // A double border's outer line runs its pattern level with the inner line's, back to its own corners
         // (docs/rendering/drawing.md#double-borders).
-        int from = inset > 0 ? inset + Corner(r - l - 2 * inset, b - t - 2 * inset, OctagonCorner) + unit : c + unit;
-        if (from > c + unit)
+        int from = offset != NoOffset ? c + offset + unit
+            : inset > 0 ? inset + Corner(r - l - 2 * inset, b - t - 2 * inset, ratio) + unit : c + unit;
+        if (from != c + unit)
         {
-            Before(l + c, t, l + from, t);
-            Before(r, t + c, r, t + from);
-            Before(l + c, b, l + from, b);
-            Before(l, t + c, l, t + from);
+            // Each edge's run between its corner and where the pattern starts, with both ends exact: the program's
+            // offset is negative when the inner line's corner starts nearer the box's corner.
+            int to = from - unit;
+            Edge(box, l + c, t, l + to, t, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, r, t + c, r, t + to, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, l + c, b, l + to, b, width, colour, style, exact: Exact.Both, unit: unit);
+            Edge(box, l, t + c, l, t + to, width, colour, style, exact: Exact.Both, unit: unit);
         }
 
         void Cut(int x1, int y1, int x2, int y2, ClipRectangle clip) =>
             _primitives.Add(new Primitive(PrimitiveKind.Line, box, x1, y1, x2, y2, width, colour, clip: clip,
                 shape: _shape, connector: _connector));
         Cut(l, t + c, l + c, t, new ClipRectangle(l - Margin, t - Margin, l + c, t + c));
-        Edge(box, l + from, t, r - c - unit, t, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, l + from - unit, t, r - c, t, width, colour, style, unit: unit, trim: true);
         Cut(r - c, t, r, t + c, new ClipRectangle(r - c, t - Margin, r + Margin, t + c));
-        Edge(box, r, t + from, r, b - c - unit, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, r, t + from - unit, r, b - c, width, colour, style, unit: unit, trim: true);
         Cut(r, b - c, r - c, b, new ClipRectangle(r - c, b - c, r + Margin, b + Margin));
-        Edge(box, l + from, b, r - c - unit, b, width, colour, style, exact: Exact.Both, unit: unit);
+        Edge(box, l + from - unit, b, r - c, b, width, colour, style, unit: unit, trim: true);
         Cut(l + c, b, l, b - c, new ClipRectangle(l - Margin, b - c, l + c, b + Margin));
-        Edge(box, l, t + from, l, b - c - unit, width, colour, style, exact: Exact.Both, unit: unit);
-
-        // The pattern run back from where an edge's starts, to the corner: each piece clipped to itself.
-        void Before(int x1, int y1, int x2, int y2)
-        {
-            int dx = Math.Sign(x2 - x1), dy = Math.Sign(y2 - y1), length = Math.Abs(x2 - x1) + Math.Abs(y2 - y1);
-            int on = style == LineStyle.Dashed ? 3 * unit : unit;
-            for (int end = length - unit; end > 0; end -= on + unit)
-            {
-                int start = Math.Max(0, end - on);
-                Cut(x1 + dx * start, y1 + dy * start, x1 + dx * end, y1 + dy * end, Band(x1, y1, dx, dy, start, end));
-            }
-        }
+        Edge(box, l, t + from - unit, l, b - c, width, colour, style, unit: unit, trim: true);
     }
 
     /// <summary>
@@ -1110,8 +789,11 @@ public sealed class ChartDrawing
     /// end, whichever way the line goes. The clips reach 100 to the sides, before the start and past the end, so the
     /// round ends stay.
     /// </summary>
+    /// <param name="trim">Whether the pattern starts a unit after the start and stops a unit before the end, both
+    /// then exact, as a shaped box's edges are drawn (<c>0x42C754</c>'s last argument but one). The line's direction
+    /// is taken from its ends before they are moved.</param>
     private void Edge(int box, int x1, int y1, int x2, int y2, int width, int colour, LineStyle style,
-        ClipRectangle? outer = null, Exact exact = Exact.None, int unit = 0)
+        ClipRectangle? outer = null, Exact exact = Exact.None, int unit = 0, bool trim = false)
     {
         if (style != LineStyle.Dotted && style != LineStyle.Dashed)
         {
@@ -1125,16 +807,23 @@ public sealed class ChartDrawing
             return;
         }
 
+        // The painter takes a line with equal x ends as upright, even one of no length.
+        int dx = x1 == x2 ? 0 : 1, dy = 1 - dx;
         if (x2 < x1 || y2 < y1)
         {
             // A patterned line is always cut from its left or top end.
             (x1, y1, x2, y2) = (x2, y2, x1, y1);
         }
 
-        unit = unit > 0 ? unit : PatternUnit(width);
+        unit = PatternUnit(unit > 0 ? unit : width);
+        if (trim)
+        {
+            (x1, y1, x2, y2) = (x1 + dx * unit, y1 + dy * unit, x2 - dx * unit, y2 - dy * unit);
+            exact = Exact.Both;
+        }
+
         int on = style == LineStyle.Dashed ? 3 * unit : unit, period = on + unit;
-        int dx = Math.Sign(x2 - x1), dy = Math.Sign(y2 - y1);
-        int length = Math.Abs(x2 - x1) + Math.Abs(y2 - y1);
+        int length = x2 - x1 + y2 - y1;
         int stop = length - unit;
         if (stop <= 0)
         {

@@ -186,8 +186,20 @@ The line stops inside the head, short of the tip:
 |---|---|
 | a drawn line | ⌊2.5 × pen⌋, with the pen width as it is (2 for a hairline's 1) |
 | a connector | one pen width (1 for a hairline, 12 for a 12 pen) |
+| a group's segment | one pen width, as it is |
 
 Its clip stops with it.
+
+### On a group's lines
+
+In a group's [lines section](../format/structure.md#the-lines-section), an `0x0094` names a [segment](#segment-numbers). A segment takes heads only when it meets a box at one end or both, the ends its line is [clipped at](#clipping-at-boxes):
+
+- end 0 puts the head on the segment's upper or left end, and end 1 on its lower or right end, whichever of them meets the box;
+- a segment with both gets one head, at the end that meets the box;
+- a segment that meets boxes at both ends gets the heads of its start only in a group of one line or a chain (styles 24, 26 and 32);
+- the stem down from a silent position gets no head at its top, except in a chain.
+
+So a head for end 1 on a drop points at the child, and one for end 0 sits where the drop leaves the joining line. A head on the stem below a box, for either end or both, sits at the box.
 
 ### With a shadow
 
@@ -202,4 +214,6 @@ Arrowheads take their line's shadow: a copy of the head, filled in the copy's co
 - **Patterns:** the line painter is at `0x42C754`. Straight lines were measured on dashed and dotted borders; sloped ones with dashes and dots 1 to 12 wide on 66 slopes.
 - **Line shadows:** every type with offsets (1, 1), (3, 2), (−2, 1) and (0, −3) on `Lots.opx`, and on `OPS/3DGOLD.OPS` (a raised frame of 1: white left, dark grey right). Connectors: every type and three offset pairs on connectors bottom to bottom, top to top, left to right and bottom to left between boxes in a row. Drawn lines: horizontal, vertical and diagonal.
 - **Arrowheads:** the shape was read from `0x458126`, and seen by adding the records to lines and connectors the program drew. Measured on horizontal and vertical lines with pens 1 to 12, on 34 sloped lines, and on 400 random diagonal lines (1 to 600 each way, pens 1 to 12, either diagonal, heads at one or both ends). Every head and line matched, so no slope has yet needed more than the 10⁻⁹ tolerance.
+- **Arrowheads on a group's lines:** read from the segment painter `0x433DEB`, which tests the segment's flags 1 and 2 (clipped at its start and end) and 8 and `0x10` (the record's ends 0 and 1, which the open sets from `0x0094`), the group's line count (`+0x98`) and style, and whether the parent entry's box is below 0. `Generated/Lines/ArrowDrops` (end 1 on the three drops of `Lots.opx`'s top boxes: heads at 86 with tips on the boxes, the drops ending at 84), `ArrowDropsUp` (end 0 on the first and last: heads at 63, the drops starting at 65) and `ArrowStem` (both ends of the line down from the middle top box to its pairs: one head, its tip at 124 on the box, the line starting at 126). Every sample with arrowheads set at random on its segments: 1,694 charts (`ChangedDrawing_MatchesTheProgram`, [drawing](drawing.md#evidence)).
+- **Line shadows on a group's lines:** `Generated/Lines/ShadowDrop`, `ShadowBlock`, `ShadowRaisedFrame` and `ShadowSunkenFrame` set the canvas's line shadow, which every group's lines take, 3 down and 2 right.
 - **Arrowhead shadows:** every type and three offset pairs on heads at one and both ends of a drawn line and of a connector. `Generated/Arrow/LineShadow…` and `ConnectorShadow…` keep a drop, a block and a raised frame.

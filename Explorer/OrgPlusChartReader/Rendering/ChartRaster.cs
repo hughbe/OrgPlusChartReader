@@ -60,7 +60,7 @@ public sealed class ChartRaster
             Math.Max(1, Device(layout.PageHeight, scale)), scale);
         foreach (var p in drawing.Primitives)
         {
-            raster.Draw(p, layout, fonts);
+            raster.Draw(p, drawing, fonts);
         }
 
         return raster;
@@ -69,9 +69,10 @@ public sealed class ChartRaster
     /// <summary>The picture as a PNG file: 8-bit RGB, unfiltered.</summary>
     public byte[] ToPng() => Png.Encode(Width, Height, _pixels);
 
-    private void Draw(Primitive p, ChartLayout layout, FontCatalog fonts)
+    private void Draw(Primitive p, ChartDrawing drawing, FontCatalog fonts)
     {
         var clip = ClipOf(p.Clip);
+        _exclude = p.Exclude is { } e ? (D(e.Left), D(e.Top), D(e.Right), D(e.Bottom)) : default;
         uint colour = Argb(p.Colour);
         switch (p.Kind)
         {
@@ -103,7 +104,7 @@ public sealed class ChartRaster
                 Stroke((D(p.X1), D(p.Y1)), (D(p.X2), D(p.Y2)), p.Width, colour, clip);
                 break;
             case PrimitiveKind.Text:
-                DrawText(layout.Texts[p.Text], fonts, colour, clip);
+                DrawText(drawing.Texts[p.Text], fonts, colour, clip);
                 break;
         }
     }
@@ -124,6 +125,12 @@ public sealed class ChartRaster
         return result;
     }
 
+    // The rectangle the primitive being drawn leaves out, in device pixels; empty for none.
+    private (int Left, int Top, int Right, int Bottom) _exclude;
+
+    private bool Excluded(int x, int y) =>
+        x >= _exclude.Left && x < _exclude.Right && y >= _exclude.Top && y < _exclude.Bottom;
+
     private (int Left, int Top, int Right, int Bottom) ClipOf(ClipRectangle? clip)
     {
         if (clip is not { } c)
@@ -139,7 +146,7 @@ public sealed class ChartRaster
 
     private void Set(int x, int y, uint colour, (int Left, int Top, int Right, int Bottom) clip)
     {
-        if (x >= clip.Left && x < clip.Right && y >= clip.Top && y < clip.Bottom)
+        if (x >= clip.Left && x < clip.Right && y >= clip.Top && y < clip.Bottom && !Excluded(x, y))
         {
             _pixels[y * Width + x] = colour;
         }
@@ -215,7 +222,8 @@ public sealed class ChartRaster
                 int last = Math.Min(clip.Right, (int)Math.Ceiling(crossings[i + 1].X - 0.5));
                 for (int x = first; x < last; x++)
                 {
-                    _pixels[row * Width + x] = colour;
+                    if (!Excluded(x, row))
+                        _pixels[row * Width + x] = colour;
                 }
             }
         }
@@ -269,7 +277,7 @@ public sealed class ChartRaster
                 double px = x + 0.5 + 1e-7, py = y + 0.5 + 1e-7;
                 double t = length2 == 0 ? 0 : Math.Max(0, Math.Min(1, ((px - a.X) * dx + (py - a.Y) * dy) / length2));
                 double ex = a.X + t * dx - px, ey = a.Y + t * dy - py;
-                if (ex * ex + ey * ey <= r * r)
+                if (ex * ex + ey * ey <= r * r && !Excluded(x, y))
                 {
                     _pixels[y * Width + x] = colour;
                 }

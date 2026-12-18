@@ -97,7 +97,7 @@ try
         var model = Chart.From(chart);
         var fonts = FontCatalog.Mac();
         var layout = ChartLayout.Compute(model, fonts);
-        var raster = ChartRaster.Render(layout, ChartDrawing.Draw(model, layout), fonts, dpi);
+        var raster = ChartRaster.Render(layout, ChartDrawing.Draw(layout), fonts, dpi);
         File.WriteAllBytes(args[png + 1], raster.ToPng());
         Console.WriteLine($"Wrote {raster.Width} x {raster.Height} pixels to {args[png + 1]}");
         return 0;

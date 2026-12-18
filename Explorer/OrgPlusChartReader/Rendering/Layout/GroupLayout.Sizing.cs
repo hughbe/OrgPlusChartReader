@@ -17,6 +17,7 @@ public partial class GroupLayout
         if (Levels is not { } levels)
             return LayoutResult.NotFound;
         TextWidth = 32000; // the driver's text control, made for the sizing
+        MakeControl();
         var result = Walk(group, force, -1);
         if (result != LayoutResult.Done)
             return result;

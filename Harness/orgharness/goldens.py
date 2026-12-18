@@ -151,6 +151,11 @@ def layout(chart: OrgChart, data: bytes) -> Dict[str, list]:
     verdict = chart.open(data, metafile=True, area=WHOLE_CHART)
     if not verdict.accepted:
         return {}
+    return picture(verdict)
+
+
+def picture(verdict) -> Dict[str, list]:
+    """What the program printed for an open chart (app.OrgChart.open with a metafile), in the goldens' format."""
     scene = Scene.of(verdict)
     key = lambda item: json.dumps(item)
     polygons = sorted(zip(([list(p) for p in poly] for poly in scene.polygons), map(_brush, scene.polygon_brushes),

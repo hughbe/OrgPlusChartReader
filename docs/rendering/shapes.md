@@ -66,7 +66,9 @@ How pictures are stored is in [Pictures](../format/pictures.md).
 
 ## Kept on the page
 
-A shape is **moved, not resized**, to stay 6 inside the page. Stored at any left from 0 to 6 it is drawn at 6. One stored at 2000 is pulled back until its right is 6 from the page's right.
+A shape is **moved, not resized**, to stay 6 inside the margins of the pages: from the left and top margins to the [span](page.md#how-the-pages-are-settled) less the right and bottom margins. With no margins, a shape stored at any left from 0 to 6 is drawn at 6, and one stored at 2000 is pulled back until its right is 6 from the page's right. With a left margin of 144, one stored at 100 is drawn at 150.
+
+The program saves a shape where it was kept. [Converting](../format/versions.md#opening-a-chart-from-another-edition) a chart from another edition keeps its shapes twice: as it opens, inside the pages it was settled on, and again inside the converted chart's pages.
 
 What counts is the shape with whatever it reaches beyond its rectangle:
 
@@ -105,5 +107,6 @@ So a 300-wide rectangle anchored 221 left of a box stored as 140 wide, now 158, 
 - **Pens:** every thickness from 0 to 14.
 - **Lines under 10:** the loader's rule is at `0x44803B` and the mouse's at `0x448F0C`. Found by 15 of 400 random lines that missed by this, and measured on lines 1 to 9 thick or wide (`Generated/Draw/LineThin`, `LineShallow`).
 - **Arrowheads:** pens 1 to 12 on horizontal lines, 34 sloped lines and 400 random ones.
+- **Inside the margins:** `0x4D4060`, which the title layout (`0x4D3558`) calls, keeps each shape inside the document's margins `+0x7A` and `+0x7E` and its span `+0x56` and `+0x5A` less `+0x82` and `+0x86`. Measured on 160 charts with margins from 0 to 400 and shapes near each edge, and 40 more on two pages with edge allowances of 0, 14 and 36 (`test_shapes_are_kept_6_inside_the_margins`). OrgPlus 4's `Acme Computers.opx` has a rectangle at 1488 to 1494 down; converted, the program saves it at 1479, 6 inside the bottom margin of 99 on a span of 1584 less its room. `Edition/FitToPagesShape` is moved 925 left as the chart opens fitted, then 11 up after the conversion.
 - **Kept on the page:** every shadow type moved a text box at the corner by just its room. Arrowed lines at the top and the bottom of the page. Text boxes with borders of 1, 2, 4, 6 and 8 at all four edges. Stored off the page: rectangles, straight, diagonal and arrowed lines and a text box, with tops from −1 to −300 and lefts from −10 to −301.
 - **Anchored shapes:** rectangles, straight and diagonal lines, lines with arrowheads, and text boxes with and without shadows (every shadow type moves an anchored text box by just its room), against boxes with no border, a hairline, 2, 6, a double and a thick double, with offsets up to 500 each way and stored sizes from 0 to 300 (`Generated/Draw/AnchoredRectangle`, `AnchoredLine`).

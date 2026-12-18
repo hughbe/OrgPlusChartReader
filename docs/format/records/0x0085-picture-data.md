@@ -50,6 +50,6 @@ Each `0x0085` after the first must follow its predecessor directly, or the file 
 
 ## Evidence
 
-- The reader is at `0x4911BF`.
+- The reader is at `0x4911BF`, for picture fields and picture shapes alike. It keeps each chunk as a store object of the chunk's length, taken as a signed 16-bit number, plus `0x28` bytes, and copies the data into it with that length. From 32,768 bytes the object is too big to allocate, or, from 65,496, small with a negative length to copy. It reads only the first chunk's count of chunks, and stops at a chunk that isn't `0x0085` with code `0x5ED`. `GroupReader` refuses these pictures in box texts and shapes; with them it refuses the two samples the program refuses, of 21,462 recorded charts (`OpenedTests`).
 - Kind 1 is picture class `0x6D` and kind 0 class `0x6E`.
 - `Samples/Generated/Picture/BoxMetafile` holds a 72-byte metafile pasted over a picture in a box: one chunk, offsets 0–15 `01 00 48 00 01 00 01 00 00 00 00 00 90 00 48 00` (kind 1, rectangle 0, 0, 144, 72), then the metafile unchanged. A 32 762-byte metafile in one chunk reopens; a 32 776-byte one is refused.

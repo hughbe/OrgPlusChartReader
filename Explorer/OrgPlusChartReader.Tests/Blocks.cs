@@ -36,8 +36,9 @@ internal static class Blocks
             Parent = I(b, 0x2C),
             ParentEntry = I(b, 0x30),
             Style = I(b, 0x34),
-            ErrorObject = I(b, 0x38),
+            Depth = I(b, 0x38),
             Level = I(b, 0x3C),
+            Field40 = I(b, 0x40),
             RowHeight = I(b, 0x4C),
             RowRight = I(b, 0x50),
             LevelTop = I(b, 0x54),
@@ -47,6 +48,7 @@ internal static class Blocks
             ChainLineRight = I(b, 0x64),
             ParentOver = I(b, 0x68),
             StemAbove = I(b, 0x70),
+            StemOffset = I(b, 0x6C),
             ParentToLine = I(b, 0x78),
             HorizontalGap = I(b, 0x7C),
             VerticalGap = I(b, 0x80),
@@ -67,6 +69,9 @@ internal static class Blocks
             int e = I(b, 0xC4 + 4 * i);
             ref var x = ref g.Entries[i];
             x.Below = I(b, e);
+            x.DepthBelow = I(b, e + 4);
+            x.Order = I(b, e + 0x6C);
+            x.LevelBelow = I(b, e + 0x108);
             x.Box = I(b, e + 0x10);
             x.ReachRight = I(b, e + 0x14);
             x.ReachLeft = I(b, e + 0x18);
@@ -89,8 +94,17 @@ internal static class Blocks
             x.BorderOuter = I(b, e + 0x70);
             x.BorderGap = I(b, e + 0x74);
             x.BorderInner = I(b, e + 0x78);
+            x.BorderStyle = I(b, e + 0x7C);
             x.Shadow = R(b, e + 0x80);
-            x.Placed = I(b, e + 0x90);
+            x.BorderPattern = I(b, e + 0x94);
+            x.BorderColour = I(b, e + 0xB0);
+            x.FillColour = I(b, e + 0xB4);
+            x.ShadowType = I(b, e + 0x130);
+            x.ShadowColour = I(b, e + 0x134);
+            x.ShadowHighlight = I(b, e + 0x138);
+            x.ShadowX = I(b, e + 0x13C);
+            x.ShadowY = I(b, e + 0x140);
+            x.Anchored = I(b, e + 0x90);
             x.TextFace = I(b, e + 0x98);
             x.TextSize = I(b, e + 0x9C);
             x.TextStyle = I(b, e + 0xA0);
@@ -169,7 +183,7 @@ internal static class Blocks
         to.Parent = from.Parent;
         to.ParentEntry = from.ParentEntry;
         to.Style = from.Style;
-        to.ErrorObject = from.ErrorObject;
+        to.Depth = from.Depth;
         to.Level = from.Level;
         to.RowHeight = from.RowHeight;
         to.RowRight = from.RowRight;
@@ -180,6 +194,7 @@ internal static class Blocks
         to.ChainLineRight = from.ChainLineRight;
         to.ParentOver = from.ParentOver;
         to.StemAbove = from.StemAbove;
+        to.StemOffset = from.StemOffset;
         to.ParentToLine = from.ParentToLine;
         to.HorizontalGap = from.HorizontalGap;
         to.VerticalGap = from.VerticalGap;
@@ -219,8 +234,9 @@ internal static class Blocks
         W(b, 0x2C, g.Parent);
         W(b, 0x30, g.ParentEntry);
         W(b, 0x34, g.Style);
-        W(b, 0x38, g.ErrorObject);
+        W(b, 0x38, g.Depth);
         W(b, 0x3C, g.Level);
+        W(b, 0x40, g.Field40);
         W(b, 0x4C, g.RowHeight);
         W(b, 0x50, g.RowRight);
         W(b, 0x54, g.LevelTop);
@@ -230,6 +246,7 @@ internal static class Blocks
         W(b, 0x64, g.ChainLineRight);
         W(b, 0x68, g.ParentOver);
         W(b, 0x70, g.StemAbove);
+        W(b, 0x6C, g.StemOffset);
         W(b, 0x78, g.ParentToLine);
         W(b, 0x7C, g.HorizontalGap);
         W(b, 0x80, g.VerticalGap);
@@ -249,6 +266,9 @@ internal static class Blocks
             int e = I(b, 0xC4 + 4 * i);
             ref readonly var x = ref g.Entries[i];
             W(b, e, x.Below);
+            W(b, e + 4, x.DepthBelow);
+            W(b, e + 0x6C, x.Order);
+            W(b, e + 0x108, x.LevelBelow);
             W(b, e + 0x10, x.Box);
             W(b, e + 0x14, x.ReachRight);
             W(b, e + 0x18, x.ReachLeft);
@@ -271,8 +291,17 @@ internal static class Blocks
             W(b, e + 0x70, x.BorderOuter);
             W(b, e + 0x74, x.BorderGap);
             W(b, e + 0x78, x.BorderInner);
+            W(b, e + 0x7C, x.BorderStyle);
             W(b, e + 0x80, x.Shadow);
-            W(b, e + 0x90, x.Placed);
+            W(b, e + 0x94, x.BorderPattern);
+            W(b, e + 0xB0, x.BorderColour);
+            W(b, e + 0xB4, x.FillColour);
+            W(b, e + 0x130, x.ShadowType);
+            W(b, e + 0x134, x.ShadowColour);
+            W(b, e + 0x138, x.ShadowHighlight);
+            W(b, e + 0x13C, x.ShadowX);
+            W(b, e + 0x140, x.ShadowY);
+            W(b, e + 0x90, x.Anchored);
             W(b, e + 0xE4, x.Frame);
             W(b, e + 0xF4, (int)x.Flags);
             W(b, e + 0xF8, x.EnclosedHeight);
@@ -462,6 +491,17 @@ internal static class Blocks
         }
 
         return texts;
+    }
+
+    /// <summary>A collection holding one text object, at index 0, as the program keeps a collection.</summary>
+    public static byte[] TextBlock(byte[] text)
+    {
+        int size = BitConverter.ToInt32(text, 12);
+        var block = new byte[0xAC + size];
+        for (int i = 0; i < 31; i++)
+            BitConverter.TryWriteBytes(block.AsSpan(0x30 + 4 * i), i == 0 ? 0 : -1);
+        text.AsSpan(0, size).CopyTo(block.AsSpan(0xAC));
+        return block;
     }
 
     /// <summary>Where a collection of text objects differs from the program's, or null.</summary>

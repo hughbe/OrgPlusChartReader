@@ -334,6 +334,10 @@ def _paste(width: int, height: int, bpp: int = 24):
     return step
 
 
+def _arrow(end: int, item: int = 0) -> str:
+    return struct.pack("<7H", 14, 0, 0, 0, end, 0, item).hex()  # 0x0094: cb 14, end, item (a segment's number)
+
+
 BLACK_WHITE = [(0, 0, 0), (255, 255, 255)]
 
 
@@ -413,10 +417,6 @@ def _paste_metafile_into_box(data: bytes, mm: int, x_ext: int, y_ext: int):
     step.__doc__ = (f"paste a {len(data)}-byte metafile (CF_METAFILEPICT, mapping mode {mm}, extents {x_ext} x {y_ext})"
                     " over the box's picture")
     return step
-
-
-def _arrow(end: int) -> str:
-    return f"0e000000000000000{end}0000000000"  # 0x0094: cb 14, end, item 0
 
 
 def _wrap_edits(tree: list, texts: Dict[int, Sequence[str]], fields: Sequence[tuple]) -> List[str]:
@@ -521,6 +521,23 @@ def _edited_recipes() -> List[Recipe]:
         out.append(Recipe(f"Arrow/ConnectorShadow{label}", connector, [],
                           edits=[f"insert=0x0056#1:0x0094:{_arrow(1)}", f"insert=0x0056#1:0x0093:{shadow}"],
                           note=f"an arrowhead at the end of a connector with a {label.lower()} line shadow"))
+    # Arrowheads on a group's segments (0x0094 in its lines section, empty in a chart with solid lines). The first
+    # section is the three top boxes' group, joined from above, segment 0 its stem of no length and 1 to 3 the drops;
+    # the second is the group below the middle top box, segment 0 its stem down from the box
+    solid = "Samples/Generated/Lines/StyleSolid.opx"
+    for name, section, arrows, note in (
+            ("Stem", 1, [(0, 0), (1, 0)], "both ends of the stem below a box"),
+            ("Drops", 0, [(1, 1), (1, 2), (1, 3)], "the lower end of each drop, at the boxes"),
+            ("DropsUp", 0, [(0, 1), (0, 3)], "the upper end of the first and last drops")):
+        out.append(Recipe(f"Lines/Arrow{name}", solid, [],
+                          edits=[f"append=0x400C#{section}:0x0094:{_arrow(e, n)}" for e, n in arrows],
+                          note=f"arrowheads on a group's lines: {note}"))
+    # The canvas's line shadow (0x0093 after the canvas's 0x0056, type 0 in every program-written chart), which every
+    # group's lines take: 3 down and 2 right, colours 11 22 33 and 44 55 66
+    for kind, label in ((1, "Drop"), (2, "Block"), (7, "RaisedFrame"), (8, "SunkenFrame")):
+        shadow = struct.pack("<Hhh", kind, 3, 2).hex() + "1122330044556600"
+        out.append(Recipe(f"Lines/Shadow{label}", solid, [], edits=[f"set=0x0093#0:2:hex={shadow}"],
+                          note=f"a {label.lower()} shadow on every group's lines (the canvas default)"))
     # An anchor (0x0097, which Microsoft's edition has no command for) on a drawn shape: centred on the box + offsets
     for name, base, dx, dy in (("AnchoredRectangle", "Samples/Generated/Draw/Rectangle.opx", 100, 50),
                                ("AnchoredLine", "Samples/Generated/Draw/LineDiagonal.opx", -251, 31)):
@@ -1482,7 +1499,16 @@ def _edited_recipes() -> List[Recipe]:
             ("Style9OverNestedTextList", [[[[], []]], []],
              ["set=0x0042#*:12:u16=5", "set=0x0042#0:12:u16=0", "set=0x0042#1:12:u16=9", "set=0x0053#*:2:u16=24"],
              {i: ["Frances Long-Name" if i % 3 == 1 else f"Box {i}", "VP"] for i in range(1, 6)},
-             "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it")):
+             "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it"),
+            ("OrgPlus26OnOrdinaryGroup", [[], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#1:12:u16=26"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["Wide Wide Name"]},
+             "style 26 on an ordinary group of three: the link at the turn starts from what lies where an assistant group keeps its silent position, at the offset the first box's group below gives"),
+            ("OrgPlus24OnBoxAlone", [[[]], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#2:12:u16=24"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["B4"], 5: ["Wide Wide Name"]},
+             "style 24 on a group of one box: the chain's shift is read from the segment before the first, the last place of the box's entry"),
+            ("OrgPlus32OnBoxAlone", [[[]], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#2:12:u16=32"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["B4"], 5: ["Wide Wide Name"]},
+             "style 32 on a group of one box: what trails the chain is read from the entry before the first, at the offset the header's last dword gives")):
         out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=texts, edits=edits, note=note))
     # Microsoft's edition has no command for a box's shape (0x0053 offset 4): rounded and octagonal boxes by edit
     lots = "Samples/Lots.opx"
@@ -1504,6 +1530,17 @@ def _edited_recipes() -> List[Recipe]:
     out.append(Recipe("Palette/FirstSwatch", one, [SELECT_ALL, 511], {"ColorDlgName": _pick(0, 0)},
                       edits=[f"insert=0x0020:0x0090:{palette}"],
                       note="a 16-colour palette whose first entry is 12 34 56; the box filled with the first swatch"))
+    # The chart frame (0x0095, 0x0096), which no menu sets, round margins of 1 inch across and half an inch down
+    margins = ["set=0x0022:12:u32=144", "set=0x0022:16:u32=144", "set=0x0022:20:u32=72", "set=0x0022:24:u32=72"]
+    for label, style, shape, shadow, x, y in (("Drop", 12, 0, 1, 4, 4), ("Raised", 0x1F, 0, 5, 4, 4),
+                                               ("Framed", 0x16, 0, 7, -4, 6), ("Flared", 14, 1, 4, 6, -2),
+                                               ("Outline", 10, 2, 9, 4, 4)):
+        out.append(Recipe(f"Border/ChartFrame{label}", "Samples/Generated/Draw/Rectangle.opx", [],
+                          edits=[*margins, f"set=0x0095:2:u16={style}", f"set=0x0095:4:u16={shape}",
+                                 "set=0x0095:10:hex=00800000", f"set=0x0096:2:u16={shadow}", f"set=0x0096:4:i16={y}",
+                                 f"set=0x0096:6:i16={x}", "set=0x0096:8:hex=80000000"],
+                          note=f"a chart frame of border style {style}, shape {shape}, with a shadow of type {shadow} "
+                               f"offset {x} across and {y} down"))
     return out
 
 
@@ -1786,6 +1823,15 @@ def _edition_recipes() -> List[Recipe]:
     def hide(*boxes):
         return [f"set=0x0051#{b}:6:u16=1" for b in boxes]
 
+    # Fitting to one page, with top and bottom margins of half an inch.
+    fit = ["set=0x009B:2:u16=1", "set=0x0022:20:u32=72", "set=0x0022:24:u32=72"]
+
+    def shape(top, left, right, bottom):
+        """A rectangle added to the drawing shapes section, as Draw/Rectangle's, not selected."""
+        rect = b"".join(v.to_bytes(4, "little") for v in (top, left, right, bottom)).hex()
+        return [f"append=0x400E:0x0083:16000100{rect}0000", "append=0x400E:0x0053:10000100000000000100000000000900",
+                "append=0x400E:0x0092:100000000000000000000000ffffff00", "append=0x400E:0x0084:0a000000ffffff01ff00"]
+
     return [
         # The base of Edition/HiddenAssistantsAbove: groups 0 to 5, an assistant of the top box, and below its silent
         # position B, over C and D, C over assistant A2 and E.
@@ -1810,6 +1856,25 @@ def _edition_recipes() -> List[Recipe]:
                note="a hidden branch below a top box, with a connector between its boxes: the branch and the connector go"),
         Recipe("Edition/Spacing", generated + "Style/Style5.opx", [], edits=[other, "set=0x0054#0:10:u16=40"],
                note="the canvas's spacing changed: every group is reset, and each text list's boxes keep a 0x0054 with a stacking gap of 0"),
+        Recipe("Edition/FitToPages", generated + "Layout/MarginsTwoPages.opx", [], edits=[other, *fit],
+               note="fitted to one page: the open fits it, and the conversion turns fitting off but keeps the margins and scale it fitted with"),
+        Recipe("Edition/FitToPagesShape", generated + "Layout/MarginsTwoPages.opx", [], edits=[other, *fit, *shape(1380, 2000, 2300, 1500)],
+               note="fitted to one page, with a rectangle near the bottom: kept inside the fitted page as the chart opens (925 left), then inside the enlarged bottom margin after the conversion (11 up)"),
+        Recipe("Edition/SelectedDrawing", generated + "Connector/BottomToBottom.opx", [],
+               edits=[other, "delete=0x0088#*", *shape(300, 190, 490, 450)],
+               note="a connector and a shape, neither selected: the open selects the shape, the second of the drawing objects"),
+        Recipe("Edition/ChartFrame", generated + "Draw/Rectangle.opx", [],
+               edits=[other, "set=0x0095:2:u16=12", "set=0x0095:6:u16=152", "set=0x0096:2:u16=1", "set=0x0096:4:i16=4",
+                      "set=0x0096:6:i16=4"],
+               note="a 2 pt chart frame with a drop shadow, its shadow summary 152: saved as 72, from the shadow"),
+        Recipe("Edition/Recalculation", generated + "Structure/CoManagers.opx", [], edits=[other, "set=0x0098:2:u16=0"],
+               note="automatic recalculation: saved off"),
+        Recipe("Edition/OrgPlus4Records", generated + "Structure/CoManagers.opx", [],
+               edits=[other, "insert=0x0051#0:0x00A1:5861ed02", "append=0x4003:0x00A2:5861ed02", "append=0x4003:0x4016:",
+                      "append=0x4016:0x4020:", "append=0x4020:0x00A4:3a000000", "append=0x4020:0x00A3:5861ed0200000000",
+                      "append=0x4003:0x2000:00000000", "append=0x4003:0x1000:0000", "set=0x0D0A:4:hex=4f"],
+               note="OrgPlus 4's backgrounds, its calculation order, the older calculation order and a changed banner: the "
+                    "program reads none of them and writes its own banner"),
     ]
 
 

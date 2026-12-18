@@ -23,8 +23,9 @@ public class PipelineBenchmarks
     [GlobalSetup(Target = nameof(BuildChart))]
     public void SetupChart() => _input = Prepared.For(Input, Prepared.Step.Parse);
 
+    // Through the layout, so that a chart the program refuses, which the layout throws on, is left out.
     [GlobalSetup(Target = nameof(Layout))]
-    public void SetupLayout() => _input = Prepared.For(Input, Prepared.Step.Chart);
+    public void SetupLayout() => _input = Prepared.For(Input, Prepared.Step.Layout);
 
     [GlobalSetup(Target = nameof(Draw))]
     public void SetupDraw() => _input = Prepared.For(Input, Prepared.Step.Layout);
@@ -55,7 +56,7 @@ public class PipelineBenchmarks
         return last;
     }
 
-    /// <summary>The layout, with its lines, frames, shapes, connectors and text: <c>ChartLayout.Compute</c>.</summary>
+    /// <summary>Reading the groups, sizing, laying out, the pages and placing the shapes and connectors: <c>ChartLayout.Compute</c>.</summary>
     [Benchmark]
     public ChartLayout? Layout()
     {
@@ -77,7 +78,7 @@ public class PipelineBenchmarks
         var layouts = _input.Layouts;
         for (int i = 0; i < charts.Length; i++)
         {
-            last = ChartDrawing.Draw(charts[i], layouts[i]);
+            last = ChartDrawing.Draw(layouts[i]);
         }
 
         return last;
@@ -116,14 +117,14 @@ public class RasterBenchmarks
 
 /// <summary>
 /// Encoding a picture already painted at 96 dpi as a PNG: <c>ChartRaster.ToPng</c>. Run on one page (Lots) and on
-/// a picture many pages wide (Tree1111); encoding the other inputs takes seconds each.
+/// the largest chart (Stacks433), three pages wide.
 /// </summary>
 [MemoryDiagnoser]
 public class PngBenchmarks
 {
     private ChartRaster[] _rasters = [];
 
-    [Params(Benchmarks.Inputs.Lots, Benchmarks.Inputs.Tree1111)]
+    [Params(Benchmarks.Inputs.Lots, Benchmarks.Inputs.Stacks433)]
     public string Input { get; set; } = "";
 
     [GlobalSetup]
