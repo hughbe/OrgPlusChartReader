@@ -28,6 +28,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x46EA6A` | `WriteRecord(file, id, length, data)`: every record goes through it. 104 call sites. | [container](../format/container.md) |
 | `0x46EE16` | save set-up: takes the canvas defaults from the starting group's first box | [structure](../format/structure.md#defaults) |
 | `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
+| `0x4E14D9` | reads the default printer, `WIN.INI`'s `[windows] device=`, which the page setup saves | [`0x0022`](../format/records/0x0022-page-setup.md) |
 | `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
 | `0x469CDD` | writes preserved objects (class `0x6F`) as `0x1000 + n`, stopping at the first *n* ≥ 1000 | [preserved](../format/records/0x1000-preserved.md) |
@@ -47,6 +48,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x48B920` | the OPX loader | |
 | `0x48C2BD` | the header check | [versions](../format/records/0x0002-0x0003-version.md) |
 | `0x4974E2` | the checksum check | [container](../format/container.md#footer) |
+| `0x4DDBDF` | lists the installed fonts with `EnumFontFamiliesExA`, one entry per face and character set (callback `0x4DD9AD`); the font table points into the list | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x494089` | the record-header reader, shared by 21 reader functions | |
 | `0x496232` | the border reader, with the border-style and shadow-summary tables | [`0x0053`](../format/records/0x0053-border.md) |
 | `0x496F65` | the layout-style table for reading (file to internal) | [layout styles](../format/layout-styles.md) |

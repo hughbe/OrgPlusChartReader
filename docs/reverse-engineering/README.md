@@ -63,6 +63,7 @@ The harness runs the 1995 `ORGCHART.EXE` in an x86 emulator, with every Windows 
 | **Program-written samples** | Apply one feature through the interface and save. The stored form of every menu choice comes from the program itself. | `orgharness.generate` |
 | **Taint tracing** | Follow every byte read from a file through the program's code. Shows which offsets it uses, keeps or writes back, and which it never touches. | `orgharness.run trace`, `fields` |
 | **Effects** | Set a field to each value in turn and compare the program's verdict, drawing and saved file. Separates bytes that matter from bytes that are only copied. | `orgharness.run effects`, `sweep --effects` |
+| **The harness's answers** | Mark every value the harness's Windows makes up (text measurement, the screen, the time, the printer, `WIN.INI`) and follow it into the saved file. Shows which saved fields depend on the machine, so which stubs must be faithful for a sample to be. | `orgharness.stubtrace` |
 | **Measurement** | Build a chart of any shape record by record, have the program lay it out, and read its printed picture back as boxes, lines and text. | `orgharness.trees`, `orgharness.scene` |
 
 A coverage-guided search (`orgharness.search`) also mutates charts and keeps those that reach code no sample runs. It led to several findings: the readers for arrowheads, the colour palette and the embedded size among them.

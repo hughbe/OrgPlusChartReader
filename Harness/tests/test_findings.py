@@ -388,6 +388,37 @@ def test_paste_takes_cf_dib_before_cf_bitmap(chart):
     assert struct.unpack_from("<H", tree.find(0x0083)[0].payload, 2)[0] == 8
 
 
+FACE_ARIAL = os.path.join(REPO, "Samples", "Generated", "Font", "FaceArial.opx")
+
+
+@pytest.mark.parametrize("edit", ["set=0x0025:2:hex=" + b"arial".hex(), "set=0x0025:2:hex=" + b"ARIAL".hex(),
+                                  "set=0x009C:2:u16=161", "set=0x009C:2:u16=2"])
+def test_the_saved_font_is_the_one_the_program_matched(chart, edit):
+    """docs/format/records/0x0025-0x009c-fonts.md: the save writes the installed font's entry (0x4DDBDF), so the
+    face is spelled as Windows lists it, and a character set the harness's font list doesn't have becomes ANSI."""
+    verdict = chart.open(mutate.edit(read(FACE_ARIAL), [edit]), save=True)
+    assert verdict.accepted
+    saved = opx.parse(verdict.saved)
+    assert bytes(saved.find(0x0025)[0].payload)[2:] == b"Arial\0"
+    assert struct.unpack_from("<H", bytes(saved.find(0x009C)[0].payload), 2)[0] == 0
+
+
+def test_the_saved_printer_is_the_default_printer_in_win_ini(chart):
+    """docs/format/records/0x0022-page-setup.md: with offset 34 set, the printer string saved is WIN.INI's
+    [windows] device= (read in 0x4E14D9). The harness has no WIN.INI, so its samples save an empty string."""
+    from windowsharness import kernel
+
+    data = read(FACE_ARIAL)
+    assert struct.unpack_from("<H", bytes(opx.parse(data).find(0x0022)[0].payload), 34)[0] == 1
+    assert bytes(opx.parse(chart.open(data, save=True).saved).find(0x0022)[0].payload)[44:] == b"\0"
+    with_printer = OrgChart()  # a chart of its own, whose start-up state has the WIN.INI
+    with_printer.emu.files[kernel.ini_path(with_printer.emu, None)] = bytearray(
+        b"[windows]\r\ndevice=HP LaserJet 4,HPPCL5E,LPT1:\r\n")
+    with_printer.booted = with_printer.emu.snapshot()
+    verdict = with_printer.open(data, save=True)
+    assert bytes(opx.parse(verdict.saved).find(0x0022)[0].payload)[44:] == b"HP LaserJet 4,HPPCL5E,LPT1:\0"
+
+
 def test_pasted_bitmap_chunks_run_from_the_top_and_are_drawn_in_file_order(chart):
     """0x460080 asks GetDIBits for bands of at most 20 000 bytes, the top band first: ceil(size / 20000) bands of
     ceil(height / bands) rows, each a bottom-up DIB of its rows; the last band is short but stored full size, padded.
