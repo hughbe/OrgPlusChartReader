@@ -5919,6 +5919,54 @@
     "file": "Picture/Paste8Bit.opx"
   },
   {
+    "name": "Picture/PasteBitmap1",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 black and white bitmap pasted as CF_BITMAP",
+    "commands": [
+      "paste a 64 x 32 1-bit device bitmap (CF_BITMAP)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteBitmap1.opx"
+  },
+  {
+    "name": "Picture/PasteBitmap24",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 24-bit bitmap pasted as CF_BITMAP, with no CF_DIB: stored as 0x0081 and 0x0082",
+    "commands": [
+      "paste a 64 x 32 24-bit device bitmap (CF_BITMAP)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteBitmap24.opx"
+  },
+  {
+    "name": "Picture/PasteBitmap8",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 64 x 32 8-bit bitmap pasted as CF_BITMAP with its palette as CF_PALETTE",
+    "commands": [
+      "paste a 64 x 32 8-bit device bitmap (CF_BITMAP and CF_PALETTE)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteBitmap8.opx"
+  },
+  {
+    "name": "Picture/PasteBitmapLarge",
+    "base": "Samples/Layout/OneBox.opx",
+    "note": "a 400 x 100 bitmap pasted as CF_BITMAP, in six chunks, red, green and blue stripes from the bottom",
+    "commands": [
+      "paste a 400 x 100 24-bit device bitmap (CF_BITMAP)"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteBitmapLarge.opx"
+  },
+  {
     "name": "Picture/PasteLarge",
     "base": "Samples/Layout/OneBox.opx",
     "note": "a 400 x 100 bitmap, stored in two chunks",

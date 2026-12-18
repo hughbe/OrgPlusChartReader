@@ -225,6 +225,17 @@ class UI:
         """Put data on the clipboard, as another application would (fmt 8 is CF_DIB)."""
         self.emu.state.setdefault("clipboard", {})[fmt] = bytes(data)
 
+    def set_clipboard_bitmap(self, dib: bytes, depth: int, palette: bool = False) -> None:
+        """Put a bitmap on the clipboard as CF_BITMAP alone, as a program drawing on a screen of `depth` bits would:
+        a device-dependent bitmap holding the packed DIB's pixels, and with palette its colour table as CF_PALETTE.
+        Nothing makes CF_DIB from it here (windowsharness.user32's clipboard converts nothing)."""
+        from windowsharness import gdi32
+
+        clipboard = self.emu.state.setdefault("clipboard", {})
+        clipboard[2] = gdi32.device_bitmap(self.emu, dib, depth)  # CF_BITMAP
+        if palette:
+            clipboard[9] = gdi32.new_palette(self.emu, [c + (0,) for c in gdi32._dib_table(dib)])  # CF_PALETTE
+
     def choose_font(self, **choice) -> None:
         """Answer the common Font dialog: face, points, bold, italic, underline, strikeout, colour."""
         self.answer("CHOOSEFONT", lambda current: dict(choice))

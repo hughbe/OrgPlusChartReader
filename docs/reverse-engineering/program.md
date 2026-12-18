@@ -249,6 +249,10 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
+| `0x4CDEF7` | reads a picture from the clipboard: `CF_METAFILEPICT`, else `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x460080` | turns a bitmap and palette into a DIB with `GetDIBits`, in bands of about 20 000 bytes from the top | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#a-pasted-bitmap) |
+| `0x44D989` | takes `CF_PALETTE` and turns a bitmap into a DIB with `0x460080` | pictures |
+| `0x46246D` | draws a bitmap picture, one `StretchDIBits` per chunk from the top, setting the shared header's `biHeight` to each chunk's rows | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
 
 ### Calculation
 

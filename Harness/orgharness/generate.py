@@ -294,19 +294,25 @@ def _structure_recipes() -> List[Recipe]:
     return out
 
 
-def _dib(width: int, height: int, bpp: int = 24) -> bytes:
-    """A packed bitmap (CF_DIB) with a recognisable pattern: stripes of the colour table, or of red, green, blue."""
+def _dib(width: int, height: int, bpp: int = 24, table: Optional[Sequence[tuple]] = None,
+         across: bool = False) -> bytes:
+    """A packed bitmap (CF_DIB) with a recognisable pattern: upright stripes of the colour table, or of red, green,
+    blue. table gives the colour table as (blue, green, red) instead; with across, the stripes run across, the
+    bottom row's first, so the order of the rows shows."""
     import struct
 
     row = ((width * bpp + 31) // 32) * 4
     colours = {1: 2, 4: 16, 8: 256}.get(bpp, 0)
     header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, bpp, 0, row * height, 2835, 2835, colours, 0)
-    table = b"".join(bytes([(i * 37) % 256, (i * 91) % 256, (i * 151) % 256, 0]) for i in range(colours))
+    if table is None:
+        table = [((i * 37) % 256, (i * 91) % 256, (i * 151) % 256) for i in range(colours)]
+    table = b"".join(bytes(c[:3]) + b"\0" for c in table)
     pixels = bytearray()
     for y in range(height):
         line = bytearray(row)
         for x in range(width):
-            index = (x * 3 // width) if bpp == 24 else (x * colours // width)
+            at, span = (y, height) if across else (x, width)
+            index = (at * 3 // span) if bpp == 24 else (at * colours // span)
             if bpp == 24:
                 line[3 * x:3 * x + 3] = (b"\x00\x00\xff", b"\x00\xff\x00", b"\xff\x00\x00")[index]
             elif bpp == 8:
@@ -324,6 +330,20 @@ def _paste(width: int, height: int, bpp: int = 24):
         ui.set_clipboard(8, _dib(width, height, bpp))  # CF_DIB
         ui.command(205)  # Edit > Paste, with nothing selected
     step.__doc__ = f"paste a {width} x {height} {bpp}-bit bitmap"
+    return step
+
+
+BLACK_WHITE = [(0, 0, 0), (255, 255, 255)]
+
+
+def _paste_bitmap(width: int, height: int, bpp: int = 24, palette: bool = False, across: bool = False):
+    """Paste a bitmap put on the clipboard as CF_BITMAP alone (and CF_PALETTE with palette): a device-dependent
+    bitmap of bpp bits holding _dib's pattern. A 1-bit one is black and white."""
+    def step(ui):
+        dib = _dib(width, height, bpp, BLACK_WHITE if bpp == 1 else None, across)
+        ui.set_clipboard_bitmap(dib, bpp, palette)
+        ui.command(205)  # Edit > Paste, with nothing selected
+    step.__doc__ = f"paste a {width} x {height} {bpp}-bit device bitmap (CF_BITMAP{' and CF_PALETTE' if palette else ''})"
     return step
 
 
@@ -1428,6 +1448,14 @@ def _picture_recipes() -> List[Recipe]:
         Recipe("Picture/Paste1Bit", one, [_paste(64, 32, 1)], note="a 64 x 32 1-bit bitmap pasted"),
         Recipe("Picture/PasteLarge", one, [_paste(400, 100, 24)], note="a 400 x 100 bitmap, stored in two chunks"),
         Recipe("Picture/PasteScaled", one, [_paste(1000, 800, 8)], note="a 1000 x 800 bitmap, scaled to fit 720 x 576"),
+        Recipe("Picture/PasteBitmap24", one, [_paste_bitmap(64, 32, 24)],
+               note="a 64 x 32 24-bit bitmap pasted as CF_BITMAP, with no CF_DIB: stored as 0x0081 and 0x0082"),
+        Recipe("Picture/PasteBitmap8", one, [_paste_bitmap(64, 32, 8, palette=True)],
+               note="a 64 x 32 8-bit bitmap pasted as CF_BITMAP with its palette as CF_PALETTE"),
+        Recipe("Picture/PasteBitmap1", one, [_paste_bitmap(64, 32, 1)],
+               note="a 64 x 32 black and white bitmap pasted as CF_BITMAP"),
+        Recipe("Picture/PasteBitmapLarge", one, [_paste_bitmap(400, 100, 24, across=True)],
+               note="a 400 x 100 bitmap pasted as CF_BITMAP, in six chunks, red, green and blue stripes from the bottom"),
     ]
 
 

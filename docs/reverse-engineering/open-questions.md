@@ -39,6 +39,8 @@ The harness's taint trace agrees: all four are saved but not used.
 | Question | Where | What would settle it |
 |---|---|---|
 | 🟡 Whether the rasteriser's pixels are Windows's | [rasterising](../rendering/rasterising.md) | Playing the program's recorded GDI calls through real GDI to make bitmap goldens. |
+| 🟡 Whether the `.BMP` importer can be reached, and whether it stores a picture's bands bottom first | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) | Finding what calls `0x461A24` (no direct call does), and importing a `.BMP` with it. |
+| ❓ What pasting a picture as `CF_METAFILEPICT` makes | [pictures](../format/pictures.md#where-pictures-come-from) | Putting a metafile on the harness's clipboard and pasting it. The clipboard reader takes it before `CF_DIB`, as picture class `0x6D`. |
 | ❓ What `ReleaseCapture` returns during the print-time-code conversion on a real Windows 95, which decides whether such a chart opens | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Opening such a chart on Windows 95. Org Plus for Windows 3.0 has the same flaw, under Windows 3.1, whose `ReleaseCapture` returns nothing. |
 | 🟡 Which face replaces a font that isn't installed | [text](../rendering/text.md#faces) | It depends on the machine's font list. |
 

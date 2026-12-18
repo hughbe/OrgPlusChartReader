@@ -14,7 +14,7 @@ then     0x0080 PictureSize
 
 | Record | Holds |
 |---|---|
-| [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) | a bitmap imported from a `.BMP` file: a header with a palette, then pixel rows in chunks of about 20 000 bytes |
+| [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) | a bitmap imported from a `.BMP` file or pasted as `CF_BITMAP`: a header with a palette, then pixel rows in chunks of about 20 000 bytes |
 | [`0x0085`](records/0x0085-picture-data.md) | anything else, in chunks of up to 65 000 bytes |
 | [`0x0080`](records/0x0080-picture-size.md) | the size it is shown at and how it is scaled |
 
@@ -27,6 +27,9 @@ The order is fixed. A `0x0081` must be followed by its `0x0082`s, and each `0x00
 | a Windows bitmap file (`.BMP`) | the `BM` signature | `0x0081` / `0x0082` |
 | an Aldus placeable metafile (`.WMF`) | the signature `0x9AC6CDD7` | `0x0085` chunks |
 | a bitmap on the clipboard (`CF_DIB`) | – | `0x0085` chunks of kind 0 |
+| a device bitmap on the clipboard (`CF_BITMAP`), with no `CF_DIB` | – | `0x0081` / `0x0082` |
+
+Paste takes the first of `CF_METAFILEPICT`, `CF_DIB` and `CF_BITMAP` that the clipboard has. 🟡 What a pasted `CF_METAFILEPICT` makes hasn't been tried.
 
 The bitmap loader reads the `BITMAPINFOHEADER`, refuses an image wider or taller than 32 767 pixels, and accepts 1-, 4-, 8- and 24-bit images.
 
@@ -54,6 +57,16 @@ Edit > Paste, with a bitmap on the clipboard and nothing selected, makes a pictu
 **Size.** One pixel becomes one view unit, whatever resolution the bitmap declares. A picture larger than 720 × 576 view units (5 × 4 inches) is scaled down to fit, keeping its proportions. The shape's rectangle is the picture plus 8 each way, and the sizes in `0x0080` are the picture plus 20.
 
 **The program can't always reopen it.** A packed bitmap of 32 768 bytes or more is written as one chunk the reader then refuses ([why](records/0x0085-picture-data.md#the-length-is-read-as-signed)).
+
+### What pasting a device bitmap makes
+
+When the clipboard has `CF_BITMAP` but neither `CF_DIB` nor `CF_METAFILEPICT`, Paste takes the bitmap, and `CF_PALETTE` if there is one, and makes:
+
+- `0x0083` of **type 6**, then a `0x0053` and a `0x0092` as for type 8;
+- a [`0x0081` and its `0x0082`s](records/0x0081-0x0082-bitmap.md#a-pasted-bitmap), as a `.BMP` import is stored. The program turns the bitmap into a DIB of the bitmap's own depth, 1, 4 or 8 bits, or 24 bits for any other depth, with `GetDIBits`. It selects and realises `CF_PALETTE` first, so an 8-bit bitmap's colour table is that palette;
+- `0x0080` as for type 8.
+
+The size follows the same rule as a pasted `CF_DIB`. The program reopens what it writes, however large: its chunks hold about 20 000 bytes each.
 
 ## A picture in a box
 
@@ -89,6 +102,7 @@ See [pictures](../rendering/shapes.md#pictures).
 ## Evidence
 
 - The bitmap importer is at `0x461A24`.
-- `Samples/Generated/Picture` has pasted bitmaps of 1, 4, 8 and 24 bits, one large enough for two chunks and one the program scales down.
+- `Samples/Generated/Picture` has pasted bitmaps of 1, 4, 8 and 24 bits, one large enough for two chunks and one the program scales down. `PasteBitmap1`, `PasteBitmap8`, `PasteBitmap24` and `PasteBitmapLarge` were pasted as `CF_BITMAP`, with the harness's `GetDIBits` giving the bitmap's pixels.
+- The clipboard reader at `0x4CDEF7` asks whether `CF_METAFILEPICT` (3) and `CF_DIB` (8) are there, and takes `CF_BITMAP` (2) and `CF_PALETTE` (9) only when neither is; `0x460080` turns a bitmap and palette into the DIB. `test_paste_takes_cf_dib_before_cf_bitmap` pastes with both `CF_DIB` and `CF_BITMAP` on the clipboard and gets type 8 with `0x0085`.
 - A picture is a program object of class `0x6A` or `0x6C` (a bitmap with a palette) or of class `0x6D` or `0x6E` (plain data).
 - Org Plus for Windows 3.0, run with its DLLs (`orgharness.opw`, `OrgPlus.import_picture`): `test_org_plus_3_imports_a_bitmap_as_a_packed_dib` imports 40 × 20 bitmaps of 1, 4, 8 and 24 bits into `SAMPLE3.OPX` (shape 48 × 28, `0x0080` 60 × 40); `test_org_plus_3_fits_an_imported_picture_in_five_inches_square` imports 800 × 100 (shown 720 × 90) and 300 × 1000 (216 × 720, a 301 064-byte DIB in five chunks). The 1995 build opened the 336 × 110 `ORGPLUSW.BMP` imported this way and saved the same six records.

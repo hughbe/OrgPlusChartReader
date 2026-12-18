@@ -145,7 +145,7 @@ The mouse actions are:
 - `ui.connect(box, box, edge, edge)`: draw a connector;
 - `ui.box_rects()` and `ui.box_centres()`: where the boxes are.
 
-The clipboard is real: `ui.set_clipboard(format, data)` puts data on it for Edit > Paste (205), and what the program copies is kept in `emu.state["clipboard"]`. Edit > Copy hands the clipboard an OLE data object of the program's own; `ui.clipboard_object_data(format)` asks it for a format through its `GetData`, as a pasting application would. Format `0xC004` (`ORGPLUS.4`) is the copied chart as an OPX file ([the clipboard](../docs/format/clipboard.md)).
+The clipboard is real: `ui.set_clipboard(format, data)` puts data on it for Edit > Paste (205), and what the program copies is kept in `emu.state["clipboard"]`. `ui.set_clipboard_bitmap(dib, depth, palette)` puts a device bitmap there as `CF_BITMAP` alone, with `CF_PALETTE` if asked, and the program reads its pixels back with `GetDIBits`; the clipboard makes no format from another. Edit > Copy hands the clipboard an OLE data object of the program's own; `ui.clipboard_object_data(format)` asks it for a format through its `GetData`, as a pasting application would. Format `0xC004` (`ORGPLUS.4`) is the copied chart as an OPX file ([the clipboard](../docs/format/clipboard.md)).
 
 Mouse work happens at View > Actual Size, because zoomed out to fit the window the painter draws some boxes as outlines only. `ui.restore_view()` puts the view back, and recipes do this before saving.
 

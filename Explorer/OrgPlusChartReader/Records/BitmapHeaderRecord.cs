@@ -19,7 +19,10 @@ public class BitmapHeaderRecord : OrganizationChartRecord
     /// <summary>The width in pixels.</summary>
     public ushort PixelWidth { get; set; }
 
-    /// <summary>Rows per chunk: 20000 divided by the size of a row.</summary>
+    /// <summary>
+    /// Rows per chunk, so a chunk holds about 20 000 bytes. A pasted bitmap has ceil(height / chunks) rows per chunk,
+    /// with ceil(pixel data size / 20000) chunks (docs/format/records/0x0081-0x0082-bitmap.md).
+    /// </summary>
     public ushort RowsPerChunk { get; set; }
 
     /// <summary>The colour count: 2, 16 or 256 for 1-, 4- and 8-bit images, 0 for 24-bit.</summary>
@@ -32,8 +35,8 @@ public class BitmapHeaderRecord : OrganizationChartRecord
     public IReadOnlyList<Color> Palette { get; set; }
 
     /// <summary>
-    /// The start of the bitmap file after its 14-byte file header: the <c>BITMAPINFOHEADER</c>, the colour table
-    /// and the first 14 bytes of pixel data.
+    /// The <c>BITMAPINFOHEADER</c> and the colour table, then more bytes: the first 14 bytes of pixel data for a
+    /// bitmap imported from a file, 3 zero bytes for a pasted one.
     /// </summary>
     public byte[] BitmapStart { get; set; }
 

@@ -347,6 +347,87 @@ def test_pasted_bitmap_is_saved_as_a_picture(chart):
     assert dib[:40] in b"".join(bytes(p.payload) for p in pictures)
 
 
+@pytest.mark.parametrize("bpp, palette", [(24, False), (8, True), (1, False)])
+def test_a_pasted_cf_bitmap_is_saved_as_a_bitmap_with_a_palette(chart, bpp, palette):
+    """With CF_BITMAP and no CF_DIB or CF_METAFILEPICT on the clipboard, Paste turns the bitmap into a DIB of its
+    own depth with GetDIBits (0x460080) and makes a picture shape of type 6 holding 0x0081 and 0x0082, as a .BMP
+    import is stored. The colour table comes from CF_PALETTE, which the routine selects before it asks."""
+    recipe = next(r for r in generate.RECIPES if r.name == f"Picture/PasteBitmap{bpp}")
+    result = generate.make(chart, recipe)
+    assert "error" not in result
+    tree = opx.parse(result["saved"])
+    assert not tree.find(0x0085)
+    assert struct.unpack_from("<H", tree.find(0x0083)[0].payload, 2)[0] == 6
+    dib = generate._dib(64, 32, bpp, generate.BLACK_WHITE if bpp == 1 else None)
+    colours = {1: 2, 8: 256}.get(bpp, 0)
+    (header,), chunks = tree.find(0x0081), tree.find(0x0082)
+    h = bytes(header.payload)
+    pid, length, count, _, height, width, rows, ncolours, total = struct.unpack_from("<HHHHHHHHI", h, 0)
+    assert (count, height, width, rows, ncolours, total) == (1, 32, 64, 32, colours, len(dib) - 40 - 4 * colours)
+    data = h[0x41C:0x41C + length]
+    # the header as GetDIBits filled it (no resolution), the colour table, then 3 zero bytes
+    assert length == 40 + 4 * colours + 3 and data[-3:] == bytes(3)
+    assert data[:40] == dib[:24] + bytes(16) and data[40:40 + 4 * colours] == dib[40:40 + 4 * colours]
+    assert struct.unpack_from("<HH", h, 20) == (0x300, colours)
+    assert bytes(chunks[0].payload)[12:] == dib[40 + 4 * colours:]
+    # the shape and its size are a CF_DIB paste's
+    same = opx.parse(read(os.path.join(REPO, "Samples", "Generated", "Picture", "Paste24Bit.opx")))
+    assert bytes(tree.find(0x0080)[0].payload) == bytes(same.find(0x0080)[0].payload)
+
+
+def test_paste_takes_cf_dib_before_cf_bitmap(chart):
+    """0x4CDEF7 asks for CF_BITMAP only when the clipboard has neither CF_DIB nor CF_METAFILEPICT."""
+    def step(ui):
+        ui.set_clipboard_bitmap(generate._dib(64, 32, 24), 24)
+        ui.set_clipboard(8, generate._dib(64, 32, 24))
+        ui.command(205)
+    step.__doc__ = "paste with CF_DIB and CF_BITMAP on the clipboard"
+    result = generate.make(chart, generate.Recipe("Picture/Both", "Samples/Layout/OneBox.opx", [step]))
+    tree = opx.parse(result["saved"])
+    assert tree.find(0x0085) and not tree.find(0x0081)
+    assert struct.unpack_from("<H", tree.find(0x0083)[0].payload, 2)[0] == 8
+
+
+def test_pasted_bitmap_chunks_run_from_the_top_and_are_drawn_in_file_order(chart):
+    """0x460080 asks GetDIBits for bands of at most 20 000 bytes, the top band first: ceil(size / 20000) bands of
+    ceil(height / bands) rows, each a bottom-up DIB of its rows; the last band is short but stored full size, padded.
+    The drawer stacks the chunks from the top in file order, each as tall as its own row count, whatever their
+    rows-still-to-come field says."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Picture", "PasteBitmapLarge.opx"))
+    tree = opx.parse(data)
+    stride = 400 * 3
+    fields = [struct.unpack_from("<HHHIH", c.payload, 0) for c in tree.find(0x0082)]
+    header = bytes(tree.find(0x0081)[0].payload)
+    assert struct.unpack_from("<HH", header, 8) == (100, 400) and struct.unpack_from("<H", header, 12)[0] == 17
+    # the drawer (0x46246D) sets the shared header's biHeight to each chunk's rows, and the save keeps the last
+    assert struct.unpack_from("<i", header, 0x41C + 8)[0] == 15
+    assert fields == [(83, 17, 400, 17 * stride, 17 * stride), (66, 17, 400, 17 * stride, 17 * stride),
+                      (49, 17, 400, 17 * stride, 17 * stride), (32, 17, 400, 17 * stride, 17 * stride),
+                      (15, 17, 400, 17 * stride, 17 * stride), (0, 15, 400, 17 * stride, 17 * stride)]
+    dib = generate._dib(400, 100, 24, across=True)
+    rows = [dib[40 + y * stride:40 + (y + 1) * stride] for y in range(100)]  # the bottom row first
+    for k, chunk in enumerate(tree.find(0x0082)):
+        n = fields[k][1]
+        top = 100 - 17 * k  # the scan above this band's top row, counted from the bottom
+        assert bytes(chunk.payload)[12:12 + n * stride] == b"".join(rows[top - n:top])
+
+    def bands(file):
+        verdict = chart.open(file, metafile=True)
+        return [(args[0], args[2][14 + 40:14 + 43]) for name, _, args, _ in verdict.drawing["metafile"]
+                if name == "StretchDIBits"]
+
+    drawn = bands(data)
+    assert [d[0][1] - drawn[0][0][1] for d in drawn] == [0, 17, 34, 51, 68, 85]
+    assert [d[0][3] for d in drawn] == [17, 17, 17, 17, 17, 15]
+    chunks = tree.find(0x0082)
+    payloads = [bytes(c.payload) for c in chunks]
+    for c, p in zip(chunks, reversed(payloads)):
+        c.payload = bytearray(p)
+    reversed_drawn = bands(opx.serialize(tree))
+    assert [d[0][3] for d in reversed_drawn] == [15, 17, 17, 17, 17, 17]
+    assert [d[1] for d in reversed_drawn] == [d[1] for d in reversed(drawn)]
+
+
 @pytest.mark.parametrize("length, accepted", [(32767, True), (32768, False), (65000, False)])
 def test_picture_chunk_length_is_read_as_signed(chart, length, accepted):
     tree = opx.parse(read(os.path.join(REPO, "Samples", "Generated", "Picture", "Paste24Bit.opx")))
