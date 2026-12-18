@@ -271,7 +271,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4D4060` | keeps each drawing shape 6 inside the margins on the span (`+0x7A`, `+0x7E`, `+0x56` − `+0x82`, `+0x5A` − `+0x86`) | [shapes](../rendering/shapes.md#kept-on-the-page) |
 | `0x48C4A5` | on every open: sets the document's `+0x2A` to 3, so the chart frame is always printed | [the chart frame](../rendering/drawing.md#the-chart-frame) |
 | `0x470629` | a title part's height at a width: lays its text out again unless it was laid out at that width less 8 | [drawing](../rendering/drawing.md#the-other-parts) |
-| `0x4AC1DE` | draws one title part, through `0x4ABFC1`, from its rectangle's corner | [drawing](../rendering/drawing.md#printing-it) |
+| `0x4AC1DE` | draws one title part, through `0x4ABFC1`, from its rectangle's corner; its picture branch is never reached | [drawing](../rendering/drawing.md#printing-it) |
 | `0x4AA598` | the page's background on screen: the page breaks, the margins and the dotted guides at each title side width | [`0x0020`](../format/records/0x0020-page-info.md#the-title-side-widths) |
 | `0x4AAC0D` | the title painter: when printing, draws part 1 empty if its text is string 720, "Chart Title", in any case (`lstrcmpiA` at `0x4AADE0`) | [drawing](../rendering/drawing.md#the-title) |
 | `0x421DB4` | the room a box's border takes beyond its outline for its lines: none for a hidden box (flag `0x04`), a silent position (`0x80`) or a box flagged `0x2000` | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
@@ -294,7 +294,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
 | `0x4AB1FA` | the page painter: the background, the title, the drawing shapes, then the chart's walks for the shadows (`0x5310A4`), for the second shadows (`0x5310A8`, when a painter set `0x5310B0`) and for the chart | [drawing](../rendering/drawing.md#order) |
 | `0x4AB080` | paints the chart frame as a stand-in box, its shadow before the chart's walks and its border after them | [the chart frame](../rendering/drawing.md#the-chart-frame) |
-| `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
+| `0x431EDC` | the box painter, `DrawPosition`; a picture field at `0x432A9F` to `0x432BB0` | [drawing](../rendering/drawing.md#pictures-in-boxes) |
 | `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of where the line below leaves the box (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x432DB4`, `0x432F0A` | in the box painter: a line under a field (`03`), between the insets and to the border, at the field's entry's top (`+4`) and own height (`+0x10`); entries of 44 bytes at the box's `+0x158` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x431B4F` | where a line across a box meets a rounded or octagonal shape at a height | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
@@ -328,10 +328,15 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4CE5DA` | the commands for a picture selected in a box's edit session: Edit > Copy (203), Paste (205) and Clear (211) | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
 | `0x4CDEF7` | reads a picture in a box from the clipboard: `CF_METAFILEPICT`, else `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
 | `0x4CDD43` | reads `CF_METAFILEPICT`: the rectangle from its extents (× 144 ÷ 2540, 50 when 0 or less), then `CopyMetaFileA` and `GetMetaFileBitsEx` | [`0x0085`](../format/records/0x0085-picture-data.md#picture-kind) |
-| `0x4620B0` | draws a metafile picture with `PlayMetaFile` | [shapes](../rendering/shapes.md#pictures) |
+| `0x4620B0` | draws a metafile picture with `PlayMetaFile`; nothing while drawing into a metafile (`0x53367C`) | [shapes](../rendering/shapes.md#pictures) |
+| `0x4622A3` | draws a packed bitmap with one `StretchDIBits`, its bits after a table of 2, 16 or 256 entries by the bit count | [shapes](../rendering/shapes.md#pictures) |
+| `0x4623B9` | draws a picture of class `0x6D` (metafile, with `0x4620B0`) or `0x6E` (packed bitmap, with `0x4622A3`), loading it with `0x45CBCA` | [shapes](../rendering/shapes.md#pictures) |
+| `0x45CBCA` | loads a picture's chunks from the store into one block | [shapes](../rendering/shapes.md#pictures) |
+| `0x45D075` | paints a type 6 picture shape: clips to its outline on screen, then `0x46246D` over its rectangle less 4 | [shapes](../rendering/shapes.md#pictures) |
+| `0x45CD20` | paints a type 8 picture shape: `0x4622A3` or `0x4620B0`, or `FillRect` when the picture can't be loaded | [shapes](../rendering/shapes.md#pictures) |
 | `0x460080` | turns a bitmap and palette into a DIB with `GetDIBits`, in bands of about 20 000 bytes from the top | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#a-pasted-bitmap) |
 | `0x44D989` | takes `CF_PALETTE` and turns a bitmap into a DIB with `0x460080` | pictures |
-| `0x46246D` | draws a bitmap picture, one `StretchDIBits` per chunk from the top, setting the shared header's `biHeight` to each chunk's rows | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
+| `0x46246D` | draws a bitmap picture, one `StretchDIBits` per chunk from the top, each as tall as its share of the rows, setting the shared header's `biHeight` to each chunk's rows | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
 
 ### Calculation
 

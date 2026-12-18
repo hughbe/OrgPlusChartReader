@@ -10,7 +10,7 @@ Charts written by Microsoft Organization Chart's own save code: the 1995 build o
 - `note`: what the steps did;
 - `messages`: anything the program showed. The two `Connector/…Refused` files record a refused drag.
 
-The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again: it writes picture chunks of up to 65 000 bytes but reads their length as a signed 16-bit number (see [`0x0085`](../../docs/format/records/0x0085-picture-data.md)).
+The program refuses to open `Picture/PasteLarge`, `Picture/PasteScaled` and `Picture/BoxMetafileLarge` again: it writes picture chunks of up to 65 000 bytes but reads their length as a signed 16-bit number (see [`0x0085`](../../docs/format/records/0x0085-picture-data.md)).
 
 | Folder | What changes |
 |---|---|
@@ -25,7 +25,7 @@ The program refuses to open `Picture/PasteLarge` and `Picture/PasteScaled` again
 | `Structure` | subordinates, co-workers, managers, assistants and co-managers |
 | `Draw` | straight and diagonal lines and rectangles, a rectangle and a line anchored to the box (by edit), and a diagonal line under 10 tall, drawn and by edit, both saved 10 tall |
 | `Connector` | connectors between every pair of anchor sides |
-| `Picture` | bitmaps of 1, 4, 8 and 24 bits pasted from the clipboard, including one stored in two chunks and one scaled down to fit; `PasteBitmap*` pasted as device bitmaps (`CF_BITMAP`), stored as `0x0081` and `0x0082` |
+| `Picture` | bitmaps of 1, 4, 8 and 24 bits pasted from the clipboard, including one stored in two chunks and one scaled down to fit; `PasteBitmap*` pasted as device bitmaps (`CF_BITMAP`), stored as `0x0081` and `0x0082`; picture shapes made larger by edits (`*Stretched`) and one stored after a rectangle (`AfterRectangle`); pictures in a box, built record by record (`BoxDib*`: each bit depth, run-length encoded, stored top row first, at its own size, centred and right-aligned) or pasted over one (`BoxMetafile*`, `BoxBitmap*`) |
 | `Arrow` | arrowheads at the start, end or both ends of a drawn line and of a connector, and at the end of each with a line shadow |
 | `Palette` | a chart palette whose first entry is then picked in the Color dialog for the box fill |
 | `Shape` | rounded and octagonal boxes (`0x0053` offset 4, which Microsoft's edition has no command for), alone, in a chart, with every border style, shadow and the dotted border line, and an octagonal box holding only an x |

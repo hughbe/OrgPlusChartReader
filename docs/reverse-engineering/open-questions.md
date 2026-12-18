@@ -44,7 +44,7 @@ The harness's taint trace agrees: all four are saved but not used.
 
 ## Layout and drawing
 
-Every sample and the whole corpus match the C# layout, and so do the random trees built to test it: the styled trees of `orgharness.goldens.random_trees(seed=77, styled=True)`, trees mixing the Org Plus styles under borders 0, 1, 10, 12, 14 and 22, deep columns beside silent positions, and chained styles on ordinary groups. So do charts from other editions, OrgPlus 4's `Acme Computers.opx` among them, laid out as the program converts them. Two kinds of chart don't match. A text list or stacked box in style 6, 7, 9 or 19 with both template markers on one line is drawn from stack values the program never sets ([text](../rendering/text.md#lines-outside-the-markers)). The C# renderer doesn't draw pictures, so a picture shape is missing from its drawing. Neither leaves a question about the program open.
+Every sample and the whole corpus match the C# layout, and so do the random trees built to test it: the styled trees of `orgharness.goldens.random_trees(seed=77, styled=True)`, trees mixing the Org Plus styles under borders 0, 1, 10, 12, 14 and 22, deep columns beside silent positions, and chained styles on ordinary groups. So do charts from other editions, OrgPlus 4's `Acme Computers.opx` among them, laid out as the program converts them. Two kinds of chart don't match. A text list or stacked box in style 6, 7, 9 or 19 with both template markers on one line is drawn from stack values the program never sets ([text](../rendering/text.md#lines-outside-the-markers)). Neither leaves a question about the program open.
 
 ## Importing `.ORG`
 

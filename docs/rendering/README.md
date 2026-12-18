@@ -65,7 +65,7 @@ Each page ends with an **Evidence** section saying what its rules were measured 
 
 ### The goldens
 
-`orgharness.goldens` prints every sample and writes what the program drew to [`Explorer/OrgPlusChartReader.Tests/Data/layouts.json`](../../Explorer/OrgPlusChartReader.Tests/Data/layouts.json): for each chart, every rectangle, line, polygon and string. It draws over an area of 20 pages by 10, so the goldens hold the whole of each chart, every page of it. The C# `LayoutTests` compare the renderer against them.
+`orgharness.goldens` prints every sample and writes what the program drew to [`Explorer/OrgPlusChartReader.Tests/Data/layouts.json`](../../Explorer/OrgPlusChartReader.Tests/Data/layouts.json): for each chart, every rectangle, line, polygon and string, and every bitmap (`StretchDIBits`) with its place, its size and a digest of its pixels as `orgharness.dib` decodes them. It draws over an area of 20 pages by 10, so the goldens hold the whole of each chart, every page of it. The C# `LayoutTests` compare the renderer against them.
 
 Run it again after changing a sample. `--jobs` shares the samples among that many copies of the program; 8 take about 20 seconds:
 

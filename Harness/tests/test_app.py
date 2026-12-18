@@ -37,7 +37,7 @@ CONVERTED = {
 
 # Samples the program wrote but refuses to open again: their picture chunks are 32 768 bytes or more,
 # and the reader takes a chunk's length as signed (docs/format/records/0x0085-picture-data.md)
-REFUSED = {"PasteLarge.opx", "PasteScaled.opx"}
+REFUSED = {"PasteLarge.opx", "PasteScaled.opx", "BoxMetafileLarge.opx"}
 
 
 @pytest.mark.parametrize("path", sample_files(), ids=os.path.basename)

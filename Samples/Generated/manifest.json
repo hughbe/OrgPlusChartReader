@@ -6189,6 +6189,153 @@
     "file": "Palette/FirstSwatch.opx"
   },
   {
+    "name": "Picture/AfterRectangle",
+    "base": "",
+    "note": "Draw/Rectangle with Paste24Bit's picture shape stored after the rectangle: drawn before it all the same",
+    "commands": [],
+    "build": "orgharness.generate.picture_after_rectangle()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/AfterRectangle.opx"
+  },
+  {
+    "name": "Picture/BoxBitmap",
+    "base": "",
+    "note": "a 64 x 32 24-bit device bitmap (CF_BITMAP) pasted over a 200 x 100 picture in a box: 0x0081 and 0x0082",
+    "commands": [
+      "paste a 64 x 32 24-bit device bitmap (CF_BITMAP) over the box's picture"
+    ],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxBitmap.opx"
+  },
+  {
+    "name": "Picture/BoxBitmap8",
+    "base": "",
+    "note": "a 64 x 32 8-bit device bitmap and its palette pasted over a 200 x 100 picture in a box",
+    "commands": [
+      "paste a 64 x 32 8-bit device bitmap (CF_BITMAP) over the box's picture"
+    ],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxBitmap8.opx"
+  },
+  {
+    "name": "Picture/BoxDib",
+    "base": "",
+    "note": "a 64 x 32 24-bit packed bitmap (0x0085 kind 0) in a box, shown at 200 x 100",
+    "commands": [],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDib.opx"
+  },
+  {
+    "name": "Picture/BoxDib1Bit",
+    "base": "",
+    "note": "a 64 x 32 black and white packed bitmap in a box",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDib1Bit.opx"
+  },
+  {
+    "name": "Picture/BoxDib32Bit",
+    "base": "",
+    "note": "a 64 x 32 32-bit packed bitmap in a box, which no paste makes",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDib32Bit.opx"
+  },
+  {
+    "name": "Picture/BoxDib4Bit",
+    "base": "",
+    "note": "a 64 x 32 4-bit packed bitmap in a box",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDib4Bit.opx"
+  },
+  {
+    "name": "Picture/BoxDib8Bit",
+    "base": "",
+    "note": "a 64 x 32 8-bit packed bitmap in a box, shown at 96 x 48",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDib8Bit.opx"
+  },
+  {
+    "name": "Picture/BoxDibActualSize",
+    "base": "",
+    "note": "a 64 x 32 24-bit packed bitmap in a box, shown at its own size",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDibActualSize.opx"
+  },
+  {
+    "name": "Picture/BoxDibCentred",
+    "base": "",
+    "note": "a 64 x 32 packed bitmap in a box, shown at 40 x 20, centred (0x0080 offset 0x26 = 1)",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDibCentred.opx"
+  },
+  {
+    "name": "Picture/BoxDibRight",
+    "base": "",
+    "note": "a 64 x 32 packed bitmap in a box, shown at 40 x 20, on the right (0x0080 offset 0x26 = 2)",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDibRight.opx"
+  },
+  {
+    "name": "Picture/BoxDibRle8",
+    "base": "",
+    "note": "a 64 x 32 8-bit run-length encoded packed bitmap (BI_RLE8) in a box",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDibRle8.opx"
+  },
+  {
+    "name": "Picture/BoxDibTopDown",
+    "base": "",
+    "note": "a 64 x 32 24-bit packed bitmap stored top row first (a negative biHeight) in a box",
+    "commands": [],
+    "build": "orgharness.generate.<lambda>()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxDibTopDown.opx"
+  },
+  {
     "name": "Picture/BoxMetafile",
     "base": "",
     "note": "a 1 x 0.5 inch metafile pasted over a 200 x 100 picture in a box: one 0x0085 of kind 1, 144 x 72",
@@ -6324,6 +6471,19 @@
     "file": "Picture/PasteBitmapLarge.opx"
   },
   {
+    "name": "Picture/PasteBitmapLargeStretched",
+    "base": "Samples/Generated/Picture/PasteBitmapLarge.opx",
+    "note": "PasteBitmapLarge with its shape made 47 taller by edits: its six bands stretched to 147 rows",
+    "commands": [],
+    "edits": [
+      "set=0x0083:16:i32=301"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteBitmapLargeStretched.opx"
+  },
+  {
     "name": "Picture/PasteLarge",
     "base": "Samples/Layout/OneBox.opx",
     "note": "a 400 x 100 bitmap, stored in two chunks",
@@ -6346,6 +6506,20 @@
     "messages": [],
     "dialogs": [],
     "file": "Picture/PasteScaled.opx"
+  },
+  {
+    "name": "Picture/PasteStretched",
+    "base": "Samples/Generated/Picture/Paste24Bit.opx",
+    "note": "Paste24Bit with its shape made 108 x 76 by edits: the bitmap stretched to 100 x 72",
+    "commands": [],
+    "edits": [
+      "set=0x0083:12:i32=262",
+      "set=0x0083:16:i32=230"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/PasteStretched.opx"
   },
   {
     "name": "Shadow/Shadow1",

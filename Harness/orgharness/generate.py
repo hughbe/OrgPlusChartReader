@@ -352,10 +352,11 @@ def _paste_bitmap(width: int, height: int, bpp: int = 24, palette: bool = False,
     return step
 
 
-def box_picture(size=(200, 100), crop=(0, 0)) -> bytes:
-    """A one-box chart whose Title field is a Picture field (kind 4) holding Picture/Paste24Bit's bitmap, shown at
-    `size` (its 0x0080), as docs/format/pictures.md#a-picture-in-a-box says such a file must be. Microsoft's
-    edition can't make one, but opens and edits it."""
+def box_picture(size=(200, 100), crop=(0, 0), dib: Optional[bytes] = None, align: int = 0) -> bytes:
+    """A one-box chart whose Title field is a Picture field (kind 4) holding Picture/Paste24Bit's bitmap, or the
+    packed bitmap `dib` as one 0x0085 of kind 0, shown at `size` (its 0x0080) with the alignment `align` (0x0080
+    offset 0x26: 0 left, 1 centre, 2 right), as docs/format/pictures.md#a-picture-in-a-box says such a file must be.
+    Microsoft's edition can't make one, but opens and edits it."""
     import copy
 
     picture = opx.parse(open(os.path.join(REPO_DIR, "Samples", "Generated", "Picture", "Paste24Bit.opx"), "rb").read())
@@ -377,10 +378,73 @@ def box_picture(size=(200, 100), crop=(0, 0)) -> bytes:
     rest = kids[i + 1:]
     end = next((k for k, c in enumerate(rest) if c.id == 0x0011), len(rest))
     records = [copy.deepcopy(r) for r in picture.find(0x0085)] + [copy.deepcopy(picture.find(0x0080)[0])]
+    if dib is not None:
+        records[:-1] = [opx.Item(id=0x0085, offset=0, payload=bytearray(struct.pack("<4H4h", 1, len(dib), 1, 0, 0, 0, 0, 0)
+                                                                         + dib))]
     records[-1].payload[2:10] = struct.pack("<II", *size)
     records[-1].payload[18:26] = struct.pack("<II", *crop)
+    records[-1].payload[0x26:0x28] = struct.pack("<H", align)
     box.children = kids[:i + 1] + records + [c for c in rest[:end] if c.id != 0x0060] + rest[end:]
     return opx.serialize(tree)
+
+
+def _dib32(width: int, height: int) -> bytes:
+    """A 32-bit packed bitmap: blue across, green down, red 128."""
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 32, 0, 4 * width * height, 2835, 2835, 0, 0)
+    return header + bytes(v for y in range(height) for x in range(width) for v in (x * 255 // width, y * 255 // height, 128, 0))
+
+
+def _top_down(dib: bytes) -> bytes:
+    """A packed bitmap with no colour table stored the other way up: a negative biHeight and its rows reversed."""
+    size, width, height, _, bpp = struct.unpack_from("<IiiHH", dib, 0)
+    stride = (width * bpp + 31) // 32 * 4
+    rows = [dib[size + y * stride:size + (y + 1) * stride] for y in range(height)]
+    return dib[:8] + struct.pack("<i", -height) + dib[12:size] + b"".join(reversed(rows))
+
+
+def picture_after_rectangle() -> bytes:
+    """Draw/Rectangle with Picture/Paste24Bit's picture shape stored after its rectangle, where the two overlap."""
+    import copy
+
+    def shapes(tree):
+        return next(item for item, _ in tree.root.walk() if item.is_section and any(c.id == 0x0083 for c in item.children))
+
+    sample = os.path.join(REPO_DIR, "Samples", "Generated")
+    picture = opx.parse(open(os.path.join(sample, "Picture", "Paste24Bit.opx"), "rb").read())
+    tree = opx.parse(open(os.path.join(sample, "Draw", "Rectangle.opx"), "rb").read())
+    shapes(tree).children += [copy.deepcopy(c) for c in shapes(picture).children]
+    return opx.serialize(tree)
+
+
+def _rle8(width: int, height: int) -> bytes:
+    """An 8-bit run-length encoded packed bitmap (BI_RLE8) of _dib's 256 colours: each row a run of colour y * 8 for
+    the left half, then the rest as an absolute run of colours x, then the end of the line."""
+    table = b"".join(bytes(((i * 37) % 256, (i * 91) % 256, (i * 151) % 256, 0)) for i in range(256))
+    data = bytearray()
+    half = width // 2
+    for y in range(height):
+        data += bytes((half, (y * 8) % 256))
+        rest = width - half
+        data += bytes((0, rest)) + bytes(x % 256 for x in range(half, width)) + (b"\0" if rest % 2 else b"")
+        data += b"\0\0"
+    data += b"\0\1"
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 8, 1, len(data), 2835, 2835, 256, 0)
+    return header + table + bytes(data)
+
+
+def _paste_bitmap_into_box(width: int, height: int, bpp: int = 24, palette: bool = False):
+    """Select the box, click its first line to edit it, click its picture, and paste a device bitmap put on the
+    clipboard as CF_BITMAP alone (and CF_PALETTE with palette), as _paste_bitmap makes one."""
+    def step(ui):
+        ui.actual_size()
+        left, top, right, bottom = ui.box_rects()[0]
+        x = (left + right) // 2
+        for y in ((top + bottom) // 2, top + 20, top + 80):  # the box, its Name line, its picture
+            ui.click(ui.chart_window, x, y)
+        ui.set_clipboard_bitmap(_dib(width, height, bpp, BLACK_WHITE if bpp == 1 else None), bpp, palette)
+        ui.command(205)  # Edit > Paste
+    step.__doc__ = f"paste a {width} x {height} {bpp}-bit device bitmap (CF_BITMAP) over the box's picture"
+    return step
 
 
 def wmf_record(function: int, *words: int) -> bytes:
@@ -1566,6 +1630,38 @@ def _picture_recipes() -> List[Recipe]:
         Recipe("Picture/BoxMetafileUnsized", "", [_paste_metafile_into_box(SMALL_WMF, 7, -2540, -1270)],
                build=box_picture,
                note="a metafile with no size (negative extents) pasted over a picture in a box: 50 x 50, shown 100 x 100"),
+        Recipe("Picture/BoxDib", "", [], build=box_picture,
+               note="a 64 x 32 24-bit packed bitmap (0x0085 kind 0) in a box, shown at 200 x 100"),
+        Recipe("Picture/BoxDibActualSize", "", [], build=lambda: box_picture(size=(64, 32)),
+               note="a 64 x 32 24-bit packed bitmap in a box, shown at its own size"),
+        Recipe("Picture/BoxDibCentred", "", [], build=lambda: box_picture(size=(40, 20), align=1),
+               note="a 64 x 32 packed bitmap in a box, shown at 40 x 20, centred (0x0080 offset 0x26 = 1)"),
+        Recipe("Picture/BoxDibRight", "", [], build=lambda: box_picture(size=(40, 20), align=2),
+               note="a 64 x 32 packed bitmap in a box, shown at 40 x 20, on the right (0x0080 offset 0x26 = 2)"),
+        Recipe("Picture/BoxDib1Bit", "", [], build=lambda: box_picture(size=(64, 32), dib=_dib(64, 32, 1, BLACK_WHITE)),
+               note="a 64 x 32 black and white packed bitmap in a box"),
+        Recipe("Picture/BoxDib4Bit", "", [], build=lambda: box_picture(size=(64, 32), dib=_dib(64, 32, 4)),
+               note="a 64 x 32 4-bit packed bitmap in a box"),
+        Recipe("Picture/BoxDib8Bit", "", [], build=lambda: box_picture(size=(96, 48), dib=_dib(64, 32, 8)),
+               note="a 64 x 32 8-bit packed bitmap in a box, shown at 96 x 48"),
+        Recipe("Picture/BoxDib32Bit", "", [], build=lambda: box_picture(size=(64, 32), dib=_dib32(64, 32)),
+               note="a 64 x 32 32-bit packed bitmap in a box, which no paste makes"),
+        Recipe("Picture/BoxDibTopDown", "", [], build=lambda: box_picture(size=(64, 32), dib=_top_down(_dib(64, 32, 24, across=True))),
+               note="a 64 x 32 24-bit packed bitmap stored top row first (a negative biHeight) in a box"),
+        Recipe("Picture/BoxDibRle8", "", [], build=lambda: box_picture(size=(64, 32), dib=_rle8(64, 32)),
+               note="a 64 x 32 8-bit run-length encoded packed bitmap (BI_RLE8) in a box"),
+        Recipe("Picture/BoxBitmap", "", [_paste_bitmap_into_box(64, 32, 24)], build=box_picture,
+               note="a 64 x 32 24-bit device bitmap (CF_BITMAP) pasted over a 200 x 100 picture in a box: 0x0081 and 0x0082"),
+        Recipe("Picture/BoxBitmap8", "", [_paste_bitmap_into_box(64, 32, 8, palette=True)], build=box_picture,
+               note="a 64 x 32 8-bit device bitmap and its palette pasted over a 200 x 100 picture in a box"),
+        Recipe("Picture/AfterRectangle", "", [], build=picture_after_rectangle,
+               note="Draw/Rectangle with Paste24Bit's picture shape stored after the rectangle: drawn before it all the same"),
+        Recipe("Picture/PasteStretched", "Samples/Generated/Picture/Paste24Bit.opx", [],
+               edits=["set=0x0083:12:i32=262", "set=0x0083:16:i32=230"],
+               note="Paste24Bit with its shape made 108 x 76 by edits: the bitmap stretched to 100 x 72"),
+        Recipe("Picture/PasteBitmapLargeStretched", "Samples/Generated/Picture/PasteBitmapLarge.opx", [],
+               edits=["set=0x0083:16:i32=301"],
+               note="PasteBitmapLarge with its shape made 47 taller by edits: its six bands stretched to 147 rows"),
         Recipe("Picture/BoxMetafileLarge", "",
                [_paste_metafile_into_box(wmf([wmf_record(0x020B, 0, 0), wmf_record(0x020C, 500, 1000)] +
                                              [wmf_record(0x041B, 10 + i % 400, 20 + i % 900, 10, 10)

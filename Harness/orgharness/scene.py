@@ -9,6 +9,7 @@ what a layout model of our own has to reproduce:
     scene.boxes      # outlined rectangles: (left, top, right, bottom)
     scene.lines      # straight segments: ((x1, y1), (x2, y2))
     scene.texts      # Text(x, y, text, font)
+    scene.images     # StretchDIBits calls: (destination, the bitmap as a .BMP file, clip)
 
 The pen and clip rectangle of each line (scene.line_pens, scene.line_clips)
 and the pen and brush of each box (scene.box_pens, scene.box_brushes) are kept
@@ -58,6 +59,8 @@ class Scene:
     arcs: List[Tuple[int, ...]] = field(default_factory=list)  # Arc: the ellipse's bounds, then start and end points
     arc_pens: List[dict] = field(default_factory=list)
     arc_clips: List[Optional[Rect]] = field(default_factory=list)
+    frames: List[Tuple[Rect, Optional[dict], Optional[dict], Optional[Rect]]] = field(default_factory=list)  # Rectangle calls: bounds, pen, brush, clip
+    images: List[Tuple[Rect, bytes, Optional[Rect]]] = field(default_factory=list)  # StretchDIBits: destination, the bitmap as a .BMP file, clip
 
     @classmethod
     def of(cls, verdict, phase: str = "metafile") -> "Scene":
@@ -104,6 +107,9 @@ class Scene:
             elif name in ("Rectangle", "RoundRect"):
                 l, t, r, b = args[0][:4]
                 scene.rectangles.append((*at(l, t), *at(r, b)))
+                if name == "Rectangle":
+                    scene.frames.append(((*at(l, t), *at(r, b)), args[1] if len(args) > 1 else None,
+                                         args[2] if len(args) > 2 else None, clip))
                 if name == "RoundRect":
                     scene.round_rects.append((*at(l, t), *at(r, b), *args[0][4:6]))
                     scene.round_rect_brushes.append(args[2] if len(args) > 2 else None)
@@ -112,6 +118,9 @@ class Scene:
                 scene.arcs.append((*at(a[0], a[1]), *at(a[2], a[3]), *at(a[4], a[5]), *at(a[6], a[7])))
                 scene.arc_pens.append(args[1] if len(args) > 1 else None)
                 scene.arc_clips.append(clip)
+            elif name == "StretchDIBits":
+                x, y, w, h = args[0]
+                scene.images.append(((*at(x, y), *at(x + w, y + h)), args[2], clip))
             elif name == "Text":
                 (x, y), text, font = args
                 scene.texts.append(Text(*at(x, y), text.decode("cp1252", "replace"), font))

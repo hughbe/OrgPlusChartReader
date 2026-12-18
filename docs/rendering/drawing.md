@@ -4,7 +4,7 @@ What the program draws once everything is placed, and in what order. [Drawing sh
 
 ## Order
 
-The program draws a page's background and title first. The [drawing shapes](shapes.md) are drawn in passes of their own, between the walks below.
+The program draws a page's background and title first, then the [picture shapes](shapes.md#pictures). The other [drawing shapes](shapes.md) are drawn in passes of their own, between the walks below.
 
 It draws the chart by [walking its groups](groups.md#drawing-the-groups) up to three times:
 
@@ -81,6 +81,17 @@ Template opcodes `02` and `03` ([box templates](../format/records/0x0023-box-tem
 
 See [drawing text](text.md#drawing-text).
 
+### Pictures in boxes
+
+The box painter draws a picture field where its text would go, at the field's place:
+
+1. The picture is drawn at its shown size (`0x0080`), at the field's left plus an offset by its alignment: none for left (offset `0x26` = 0), half the field's room less the picture's width for centred (1), and all of it for right (2). The room is the width the field is aligned and wrapped in. A picture is drawn as a picture shape's is ([shapes](shapes.md#pictures)): a packed bitmap in one piece, a bitmap with a palette a band at a time, a metafile not at all.
+2. A frame is drawn round the same rectangle with `Rectangle`: a pen 1 wide in the box's border colour and no fill. It is drawn whether or not there is a picture, so an empty picture field and a metafile print as their frame alone.
+
+The picture and its frame are clipped to the box, as its text is.
+
+**A box with no records for a picture field.** The box takes the field's own text when it is sized, appended last to its texts. That copy is 8 bytes shorter than a picture's own data, so it ends just before the alignment. The painter reads the alignment all the same, from the 4 bytes after the box's texts in memory, so where such a frame goes can't be predicted. In the harness it is sometimes at the left and sometimes at the right. The C# drawing puts it at the left. The program's save writes every field's records in every box, so this only happens in a file another program wrote.
+
 ### Hidden boxes
 
 A hidden box ([`0x0051`](../format/records/0x0051-box.md) offset 6) keeps its size and place, but nothing of it is drawn: no shadow, fill, text or border. Only one that encloses its group ([style 19](lists-and-stacks.md#enclosed-stack-style-19)) still has the hairline under its own part drawn.
@@ -145,6 +156,8 @@ The chart starts below the tallest part of the top row that overlaps it across, 
 
 The title painter (`0x4AAC0D`) draws each part whose rectangle, one wider and taller, meets the area printed. It draws the text from the rectangle's corner, wrapped as it was laid out, with no clip.
 
+The part painter has a branch for a picture, like the box painter's, but no part can hold one: the title's reader skips a picture's records, so a chart with a picture in a title part opens and prints no picture there.
+
 ## The chart frame
 
 A border round the chart at the margins ([`0x0095`, `0x0096`](../format/records/0x0053-border.md#the-chart-frame)). It isn't drawn when its border style is 0, as in every sample but `Generated/Border/ChartFrame*`.
@@ -170,6 +183,10 @@ A shadow of types 5 to 8 keeps no room here. The frame is drawn with a box's [bo
 The frame is printed whether or not the page's print-the-frame flag was set in the file, because every open sets it.
 
 ## Evidence
+
+- **Pictures in boxes:** DrawPosition's picture branch is `0x432A9F` to `0x432BB0`. It takes the picture's data at the text's `+0x50` + its data offset: the class, the first store id, the count, the shown width and height (`+0xC`, `+0x10`) and the alignment (`+0x20`: 0 left, 6 centred, else right, as the reader turns `0x0080` offset `0x26` 0, 1 and 2 into 0, 6 and 2). It sets the window origin to the field's place, draws class `0x6C` with `0x46246D` and classes `0x6D` and `0x6E` with `0x4623B9` when the first id isn't negative, then calls `Rectangle(offset, 0, offset + width, height)` with the pen `0x4E5960(0, 1, 0x4E56ED(entry +0xB0, 1))`. `Samples/Generated/Picture/BoxDib*`, `BoxBitmap*` and `BoxMetafile*` cover each kind of picture, each bit depth, run-length encoding, a bitmap stored top row first and the three alignments; the goldens record each frame and each picture's place and pixels. `test_a_picture_field_is_drawn_by_its_alignment_in_a_frame` reruns the alignments.
+- **A box with no records for a picture field:** in the charts of random pictures `orgharness.opened fuzz` makes, the box's texts block after sizing ends with the field's text, of 0x50 + its data offset + 0x20 bytes; `test_a_missing_picture_field_ends_before_its_alignment` checks it, and that the save then writes the field's records in the box. Of the 50 such charts the painted recording prints, 25 have frames the program put at the left or right of the field against the same alignment word.
+- **Title pictures:** `test_a_title_picture_is_not_read` puts Picture/BoxDibActualSize's `0x0085` and `0x0080` in title part 1, after its text or in its place; the chart opens and prints no `StretchDIBits` or `Rectangle`. The part painter's picture branch is in `0x4AC1DE`, with stock `BLACK_PEN`.
 
 - **The passes.** The page painter is `0x4AB1FA`: the background `0x4AA598`, the title `0x4AAC0D`, the drawing shapes `0x4576D0`, then the chart through `0x42B740` with `0x5310A4` set (the shadow walk), again with `0x5310A8` set when a painter set `0x5310B0`, and once with both clear, with `0x5310AC` set when the second walk ran. `DrawPosition` (`0x431EDC`) draws only the box's shadow (`0x42F614`) in the shadow walk, and sets `0x5310B0` for a shadow of types 5 to 8; with `0x5310AC` set it draws only the border (`0x43006B`). In the second walk the border painter draws only shadows of types 5 to 8. `CHFDrawPGLines` draws a line shadow of its types 1 and 2 in the shadow walk, sets `0x5310B0` for its types 3 and 4 and draws them in the second walk, and draws a stack's frame after the segments; in the second walk it returns before the frame when the line shadow is of its type 1 or 2. Its types 3 and 4 are a `0x0093`'s 7 and 8 ([reading `0x0093`](../format/records/0x0092-shadow.md)).
 - **The painters, measured.** `ChartDrawing.Draw` ports the walks and painters, and is compared, line for line with each line's clip and the fills and outlines, with what the program prints: every one of the 848 sample charts the program opens (`GroupPicture_MatchesTheProgram`), the 13,858 corpus charts with goldens (`CorpusGroups_MatchTheProgram`), and 1,694 charts that `orgharness.painted` made by changing each group's drawing at random as the print's first walk started, two for each sample: line widths, colours and shadows, segment flags (arrowheads, patterns, lines drawn both ways), border widths, line styles and colours, fills, shapes and their ratios, and box shadows (`ChangedDrawing_MatchesTheProgram`, which keeps 1,123 of them). All match. Among them: `Samples/Connectors/Co6.opx` (1000) has an octagon whose inner line's edge starts 1 before the outer's, so the outer top edge has a piece from 261 to 260 and its dots start at 263; `Generated/Style/Style23.opx` (1000) has an octagon whose inner line's edge starts at the group's x of 0, so its outer edges have no piece and start at 510, a unit from the corner at 505; `Generated/Layout/HiddenBoxColumn.opx` (1001) has a rounded box whose edge, 10 long in a unit of 5, is drawn at 623 to 623 with the clip 623 to 623 across and 100 above and below; `Generated/Layout/HiddenBoxStack.opx` (1000) has a white border and the join across its hidden box in black. The pattern routine's ends: `0x42E3B4` and `0x42DC14` call `0x42C754` with its tenth argument set, which adds the unit to the smaller end and takes it from the larger after deciding the direction from the x ends (`if x2 == x1`), and with the offset from `0x42ECD2` (`local_70`), which is set to the inner line's left plus its corner and reduced by the outer's only `if (local_70 != 0)`. `0x433B56` creates no pen.

@@ -16,7 +16,7 @@ The parts:
 - **`windowsharness.disasm`** disassembles the program with imports and exports named, and finds callers and function starts.
 - **`orgharness.ui`** drives the program through its menus, and **`windowsharness.dialogs`** runs its dialogs with scripted answers.
 - **`orgharness.svg`** draws the program's drawing calls as SVG.
-- **`orgharness.scene`** turns the program's printed picture (the metafile) into boxes, lines and text in page coordinates, for measuring layout.
+- **`orgharness.scene`** turns the program's printed picture (the metafile) into boxes, lines, text and bitmaps in page coordinates, for measuring layout. **`orgharness.dib`** decodes a bitmap the program draws as Windows does, for the goldens' digests.
 - **`orgharness.trees`** builds charts of any shape record by record, from the program's own defaults, for layout experiments.
 - **`orgharness.search`** mutates charts and keeps the ones that reach new code in the program.
 - **`orgharness.generate`** makes sample charts by having the program apply each menu feature and save, and **`orgharness.diff`** compares two charts record by record.
@@ -183,7 +183,7 @@ scene.boxes                                                        # outlines: (
 
 `trees.build` writes the groups and boxes of any tree, with text on chosen boxes and a layout style for every group, so a layout rule can be tested on exactly the shape that shows it. A child written `"M"` is a co-manager, the other children in its list hanging below the co-managers; a child written `"A"` (or `("A", children)`) is an assistant, written as the program writes one: in a style 25 group with a silent position, under which the parent's other children go. `Scene` reads the shapes back in page view units. The [rendering pages](../docs/rendering/README.md) have the rules found this way.
 
-`goldens` records everything the program prints for every sample, over the whole chart (boxes, lines, polygons and text, in page view units, with their pens, brushes and fonts, one primitive per line), into the C# tests' `Data/layouts.json`. `--trees N` first adds N random trees to `Samples/Generated/Trees`, `--styled N` N trees with a random layout style per group to `Samples/Generated/StyledTrees`, and `--jobs N` shares the samples among N copies of the program. `--missing` records only the samples the file doesn't have yet, and `--only PATH...` only those named (relative to `Samples`), keeping the rest of the file:
+`goldens` records everything the program prints for every sample, over the whole chart (boxes, lines, polygons, text, and the frames and bitmaps of pictures, in page view units, with their pens, brushes and fonts, one primitive per line; a bitmap is kept as its size and a digest of its pixels, decoded by `orgharness.dib` as Windows decodes them), into the C# tests' `Data/layouts.json`. `--trees N` first adds N random trees to `Samples/Generated/Trees`, `--styled N` N trees with a random layout style per group to `Samples/Generated/StyledTrees`, and `--jobs N` shares the samples among N copies of the program. `--missing` records only the samples the file doesn't have yet, and `--only PATH...` only those named (relative to `Samples`), keeping the rest of the file:
 
 ```bash
 .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --jobs 8

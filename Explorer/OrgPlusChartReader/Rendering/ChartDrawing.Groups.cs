@@ -84,14 +84,14 @@ public sealed partial class ChartDrawing
         var gathered = _primitives;
         _drawn = gathered.ToArray();
         Texts = _groupTexts?.ToArray() ?? [];
+        Images = _images?.ToArray() ?? [];
         if (_layout.ChartBoxes is { } numbers)
         {
             // The groups number their boxes without the silent positions; the drawing numbers them as the chart does.
             foreach (ref var p in _drawn.AsSpan())
             {
                 if (p.Box >= 0)
-                    p = new Primitive(p.Kind, numbers[p.Box], p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour, p.Style, p.Text,
-                        p.Clip, p.Shape, p.Points, p.Connector);
+                    p = p with { Box = numbers[p.Box] };
             }
 
             foreach (ref var t in Texts.AsSpan())

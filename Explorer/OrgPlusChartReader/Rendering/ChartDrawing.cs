@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader.Rendering;
@@ -11,7 +12,7 @@ public enum PrimitiveKind : byte
     /// <summary>A straight line from (X1, Y1) to (X2, Y2) with a pen <see cref="Primitive.Width"/> wide.</summary>
     Line,
 
-    /// <summary>A string: <see cref="ChartDrawing.Texts"/>[<see cref="Primitive.Text"/>].</summary>
+    /// <summary>A string: <see cref="ChartDrawing.Texts"/>[<see cref="Primitive.Item"/>].</summary>
     Text,
 
     /// <summary>
@@ -35,6 +36,18 @@ public enum PrimitiveKind : byte
 
     /// <summary>An octagonal box's outline: a closed polygon through <see cref="Primitive.Points"/>, with a pen and no fill.</summary>
     PolygonOutline,
+
+    /// <summary>
+    /// A bitmap, <see cref="ChartDrawing.Images"/>[<see cref="Primitive.Item"/>], stretched over (X1, Y1) to (X2, Y2)
+    /// as <c>StretchDIBits</c> draws it: the whole bitmap, its right and bottom edges one past the last pixel.
+    /// </summary>
+    Image,
+
+    /// <summary>
+    /// A rectangle's outline, as <c>Rectangle</c> draws it with a pen <see cref="Primitive.Width"/> wide and a null
+    /// brush: from (X1, Y1) to (X2, Y2), its right and bottom edges one past the outline. A picture's frame.
+    /// </summary>
+    Rectangle,
 }
 
 /// <summary>A clip rectangle in page view units, as <c>IntersectClipRect</c> takes it.</summary>
@@ -62,7 +75,7 @@ public readonly struct ClipRectangle
 public readonly struct Primitive
 {
     public Primitive(PrimitiveKind kind, int box, int x1, int y1, int x2, int y2, int width, int colour,
-        LineStyle style = LineStyle.Solid, int text = -1, ClipRectangle? clip = null, int shape = -1,
+        LineStyle style = LineStyle.Solid, int item = -1, ClipRectangle? clip = null, int shape = -1,
         int[]? points = null, int connector = -1)
     {
         Connector = connector;
@@ -78,13 +91,13 @@ public readonly struct Primitive
         Width = width;
         Colour = colour;
         Style = style;
-        Text = text;
+        Item = item;
     }
 
     public PrimitiveKind Kind { get; }
 
     /// <summary>The box the primitive belongs to (a box's index in <see cref="Chart.Boxes"/>), or -1.</summary>
-    public int Box { get; }
+    public int Box { get; init; }
 
     public int X1 { get; }
     public int Y1 { get; }
@@ -100,8 +113,9 @@ public readonly struct Primitive
     /// <summary>A line's style. The program prints a dotted or dashed line as many short solid lines.</summary>
     public LineStyle Style { get; }
 
-    /// <summary>For text, the index into <see cref="ChartDrawing.Texts"/>; otherwise -1.</summary>
-    public int Text { get; }
+    /// <summary>For text, the index into <see cref="ChartDrawing.Texts"/>; for an image, into
+    /// <see cref="ChartDrawing.Images"/>; otherwise -1.</summary>
+    public int Item { get; }
 
     /// <summary>The clip rectangle a line is drawn in, or null.</summary>
     public ClipRectangle? Clip { get; }
@@ -149,14 +163,20 @@ public sealed partial class ChartDrawing
     /// <summary>The parts of a drawing shape or connector a pass of the page painter draws.</summary>
     private enum Part : byte
     {
+        Pictures,
         Shadow,
         Body,
     }
 
     public IReadOnlyList<Primitive> Primitives => _drawn;
 
-    /// <summary>The strings the text primitives draw, by <see cref="Primitive.Text"/>.</summary>
+    /// <summary>The strings the text primitives draw, by <see cref="Primitive.Item"/>.</summary>
     public TextPlacement[] Texts { get; private set; } = [];
+
+    /// <summary>The bitmaps the image primitives draw, by <see cref="Primitive.Item"/>.</summary>
+    public DrawnImage[] Images { get; private set; } = [];
+
+    private List<DrawnImage>? _images;
 
     private ChartDrawing(Chart chart, ChartLayout layout)
     {
@@ -174,14 +194,18 @@ public sealed partial class ChartDrawing
     /// <summary>
     /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units, by the page painter's
     /// passes (<c>0x4AB1FA</c>): the title; the chart frame's shadow; each drawing shape's and connector's shadow; the
-    /// groups' shadows; the chart frame; the shapes and connectors; then the groups' second shadows, lines and boxes. The program draws pictures (shape
-    /// types 6 and 8) before them all; the reader doesn't draw pictures.
+    /// groups' shadows; the chart frame; the shapes and connectors; then the groups' second shadows, lines and boxes.
+    /// Picture shapes (types 6 and 8) are drawn in a pass of their own after the title, before everything else
+    /// (docs/rendering/shapes.md#pictures).
     /// </summary>
     public static ChartDrawing Draw(ChartLayout layout, in Bounds area)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var drawing = new ChartDrawing(layout.Chart, layout);
         drawing.PaintTitle(layout.Pages, layout.Read.Title, area);
+        drawing._part = Part.Pictures;
+        for (int s = 0; s < layout.Chart.Shapes.Length; s++)
+            drawing.DrawShape(s);
         var read = layout.Read;
         if (read.Frame.ShadowType != 0)
             drawing.PaintFrame(layout.Pages, Walk.Shadows);
@@ -343,8 +367,11 @@ public sealed partial class ChartDrawing
             return; // wholly off the page (docs/rendering/shapes.md)
         }
 
-        _shape = s;
         var shape = _chart.Shapes[s];
+        bool picture = shape.Type is ShapeRecord.ShapeType.BitmapPicture or ShapeRecord.ShapeType.DataPicture;
+        if (picture != (_part == Part.Pictures))
+            return;
+        _shape = s;
         var placed = _layout.Shapes[s];
         int left = placed.Left, top = placed.Top, right = placed.Right, bottom = placed.Bottom;
         switch (shape.Type)
@@ -381,7 +408,7 @@ public sealed partial class ChartDrawing
                         var texts = _groupTexts ??= [];
                         texts.Add(text);
                         _primitives.Add(new Primitive(PrimitiveKind.Text, -1, text.X, text.Y, 0, 0, 0, text.Colour,
-                            text: texts.Count - 1, shape: s));
+                            item: texts.Count - 1, shape: s));
                     }
                 }
 
@@ -393,9 +420,79 @@ public sealed partial class ChartDrawing
             case ShapeRecord.ShapeType.FreeLine:
                 DrawLineShape(shape, left, top, right, bottom);
                 break;
+
+            // A picture shape is its picture alone (0x45D075, 0x45CD20), over the shape's rectangle less the inset a
+            // text shape's text has (its +0x3C). On a screen a rounded or octagonal shape clips it; into a metafile
+            // nothing does.
+            case ShapeRecord.ShapeType.BitmapPicture or ShapeRecord.ShapeType.DataPicture when shape.Picture != null:
+            {
+                const int inset = ChartLayout.ShapeInset;
+                DrawPicture(shape.Picture, left + inset, top + inset, right - inset, bottom - inset, null);
+                break;
+            }
         }
 
         _shape = -1;
+    }
+
+    /// <summary>
+    /// A picture stretched over (<paramref name="l"/>, <paramref name="t"/>) to (<paramref name="r"/>,
+    /// <paramref name="b"/>), as the program prints it (docs/rendering/shapes.md#pictures). A bitmap is drawn a band
+    /// at a time (<c>0x46246D</c>); a packed bitmap whole (<c>0x4622A3</c>); a metafile isn't drawn into a metafile
+    /// (<c>0x4620B0</c>).
+    /// </summary>
+    private void DrawPicture(ChartPicture picture, int l, int t, int r, int b, ClipRectangle? clip)
+    {
+        switch (picture.Format)
+        {
+            case PictureFormat.PackedBitmap:
+            {
+                var data = picture.Data;
+                if (data.Length < 40)
+                    return;
+                // The pixels start after a colour table of 2, 16 or 256 entries by the bit count alone, whatever
+                // biClrUsed says (0x4622A3).
+                int bits = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[14..]);
+                int at = Math.Min(40 + 4 * (bits switch { 1 => 2, 4 => 16, 8 => 256, _ => 0 }), data.Length);
+                Image(new DrawnImage(data, data[at..], picture.Width, picture.Height), l, t, r, b, clip);
+                break;
+            }
+
+            case PictureFormat.Bitmap:
+            {
+                // Each band is as tall as its share of the rows so far, less what is drawn: at least 1, and no more
+                // than is left, the last taking the rest.
+                int height = b - t, total = picture.Height, drawn = 0, rows = 0;
+                if (total == 0)
+                    return;
+                var info = picture.Data;
+                int width = info.Length >= 8 ? BinaryPrimitives.ReadInt32LittleEndian(info.Span[4..]) : 0;
+                for (int k = 0; k < picture.Bands.Count; k++)
+                {
+                    var band = picture.Bands[k];
+                    int h = height * (band.Rows + rows) / total - drawn;
+                    if (h == 0)
+                        h = 1;
+                    if (height - drawn < h)
+                        h = height - drawn;
+                    if (k == picture.Bands.Count - 1)
+                        h = height - drawn;
+                    Image(new DrawnImage(info, band.Pixels, width, band.Rows), l, t + drawn, r, t + drawn + h, clip);
+                    drawn += h;
+                    rows += band.Rows;
+                }
+
+                break;
+            }
+        }
+    }
+
+    private void Image(DrawnImage image, int l, int t, int r, int b, ClipRectangle? clip)
+    {
+        var images = _images ??= [];
+        images.Add(image);
+        _primitives.Add(new Primitive(PrimitiveKind.Image, -1, l, t, r, b, 0, 0, item: images.Count - 1, clip: clip,
+            shape: _shape));
     }
 
     /// <summary>

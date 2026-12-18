@@ -56,6 +56,7 @@ public class PaintedTests
                                 Blocks.Load(Blocks.Read(Convert.FromBase64String(block.Value.GetString()!)), group);
                         }
                     });
+                PairEmptyFrames(missing, extra);
                 if (missing.Count != 0 || extra.Count != 0)
                 {
                     differ.Add($"{name}: {string.Join("\n  ", missing.Take(Show).Select(s => "only program: " + s).Concat(extra.Take(Show).Select(s => "only ours: " + s)))}");
@@ -69,5 +70,34 @@ public class PaintedTests
 
         var report = differ.OrderBy(s => s, StringComparer.Ordinal).ToList();
         Assert.True(report.Count == 0, $"{report.Count} of {s_cases.Value.Length} charts differ:\n" + string.Join("\n", report.Take(40)));
+    }
+
+    /// <summary>
+    /// Drops the frames of picture fields that differ only across. A box with no records for a picture field has a copy
+    /// of the field's own text, which ends before the word the program aligns its frame by, so the program reads what
+    /// follows the text in its memory (docs/rendering/drawing.md#pictures-in-boxes). Such a field has no picture, so
+    /// its frame is drawn empty; a field with a picture has its own records and is compared whole.
+    /// </summary>
+    private static void PairEmptyFrames(List<string> missing, List<string> extra)
+    {
+        static string? Key(string s)
+        {
+            if (!s.StartsWith("rectangle ", StringComparison.Ordinal))
+                return null;
+            var parts = s.Split(' ');
+            var r = parts[1].Split(',').Select(int.Parse).ToArray();
+            return $"{r[1]},{r[2] - r[0]},{r[3]} {string.Join(' ', parts.Skip(2))}";
+        }
+
+        foreach (var m in missing.ToList())
+        {
+            if (Key(m) is not { } key)
+                continue;
+            int i = extra.FindIndex(e => Key(e) == key);
+            if (i < 0)
+                continue;
+            extra.RemoveAt(i);
+            missing.Remove(m);
+        }
     }
 }

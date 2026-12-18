@@ -511,6 +511,136 @@ def test_a_metafile_picture_is_played_into_the_shown_rectangle(chart):
     assert tuple(calls["SetWindowExtEx"][1:3]) == (144, 72)
 
 
+PICTURE = os.path.join(REPO, "Samples", "Generated", "Picture")
+
+
+def _printed(chart, name, edit=None):
+    """The StretchDIBits and Rectangle calls of a Picture sample's print, in the order made."""
+    data = read(os.path.join(PICTURE, name + ".opx"))
+    if edit:
+        tree = opx.parse(data)
+        edit(tree)
+        data = opx.serialize(tree)
+    verdict = chart.open(data, metafile=True)
+    assert verdict.accepted
+    return [(name, args) for name, _, args, _ in verdict.drawing["metafile"]
+            if name in ("StretchDIBits", "Rectangle", "PlayMetaFile")]
+
+
+def test_a_metafile_picture_is_not_printed(chart):
+    """docs/rendering/shapes.md#pictures: 0x4620B0 does nothing while the program draws into a metafile
+    (0x53367C set), so a box's metafile picture prints as its frame alone."""
+    calls = _printed(chart, "BoxMetafile")
+    assert [name for name, _ in calls] == ["Rectangle"]
+
+
+@pytest.mark.parametrize("name, offset", [("BoxDibActualSize", 0), ("BoxDibCentred", 32), ("BoxDibRight", 65)])
+def test_a_picture_field_is_drawn_by_its_alignment_in_a_frame(chart, name, offset):
+    """docs/rendering/drawing.md#pictures-in-boxes: DrawPosition draws the picture at its shown size, moved across by
+    nothing (alignment 0), half (6) or all (anything else) of the field's room less its width, then a Rectangle
+    round the same place."""
+    calls = _printed(chart, name)
+    (_, image), (_, frame) = calls  # in the field's own coordinates: DrawPosition moves the window origin to it
+    x, y, w, h = image[0]
+    assert frame[0] == (x, y, x + w, y + h)
+    assert (x, y) == (offset, 0)
+    assert frame[1]["width"] == 1 and frame[2]["style"] == 1  # a 1-wide pen, a null brush
+
+
+def test_stretched_bands_share_the_height_by_their_rows(chart):
+    """docs/rendering/shapes.md#pictures: 0x46246D makes band k as tall as H x (rows up to and including it) / all
+    the rows, less what is drawn, at least 1, and the last band the rest. PasteBitmapLargeStretched is 100 rows in
+    bands of 17 drawn 147 units tall."""
+    bands = [args[0] for name, args in _printed(chart, "PasteBitmapLargeStretched") if name == "StretchDIBits"]
+    heights, drawn, rows = [], 0, 0
+    for band in [17, 17, 17, 17, 17, 15]:
+        rows += band
+        heights.append(max(1, 147 * rows // 100 - drawn))
+        drawn += heights[-1]
+    heights[-1] += 147 - drawn
+    assert [h for _, _, _, h in bands] == heights == [24, 25, 25, 25, 25, 23]
+    assert [y - bands[0][1] for _, y, _, _ in bands] == [0, 24, 49, 74, 99, 124]
+
+
+def test_a_packed_bitmaps_pixels_follow_a_table_sized_by_its_bit_count(chart):
+    """docs/rendering/shapes.md#pictures: 0x4622A3 passes StretchDIBits the bits 40 + 4 x (2, 16 or 256 by the bit
+    count, else 0) bytes into the bitmap, whatever biClrUsed says. A 4-bit bitmap that says it uses 2 colours is drawn
+    from its 16th table entry on, so its first pixels are what were the table's last 14."""
+    def few(tree):
+        chunk = tree.find(0x0085)[0]
+        struct.pack_into("<I", chunk.payload, 16 + 32, 2)
+    calls = _printed(chart, "BoxDib4Bit", few)
+    bmp = calls[0][1][2]  # the harness hands back the bitmap drawn as a .BMP file
+    pixels = bmp[struct.unpack_from("<I", bmp, 10)[0]:]
+    stored = bytes(opx.parse(read(os.path.join(PICTURE, "BoxDib4Bit.opx"))).find(0x0085)[0].payload)[16:]
+    assert pixels == stored[40 + 16 * 4:40 + 16 * 4 + len(pixels)]
+
+
+def test_picture_shapes_are_drawn_before_the_other_shapes(chart):
+    """docs/rendering/shapes.md#pictures: the page painter draws the picture shapes in a pass of their own, after the
+    title and before every shadow, shape and box, whatever their order in the file."""
+    names = [name for name, _, _, _ in chart.open(read(os.path.join(PICTURE, "AfterRectangle.opx")), metafile=True)
+             .drawing["metafile"] if name in ("Text", "StretchDIBits", "Line", "Polygon")]
+    assert names.index("StretchDIBits") == 1 and names[0] == "Text"
+
+
+def test_pictures_are_stretched_colour_on_colour(chart):
+    """docs/rendering/rasterising.md: the program sets the COLORONCOLOR stretch mode (3) on the device context it
+    draws a picture into."""
+    emu = chart.emu
+    emu.log_apis = True
+    start = len(emu.api_log)
+    chart.open(read(os.path.join(PICTURE, "PasteBitmap8.opx")), metafile=True)
+    log = emu.api_log[start:]
+    emu.log_apis = False
+    for k, call in enumerate(log):
+        if call.name == "StretchDIBits":
+            mode = next(c for c in reversed(log[:k]) if c.name == "SetStretchBltMode" and c.args[0] == call.args[0])
+            assert mode.args[1] == 3
+
+
+def test_a_title_picture_is_not_read(chart):
+    """docs/rendering/drawing.md#the-title: the title reader skips a picture's records, so a picture in a title part
+    opens and isn't drawn."""
+    tree = opx.parse(read(os.path.join(REPO, "Samples", "Layout", "OneBox.opx")))
+    picture = [r for r in opx.parse(read(os.path.join(PICTURE, "BoxDibActualSize.opx"))).records() if r.id in (0x85, 0x80)]
+    title = next(item for item, _ in tree.root.walk() if item.is_section and item.id == 0x4009)
+    k = next(i for i, c in enumerate(title.children) if c.id == 0x26 and c.payload[:2] == b"\x01\x00")
+    title.children[k + 2:k + 2] = picture
+    verdict = chart.open(opx.serialize(tree), metafile=True)
+    assert verdict.accepted
+    assert not [c for c in verdict.drawing["metafile"] if c[0] in ("StretchDIBits", "Rectangle")]
+
+
+def test_a_missing_picture_field_ends_before_its_alignment(chart):
+    """docs/rendering/drawing.md#pictures-in-boxes: a box with no records for a picture field gets the field's
+    measured text appended last to its texts block, 0x50 + its data offset + 0x20 bytes long, so its alignment word
+    (+0x20 of its data) is the 4 bytes after the block, which DrawPosition reads all the same."""
+    from orgharness.app import WHOLE_CHART
+    from orgharness.opened import OpenedRecorder
+
+    tree = opx.parse(generate.box_picture())
+    boxes = next(item for item, _ in tree.root.walk() if item.is_section and item.id == 0x4007)
+    box = next(c for c in boxes.children if c.is_section and c.id == 0x4008)
+    start = next(k for k, c in enumerate(box.children) if c.id == 0x0011 and c.payload[:2] == b"\x01\x00")
+    end = next((k for k in range(start + 1, len(box.children)) if box.children[k].id == 0x0011), len(box.children))
+    del box.children[start:end]
+    verdict = chart.open(opx.serialize(tree), metafile=True, area=WHOLE_CHART, save=True)
+    saved = opx.parse(verdict.saved)
+    box_saved = next(item for item, _ in saved.root.walk() if item.is_section and item.id == 0x4007).children
+    fields = [c.payload[0] for s in box_saved if s.is_section and s.id == 0x4008 for c in s.children if c.id == 0x0011]
+    assert 1 in fields
+    recorder = OpenedRecorder()
+    recorder.current = {}
+    texts = recorder._snapshot(chart.emu)[1]
+    block = base64.b64decode(next(iter(texts.values())))
+    at = 0xAC + struct.unpack_from("<i", block, 0x30 + 4)[0]
+    kind, _, data, size = struct.unpack_from("<iiii", block, at)
+    assert kind == 1
+    assert size == 0x50 + data + 0x20
+    assert at + size == len(block)
+
+
 FACE_ARIAL = os.path.join(REPO, "Samples", "Generated", "Font", "FaceArial.opx")
 
 

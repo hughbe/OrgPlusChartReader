@@ -47,6 +47,36 @@ public class RasterTests
     }
 
     [Fact]
+    public void ABitmap_IsStretchedTakingThePixelUnderEachCentre()
+    {
+        // PasteStretched's 64 x 32 bitmap is drawn over 100 x 72 view units, a pixel each at 144 dpi: each pixel takes
+        // the source pixel under its centre, and the right and bottom edges are left out, as a fill's are.
+        var (_, layout, drawing) = Load("Generated/Picture/PasteStretched.opx");
+        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var p = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Image);
+        var image = drawing.Images[p.Item];
+        var rgb = image.ToRgb();
+        uint Source(int x, int y) => 0xFF000000u | (uint)rgb[3 * (y * 64 + x)] << 16 | (uint)rgb[3 * (y * 64 + x) + 1] << 8 | rgb[3 * (y * 64 + x) + 2];
+        int width = p.X2 - p.X1, height = p.Y2 - p.Y1;
+        foreach (var (x, y) in new[] { (0, 0), (width - 1, height - 1), (37, 11), (50, 40) })
+            Assert.Equal(Source((2 * x + 1) * 64 / (2 * width), (2 * y + 1) * 32 / (2 * height)), raster[p.X1 + x, p.Y1 + y]);
+        Assert.Equal(White, raster[p.X2, p.Y1 + 1]);
+        Assert.Equal(White, raster[p.X1 + 1, p.Y2]);
+    }
+
+    [Fact]
+    public void APicturesFrame_IsDrawnInsideItsEdgesOverThePicture()
+    {
+        var (_, layout, drawing) = Load("Generated/Picture/BoxDibCentred.opx");
+        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var frame = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle);
+        int y = (frame.Y1 + frame.Y2) / 2;
+        Assert.Equal(new[] { White, Black }, new[] { raster[frame.X1 - 1, y], raster[frame.X1, y] });
+        Assert.Equal(new[] { Black, White }, new[] { raster[frame.X2 - 1, y], raster[frame.X2, y] });
+        Assert.NotEqual(Black, raster[frame.X1 + 1, y]);
+    }
+
+    [Fact]
     public void AHairline_IsOnePixelWide()
     {
         var (_, layout, drawing) = Load("Generated/Border/Border7.opx");

@@ -18,6 +18,10 @@ Turning the drawing into pixels.
 
 **Arcs.** An `Arc` runs anticlockwise round the ellipse in its bounds, from the ray through its start point to the ray through its end.
 
+**Bitmaps.** A bitmap stretched over (*l*, *t*) to (*r*, *b*) paints *l* to *r* − 1 and *t* to *b* − 1, as a fill does. Each pixel takes the colour of the source pixel under its centre, as `StretchDIBits` does in the `COLORONCOLOR` stretch mode, which the program sets (`SetStretchBltMode` 3) on the device context before it draws a picture. No pixels are blended.
+
+**Rectangles.** A picture's frame (`Rectangle` with a null brush) paints its outline inside its edges, the pen's width deep.
+
 **Text.** Text is drawn from the TrueType outlines (`glyf`), unhinted and not antialiased, each character at its GDI advance from the last, on the baseline. An underline is at the `post` table's position and thickness.
 
 ## Not yet known
@@ -31,3 +35,5 @@ The metafile the harness measures is also drawn differently from the screen: wit
 ## Evidence
 
 `RasterTests` checks these rules on known pixels, and that every chart in the goldens draws.
+
+The program calls `SetStretchBltMode(dc, 3)` on the device context before each picture's `StretchDIBits`; `test_pictures_are_stretched_colour_on_colour` checks it.

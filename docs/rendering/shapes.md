@@ -56,11 +56,13 @@ Types 3, 4 and 5 use their own [`0x0056`](../format/records/0x0056-line.md), or 
 
 ## Pictures
 
-Types 6 and 8 print only their bitmap.
+Types 6 and 8 print only their picture. Picture shapes are drawn in a pass of their own, after the title and before every shadow, shape, connector and box, whatever their order in the file. Each is drawn over the shape's `0x0083` rectangle less 4 view units on each side, the inset a text box's text has. A pasted bitmap's shape is 8 larger than the bitmap, so the bitmap is drawn at one view unit per pixel unless the shape was resized. A picture in a box is drawn by the box painter instead ([drawing](drawing.md#pictures-in-boxes)), with the same three routines.
 
-- A pasted bitmap is drawn with `StretchDIBits`, 4 view units inside the shape's rectangle, at one view unit per pixel, scaled down to fit 720 × 576 if larger.
-- A picture shape is drawn to its `0x0083` rectangle.
-- A metafile picture (`0x0085` kind 1) is played with `PlayMetaFile`, clipped to the rectangle it is shown in. The window origin is 0, 0 and the window extent is the width and height of the `0x0085` rectangle; the viewport is the shown rectangle. A metafile that sets its own window origin and extent, as most do, replaces the program's.
+- **A packed bitmap** (`0x0085` kind 0) is one `StretchDIBits` of the whole bitmap over that rectangle. The pixels start after a colour table of 2, 16 or 256 entries for 1, 4 and 8 bits a pixel, and none for more, whatever `biClrUsed` says. A bitmap whose `biClrUsed` gives a shorter table is drawn from the wrong place.
+- **A bitmap with a palette** (`0x0081` and its `0x0082`s) is drawn a band at a time, from the top, each `0x0082` a `StretchDIBits` of its rows across the whole width. Band *k* is drawn as tall as *H* × (the rows of bands 0 to *k*) ÷ (the bitmap's height), truncated, less what is drawn already, where *H* is the rectangle's height. A band is at least 1 tall and no taller than the room left, and the last band takes whatever is left. A bitmap drawn at its own size gets each band at its own rows; PasteBitmapLarge's bands of 17 rows drawn 147 tall are 24, 25, 25, 25, 25 and 23 tall.
+- **A metafile** (`0x0085` kind 1) **isn't printed.** Its drawer does nothing while the program draws into a metafile, which is what printing, copying and embedding all do. On screen it is played with `PlayMetaFile`, clipped to the rectangle it is shown in. The window origin is 0, 0 and the window extent is the width and height of the `0x0085` rectangle; the viewport is the shown rectangle. A metafile that sets its own window origin and extent, as most do, replaces the program's.
+
+On screen a rounded or octagonal picture shape is clipped to its outline. Into a metafile nothing clips it.
 
 How pictures are stored is in [Pictures](../format/pictures.md).
 
@@ -102,6 +104,7 @@ So a 300-wide rectangle anchored 221 left of a box stored as 140 wide, now 158, 
 
 ## Evidence
 
+- **Pictures:** the shape painter for type 6 (`0x45D075`) calls the band drawer `0x46246D` with class `0x6A` and the shape's rectangle at its entry's `+0x3C`, its `0x0083` rectangle less 4; for type 8, `0x45CD20` loads the picture with `0x45CBCA` and draws a packed bitmap with `0x4622A3`, a metafile with `0x4620B0`, and fills the rectangle (`FillRect`) when the picture can't be loaded. `0x4622A3` selects `NULL_BRUSH` and calls `StretchDIBits(left, top, width, height, 0, 0, biWidth, biHeight, bits, info, DIB_RGB_COLORS, SRCCOPY)` with the bits 40 + 4 × (2, 16 or 256) bytes in. `0x4620B0` returns at once when `0x53367C` is set. `0x46246D` points each band's `StretchDIBits` at the chunk's data (`+0x20`), with the shared `BITMAPINFO` (the `0x0081`'s from offset `0x41C`) given the band's rows as `biHeight` and the chunk's byte count as `biSizeImage`. `Samples/Generated/Picture/PasteStretched` and `PasteBitmapLargeStretched` are pictures whose shapes were made larger by edits; the goldens record every band's place and a digest of its pixels. `Picture/AfterRectangle` stores a picture shape after a rectangle it overlaps; the picture is printed first. `test_picture_shapes_are_drawn_before_the_other_shapes`, `test_a_metafile_picture_is_not_printed`, `test_stretched_bands_share_the_height_by_their_rows` and `test_a_packed_bitmaps_pixels_follow_a_table_sized_by_its_bit_count` rerun these.
 - Measured on every sample with shapes: lines, rectangles, text boxes and pictures, from the 1995 build and the later one, the later build's stepped shadows on text boxes included. Arrowheads and pens were added to drawn lines by edit.
 - **Text boxes with no border:** measured with drop and block shadows, with the summary cleared and set, on `TextBox/TextBox` and `TextBox/Shadow/ShadowBottomLeftBevel`.
 - **Pens:** every thickness from 0 to 14.

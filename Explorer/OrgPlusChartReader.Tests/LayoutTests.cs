@@ -175,8 +175,29 @@ public class LayoutTests
                 $"{a[4].GetInt32()},{a[5].GetInt32()} {a[6].GetInt32()},{a[7].GetInt32()} {a[8][1].GetInt32()}/{a[8][2].GetInt32():X6}{Clip(a, 9)}");
         }
 
+        // A picture's frame (Rectangle) and its bitmaps (StretchDIBits), each bitmap by its size and a digest of its
+        // pixels as Windows decodes them (Harness/orgharness/dib.py).
+        if (golden.TryGetProperty("rectangles", out var rectangles))
+        {
+            foreach (var r in rectangles.EnumerateArray())
+            {
+                expected.Add($"rectangle {r[0].GetInt32()},{r[1].GetInt32()},{r[2].GetInt32()},{r[3].GetInt32()} " +
+                    $"{r[4][1].GetInt32()}/{r[4][2].GetInt32():X6}{Clip(r, 6)}");
+            }
+        }
+
+        if (golden.TryGetProperty("images", out var images))
+        {
+            foreach (var i in images.EnumerateArray())
+            {
+                expected.Add($"image {i[0].GetInt32()},{i[1].GetInt32()},{i[2].GetInt32()},{i[3].GetInt32()} " +
+                    $"{i[4].GetInt32()}x{i[5].GetInt32()} {i[6].GetString()}{Clip(i, 7)}");
+            }
+        }
+
         var actual = new List<string>();
         var strings = drawing.Texts;
+        string ClipOf(Primitive p) => p.Clip is { } c ? $" clip {c.Left},{c.Top},{c.Right},{c.Bottom}" : "";
         foreach (var p in drawing.Primitives)
         {
             actual.Add(p.Kind switch
@@ -189,7 +210,10 @@ public class LayoutTests
                 PrimitiveKind.RoundRectangle => $"roundrect {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Colour:X6}",
                 PrimitiveKind.Arc => $"arc {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Points![0]},{p.Points[1]} {p.Points[2]},{p.Points[3]} " +
                     $"{p.Width}/{p.Colour:X6}" + (p.Clip is { } a ? $" clip {a.Left},{a.Top},{a.Right},{a.Bottom}" : ""),
-                _ => $"text {p.X1},{p.Y1} {Undefined(strings[p.Text].Text)}",
+                PrimitiveKind.Rectangle => $"rectangle {p.X1},{p.Y1},{p.X2},{p.Y2} {p.Width}/{p.Colour:X6}{ClipOf(p)}",
+                PrimitiveKind.Image => $"image {p.X1},{p.Y1},{p.X2},{p.Y2} {drawing.Images[p.Item].Width}x" +
+                    $"{Math.Abs(drawing.Images[p.Item].Height)} {Digest(drawing.Images[p.Item])}{ClipOf(p)}",
+                _ => $"text {p.X1},{p.Y1} {Undefined(strings[p.Item].Text)}",
             });
         }
 
@@ -202,6 +226,14 @@ public class LayoutTests
                     for (int i = 0; i < from.Length; i++)
                         to[i] = from[i] is '\u0081' or '\u008D' or '\u008F' or '\u0090' or '\u009D' ? '\uFFFD' : from[i];
                 });
+
+        // The first 16 hex digits of the SHA-1 of "WIDTHxHEIGHT:" and the pixels, as orgharness.dib.digest makes it.
+        static string Digest(DrawnImage image)
+        {
+            var head = System.Text.Encoding.ASCII.GetBytes($"{image.Width}x{Math.Abs(image.Height)}:");
+            var hash = System.Security.Cryptography.SHA1.HashData([.. head, .. image.ToRgb()]);
+            return Convert.ToHexStringLower(hash)[..16];
+        }
 
         // The program draws some column lines twice, once each way: the same pixels, so lines are compared as a set.
         expected = expected.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();

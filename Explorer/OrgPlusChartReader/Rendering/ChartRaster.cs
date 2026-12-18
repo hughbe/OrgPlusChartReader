@@ -104,8 +104,47 @@ public sealed class ChartRaster
                 Stroke((D(p.X1), D(p.Y1)), (D(p.X2), D(p.Y2)), p.Width, colour, clip);
                 break;
             case PrimitiveKind.Text:
-                DrawText(drawing.Texts[p.Text], fonts, colour, clip);
+                DrawText(drawing.Texts[p.Item], fonts, colour, clip);
                 break;
+            case PrimitiveKind.Image:
+                DrawImage(drawing.Images[p.Item], D(p.X1), D(p.Y1), D(p.X2), D(p.Y2), clip);
+                break;
+            case PrimitiveKind.Rectangle:
+            {
+                // A pen of the primitive's width inside the rectangle's edges, as Rectangle draws one.
+                int l = D(p.X1), t = D(p.Y1), r = D(p.X2), b = D(p.Y2), w = Math.Max(1, D(p.Width));
+                FillRectangle(l, t, r, Math.Min(b, t + w), colour, clip);
+                FillRectangle(l, Math.Max(t, b - w), r, b, colour, clip);
+                FillRectangle(l, t, Math.Min(r, l + w), b, colour, clip);
+                FillRectangle(Math.Max(l, r - w), t, r, b, colour, clip);
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A bitmap stretched over (left, top) to (right, bottom), each pixel taking the colour of the source pixel under
+    /// its centre, as <c>StretchDIBits</c> does in the <c>COLORONCOLOR</c> mode.
+    /// </summary>
+    private void DrawImage(DrawnImage image, int left, int top, int right, int bottom, (int Left, int Top, int Right, int Bottom) clip)
+    {
+        int width = image.Width, rows = Math.Abs(image.Height);
+        if (width <= 0 || rows <= 0 || right <= left || bottom <= top)
+            return;
+        var rgb = image.ToRgb();
+        int across = right - left, down = bottom - top;
+        int x0 = Math.Max(left, clip.Left), x1 = Math.Min(right, clip.Right);
+        for (int y = Math.Max(top, clip.Top); y < Math.Min(bottom, clip.Bottom); y++)
+        {
+            int sy = (int)((2L * (y - top) + 1) * rows / (2L * down));
+            for (int x = x0; x < x1; x++)
+            {
+                if (Excluded(x, y))
+                    continue;
+                int sx = (int)((2L * (x - left) + 1) * width / (2L * across));
+                int at = 3 * (sy * width + sx);
+                _pixels[y * Width + x] = 0xFF000000u | (uint)rgb[at] << 16 | (uint)rgb[at + 1] << 8 | rgb[at + 2];
+            }
         }
     }
 
