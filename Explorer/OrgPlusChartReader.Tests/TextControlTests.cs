@@ -58,6 +58,81 @@ public class TextControlTests
         Assert.True(failures.Count == 0, $"{failures.Count} of {s_cases.Value.Length} sequences differ:\n" + string.Join("\n", failures.Take(30)));
     }
 
+    [Fact]
+    public void StoresWhatItReadsInASlotAsItWouldMakeIt()
+    {
+        // The sizing has the control store a text's measure in the text's slot (GroupLayout.MeasureText): the object
+        // there is the one Read() makes, and the collection's other objects keep their bytes.
+        var read = GroupReader.Read(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx"))));
+        var layout = GroupLayout.Open(read, s_fonts);
+        layout.MakeControl();
+        var control = layout.Control!;
+        int texts = 0;
+        foreach (var box in read.Texts)
+        {
+            for (int slot = 0; slot < TextCollection.Slots; slot++)
+            {
+                if (box[slot] is not { } text)
+                    continue;
+                var others = Enumerable.Range(0, TextCollection.Slots).Where(s => s != slot && box.Has(s))
+                    .ToDictionary(s => s, s => box[s]!.Value.Bytes.ToArray());
+                control.SetWidth(60 | 32000 << 16);
+                control.Load(text);
+                var made = control.Read()!.Value.Bytes.ToArray();
+
+                Assert.Equal(Stored.Stored, control.Read(box, slot, out var stored));
+                Assert.Equal(made, stored.Bytes.ToArray());
+                foreach (var (s, bytes) in others)
+                    Assert.Equal(bytes, box[s]!.Value.Bytes.ToArray());
+                texts++;
+            }
+        }
+
+        Assert.True(texts > 10);
+    }
+
+    [Fact]
+    public void MakesNoObjectLargerThan32767Bytes()
+    {
+        // The control gives back no object over 0x7FFF bytes (0x4F05E5), and a collection keeps what its slot had: a
+        // text of 10,000 one-letter words a line each is 10,000 lines of 0x30 bytes.
+        var layout = GroupLayout.Open(GroupReader.Read(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx")))), s_fonts);
+        layout.MakeControl();
+        var control = layout.Control!;
+        var words = string.Join(" ", Enumerable.Repeat("a", 10000));
+        control.Flags = TextFlags.Wraps;
+        control.SetWidth(30 | 32000 << 16);
+        control.Load(System.Text.Encoding.ASCII.GetBytes(words), [control.Runs[0] with { Start = 0, Length = words.Length }]);
+        Assert.Null(control.Read());
+
+        var texts = new TextCollection();
+        var kept = texts.Store(3, new byte[0xD0]);
+        Assert.Equal(Stored.NotMade, control.Read(texts, 3, out _));
+        Assert.Equal(new byte[0xD0], kept.Bytes.ToArray());
+    }
+
+    [Fact]
+    public void StoresNoObjectThatTakesACollectionPast30000Bytes()
+    {
+        // A collection refuses a store that would make its block larger than 30,000 bytes (0x4D9D6A), and the slot
+        // keeps what it had; one that leaves it at 30,000 goes in.
+        var texts = new TextCollection();
+        var big = new byte[30000 - 0xAC - 0x60];
+        BitConverter.TryWriteBytes(big.AsSpan(0xC), big.Length);
+        texts.Store(0, big);
+        var kept = texts.Store(1, new byte[0x50]);
+        Assert.False(texts.Fits(1, 0x62));
+        Assert.True(texts.Fits(1, 0x60));
+        Assert.Equal(0x50, kept.Bytes.Length);
+
+        var layout = GroupLayout.Open(GroupReader.Read(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx")))), s_fonts);
+        layout.MakeControl();
+        var control = layout.Control!;
+        control.Load("Refused"u8, [control.Runs[0] with { Start = 0, Length = 7 }]);
+        Assert.Equal(Stored.Refused, control.Read(texts, 1, out _));
+        Assert.Equal(new byte[0x50], texts[1]!.Value.Bytes.ToArray());
+    }
+
     private static byte[] Bytes(JsonElement c, string name) => Convert.FromBase64String(c.GetProperty(name).GetString()!);
 
     private static int I(ReadOnlySpan<byte> b, int at) => BinaryPrimitives.ReadInt32LittleEndian(b[at..]);
@@ -107,7 +182,7 @@ public class TextControlTests
                     control.SetWidth(lparam);
                     break;
                 case 0x470:
-                    control.Load(lparam == 0 ? null : new TextObject(Bytes(m, "object")));
+                    control.Load(lparam == 0 ? null : TextObject.Copy(Bytes(m, "object")));
                     break;
                 case 0x471 when (wparam & 0x400) != 0:
                     read = control.Read();
@@ -118,7 +193,7 @@ public class TextControlTests
         }
 
         var program = Bytes(c, "object");
-        return read is null ? "nothing read back" : Diff(read.Bytes, program);
+        return read is not { } made ? "nothing read back" : Diff(made.Bytes.ToArray(), program);
     }
 
     /// <summary>What the control held, as an object: its runs, lines and text from its state's counts.</summary>
@@ -133,7 +208,7 @@ public class TextControlTests
         lines.AsSpan(0, Math.Min(lines.Length, 0x30 * lineCount)).CopyTo(bytes.AsSpan(0x50));
         runs.AsSpan(0, Math.Min(runs.Length, 0x50 * runCount)).CopyTo(bytes.AsSpan(0x50 + 0x30 * lineCount));
         text.AsSpan(0, Math.Min(text.Length, length)).CopyTo(bytes.AsSpan(0x50 + 0x30 * lineCount + 0x50 * runCount));
-        return new TextObject(bytes);
+        return TextObject.Copy(bytes);
     }
 
     /// <summary>Where an object differs from the program's, the fonts' handles compared only as present or not.</summary>

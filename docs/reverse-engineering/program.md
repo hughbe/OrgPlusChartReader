@@ -130,7 +130,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x4F230D` | `TENProc`, the window procedure of class `TENClass`, the text control. Its state is a global handle in the window's first long. Ported as `TextControl` | [the text control](../rendering/text-control.md) |
 | `0x4E59F0` | message `0x470`: takes a text object, fetches its runs' fonts, merges its runs, lays it out | [the text control](../rendering/text-control.md#taking-a-text) |
-| `0x4E61FA`, `0x4F05E5` | message `0x471`: gives the selection back, or with `0x400` the whole text as an object, written by `0x4F05E5` | [the text control](../rendering/text-control.md#reading-it-back) |
+| `0x4E61FA`, `0x4F05E5` | message `0x471`: gives the selection back, or with `0x400` the whole text as an object, written by `0x4F05E5`, or none when it would be over 32,767 bytes | [the text control](../rendering/text-control.md#reading-it-back) |
 | `0x4F1D4F` | message `0x472`: the width and its limit | the text control |
 | `0x4F125F` | message `0x46A`: the alignment; realigns the lines with `0x4F2CED` | the text control |
 | `0x4F2016`, `0x4EE9A2`, `0x4EF9F1` | messages `0x478` (select), `0x47A` (delete) and `0x47B` (insert an object or a string) | the text control |
@@ -154,11 +154,11 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x43F494` | the sizing driver: makes a text control 32,000 wide (`0x43F7F3`), walks the groups, works shrunk levels out again, then measures the boxes of changed levels again, twice. Ported as `GroupLayout.Size` | [box size](../rendering/box-size.md#how-the-program-sizes-boxes) |
 | `0x440070` | in the sizing driver: walks a group and the groups below it, measuring the boxes marked (entry `+0x2C` bit 2) or every box, going into the groups below marked (bit 8), and no deeper than a given level | box size |
-| `0x440DAD` | the box measure. Ported as `GroupLayout.MeasureBox` | box size |
+| `0x440DAD` | the box measure; a measured text that isn't stored leaves the field its old text ([a measure too large to keep](../rendering/box-size.md#how-the-program-sizes-boxes)). Ported as `GroupLayout.MeasureBox` | box size |
 | `0x440B25` | in the measure: the face, size, style and colour a text's runs share | box size |
 | `0x44092D` | in the measure: the width of a field's label and ": " (`0x531158`), by `GetTextExtentPointA` in the first run's font, with its shadow. Ported as `TextControl.LabelWidth` | [the text control](../rendering/text-control.md#field-labels) |
 | `0x4F2CED` | aligns a text's lines in a width: right (2), centred (6) or left | box size |
-| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x67`, whose handle is at `0x5310E4`) by index, up to 31; and storing one | box size |
+| `0x4D96E6`, `0x4D9D6A` | a text object in a collection (a box's texts, document object `0x66`, or the document's fields, 100 `0x67`, whose handle is at `0x5310E4`) by index, up to 31; and storing one in the slot's place or after the last, at most 30,000 bytes in all | [groups](../rendering/groups.md#reading-the-texts) |
 | `0x4428CF` | in the measure: the 18-unit minimum text width | box size |
 | `0x442CA2` | in the measure: the second pass for a shaped box | box size |
 | `0x442F2B` | in the measure: places each line's fields, a share and a gap at a time | [text](../rendering/text.md#several-fields-on-a-line) |

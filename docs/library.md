@@ -205,8 +205,9 @@ The layout is a port of the program's own routines, read from its decompiled cod
 - `Contour` is the program's [contour](rendering/contours.md): a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing.
 - `Group` is a group as the program keeps one: its boxes' `BoxEntry`s, its line `Segment`s and its contour.
 - `GroupReader.Read` builds a chart's groups as the program's open does, into `ChartGroups`.
-- `GroupLayout.Open` makes a layout of them with a text control that measures with a `FontCatalog`. `Size` is the [sizing](rendering/box-size.md#how-the-program-sizes-boxes): it shares widths and heights through `Levels`, the table of levels, and measures each box with `MeasureBox` from its `TemplateLayout` (its template, compiled by `TemplateLayout.Compile`, the program's [template compiler](format/records/0x0023-box-template.md#compiling)) and its `TextObject`s. `LayOut` lays the chart out from its top group, each group by its style's routine: `Row` is the row routine and `Column` the column routine, which lays out each row of its boxes through `LayOutRows`, the group layout. Each lays out the groups below through `LayOutBelow`, which a test overrides to replay a recording. Where the program reads or writes a group's block past its entries, the layout does the same on an image of the block (`GroupLayout.Block.cs`).
-- `TextControl` is [the program's text control](rendering/text-control.md): `Load` takes a text object, or a text and its runs, and lays its lines out in the control's width, `Read` gives it back measured, `FormatName` puts it through a [name format](format/name-formats.md) with its runs, and `LabelWidth` measures a field's label.
+- `GroupLayout.Open` makes a layout of them with a text control that measures with a `FontCatalog`. `Size` is the [sizing](rendering/box-size.md#how-the-program-sizes-boxes): it shares widths and heights through `Levels`, the table of levels, and measures each box with `MeasureBox` from its `TemplateLayout` (its template, compiled by `TemplateLayout.Compile`, the program's [template compiler](format/records/0x0023-box-template.md#compiling)) and its texts. `LayOut` lays the chart out from its top group, each group by its style's routine: `Row` is the row routine and `Column` the column routine, which lays out each row of its boxes through `LayOutRows`, the group layout. Each lays out the groups below through `LayOutBelow`, which a test overrides to replay a recording. Where the program reads or writes a group's block past its entries, the layout does the same on an image of the block (`GroupLayout.Block.cs`).
+- `TextCollection` is a box's texts, the fields' or the title's, kept as the program keeps them: one block of 31 slots ([a collection of texts](rendering/groups.md#reading-the-texts)). `Store` puts an object in a slot, in the old object's place, and `Fits` says whether the block would stay within 30,000 bytes. A `TextObject` is a view of one slot's object, and reads and writes its header, lines, runs and text in the block.
+- `TextControl` is [the program's text control](rendering/text-control.md): `Load` takes a text object, or a text and its runs, and lays its lines out in the control's width, `Read` gives it back measured, in a new collection or in a slot of one (`Stored` says whether the control made an object and the collection took it), `FormatName` puts it through a [name format](format/name-formats.md) with its runs, and `LabelWidth` measures a field's label.
 - `Pages.Settle` settles the pages as the program does after the layout ([the page](rendering/page.md#how-the-pages-are-settled)): the pages across and down, the margins, [fitting to pages](rendering/page.md#fitting-to-pages), the title's six parts (`Parts`) and the anchor (`AnchorX`, `AnchorY`). For a chart from another edition, `ChartLayout.Compute` first lays out the chart as it was before the conversion and passes its pages to `Settle`, which then runs [the one cycle](rendering/page.md#a-chart-from-another-edition) the program runs after converting. `ChartLayout.ShapeMoves` says how far each drawing shape was moved to keep it inside the margins, which the program saves.
 - `GroupLayout.Walk` is the paint walk, and `ChartDrawing`'s group painters are the program's line painter and box painter.
 
@@ -301,17 +302,27 @@ Release build, Apple M4. Timings vary by about a quarter from run to run. `Explo
 dotnet run -c Release --project Explorer/OrgPlusChartReader.Benchmarks -- --filter "*PipelineBenchmarks*"
 ```
 
-Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 21 µs to lay out (allocating 65 KB) and 3 µs to list the drawing's primitives.
+Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 20 µs to lay out (allocating 22 KB) and 3 µs to list the drawing's primitives.
 
 On the largest charts the program opens, built record by record (`SyntheticCharts`): one more box down a column or stack, or one more level of the chain, and the program refuses the chart as [too large](format/reading.md#maximum-chart-size).
 
 | Chart | Parse | `Chart` | Layout | Drawing |
 |---|---|---|---|---|
-| 373 boxes: a row of 12, each over a column of 30 | 0.30 ms | 0.21 ms | 1.2 ms (1.5 MB) | 0.10 ms |
-| 433 boxes: a row of 12, each over a stack of 35 | 0.43 ms | 0.28 ms | 1.4 ms (1.8 MB) | 0.03 ms |
-| a chain 24 deep | 0.02 ms | 0.02 ms | 0.07 ms (0.25 MB) | 0.01 ms |
+| 373 boxes: a row of 12, each over a column of 30 | 0.30 ms | 0.21 ms | 0.7 ms (0.65 MB) | 0.10 ms |
+| 433 boxes: a row of 12, each over a stack of 35 | 0.43 ms | 0.28 ms | 0.8 ms (0.75 MB) | 0.03 ms |
+| a chain 24 deep | 0.02 ms | 0.02 ms | 0.05 ms (0.16 MB) | 0.01 ms |
 
-Most of the layout's time goes to reading the groups, which builds each box's text objects, and to sizing, which measures them through the text control. Laying out the groups takes 31 µs of the 373-box chart's time.
+The layout's times are estimates, and its allocations are exact. The times were measured while the machine was busy with other work, by running two builds in turn and taking the best of several rounds; an idle machine's times were then scaled by the ratio between them. Keeping each box's texts in one block took the same time as the build before it, within the runs' spread of about a fifth.
+
+The layout's time goes mostly to reading the groups, which builds each box's text objects, and to sizing, which measures each text once through the text control. Laying out the groups takes 31 µs of the 373-box chart's time. To keep allocation down:
+
+- the reader rents its 29 KB text buffer (the program's `0x7200` bytes) from the shared pool instead of making one for each chart;
+- the readers walk each section's records as a span, choose the records they want by id before testing their type, and flatten a box's sections into lists they keep between boxes;
+- each box's texts are one block, as the program keeps them, built in a pooled 30,000-byte block and copied out at their size;
+- the sizing stores a text's measure in its slot, in place of the text, moving the objects after it only when the sizes differ;
+- the text control keeps the font it found for each face, height and style.
+
+What a layout still allocates is its model: each box's block of texts (about 210 bytes a field and a 172-byte header), an entry (about 260 bytes) and the field places for each box, and the placements it returns.
 
 ## The Swift reader
 

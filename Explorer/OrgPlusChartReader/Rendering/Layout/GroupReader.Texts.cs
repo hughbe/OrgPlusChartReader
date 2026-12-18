@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
@@ -28,13 +29,33 @@ public static partial class GroupReader
     /// <summary>The field kinds the open starts from (<c>0x48BAB5</c>), before the field definitions set them.</summary>
     private const int UnsetField = 5;
 
-    private sealed partial class Reader
+    private sealed partial class Reader : IDisposable
     {
         // The program's buffer for building a text object (0x53187C): a header of 0x50 bytes, 0x30 bytes a line,
         // 0x50 a run, then the characters and a picture's data. It is cleared when the open starts and kept from one
         // text to the next, so what one text leaves past its end can be stored with the next.
         private const int ScratchSize = 0x7200, TextLimit = 29000, Fields = 30;
-        private readonly byte[] _scratch = new byte[ScratchSize];
+        /// <summary>The program's text buffer, rented for the read and zeroed as a new one is.</summary>
+        private readonly byte[] _scratch = Rent();
+
+        private static byte[] Rent()
+        {
+            var scratch = ArrayPool<byte>.Shared.Rent(ScratchSize);
+            Array.Clear(scratch, 0, ScratchSize);
+            return scratch;
+        }
+
+        /// <summary>The collection a box's texts are read into, in a rented block with room for the 30,000 bytes a
+        /// collection may take; the box keeps a copy of it.</summary>
+        private readonly TextCollection _building = new(ArrayPool<byte>.Shared.Rent(BuildingSize));
+
+        private const int BuildingSize = 30000;
+
+        public void Dispose()
+        {
+            ArrayPool<byte>.Shared.Return(_scratch);
+            ArrayPool<byte>.Shared.Return(_building.Raw);
+        }
 
         // 0x52DC24: each field's kind, by index.
         private readonly int[] _fieldKinds = CreateFieldKinds();
@@ -58,12 +79,11 @@ public static partial class GroupReader
         /// <summary>Whether a field's text is a print time code (<c>0x5318A0</c>).</summary>
         public bool TimeCoded;
 
-        public readonly TextObject?[] FieldTexts = new TextObject?[MaxTexts];
-        public readonly TextObject?[] TitleTexts = new TextObject?[MaxTexts];
+        public readonly TextCollection FieldTexts = new(), TitleTexts = new();
 
         /// <summary>The pictures in boxes' fields, by class and first store id.</summary>
         public Dictionary<(int Class, int Id), ChartPicture>? Pictures;
-        public readonly List<TextObject?[]> BoxTexts = [];
+        public readonly List<TextCollection> BoxTexts = [];
 
         private const int MaxTexts = 31;
 
@@ -141,7 +161,7 @@ public static partial class GroupReader
 
         /// <summary>Stores the text built into a collection of texts (<c>0x4D9D6A</c>), its size first made at least
         /// its parts' (<c>0x4D966B</c>), rounded up to even.</summary>
-        private void Store(TextObject?[] texts, int index)
+        private void Store(TextCollection texts, int index)
         {
             int parts = Lines * 0x30 + Runs * 0x50 + I(4) + Length + 0x50;
             if ((parts & 1) != 0)
@@ -149,16 +169,9 @@ public static partial class GroupReader
             if (I(0xC) < parts)
                 W(0xC, parts);
             int size = I(0xC);
-            int total = 0xAC + size;
-            for (int i = 0; i < texts.Length; i++)
-            {
-                if (i != index && texts[i] is { } other)
-                    total += other.Size;
-            }
-
-            if (total > 30000)
+            if (texts.SizeWith(index, size) > 30000)
                 throw new InvalidDataException("A box's texts take more than 30,000 bytes.");
-            texts[index] = new TextObject(_scratch.AsSpan(0, size).ToArray());
+            texts.Store(index, _scratch.AsSpan(0, size));
         }
 
         /// <summary>Copies a text record's characters into the text (<c>0x0060</c>): all but the last byte, at most
@@ -198,7 +211,7 @@ public static partial class GroupReader
         /// character after the last run's start starts a new run there; the text's own properties apply to it all.</summary>
         private void ReadStyles(IReadOnlyList<OrganizationChartRecord> records)
         {
-            foreach (var record in Flatten(records, OrganizationChartRecordId.TextStyleSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.TextStyleSection, _flatStyles))
             {
                 if (record.Id != OrganizationChartRecordId.TextStyle)
                     continue;
@@ -338,7 +351,7 @@ public static partial class GroupReader
         private void ReadFonts(IReadOnlyList<OrganizationChartRecord> records)
         {
             int count = 0;
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 if (record is FontNameRecord name)
                     count = Math.Max(count, name.Index + 1);
@@ -347,7 +360,7 @@ public static partial class GroupReader
             Faces = new int[count];
             Array.Fill(Faces, -1);
             FontIndexRecord? info = null;
-            foreach (var record in records)
+            foreach (var record in records.AsSpan())
             {
                 if (record is FontIndexRecord index)
                 {
@@ -466,7 +479,7 @@ public static partial class GroupReader
 
             void Follow(IReadOnlyList<OrganizationChartRecord> items)
             {
-                foreach (var record in items)
+                foreach (var record in items.AsSpan())
                 {
                     if (record is OrganizationChartSubstream section)
                     {
@@ -503,8 +516,8 @@ public static partial class GroupReader
         /// <summary>Compiles the canvas's templates (<c>0x400A</c>) with the field definitions read before them.</summary>
         private void ReadTemplates(IReadOnlyList<OrganizationChartRecord> records)
         {
-            var definitions = TextBlock(FieldTexts);
-            foreach (var record in records)
+            var definitions = FieldTexts.Bytes;
+            foreach (var record in records.AsSpan())
             {
                 if (record is not BoxTemplateRecord template)
                     continue;
@@ -514,32 +527,6 @@ public static partial class GroupReader
                 if (withoutPictures is not null)
                     Templates[(TemplateLayout.PictureClass, template.TemplateId)] = withoutPictures;
             }
-        }
-
-        /// <summary>A collection of texts laid out as the program keeps one: 31 offsets at <c>+0x30</c>, -1 for none,
-        /// each from <c>+0xAC</c>, where the objects follow.</summary>
-        private static byte[] TextBlock(TextObject?[] texts)
-        {
-            int size = 0xAC;
-            foreach (var text in texts)
-                size += text?.Size ?? 0;
-            var block = new byte[size];
-            BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x10), size);
-            int at = 0;
-            for (int i = 0; i < MaxTexts; i++)
-            {
-                if (texts[i] is not { } text)
-                {
-                    BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), -1);
-                    continue;
-                }
-
-                BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(0x30 + 4 * i), at);
-                text.Bytes.AsSpan(0, text.Size).CopyTo(block.AsSpan(0xAC + at));
-                at += text.Size;
-            }
-
-            return block;
         }
 
         /// <summary>The canvas's text style (<c>0x48DBF4</c>): read as a text, its first run and its own properties
@@ -577,6 +564,14 @@ public static partial class GroupReader
         /// </summary>
         private void ReadFieldDefinitions(IReadOnlyList<OrganizationChartRecord> records)
         {
+            // Read in the builder and kept at its size, as a box's texts are.
+            _building.CopyFrom(FieldTexts);
+            ReadFieldDefinitions(_building, records);
+            FieldTexts.CopyFrom(_building);
+        }
+
+        private void ReadFieldDefinitions(TextCollection fields, IReadOnlyList<OrganizationChartRecord> records)
+        {
             W(0, 0);
             W(4, 0);
             W(8, 0x180);
@@ -589,7 +584,7 @@ public static partial class GroupReader
             int index = -1, kind = 0;
             bool labelled = true, kinded = true, open = false;
 
-            foreach (var record in Flatten(records, OrganizationChartRecordId.BoxTextPartsSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.BoxTextPartsSection, _flat))
             {
                 var p = record.Bytes;
                 switch (record.Id)
@@ -599,7 +594,7 @@ public static partial class GroupReader
                         {
                             if (index < Fields)
                             {
-                                Store(FieldTexts, index);
+                                Store(fields, index);
                                 _fieldKinds[index] = kind;
                                 kinds[index] = FieldUse();
                             }
@@ -676,7 +671,7 @@ public static partial class GroupReader
 
             if (open && index < Fields)
             {
-                Store(FieldTexts, index);
+                Store(fields, index);
                 _fieldKinds[index] = I(0) == 1 ? 4 : 2;
                 kinds[index] = FieldUse();
             }
@@ -684,7 +679,7 @@ public static partial class GroupReader
             int named = 0;
             for (int i = 0; i < Fields; i++)
             {
-                if (kinds[i] != 1 || FieldTexts[i] is not { } field)
+                if (kinds[i] != 1 || fields[i] is not { } field)
                     continue;
                 int companion = kinds.IndexOf(0);
                 if (companion < 0)
@@ -705,7 +700,7 @@ public static partial class GroupReader
             {
                 if (kinds[i] != 2)
                     continue;
-                if (FieldTexts[i] is { } field)
+                if (fields[i] is { } field)
                 {
                     int companion = kinds.IndexOf(0);
                     if (companion < 0)
@@ -737,10 +732,18 @@ public static partial class GroupReader
         /// (<c>0x0026</c>).</summary>
         private void ReadTitle(IReadOnlyList<OrganizationChartRecord> records)
         {
+            // Read in the builder and kept at its size, as a box's texts are.
+            _building.CopyFrom(TitleTexts);
+            ReadTitle(_building, records);
+            TitleTexts.CopyFrom(_building);
+        }
+
+        private void ReadTitle(TextCollection title, IReadOnlyList<OrganizationChartRecord> records)
+        {
             Reset();
             int index = -1;
             bool open = false;
-            foreach (var record in Flatten(records, OrganizationChartRecordId.TitleSection))
+            foreach (var record in Flatten(records, OrganizationChartRecordId.TitleSection, _flat))
             {
                 switch (record)
                 {
@@ -749,7 +752,7 @@ public static partial class GroupReader
                         {
                             EndRun();
                             if (index is >= 0 and < Fields)
-                                Store(TitleTexts, index);
+                                Store(title, index);
                             Reset();
                         }
 
@@ -769,7 +772,7 @@ public static partial class GroupReader
             {
                 EndRun();
                 if (index is >= 0 and < Fields)
-                    Store(TitleTexts, index);
+                    Store(title, index);
             }
         }
 
@@ -777,12 +780,20 @@ public static partial class GroupReader
         /// Reads a box's texts (<c>0x4008</c>, <c>0x48F171</c>): each field's text, by its index (<c>0x0011</c>), and
         /// a picture field's picture. A field past the 30th, or of kind 0, is read but its text is left out.
         /// </summary>
-        private void ReadBoxTexts(TextObject?[] texts, IReadOnlyList<OrganizationChartRecord> records)
+        private void ReadBoxTexts(int box, IReadOnlyList<OrganizationChartRecord> records)
+        {
+            var kept = BoxTexts[box];
+            _building.CopyFrom(kept);
+            ReadBoxTexts(_building, records);
+            kept.CopyFrom(_building);
+        }
+
+        private void ReadBoxTexts(TextCollection texts, IReadOnlyList<OrganizationChartRecord> records)
         {
             Reset();
             int index = -1, kind = 0;
             bool open = false;
-            var list = Flatten(records, OrganizationChartRecordId.BoxTextPartsSection);
+            var list = Flatten(records, OrganizationChartRecordId.BoxTextPartsSection, _flat);
             for (int r = 0; r < list.Count; r++)
             {
                 var record = list[r];
@@ -983,32 +994,37 @@ public static partial class GroupReader
         }
 
         /// <summary>A section's records as the program's stream gives them: the records of sections inside it in
-        /// line, but a text style section whole, and nothing after a section that ends as this one does.</summary>
+        /// line, but a text style section whole, and nothing after a section that ends as this one does. Filled into
+        /// <paramref name="into"/>, which the reader keeps between boxes.</summary>
         private static List<OrganizationChartRecord> Flatten(IReadOnlyList<OrganizationChartRecord> records,
-            OrganizationChartRecordId ends)
+            OrganizationChartRecordId ends, List<OrganizationChartRecord> into)
         {
-            var list = new List<OrganizationChartRecord>(records.Count);
-            Add(records);
-            return list;
+            into.Clear();
+            Add(records.AsSpan(), ends, into);
+            return into;
 
-            bool Add(IReadOnlyList<OrganizationChartRecord> items)
+            static bool Add(ReadOnlySpan<OrganizationChartRecord> items, OrganizationChartRecordId ends,
+                List<OrganizationChartRecord> into)
             {
                 foreach (var record in items)
                 {
                     if (record is OrganizationChartSubstream section && section.Id != OrganizationChartRecordId.TextStyleSection)
                     {
-                        if (!Add(section.Records) || section.Id == ends)
+                        if (!Add(section.Records.AsSpan(), ends, into) || section.Id == ends)
                             return false;
                     }
                     else
                     {
-                        list.Add(record);
+                        into.Add(record);
                     }
                 }
 
                 return true;
             }
         }
+
+        /// <summary>The flattened records of the section being read, and of the text style section inside it.</summary>
+        private readonly List<OrganizationChartRecord> _flat = [], _flatStyles = [];
 
         private static int U16(byte[] p, int at) => at + 2 <= p.Length ? BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(at)) : 0;
 

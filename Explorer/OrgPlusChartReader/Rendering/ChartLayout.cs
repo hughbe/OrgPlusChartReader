@@ -145,7 +145,7 @@ public sealed partial class ChartLayout
 
     /// <summary>
     /// What laying out the chart came to: <see cref="LayoutResult.Done"/>, or the error the program stops opening the
-    /// chart with (<see cref="LayoutResult.NotFound"/> or <see cref="LayoutResult.TooBig"/>). The layout is still
+    /// chart with (<see cref="LayoutResult.NotFound"/>, <see cref="LayoutResult.TooBig"/> or <see cref="LayoutResult.Refused"/>). The layout is still
     /// placed and drawn as far as it went.
     /// </summary>
     public LayoutResult Result { get; private init; }

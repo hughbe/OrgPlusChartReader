@@ -32,11 +32,14 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void PaintFieldText(in BoxEntry e, in FieldPlace place, int index, int ox, int oy, ClipRectangle within)
     {
-        var text = TextOf(e.Box, index);
-        if (text != null && place.NameFormat != 0 && text.Formatted >= 0)
-            text = TextOf(e.Box, text.Formatted);
-        if (text == null)
+        if (TextOf(e.Box, index) is not { } text)
             return;
+        if (place.NameFormat != 0 && text.Formatted >= 0)
+        {
+            if (TextOf(e.Box, text.Formatted) is not { } shown)
+                return;
+            text = shown;
+        }
 
         int x = ox + e.Rect.Left + place.X, y = oy + e.Rect.Top + place.Y;
         if (text.Kind == 1)
@@ -82,7 +85,7 @@ public sealed partial class ChartDrawing
     /// that is the placeholder "Chart Title" (string 720), in any case, is drawn with no characters in its first line.
     /// The title's reader skips pictures, so a part is never one.
     /// </summary>
-    private void PaintTitle(Pages pages, TextObject?[] title, in Bounds area)
+    private void PaintTitle(Pages pages, TextCollection title, in Bounds area)
     {
         for (int p = 0; p < pages.Parts.Length; p++)
         {
@@ -90,11 +93,11 @@ public sealed partial class ChartDrawing
             int right = r.Right + 1, bottom = r.Bottom + 1;
             if (Math.Max(r.Left, area.Left) >= Math.Min(right, area.Right) || Math.Max(r.Top, area.Top) >= Math.Min(bottom, area.Bottom))
                 continue;
-            if ((uint)p >= (uint)title.Length || title[p] is not { Kind: not 1 } text)
+            if (title[p] is not { Kind: not 1 } text)
                 continue;
             if (p == 1 && IsPlaceholder(text.Text) && text.LineCount > 0)
             {
-                text = text.Clone();
+                text = TextObject.Copy(text.Bytes);
                 text.Lines[0].Break = 0;
             }
 
@@ -118,9 +121,7 @@ public sealed partial class ChartDrawing
     }
 
     private TextObject? TextOf(int box, int index) =>
-        _groups.Texts is { } all && (uint)box < (uint)all.Length && all[box] is { } texts && (uint)index < (uint)texts.Length
-            ? texts[index]
-            : null;
+        _groups.Texts is { } all && (uint)box < (uint)all.Length ? all[box][index] : null;
 
     /// <summary>
     /// A text object's lines (<c>0x4ABFC1</c>, then <c>0x4F3525</c>), from (<paramref name="x"/>, <paramref name="y"/>):
@@ -290,13 +291,13 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void PaintLabel(int box, int field, TextObject text, int x, int y, ClipRectangle within)
     {
-        if (field < 0 || _groups.Fields is not { } fields || field >= fields.Length || fields[field] is not { } definition)
+        if (_groups.Fields[field] is not { } definition)
             return;
         ref readonly var r = ref text.Runs[0];
         Select(r);
         int length = Math.Min(definition.Length, LongestLabel);
         Span<byte> label = stackalloc byte[LongestLabel + 2];
-        definition.Bytes.AsSpan(0xD0, length).CopyTo(label);
+        definition.Bytes.Slice(0xD0, length).CopyTo(label);
         LabelEnd.CopyTo(label[length..]);
         label = label[..(length + LabelEnd.Length)];
 

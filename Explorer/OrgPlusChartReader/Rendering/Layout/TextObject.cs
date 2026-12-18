@@ -22,19 +22,49 @@ public enum TextFlags : uint
 /// <summary>
 /// A field's text as the program keeps it in memory once its text control has measured it: a header of 0x50 bytes,
 /// each line's place (0x30 bytes), each run of one format (0x50 bytes), then the characters, or a picture's size
-/// after the first run. Kept as the program lays it out, so it can be stored, copied and compared whole.
+/// after the first run. It is a view of one slot of a <see cref="TextCollection"/>, which holds the bytes as the program
+/// lays them out, so a text can be stored, copied and compared whole. A view reads its collection's current bytes:
+/// storing another object in its slot changes what it shows.
 /// </summary>
-public sealed class TextObject(byte[] bytes)
+public readonly struct TextObject : IEquatable<TextObject>
 {
-    private const int LineSize = 0x30, RunSize = 0x50, Header = 0x50;
+    private const int LineSize = 0x30, RunSize = 0x50;
 
-    public byte[] Bytes { get; } = bytes;
+    /// <summary>The size of an object's header, 20 integers.</summary>
+    internal const int Header = 0x50;
 
-    public TextObject Clone() => new((byte[])Bytes.Clone());
+    private readonly TextCollection _collection;
+    private readonly int _slot;
 
-    private int I(int at) => BinaryPrimitives.ReadInt32LittleEndian(Bytes.AsSpan(at));
+    internal TextObject(TextCollection collection, int slot)
+    {
+        _collection = collection;
+        _slot = slot;
+    }
 
-    private void W(int at, int value) => BinaryPrimitives.WriteInt32LittleEndian(Bytes.AsSpan(at), value);
+    /// <summary>A text object of its own, in a collection where it is the only one, with a copy of
+    /// <paramref name="bytes"/>.</summary>
+    public static TextObject Copy(ReadOnlySpan<byte> bytes) => new TextCollection().Store(0, bytes);
+
+    /// <summary>Whether this is no object (<c>default</c>), as when a field has no text.</summary>
+    public bool IsNone => _collection is null;
+
+    /// <summary>The collection that holds it, and its slot there.</summary>
+    public TextCollection Collection => _collection;
+
+    public int Slot => _slot;
+
+    /// <summary>Its bytes: everything its collection gives it, which is <see cref="Size"/> but for an object given room
+    /// for more data (<see cref="WithData"/>).</summary>
+    public Span<byte> Bytes => _collection.ObjectBytes(_slot);
+
+    /// <summary>Part of the object, by the lengths its header gives, checked against the block alone.</summary>
+    private Span<byte> Part(int at, int length) => _collection.Raw.AsSpan(_collection.At(_slot) + at, length);
+
+    // The header's fields, little-endian as the block holds them (BitConverter.IsLittleEndian on every target here).
+    private int I(int at) => _collection.HeaderField(_slot, at);
+
+    private void W(int at, int value) => _collection.HeaderField(_slot, at) = value;
 
     /// <summary>0 text, 1 a picture, 2 ❓.</summary>
     public int Kind { get => I(0); set => W(0, value); }
@@ -81,6 +111,10 @@ public sealed class TextObject(byte[] bytes)
     /// <summary>Its widest word: the least width it wraps to.</summary>
     public int WidestWord => I(0x40);
 
+    /// <summary>The text control's format it was measured in: the control takes its runs' fonts again when this
+    /// differs from its own.</summary>
+    public int Field44 => I(0x44);
+
     /// <summary>The field it is shown through in a name format, or -1.</summary>
     public int Formatted { get => I(0x48); set => W(0x48, value); }
 
@@ -88,28 +122,29 @@ public sealed class TextObject(byte[] bytes)
     public int NameFormat { get => I(0x4C); set => W(0x4C, value); }
 
     /// <summary>A line's ascent and height.</summary>
-    public int LineAscent(int line) => I(Header + LineSize * line);
+    public int LineAscent(int line) => Lines[line].Ascent;
 
-    public int LineHeight(int line) => I(Header + LineSize * line + 4);
+    public int LineHeight(int line) => Lines[line].Height;
 
     /// <summary>A line's width.</summary>
-    public int LineWidth(int line) => I(Header + LineSize * line + 0x18);
+    public int LineWidth(int line) => Lines[line].Width;
 
     /// <summary>Places a line across.</summary>
     public void SetLineX(int line, int x)
     {
-        W(Header + LineSize * line + 8, x);
-        W(Header + LineSize * line + 0x10, x);
+        ref var placed = ref Lines[line];
+        placed.X = x;
+        placed.Left = x;
     }
 
     /// <summary>Its lines, as the text control placed them.</summary>
-    public Span<TextLine> Lines => MemoryMarshal.Cast<byte, TextLine>(Bytes.AsSpan(Header, LineSize * LineCount));
+    public Span<TextLine> Lines => MemoryMarshal.Cast<byte, TextLine>(Part(Header, LineSize * LineCount));
 
     /// <summary>Its runs of one format.</summary>
-    public Span<TextRun> Runs => MemoryMarshal.Cast<byte, TextRun>(Bytes.AsSpan(Header + LineSize * LineCount, RunSize * RunCount));
+    public Span<TextRun> Runs => MemoryMarshal.Cast<byte, TextRun>(Part(Header + LineSize * LineCount, RunSize * RunCount));
 
     /// <summary>Its characters, in Windows-1252.</summary>
-    public Span<byte> Text => Bytes.AsSpan(Header + LineSize * LineCount + RunSize * RunCount, Length);
+    public Span<byte> Text => Part(Header + LineSize * LineCount + RunSize * RunCount, Length);
 
     /// <summary>A run's face, size, style and colour.</summary>
     public (int Face, int Size, int Style, int Colour) Run(int run)
@@ -119,19 +154,29 @@ public sealed class TextObject(byte[] bytes)
     }
 
     /// <summary>A picture's or kind 2's own data, after its lines, runs and text.</summary>
-    public Span<int> Data => MemoryMarshal.Cast<byte, int>(Bytes.AsSpan(Header + DataAt));
+    public Span<int> Data => MemoryMarshal.Cast<byte, int>(Bytes[(Header + DataAt)..]);
 
-    /// <summary>The object with room for <paramref name="ints"/> of data: the program writes a picture's size past
-    /// the end of a text made from the blank one.</summary>
+    /// <summary>The object given room for <paramref name="ints"/> of data, in its slot: the program writes a picture's
+    /// size past the end of a text made from the blank one. Its <see cref="Size"/> is left as it was.</summary>
     public TextObject WithData(int ints)
     {
         int need = Header + DataAt + 4 * ints;
-        if (Bytes.Length >= need)
+        var bytes = Bytes;
+        if (bytes.Length >= need)
             return this;
-        var bytes = new byte[need];
-        Bytes.CopyTo(bytes, 0);
-        return new TextObject(bytes);
+        _collection.Resize(_slot, need);
+        return this;
     }
+
+    public bool Equals(TextObject other) => ReferenceEquals(_collection, other._collection) && _slot == other._slot;
+
+    public override bool Equals(object? obj) => obj is TextObject other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(_collection, _slot);
+
+    public static bool operator ==(TextObject left, TextObject right) => left.Equals(right);
+
+    public static bool operator !=(TextObject left, TextObject right) => !left.Equals(right);
 }
 
 /// <summary>

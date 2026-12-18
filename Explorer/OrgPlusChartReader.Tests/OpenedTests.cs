@@ -101,8 +101,8 @@ public class OpenedTests
             foreach (int field in (ReadOnlySpan<int>)[0x34, 0x38])
             {
                 int at = runs + 0x50 * r + field;
-                if (BitConverter.ToInt32(copy, at) != 0 && BitConverter.ToInt32(mine.Bytes, at) != 0)
-                    Array.Copy(mine.Bytes, at, copy, at, 4);
+                if (BitConverter.ToInt32(copy, at) != 0 && BitConverter.ToInt32(mine.Bytes[at..]) != 0)
+                    mine.Bytes.Slice(at, 4).CopyTo(copy.AsSpan(at));
             }
         }
 
@@ -215,9 +215,9 @@ public class OpenedTests
             var layout = GroupLayout.Open(read, s_fonts.Value);
             layout.MakeControl();
             var program = Convert.FromBase64String(blank.GetString()!);
-            var mine = new TextObject?[31];
-            mine[0] = layout.Blank;
-            if (Blocks.DiffTexts(mine, Blocks.TextBlock(WithHandles(layout.Blank!, program))) is { } diff)
+            var mine = new TextCollection();
+            mine.Store(0, layout.Blank!.Value.Bytes);
+            if (Blocks.DiffTexts(mine, Blocks.TextBlock(WithHandles(layout.Blank.Value, program))) is { } diff)
                 diffs.Add("blank: " + diff);
         }
 

@@ -65,13 +65,13 @@ public sealed class Pages
     // The insets each part's text is laid out within (0x4D3558 gives every part 4, 4, 4 and 0).
     private const int Inset = 4, InsetBottom = 0;
 
-    private readonly TextObject?[] _title;
+    private readonly TextCollection _title;
     private readonly TextControl _control;
     private readonly Group? _top;
 
     /// <summary>Settles the pages of a chart laid out from its top group <paramref name="top"/>, measuring the title's
     /// parts (<paramref name="title"/>, which are measured again in place) with <paramref name="control"/>.</summary>
-    private Pages(TextObject?[] title, TextControl control, Group? top)
+    private Pages(TextCollection title, TextControl control, Group? top)
     {
         _title = title;
         _control = control;
@@ -134,14 +134,16 @@ public sealed class Pages
 
     private void Read(IReadOnlyList<OrganizationChartRecord> records)
     {
-        foreach (var record in records)
+        // Every record of the file passes through here, so the id picks the few this wants before any type test.
+        foreach (var record in records.AsSpan())
         {
-            switch (record)
+            switch (record.Id)
             {
-                case ViewUnitsRecord units when units.BaseUnits * units.Scale / 100 != 0:
+                case OrganizationChartRecordId.ViewUnits when record is ViewUnitsRecord units
+                                                              && units.BaseUnits * units.Scale / 100 != 0:
                     _viewUnits = units.BaseUnits * units.Scale / 100;
                     break;
-                case PageSetupRecord setup:
+                case OrganizationChartRecordId.PageSetup when record is PageSetupRecord setup:
                     CentreDown = setup.CenterVertically;
                     CentreAcross = setup.CenterHorizontally;
                     MarginLeft = Units(setup.LeftMargin);
@@ -152,17 +154,17 @@ public sealed class Pages
                     AnchorX = Units(setup.AnchorX);
                     AnchorY = Units(setup.AnchorY);
                     break;
-                case FitToPagesRecord fit:
+                case OrganizationChartRecordId.FitToPages when record is FitToPagesRecord fit:
                     Fit = fit.Enabled;
                     Scale = fit.Scale;
                     FitAcross = fit.PagesAcross;
                     FitDown = fit.PagesDown;
                     break;
-                case BodyInfoRecord body:
+                case OrganizationChartRecordId.BodyInfo when record is BodyInfoRecord body:
                     TopSide = Units(body.TitleSideWidth);
                     BottomSide = Units(body.FooterSideWidth);
                     break;
-                case OrganizationChartSubstream section:
+                case >= (OrganizationChartRecordId)0x4000 when record is OrganizationChartSubstream section:
                     Read(section.Records);
                     break;
             }
@@ -183,11 +185,13 @@ public sealed class Pages
         _control.Left = _control.Top = _control.Right = Inset;
         _control.Bottom = InsetBottom;
         _control.Flags = TextFlags.Wraps;
-        if (_title.Length > 1 && _title[1] is null)
+        if (!_title.Has(1))
         {
+            // The program gives the control the text as it creates it (0x4D37AD), in one run.
             _control.Flags |= (TextFlags)1;
-            _control.Load("Chart Title"u8, [_control.Runs[0]]);
-            _title[1] = _control.Read();
+            var placeholder = "Chart Title"u8;
+            _control.Load(placeholder, [_control.Runs[0] with { Start = 0, Length = placeholder.Length }]);
+            _control.Read(_title, 1, out _);
             _control.Load((TextObject?)null);
         }
 
@@ -235,7 +239,7 @@ public sealed class Pages
         return Math.Max((across - (text.Width + 10)) / 2, 72);
     }
 
-    private TextObject? Text(int part) => (uint)part < (uint)_title.Length ? _title[part] : null;
+    private TextObject? Text(int part) => _title[part];
 
     /// <summary>
     /// A part's height laid out <paramref name="width"/> wide (<c>0x470629</c>): its text's height with the control's
@@ -243,14 +247,15 @@ public sealed class Pages
     /// </summary>
     private int PartHeight(int part, int width)
     {
-        var text = Text(part);
-        if (text is null || text.MeasuredAt != width - 2 * Inset)
+        var kept = Text(part);
+        if (kept is not { } text || text.MeasuredAt != width - 2 * Inset)
         {
             _control.SetWidth((width & 0xFFFF) | 0x7D00 << 16);
-            _control.Load(text);
-            text = _control.Read();
-            if ((uint)part < (uint)_title.Length)
-                _title[part] = text;
+            _control.Load(kept);
+            // A measure that isn't stored leaves the part its text as it was (0x47074D, 0x4707A7); with none, the
+            // program's height is a value it never set.
+            text = _control.Read(_title, part, out var measured) == Stored.Stored ? measured
+                : kept ?? throw new InvalidDataException("A title part's measure didn't fit in the title, which had no text for it.");
         }
 
         return text.Bottom + text.Height + text.Top;

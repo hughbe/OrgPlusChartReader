@@ -2,7 +2,6 @@ namespace OrgPlusChartReader.Rendering.Layout;
 
 public partial class GroupLayout
 {
-    private const int MaxTexts = 31; // a box's texts by field index (0x4D96E6)
 
     /// <summary>The width the text control measures at: 32,000 when the sizing starts, and then the width a wrapping
     /// field was last wrapped to, which it keeps for the fields measured after it.</summary>
@@ -12,7 +11,7 @@ public partial class GroupLayout
     public TextControl? Control { get; set; }
 
     /// <summary>The document's fields (its object 100, <c>0x67</c>): each field's defaults, by index.</summary>
-    public TextObject?[]? Fields { get; set; }
+    public TextCollection? Fields { get; set; }
 
     /// <summary>The text a missing field is made from: the text control's, empty.</summary>
     public TextObject? Blank { get; set; }
@@ -28,31 +27,34 @@ public partial class GroupLayout
         Templates?.GetValueOrDefault((entry.TemplateKind, entry.Template));
 
     /// <summary>A box's texts by field index (its document object <c>0x66</c>), or null when it has none.</summary>
-    protected virtual TextObject?[]? TextsOf(int box) =>
+    protected virtual TextCollection? TextsOf(int box) =>
         Texts is { } texts && (uint)box < (uint)texts.Length ? texts[box] : null;
 
     /// <summary>The text control's measure of a text at <paramref name="width"/> (messages <c>0x472</c> with a limit
-    /// of 32,000, <c>0x470</c> and <c>0x471</c>).</summary>
-    protected virtual TextObject MeasureText(TextObject text, int width)
+    /// of 32,000, <c>0x470</c> and <c>0x471</c>), stored in the text's slot in place of the text, unless the control
+    /// makes no object or the collection refuses it (<see cref="TextControl.Read(TextCollection, int, out TextObject)"/>).</summary>
+    protected virtual Stored MeasureText(TextObject text, int width, out TextObject measured)
     {
         var control = TheControl;
         control.SetWidth(width | 32000 << 16);
         control.Load(text);
-        return control.Read();
+        return control.Read(text.Collection, text.Slot, out measured);
     }
 
-    /// <summary>The text the control measured last, put through a name format (<c>0x444E40</c>) and measured again.</summary>
-    protected virtual TextObject NameText(int format)
+    /// <summary>The text the control measured last, put through a name format (<c>0x444E40</c>), measured again and
+    /// stored in <paramref name="slot"/> of <paramref name="texts"/>, unless the control makes no object or the
+    /// collection refuses it.</summary>
+    protected virtual Stored NameText(TextCollection texts, int slot, int format, out TextObject named)
     {
         var control = TheControl;
         control.FormatName(format);
-        return control.Read();
+        return control.Read(texts, slot, out named);
     }
 
     /// <summary>The width of a field's label (<c>0x44092D</c>): the label of the document's field
     /// <paramref name="field"/>, in the font of the text's first run.</summary>
     protected virtual int LabelWidth(int field, TextObject text) =>
-        field >= 0 && Fields is { } fields && field < fields.Length && fields[field] is { } label
+        Fields?[field] is { } label
             ? TheControl.LabelWidth(label, text)
             : 0;
 
@@ -89,6 +91,9 @@ public partial class GroupLayout
         // Measured again with as many fields, a box places them in the array it has: each field's place is read only
         // for its own field, before it is written.
         var places = previous?.Length == fields.Length ? previous : new FieldPlace[fields.Length];
+        // The program keeps the result of the last store it made (its local at -0x5BC): when the last was refused, the
+        // measure ends with that, unless the box's field places changed size, whose reallocation gives the result.
+        bool refused = false;
 
         bool shown = false;        // a field shows text or a label
         bool allWrap = false;      // every field wraps
@@ -159,19 +164,19 @@ public partial class GroupLayout
                     bool measured = true;
                     int textIndex = field.Text;
                     bool fromBlank = textIndex < 0;
-                    TextObject? text;
+                    TextObject text;
                     if (!fromBlank)
                     {
-                        text = TextAt(texts, textIndex);
+                        text = TextAt(texts, textIndex) ?? default;
                     }
                     else
                     {
-                        text = Blank;
+                        text = Blank ?? default;
                         place.LabelWidth = 0;
                     }
 
                     int formatted = -1, named = textIndex, format = 0;
-                    if (text != null && (text.Flags & TextFlags.Named) != 0)
+                    if (!text.IsNone && (text.Flags & TextFlags.Named) != 0)
                     {
                         format = text.NameFormat;
                         if (format > 28 || format < 0)
@@ -182,24 +187,24 @@ public partial class GroupLayout
                         // A name format shows the field through another of the box's texts, which the document's field
                         // names.
                         var definition = TextAt(Fields, named);
-                        if (definition != null && (definition.Flags & TextFlags.Named) != 0)
-                            formatted = named = definition.Formatted;
+                        if (definition != null && (definition.Value.Flags & TextFlags.Named) != 0)
+                            formatted = named = definition.Value.Formatted;
                         if (formatted < 0)
                         {
                             format = 0;
-                            if (text != null)
+                            if (!text.IsNone)
                             {
                                 text.NameFormat = 0;
                                 text.Flags &= ~TextFlags.Named;
                             }
                         }
-                        else if (TextAt(texts, formatted) == null && text != null)
+                        else if (TextAt(texts, formatted) == null && !text.IsNone)
                         {
                             text.MeasuredAt = -1;
                         }
                     }
 
-                    if (text == null || (text.Flags & TextFlags.Labelled) == 0 || pass != 0)
+                    if (text.IsNone || (text.Flags & TextFlags.Labelled) == 0 || pass != 0)
                     {
                         if (pass == 0)
                         {
@@ -214,35 +219,39 @@ public partial class GroupLayout
                     }
                     place.NameFormat = format;
 
-                    if (text == null)
+                    if (text.IsNone)
                     {
                         // A field the box has no text for: made from the blank one, and shown as the document's field
                         // has it.
-                        texts[field.Text] = Blank!.Clone();
-                        text = texts[field.Text]!;
+                        // A refused store of the blank text ends the measure (0x4417AD, 0x441817).
+                        var blankBytes = Blank!.Value.Bytes;
+                        if (!texts.Fits(field.Text, blankBytes.Length))
+                            return LayoutResult.Refused;
+                        text = texts.Store(field.Text, blankBytes);
                         if (formatted >= 0)
                         {
                             text.Formatted = formatted;
-                            texts[formatted] = Blank.Clone();
-                            text = texts[formatted]!;
+                            if (!texts.Fits(formatted, blankBytes.Length))
+                                return LayoutResult.Refused;
+                            text = texts.Store(formatted, blankBytes);
                         }
                         measured = true;
                         var definition = TextAt(Fields, named);
                         if (definition is { Kind: 1 })
                         {
-                            text = texts[ToIndex(field.Text, formatted)] = text.WithData(10);
+                            text = text.WithData(10);
                             text.Kind = 1;
                             text.Field04 = 0x28;
-                            definition.Data[..10].CopyTo(text.Data);
+                            definition.Value.Data[..10].CopyTo(text.Data);
                             text.Data[1] = -1;
                             text.Data[8] = text.Alignment;
                         }
                         else if (definition is { Kind: 2 })
                         {
-                            text = texts[ToIndex(field.Text, formatted)] = text.WithData(8);
+                            text = text.WithData(8);
                             text.Kind = 2;
                             text.Field04 = 0x20;
-                            definition.Data[..8].CopyTo(text.Data);
+                            definition.Value.Data[..8].CopyTo(text.Data);
                         }
                         else
                         {
@@ -258,13 +267,26 @@ public partial class GroupLayout
                         }
                         else if (text.MeasuredAt < 0)
                         {
-                            texts[textIndex] = MeasureText(text, TextWidth);
-                            text = texts[textIndex]!;
+                            // When the measure isn't stored, the field keeps its text as it was.
+                            var stored = MeasureText(text, TextWidth, out _);
+                            if (stored != Stored.NotMade)
+                                refused = stored == Stored.Refused;
                             if (formatted >= 0)
                             {
                                 text.Formatted = formatted;
-                                texts[formatted] = NameText(format);
-                                text = texts[formatted]!;
+                                switch (NameText(texts, formatted, format, out var namedText))
+                                {
+                                    case Stored.Stored:
+                                        text = namedText;
+                                        refused = false;
+                                        break;
+                                    case Stored.Refused:
+                                        // The program goes on with what the slot has, and reads a slot with none.
+                                        text = texts[formatted] ?? throw new InvalidDataException(
+                                            "A name format's text didn't fit in its box's texts, and the box had none before.");
+                                        refused = true;
+                                        break;
+                                }
                             }
                             measured = true;
                         }
@@ -274,7 +296,7 @@ public partial class GroupLayout
                             {
                                 if (textIndex >= 0)
                                     text.Formatted = formatted;
-                                text = TextAt(texts, formatted)!;
+                                text = TextAt(texts, formatted)!.Value;
                             }
                         }
                         else
@@ -286,15 +308,16 @@ public partial class GroupLayout
                             }
                             else
                             {
-                                text = TextAt(texts, formatted)!;
+                                text = TextAt(texts, formatted)!.Value;
                                 named = formatted;
                             }
                             if (place.Room != text.MeasuredAt)
                             {
                                 TextWidth = place.Room & 0xFFFF;
                                 text.MeasuredAt = -1;
-                                texts[named] = MeasureText(text, TextWidth);
-                                text = texts[named]!;
+                                var stored = MeasureText(text, TextWidth, out _);
+                                if (stored != Stored.NotMade)
+                                    refused = stored == Stored.Refused;
                             }
                             place.Height = text.Height;
                             place.Ascent = text.LineAscent(0);
@@ -322,7 +345,7 @@ public partial class GroupLayout
                                     entry.NameFormat = -1;
                                 if (place.Labelled != entry.Labelled)
                                     entry.Labelled = 0;
-                                if (text!.Alignment != entry.Alignment)
+                                if (text.Alignment != entry.Alignment)
                                     entry.Alignment = -1;
                                 if ((text.Flags & TextFlags.Wraps) == 0)
                                     allWrap = false;
@@ -349,7 +372,7 @@ public partial class GroupLayout
                         else
                         {
                             entry.NameFormat = place.NameFormat;
-                            entry.Alignment = text!.Alignment;
+                            entry.Alignment = text.Alignment;
                             allWrap = (text.Flags & TextFlags.Wraps) != 0;
                             entry.Kind &= ~EntryKind.AllWrap;
                             entry.Labelled = place.Labelled;
@@ -363,7 +386,7 @@ public partial class GroupLayout
                             place.LabelWidth = LabelWidth(field.Text, text!);
                         gaps += field.Gap;
 
-                        if (text!.Kind == 1)
+                        if (text.Kind == 1)
                         {
                             // A picture: its own size.
                             var data = text.Data;
@@ -407,7 +430,7 @@ public partial class GroupLayout
 
                     if (named >= 0)
                     {
-                        if (text!.Length != 0 || place.Labelled != 0)
+                        if (text.Length != 0 || place.Labelled != 0)
                             shown = true;
                         if ((text.Flags & TextFlags.Wraps) == 0 || pass != 0)
                         {
@@ -624,7 +647,7 @@ public partial class GroupLayout
             entry.Labelled = 0;
             (entry.TextFace, entry.TextSize, entry.TextStyle, entry.TextColour) = Format(none);
         }
-        return LayoutResult.Done;
+        return refused && (previous?.Length ?? 0) == fields.Length ? LayoutResult.Refused : LayoutResult.Done;
 
         static int ToIndex(int text, int formatted) => formatted >= 0 ? formatted : text;
     }
@@ -638,8 +661,7 @@ public partial class GroupLayout
 
     private static EntryKind Set(EntryKind kind, EntryKind flag, bool on) => on ? kind | flag : kind & ~flag;
 
-    private static TextObject? TextAt(TextObject?[]? texts, int index) =>
-        texts != null && (uint)index < MaxTexts && index < texts.Length ? texts[index] : null;
+    private static TextObject? TextAt(TextCollection? texts, int index) => texts?[index];
 
     /// <summary>Gives a box's width to its level when it shares it, and takes the level's text width back.</summary>
     private void ShareWidth(Group group, int index, ref BoxEntry entry, bool keepsOwn, int left, int right, ref int textWidth)

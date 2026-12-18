@@ -2592,6 +2592,32 @@ def test_an_empty_wrapping_field_takes_a_line(chart):
     assert wrapped == [h + 33 for h in plain]  # one more line, shared by both children
 
 
+@pytest.mark.parametrize("words, wraps", [(7600, True), (8000, False), (10000, False)])
+def test_a_wrapping_text_too_long_to_store_keeps_its_one_line_text(chart, words, wraps):
+    """docs/rendering/box-size.md: a name of one-letter words at 1 point. 7,600 words wrap to a 29,698-byte block of
+    texts; 8,000 would pass the 30,000 the box's texts may take (0x4D9D6A refuses the store), and 10,000 would make an
+    object over 32,767 bytes (0x4F05E5 gives none). Those two keep the first pass's text, the name on one line."""
+    texts = {1: [" ".join(["a"] * words), "Title"]}
+    edits = generate._wrap_edits([], texts, {(1, 0)}) + generate._run_edits([], texts, {(1, 0): [(0, 9, 1)]})
+    scene = Scene.of(chart.open(mutate.edit(trees.build([], texts=texts), edits), metafile=True))
+    (box,) = scene.boxes
+    names = [t for t in scene.texts if set(t.text) <= {"a", " "}]
+    if wraps:
+        assert box[3] - box[1] > 1000 and len(names) > 250
+    else:
+        assert (box[3] - box[1], len(names)) == (55, 1)
+
+
+@pytest.mark.parametrize("title, opens", [(100, True), (300, False)])
+def test_a_chart_whose_box_texts_pass_30000_bytes_is_refused(chart, title, opens):
+    """docs/rendering/groups.md: a box's wrapping name of 15,000 one-letter words at 1 point is cut to 29,000 bytes,
+    and its texts take 29,802; a Title field of 100 characters keeps them within 30,000, one of 300 doesn't
+    (0x4D9D6A), and the program refuses the chart."""
+    texts = {1: [" ".join(["a"] * 15000), "b" * title]}
+    edits = generate._wrap_edits([], texts, {(1, 0)}) + generate._run_edits([], texts, {(1, 0): [(0, 9, 1)]})
+    assert chart.open(mutate.edit(trees.build([], texts=texts), edits)).accepted == opens
+
+
 def test_a_style_run_is_drawn_after_the_text_before_it(chart):
     """docs/rendering/text.md: Co6's "Other Co-Worker" switches to font 1 at character 8."""
     scene = Scene.of(chart.open(read(os.path.join(REPO, "Samples", "Connectors", "Co6.opx")), metafile=True))
