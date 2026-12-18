@@ -62,6 +62,19 @@ public enum EntryKind : uint
     /// <summary>A group below the box has boxes to be measured again.</summary>
     UnsizedBelow = 0x8,
 
+    /// <summary>A field of the box shows text or a label. The paint walk (<c>0x42BA58</c>) reads the box's texts only
+    /// when it is set, so a box without it is drawn with no text.</summary>
+    Shown = 0x10,
+
+    /// <summary>The box isn't painted (<c>0x42BA58</c>); the open never sets it.</summary>
+    Unpainted = 0x20,
+
+    /// <summary>Every field of the box wraps.</summary>
+    AllWrap = 0x40,
+
+    /// <summary>A field of the box was sized.</summary>
+    Sized = 0x100,
+
     /// <summary>A box in a stack or a text list: its rectangle is its height, not its frame.</summary>
     Listed = 0x800,
 
@@ -351,6 +364,10 @@ public sealed class Group
 
     /// <summary>❓ <c>+0x88</c>.</summary>
     public int Field88;
+
+    /// <summary>❓ <c>+0x40</c>: 2 when the group is made (<c>0x4957A4</c>). None of the routines ported reads it; a
+    /// stray link can clear it (docs/rendering/groups.md#slips-the-program-makes).</summary>
+    public int Field40 = 2;
 
     /// <summary>The boxes, in order.</summary>
     public BoxEntry[] Entries;

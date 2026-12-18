@@ -1411,7 +1411,16 @@ def _edited_recipes() -> List[Recipe]:
             ("Style9OverNestedTextList", [[[[], []]], []],
              ["set=0x0042#*:12:u16=5", "set=0x0042#0:12:u16=0", "set=0x0042#1:12:u16=9", "set=0x0053#*:2:u16=24"],
              {i: ["Frances Long-Name" if i % 3 == 1 else f"Box {i}", "VP"] for i in range(1, 6)},
-             "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it")):
+             "a style 9 stack under a box, of a box over a text list whose item has a list of two and a childless box, border 24: the lists count by the program's measure, so the frame is 322 wide, 15 from the parent's line, the first box 8 inside it"),
+            ("OrgPlus26OnOrdinaryGroup", [[], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#1:12:u16=26"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["Wide Wide Name"]},
+             "style 26 on an ordinary group of three: the link at the turn starts from what lies where an assistant group keeps its silent position, at the offset the first box's group below gives"),
+            ("OrgPlus24OnBoxAlone", [[[]], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#2:12:u16=24"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["B4"], 5: ["Wide Wide Name"]},
+             "style 24 on a group of one box: the chain's shift is read from the segment before the first, the last place of the box's entry"),
+            ("OrgPlus32OnBoxAlone", [[[]], [], []], ["set=0x0042#*:12:u16=0", "set=0x0042#2:12:u16=32"],
+             {1: ["B1"], 2: ["B2", "VP"], 3: ["B3"], 4: ["B4"], 5: ["Wide Wide Name"]},
+             "style 32 on a group of one box: what trails the chain is read from the entry before the first, at the offset the header's last dword gives")):
         out.append(Recipe(f"Style/{label}", None, [], tree=tree, texts=texts, edits=edits, note=note))
     # Microsoft's edition has no command for a box's shape (0x0053 offset 4): rounded and octagonal boxes by edit
     lots = "Samples/Lots.opx"

@@ -418,7 +418,7 @@ public partial class GroupLayout
                         break;
                     }
                     case 24:
-                        chainShift = below.Segments[below.Count - 2].X2;
+                        chainShift = SegmentX2(below, below.Count - 2);
                         x += chainShift;
                         chainBelow = true;
                         if (!chainStale)
@@ -428,17 +428,17 @@ public partial class GroupLayout
                     {
                         int turn = below.Count / 2;
                         if (turn > 0)
-                            chainShift = below.Segments[turn - 1].X2;
+                            chainShift = SegmentX2(below, turn - 1);
                         x += chainShift;
                         if (turn < below.Count - 1)
-                            trailing = below.Entries[below.Count - 2].Rect.Right - below.Entries[below.Count - 1].Rect.Right;
+                            trailing = RectRight(below, below.Count - 2) - below.Entries[below.Count - 1].Rect.Right;
                         chainBelow = true;
                         if (!chainStale)
                             entry.LineX = below.Entries[below.Count - 1].LineX;
                         break;
                     }
                     case 32:
-                        trailing = below.Entries[below.Count - 2].Rect.Right - below.Entries[below.Count - 1].Rect.Right;
+                        trailing = RectRight(below, below.Count - 2) - below.Entries[below.Count - 1].Rect.Right;
                         chainBelow = true;
                         if (!chainStale)
                             entry.LineX = below.Entries[below.Count - 1].LineX;
@@ -900,8 +900,10 @@ public partial class GroupLayout
         }
         else if (style == 32 && !silent)
         {
-            ref readonly var before = ref i == 0 ? ref entries[group.Count - 1]
-                : ref group.Style == 26 && half == i ? ref entries[boxes] : ref entries[i - 1];
+            // An ordinary group in style 26 has no silent position after its boxes: the program reads what lies
+            // where one would be (GroupLayout.Block.cs).
+            BoxEntry spare = default;
+            ref readonly var before = ref EntryAt(group, i == 0 ? group.Count - 1 : group.Style == 26 && half == i ? boxes : i - 1, ref spare);
             var beside = LineRoom(before);
             int to = !hidden || group.Count - 1 - group.Extra <= i
                 ? !hidden || group.GroupBelow(entry) == -1
@@ -921,7 +923,10 @@ public partial class GroupLayout
     {
         var entries = group.Entries;
         group.FirstLineX = entries[0].Rect.Left + entries[0].Middle + 10;
-        ref readonly var lastBox = ref entries[boxes - 1];
+        // A chain whose one box is taken for the silent position has no boxes: the program reads the entry before
+        // the first (GroupLayout.Block.cs).
+        BoxEntry spare = default;
+        ref readonly var lastBox = ref EntryAt(group, boxes - 1, ref spare);
         group.LastLineX = lastBox.Rect.Left + lastBox.Middle - 10;
         int stem = group.LastLineX - group.FirstLineX;
         int over = boxes == 1 ? 0 : group.ParentOver;
@@ -1100,7 +1105,7 @@ public partial class GroupLayout
                 && lowerBelow != -1)
             {
                 var below = this[lowerBelow];
-                int tail = below.Entries[below.Count - 1].Rect.Right, before = below.Entries[below.Count - 2].Rect.Right;
+                int tail = below.Entries[below.Count - 1].Rect.Right, before = RectRight(below, below.Count - 2);
                 if (tail < before)
                     rightSide[1].Reach += before - tail;
             }
@@ -1133,7 +1138,7 @@ public partial class GroupLayout
                 if ((last.Flags & EntryFlags.ChainBelow) != 0 && group.GroupBelow(last) is var below2 && below2 != -1)
                 {
                     var below = this[below2];
-                    int tail = below.Entries[below.Count - 1].Rect.Right, before = below.Entries[below.Count - 2].Rect.Right;
+                    int tail = below.Entries[below.Count - 1].Rect.Right, before = RectRight(below, below.Count - 2);
                     if (tail < before)
                         right += before - tail;
                 }

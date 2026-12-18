@@ -19,9 +19,9 @@ public static class Program
         {
             // The large charts the benchmarks build, written out to open or compare with trees.build's.
             Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, "Tree1111.opx"), SyntheticCharts.Wide(Inputs.Repo));
-            File.WriteAllBytes(Path.Combine(folder, "Row3001.opx"), SyntheticCharts.Row(Inputs.Repo));
-            File.WriteAllBytes(Path.Combine(folder, "Chain402.opx"), SyntheticCharts.Chain(Inputs.Repo));
+            File.WriteAllBytes(Path.Combine(folder, "Columns373.opx"), SyntheticCharts.Columns(Inputs.Repo));
+            File.WriteAllBytes(Path.Combine(folder, "Stacks433.opx"), SyntheticCharts.Stacks(Inputs.Repo));
+            File.WriteAllBytes(Path.Combine(folder, "Chain24.opx"), SyntheticCharts.Chain(Inputs.Repo));
             return;
         }
 

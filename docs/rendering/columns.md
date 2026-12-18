@@ -259,7 +259,7 @@ Two more [Org Plus styles](../format/layout-styles.md#the-org-plus-styles) are l
 
 ## How the program does it
 
-The C# renderer packs by bands and adds the terms below (`PlacePairs`, `PlaceFours`). This section records what the column routine itself does, for anyone matching it more closely.
+This section records what the column routine does, which the C# layout ports (`GroupLayout.Column`).
 
 It keeps a 16-byte **needs record** per column: left need, width, an unused field, right need. Fours have three: the left column, the two middle columns as one, and the right column. Each column starts the previous one's right need + its own left need to the right of it.
 

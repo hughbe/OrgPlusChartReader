@@ -5,7 +5,7 @@ namespace OrgPlusChartReader.Benchmarks;
 /// <summary>
 /// Builds large charts record by record, as <c>Harness/orgharness/trees.py</c> does: every record is copied from a
 /// chart the 1995 build wrote (<c>Samples/Generated/Structure/SubordinateOfSubordinate.opx</c>), and only the tree
-/// is new. Only plain subordinates (box type 0) in layout style 0 with empty fields are made, which is all the
+/// is new. Only plain subordinates (box type 0) with empty fields are made, each group in the style its tree gives, which is all the
 /// performance charts in <c>docs/library.md</c> need. For the same tree the bytes equal <c>trees.build(tree)</c>'s.
 /// </summary>
 internal static class SyntheticCharts
@@ -15,15 +15,26 @@ internal static class SyntheticCharts
     {
         public List<Tree> Children { get; } = new();
 
+        /// <summary>The layout style of the group of its subordinates, as a file code (docs/format/layout-styles.md).</summary>
+        public int Style { get; init; }
+
         /// <summary>A box with <paramref name="width"/> subordinates at each of <paramref name="depth"/> levels below it.</summary>
-        public static Tree Full(int width, int depth)
+        public static Tree Full(int width, int depth, int style = 0)
         {
-            var tree = new Tree();
+            var tree = new Tree { Style = style };
             if (depth > 0)
             {
-                for (int i = 0; i < width; i++) tree.Children.Add(Full(width, depth - 1));
+                for (int i = 0; i < width; i++) tree.Children.Add(Full(width, depth - 1, style));
             }
 
+            return tree;
+        }
+
+        /// <summary>A box with <paramref name="width"/> subordinates in a row, each over a group of <paramref name="below"/> in <paramref name="style"/>.</summary>
+        public static Tree RowOver(int width, int below, int style)
+        {
+            var tree = new Tree();
+            for (int i = 0; i < width; i++) tree.Children.Add(Full(below, 1, style));
             return tree;
         }
 
@@ -44,14 +55,23 @@ internal static class SyntheticCharts
         public int Count => 1 + Children.Sum(c => c.Count);
     }
 
-    /// <summary>1,111 boxes: a root with 10 subordinates, each with 10, each with 10.</summary>
+    // The largest charts of each kind the program opens: one more box down a column or stack, or one more level of the
+    // chain, and the chart is more than 2,160 view units tall, which the program refuses (docs/format/reading.md).
+
+    /// <summary>373 boxes: a root over a row of 12, each over a column (style 2) of 30.</summary>
+    public static byte[] Columns(string repo) => Build(repo, Tree.RowOver(12, 30, 2));
+
+    /// <summary>433 boxes: a root over a row of 12, each over a stack (style 6) of 35.</summary>
+    public static byte[] Stacks(string repo) => Build(repo, Tree.RowOver(12, 35, 6));
+
+    /// <summary>A chain 24 boxes deep.</summary>
+    public static byte[] Chain(string repo) => Build(repo, Tree.Chain(24));
+
+    /// <summary>
+    /// 1,111 boxes: a root with 10 subordinates, each with 10, each with 10. Too wide for the program to lay out, but the
+    /// conversion from another edition doesn't lay a chart out.
+    /// </summary>
     public static byte[] Wide(string repo) => Build(repo, Tree.Full(10, 3));
-
-    /// <summary>3,001 boxes: a root with 3,000 subordinates in one row.</summary>
-    public static byte[] Row(string repo) => Build(repo, Tree.Full(3000, 1));
-
-    /// <summary>A chain 402 boxes deep.</summary>
-    public static byte[] Chain(string repo) => Build(repo, Tree.Chain(402));
 
     private const int GroupsSection = 0x4006;
 
@@ -87,7 +107,7 @@ internal static class SyntheticCharts
             BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(12), 0); // no assistants
             p[16] = 0; // not a co-manager group
             var g42 = group42.Clone();
-            BinaryPrimitives.WriteUInt16LittleEndian(g42.Payload.AsSpan(12), 0); // layout style 0
+            BinaryPrimitives.WriteUInt16LittleEndian(g42.Payload.AsSpan(12), (ushort)parent.Style);
             BinaryPrimitives.WriteUInt16LittleEndian(g42.Payload.AsSpan(14), 0);
 
             var section = new Item(boxes.Id, Array.Empty<byte>());

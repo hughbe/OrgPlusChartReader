@@ -14224,6 +14224,118 @@
     "file": "Style/OrgPlus22UnderDropShadowRight.opx"
   },
   {
+    "name": "Style/OrgPlus24OnBoxAlone",
+    "base": null,
+    "note": "style 24 on a group of one box: the chain's shift is read from the segment before the first, the last place of the box's entry",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#2:12:u16=24"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus24OnBoxAlone.opx"
+  },
+  {
+    "name": "Style/OrgPlus26OnOrdinaryGroup",
+    "base": null,
+    "note": "style 26 on an ordinary group of three: the link at the turn starts from what lies where an assistant group keeps its silent position, at the offset the first box's group below gives",
+    "commands": [],
+    "tree": [
+      [],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#1:12:u16=26"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus26OnOrdinaryGroup.opx"
+  },
+  {
+    "name": "Style/OrgPlus32OnBoxAlone",
+    "base": null,
+    "note": "style 32 on a group of one box: what trails the chain is read from the entry before the first, at the offset the header's last dword gives",
+    "commands": [],
+    "tree": [
+      [
+        []
+      ],
+      [],
+      []
+    ],
+    "texts": {
+      "1": [
+        "B1"
+      ],
+      "2": [
+        "B2",
+        "VP"
+      ],
+      "3": [
+        "B3"
+      ],
+      "4": [
+        "B4"
+      ],
+      "5": [
+        "Wide Wide Name"
+      ]
+    },
+    "edits": [
+      "set=0x0042#*:12:u16=0",
+      "set=0x0042#2:12:u16=32"
+    ],
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Style/OrgPlus32OnBoxAlone.opx"
+  },
+  {
     "name": "Style/OrgPlus6DoubleBorder",
     "base": null,
     "note": "stacks under a 4 + 2 + 2 double border: the frames are drawn double, a whole border width from the boxes",

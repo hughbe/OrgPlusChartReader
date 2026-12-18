@@ -823,14 +823,7 @@ public partial class GroupLayout
         // A chain's link: the place its next group hangs from.
         int next = -1;
         if (linked && result == LayoutResult.Done && boxes >= group.Count)
-        {
-            // A style 33 group with no link after its boxes (an ordinary group given style 33): the program takes the
-            // entry past its last, at whatever offset the dword after its entry offsets holds, writes zeros there, and
-            // fails to find the group it names, refusing the chart (docs/rendering/lists-and-stacks.md#style-33). The
-            // stray writes aren't copied: docs/rendering/groups.md#slips-the-program-makes.
-            group.Flags &= ~GroupFlags.Stale;
-            return LayoutResult.NotFound;
-        }
+            return StrayLink(group, rows, rowBase, room, force);
         if (linked && result == LayoutResult.Done)
         {
             ref var link = ref entries[boxes];

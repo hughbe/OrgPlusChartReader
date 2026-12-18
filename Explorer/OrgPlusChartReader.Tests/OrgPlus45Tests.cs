@@ -395,7 +395,8 @@ public class OrgPlus45Tests
         var actual = ChartLayout.Compute(Chart.From(new OrganizationChart(stripped)), fonts);
         Assert.Equal(expected.Boxes.Select(b => (b.OutlineLeft, b.OutlineTop, b.OutlineRight, b.OutlineBottom)),
             actual.Boxes.Select(b => (b.OutlineLeft, b.OutlineTop, b.OutlineRight, b.OutlineBottom)));
-        Assert.Equal(expected.Lines.Length, actual.Lines.Length);
+        static int Lines(ChartLayout layout) => ChartDrawing.Draw(layout).Primitives.Count(p => p.Kind == PrimitiveKind.Line);
+        Assert.Equal(Lines(expected), Lines(actual));
     }
 
     [Fact]

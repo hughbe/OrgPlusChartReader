@@ -38,6 +38,7 @@ internal static class Blocks
             Style = I(b, 0x34),
             Depth = I(b, 0x38),
             Level = I(b, 0x3C),
+            Field40 = I(b, 0x40),
             RowHeight = I(b, 0x4C),
             RowRight = I(b, 0x50),
             LevelTop = I(b, 0x54),
@@ -235,6 +236,7 @@ internal static class Blocks
         W(b, 0x34, g.Style);
         W(b, 0x38, g.Depth);
         W(b, 0x3C, g.Level);
+        W(b, 0x40, g.Field40);
         W(b, 0x4C, g.RowHeight);
         W(b, 0x50, g.RowRight);
         W(b, 0x54, g.LevelTop);

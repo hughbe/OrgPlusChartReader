@@ -90,9 +90,9 @@ public partial class GroupLayout
         // for its own field, before it is written.
         var places = previous?.Length == fields.Length ? previous : new FieldPlace[fields.Length];
 
-        bool shown = false;        // a field shows text or a label (+0x2C 0x10)
-        bool allWrap = false;      // every field wraps (+0x2C 0x40)
-        bool sized = false;        // a field was sized (+0x2C 0x100)
+        bool shown = false;        // a field shows text or a label
+        bool allWrap = false;      // every field wraps
+        bool sized = false;        // a field was sized
         bool rewrap = false;       // a field wraps: the fields are measured a second time
         bool unstyled = true;      // every field's text is plain so far
         bool firstField = true;
@@ -351,7 +351,7 @@ public partial class GroupLayout
                             entry.NameFormat = place.NameFormat;
                             entry.Alignment = text!.Alignment;
                             allWrap = (text.Flags & TextFlags.Wraps) != 0;
-                            entry.Kind &= ~(EntryKind)0x40;
+                            entry.Kind &= ~EntryKind.AllWrap;
                             entry.Labelled = place.Labelled;
                             (entry.TextFace, entry.TextSize, entry.TextStyle, entry.TextColour) = Format(text);
                             unstyled = entry.TextStyle == 0;
@@ -609,10 +609,10 @@ public partial class GroupLayout
         entry.Frame = new Bounds(0, frameTop ?? entry.Frame.Top, boxWidth, boxHeight);
         if (frameBottom != 0)
             entry.Frame.Bottom = frameBottom;
-        entry.Kind = Set(entry.Kind, (EntryKind)0x10, shown);
+        entry.Kind = Set(entry.Kind, EntryKind.Shown, shown);
         entry.Kind &= ~(EntryKind)0x80;
-        entry.Kind = Set(entry.Kind, (EntryKind)0x40, allWrap);
-        entry.Kind = Set(entry.Kind, (EntryKind)0x100, sized);
+        entry.Kind = Set(entry.Kind, EntryKind.AllWrap, allWrap);
+        entry.Kind = Set(entry.Kind, EntryKind.Sized, sized);
         entry.Places = places;
 
         if (firstField && Blank is { } none)
@@ -620,7 +620,7 @@ public partial class GroupLayout
             // A box with no fields: its text as the blank one's.
             entry.NameFormat = 0;
             entry.Alignment = none.Alignment;
-            entry.Kind &= ~(EntryKind)0x40;
+            entry.Kind &= ~EntryKind.AllWrap;
             entry.Labelled = 0;
             (entry.TextFace, entry.TextSize, entry.TextStyle, entry.TextColour) = Format(none);
         }

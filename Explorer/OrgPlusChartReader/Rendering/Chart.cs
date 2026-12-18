@@ -39,6 +39,9 @@ public sealed class Chart
     /// </summary>
     public bool FromOtherEdition { get; }
 
+    /// <summary>The file the chart was read from: for a chart from another edition, the file as the program converts it.</summary>
+    public OrganizationChart File { get; private init; } = null!;
+
     /// <summary>
     /// For a chart from another edition that was centred down the page, the chart as it was before the program
     /// converted it, which the program centred to find the anchor y it keeps.
@@ -184,8 +187,7 @@ public sealed class Chart
         // A canvas without its defaults, such as OrgPlus 5's preview, gets the program's own: those of a new chart
         // (docs/format/structure.md#defaults).
         defaultLayout ??= NewChartLayout();
-        defaultBorder ??= (BorderRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.Border,
-            new byte[] { 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 });
+        defaultBorder ??= NewChartBorder();
         if (pageSetup == null)
         {
             throw new InvalidDataException("The canvas section lacks its page setup.");
@@ -316,6 +318,7 @@ public sealed class Chart
         return new Chart(groups.ToArray(), boxes.ToArray(), root, defaultLayout, defaultBorder, defaultStyle,
             fonts, templates, pageSetup, titleParts, defaultLine, shapes, connectors, fromOtherEdition)
         {
+            File = file,
             Unconverted = unconverted,
             FieldDefinitions = ReadFieldDefinitions(file.Records),
         };
@@ -491,8 +494,13 @@ public sealed class Chart
         }
     }
 
+    /// <summary>A new chart's border (<c>0x0053</c>): a single black line.</summary>
+    internal static BorderRecord NewChartBorder() =>
+        (BorderRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.Border,
+            new byte[] { 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 });
+
     /// <summary>A new chart's box size and spacing (<c>0x0054</c>): 180 × 36, gaps of 22, and 14 between stacked boxes.</summary>
-    private static BoxLayoutRecord NewChartLayout() =>
+    internal static BoxLayoutRecord NewChartLayout() =>
         (BoxLayoutRecord)OrganizationChartRecord.Create(OrganizationChartRecordId.BoxLayout,
             new byte[] { 20, 0, 0, 0, 0, 0, 180, 0, 36, 0, 22, 0, 22, 0, 22, 0, 14, 0, 22, 0 });
 

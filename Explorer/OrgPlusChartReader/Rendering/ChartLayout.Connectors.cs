@@ -314,7 +314,7 @@ public sealed partial class ChartLayout
     /// </summary>
     private BoxPlacement ConnectorEdges(int box)
     {
-        var p = DrawnBox(box);
+        var p = Boxes[box];
         if (IsStacked(box))
         {
             return new BoxPlacement(p.Left, p.Top, p.Right, p.Bottom, p.OutlineLeft + 1, p.OutlineTop + 1, p.OutlineRight - 1, p.OutlineBottom - 1);
@@ -331,7 +331,7 @@ public sealed partial class ChartLayout
     {
         var p = ConnectorEdges(box);
         // A box enclosing a group leaves from its own part, above its divider (docs/rendering/connectors.md#where-an-end-leaves-its-box).
-        int bottom = p.Divider != int.MinValue ? p.OwnBottom - 1 : p.OutlineBottom;
+        int bottom = p.Encloses ? p.OwnBottom - 1 : p.OutlineBottom;
         int middle = (p.OutlineTop + bottom) / 2;
         return side switch
         {

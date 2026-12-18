@@ -18,7 +18,7 @@ public sealed partial class ChartDrawing
         Chart,
     }
 
-    private GroupLayout? _groups;
+    private readonly GroupLayout _groups;
     private Walk _walk;
 
     // 0x5310B0: a painter met a shadow that needs the second walk.
@@ -27,66 +27,29 @@ public sealed partial class ChartDrawing
     // 0x5310AC: the second walk ran, so the last draws only borders and lines.
     private bool _afterSecond;
 
-    private ChartDrawing()
+    /// <summary>The page painter's first walk: the groups' shadows.</summary>
+    private void PaintShadows(Group top, int x, int y, in Bounds area)
     {
-        _chart = null!;
-        _layout = null!;
-        _primitives = t_gathered ?? new List<Primitive>();
-        t_gathered = null;
-        _linesByGroup = [];
-        _textsByBox = [];
-        _frameByGroup = [];
+        var painter = new GroupPainter(this);
+        _walk = Walk.Shadows;
+        _groups.Walk(top, x, y, area, ref painter);
     }
 
-    /// <summary>
-    /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units: the title, then the
-    /// groups from the top group at the anchor the pages settled.
-    /// </summary>
-    public static ChartDrawing Draw(ChartGroups read, GroupLayout layout, Pages pages, in Bounds area)
+    /// <summary>The page painter's other walks: the shadows in a second colour when there are any, then the lines and
+    /// boxes.</summary>
+    private void PaintRest(Group top, int x, int y, in Bounds area)
     {
-        ArgumentNullException.ThrowIfNull(read);
-        ArgumentNullException.ThrowIfNull(pages);
-        var drawing = new ChartDrawing { _groups = layout };
-        drawing.PaintTitle(pages, read.Title, area);
-        if ((uint)read.Root < (uint)read.Groups.Length && read.Groups[read.Root] is { } top)
-            drawing.PaintGroups(top, pages.AnchorX, pages.AnchorY, area);
-        drawing.Finish();
-        return drawing;
-    }
-
-    /// <summary>
-    /// Draws a chart's groups as the program prints them: a walk for the shadows, a walk for the shadows in a second
-    /// colour when there are any, then a walk for the lines and boxes, each from the top group with its origin at
-    /// (<paramref name="x"/>, <paramref name="y"/>), over <paramref name="area"/> in page view units.
-    /// </summary>
-    public static ChartDrawing Draw(GroupLayout layout, Group top, int x, int y, in Bounds area)
-    {
-        ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(top);
-        var drawing = new ChartDrawing { _groups = layout };
-        drawing.PaintGroups(top, x, y, area);
-        drawing.Finish();
-        return drawing;
-    }
-
-    /// <summary>The page painter's walks of the groups (<c>0x4AB1FA</c>).</summary>
-    private void PaintGroups(Group top, int x, int y, in Bounds area)
-    {
-        var layout = _groups!;
-        var drawing = this;
-        var painter = new GroupPainter(drawing);
-        drawing._walk = Walk.Shadows;
-        layout.Walk(top, x, y, area, ref painter);
-        bool second = drawing._secondShadows;
+        var painter = new GroupPainter(this);
+        bool second = _secondShadows;
         if (second)
         {
-            drawing._walk = Walk.SecondShadows;
-            layout.Walk(top, x, y, area, ref painter);
+            _walk = Walk.SecondShadows;
+            _groups.Walk(top, x, y, area, ref painter);
         }
 
-        drawing._walk = Walk.Chart;
-        drawing._afterSecond = second;
-        layout.Walk(top, x, y, area, ref painter);
+        _walk = Walk.Chart;
+        _afterSecond = second;
+        _groups.Walk(top, x, y, area, ref painter);
     }
 
     private void Finish()
@@ -94,6 +57,24 @@ public sealed partial class ChartDrawing
         var gathered = _primitives;
         _drawn = gathered.ToArray();
         Texts = _groupTexts?.ToArray() ?? [];
+        if (_layout.ChartBoxes is { } numbers)
+        {
+            // The groups number their boxes without the silent positions; the drawing numbers them as the chart does.
+            foreach (ref var p in _drawn.AsSpan())
+            {
+                if (p.Box >= 0)
+                    p = new Primitive(p.Kind, numbers[p.Box], p.X1, p.Y1, p.X2, p.Y2, p.Width, p.Colour, p.Style, p.Text,
+                        p.Clip, p.Shape, p.Points, p.Connector);
+            }
+
+            foreach (ref var t in Texts.AsSpan())
+            {
+                if (t.Box >= 0)
+                    t = new TextPlacement(numbers[t.Box], t.X, t.Y, t.Text, t.Face, t.Height, t.Bold, t.Italic, t.Underline,
+                        t.Colour, t.Shape);
+            }
+        }
+
         _primitives = null!;
         if (gathered.Capacity <= MostKept)
         {
@@ -181,7 +162,7 @@ public sealed partial class ChartDrawing
         bool silentParent = false;
         if (g.Parent >= 0)
         {
-            var parent = _groups![g.Parent];
+            var parent = _groups[g.Parent];
             silentParent = parent.Entries[g.ParentEntry].Box < 0 && parent.Style is not (24 or 26 or 32);
         }
 
@@ -670,9 +651,6 @@ public sealed partial class ChartDrawing
         }
     }
 
-    // The entry flag that stops a box being painted (+0x2C 0x20); the open never sets it.
-    private const EntryKind Unpainted = (EntryKind)0x20;
-
     // The window's background colour (0x5334A4), which a box with the default fill is filled with.
     private const int WindowColour = 0xFFFFFF;
 
@@ -683,7 +661,7 @@ public sealed partial class ChartDrawing
     private void PaintBox(Group g, int index, int ox, int oy)
     {
         ref readonly var e = ref g.Entries[index];
-        if ((e.Kind & Unpainted) != 0)
+        if ((e.Kind & EntryKind.Unpainted) != 0)
             return;
         bool hidden = (e.Flags & EntryFlags.Hidden) != 0;
         bool listed = (e.Kind & EntryKind.Listed) != 0 && (e.Kind & EntryKind.Encloses) == 0;
@@ -795,7 +773,7 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void PaintFields(Group g, in BoxEntry e, int ox, int oy)
     {
-        if (_groups!.Templates is not { } templates || !templates.TryGetValue((e.TemplateKind, e.Template), out var template))
+        if (_groups.Templates is not { } templates || !templates.TryGetValue((e.TemplateKind, e.Template), out var template))
             return;
         var room = Room(e);
         // The box's text and lines are clipped to its rectangle.
@@ -812,7 +790,9 @@ public sealed partial class ChartDrawing
         {
             ref readonly var place = ref e.Places[f];
             ref readonly var field = ref template.Fields[f];
-            PaintFieldText(e, place, field.Text, ox, oy, within);
+            // Without the shown flag the walk passes the painter no texts (0x42BA58), and only the lines are drawn.
+            if ((e.Kind & EntryKind.Shown) != 0)
+                PaintFieldText(e, place, field.Text, ox, oy, within);
             int under = oy + place.Y + e.Rect.Top + place.Height;
             if (field.LineUnder == 1)
             {

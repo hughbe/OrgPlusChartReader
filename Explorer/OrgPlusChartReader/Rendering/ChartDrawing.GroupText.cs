@@ -88,7 +88,7 @@ public sealed partial class ChartDrawing
     }
 
     private TextObject? TextOf(int box, int index) =>
-        _groups!.Texts is { } all && (uint)box < (uint)all.Length && all[box] is { } texts && (uint)index < (uint)texts.Length
+        _groups.Texts is { } all && (uint)box < (uint)all.Length && all[box] is { } texts && (uint)index < (uint)texts.Length
             ? texts[index]
             : null;
 
@@ -260,7 +260,7 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void PaintLabel(int box, int field, TextObject text, int x, int y, ClipRectangle within)
     {
-        if (field < 0 || _groups!.Fields is not { } fields || field >= fields.Length || fields[field] is not { } definition)
+        if (field < 0 || _groups.Fields is not { } fields || field >= fields.Length || fields[field] is not { } definition)
             return;
         ref readonly var r = ref text.Runs[0];
         Select(r);
@@ -307,7 +307,7 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void Select(in TextRun run)
     {
-        if (_groups!.Control is not { } control || control.FontOf(run) is not { } font)
+        if (_groups.Control is not { } control || control.FontOf(run) is not { } font)
             return;
         _font = font;
         _face = control.FaceName(run.Face) ?? _face;

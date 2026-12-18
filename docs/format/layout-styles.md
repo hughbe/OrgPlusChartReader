@@ -80,7 +80,7 @@ The assistant styles, drawn for four assistants:
 | 28 | stacked directly under the manager (as style 6) |
 | 33 | stacked under the manager inside its outline (as style 19) |
 
-The C# renderer lays out the eight styles of Microsoft's edition and the Org Plus styles 1, 7, 8, 9, 12, 15, 16, 18, 19 and 22 ([staggered rows](../rendering/rows.md#staggered-rows), [columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18), [listed stacks](../rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9), [enclosed stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19)). It lays out every assistant style ([other assistant styles](../rendering/assistants-and-co-managers.md#other-assistant-styles)).
+The C# layout is a port of the program's own row and column routines ([groups](../rendering/groups.md)), so it lays out every style the program does, the Org Plus styles included ([staggered rows](../rendering/rows.md#staggered-rows), [columns](../rendering/columns.md#the-org-plus-columns), [trunks](../rendering/columns.md#trunks-styles-8-and-15), [style 18](../rendering/lists-and-stacks.md#style-18), [listed stacks](../rendering/lists-and-stacks.md#listed-stacks-styles-7-and-9), [enclosed stacks](../rendering/lists-and-stacks.md#enclosed-stack-style-19), [other assistant styles](../rendering/assistants-and-co-managers.md#other-assistant-styles)).
 
 ### An assistant style on an ordinary group
 
@@ -88,10 +88,10 @@ The 1995 build saves style 33 on an ordinary group as 0. Reading a file that has
 
 - 23, 25, 28 and 29: it refuses the file, "Unable to complete operation".
 - 33: it lays the group out as an [enclosed stack](../rendering/lists-and-stacks.md#style-33).
-- 24, 26 and 32: it lays the group out as a chain of assistants, taking the group's last box for the [silent position](structure.md#silent-positions) that an assistant group stores last. That box is drawn on the parent's own rectangle, over it, and the others chain beside it. In 26 it also draws a link from the parent's right, where no box stands, to a point that changes from chart to chart.
+- 24, 26 and 32: it lays the group out as a chain of assistants, taking the group's last box for the [silent position](structure.md#silent-positions) that an assistant group stores last. That box is drawn on the parent's own rectangle, over it, and the others chain beside it. In 26 it also draws a link from the parent's right, where no box stands, to a point it reads from the group's block past its boxes. With one box, or none left after the silent position, a chain reads its last box but one and the segment before its last from the block too, so its boxes can overlap ([reading past a group's entries](../rendering/groups.md#slips-the-program-makes)). It saves the group with every box an assistant and no silent position, keeping the style, so the chart it saves is laid out the same when opened again, but the anchor it saves is the one it found before: the same chart saved again can have another.
 - 34 without the [co-manager flag](records/0x0041-group.md) (offset 16): the boxes stand as co-managers, but the second joining line is drawn just above them and the rises below them run to nothing.
 
-The C# renderer lays such a group out by its style's arrangement with every box its own, and draws a style 34 group as co-managers only with the flag.
+The C# layout ports the routines that do this, and lays such a group out as the program does.
 
 ### Styles the program changes as it lays out
 
@@ -140,3 +140,4 @@ A chart with writer id 4 is left alone, whatever codes it has.
 - The other assistant styles are laid out as ordinary ones: internal 23 as 16, 28 as 19, 29 as 6 and 33 as 14.
 - Menu commands that aren't on the menu still apply the Org Plus styles: command 302 sets file code 1, 304 sets 9, 308 sets 8 and 309 sets 7. The greyed items Styles > 1, 7, 10, 11, 17 and 20 crash with a null pointer when sent directly.
 - **Assistant styles on ordinary groups.** Group 2 set to each of 23–34 under a box in a row of two, and group 1 or 2 set to 24, 26, 32, 33 or 34 in trees of two and three levels (`ao_` cases, 756 charts): 23, 25, 28 and 29 are refused; 33 matches the enclosed stack. In style 24 under a root with children B2 and B3, B2 stands at 547 and B3 on the root at 624, both at the root's height; with B2, B3 and B4, B2 and B3 chain left of B4 on the root; style 32 puts the last box on the root and the rest right of it. Style 26's extra link ran to x 763 in one chart and −64 990 in another. `test_an_ordinary_group_in_a_chain_style_draws_its_last_box_on_its_parent`.
+- **Saving a chained style on an ordinary group.** A row of three boxes under a box, its group in style 24, 26 or 32: the program saves the group with an assistant count of 3 and each box's type 2 (`test_an_ordinary_group_in_a_chain_style_is_saved_as_assistants`). `Generated/Style/OrgPlus24OnBoxAlone` was saved with the anchor x 873; opened and saved again it has 612, as the C# layout finds, and `OrgPlus26OnOrdinaryGroup` 611 and then 612.

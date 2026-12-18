@@ -64,7 +64,7 @@ So a drop shadow of (4, 4) on every box puts 28 between neighbouring outlines in
 ## Evidence
 
 - The counted reach: measured on hairline rows of one box, three boxes and a deeper tree, and on hairline columns of one and three boxes, pairs and stacks, alone and in a deeper tree, with and without raised-frame shadows.
-- A hairline frame's reach: [stacks](lists-and-stacks.md#exceptions), and its Evidence. Over 8,130 charts the C# layout gives the same picture whether the unit is counted for every hairline frame below a box or only for one whose right a frame inside it sets.
+- A hairline frame's reach: [stacks](lists-and-stacks.md#exceptions), and its Evidence. Over 8,130 charts the earlier C# layout, fitted to the program's pictures, gave the same picture whether the unit is counted for every hairline frame below a box or only for one whose right a frame inside it sets.
 - Different borders: rows of three boxes with the middle one's and the last one's borders each of 0, 1, 10, 12, 13, 14, 22 and 31, and columns and deeper trees mixing them (173 charts built record by record). A box with a 4-wide border stands 25 from neighbours with the default one on both sides, not 24 on one and 26 on the other.
 - Shadow room: measured on a parent with three children, every box with the shadow, with offsets (4, 4), (−4, 4), (−4, −4), (8, 8), (2, 6) and (6, 2), and with the shadow on the parent only or the children only.
 - Mixed borders: two-level trees of four boxes with outer widths of 2, 4, 6 and 8 in 24 combinations: every box where the program draws it.

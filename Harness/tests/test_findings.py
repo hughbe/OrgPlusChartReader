@@ -5478,6 +5478,20 @@ def test_a_style33_divider_is_drawn_in_the_groups_pen_below_the_rows_height(char
     assert dividers == [(((406, 292), (596, 292)), 2)]
 
 
+@pytest.mark.parametrize("name, boxes", [
+    ("NestedEnclosuresWidenRoot", [(580, 185, 643, 234), (580, 238, 643, 287), (580, 290, 614, 323), (593, 86, 629, 137),
+                                   (606, 368, 642, 419)]),
+    ("EnclosedLeafInColumn", [(575, 89, 617, 146), (590, 257, 616, 282), (602, 198, 644, 247), (615, 334, 657, 391)]),
+])
+def test_a_style33_group_of_one_box_takes_a_stray_link_and_is_laid_out_again(chart, name, boxes):
+    # docs/rendering/groups.md#slips-the-program-makes: the column routine writes a link past the group's one box into
+    # its block's header, clearing the group's style, and fails to find the group the link names; the open lays the
+    # group out again as a row and accepts the chart
+    recipe = next(r for r in generate.RECIPES if r.name == "Style/" + name)
+    scene = _style33_scene(chart, generate._base(recipe), recipe.edits)
+    assert scene is not None and sorted(scene.boxes) == boxes
+
+
 @pytest.mark.parametrize("encloser, beside, enclosed, accepted", [
     (1, 1, 1, True), (1, 2, 5, False), (0, 1, 0, False), (0, 3, 1, True), (0, 0, 0, True)])
 def test_the_program_refuses_a_style33_encloser_shorter_than_its_row(chart, encloser, beside, enclosed, accepted):
@@ -5498,6 +5512,34 @@ def test_an_ordinary_group_in_a_chain_style_draws_its_last_box_on_its_parent(cha
     tops = {t.text: t for t in scene.texts if t.text.startswith("B")}
     assert tops["B1"].x == tops["B3"].x and tops["B1"].y == tops["B3"].y == tops["B2"].y
     assert sorted(b[0] for b in scene.boxes) == sorted([last] + others)
+
+
+@pytest.mark.parametrize("style", [24, 26, 32])
+def test_an_ordinary_group_in_a_chain_style_is_saved_as_assistants(chart, style):
+    # docs/format/layout-styles.md#an-assistant-style-on-an-ordinary-group: the save writes every box of the group as
+    # an assistant (0x0041 offset 12 the group's count, 0x0051 offset 2 type 2), with no silent position, and keeps the
+    # style
+    data = mutate.edit(trees.build([[], [], []], texts={1: ["B1"], 2: ["B2"], 3: ["B3"], 4: ["B4"]}),
+                       ["set=0x0042#*:12:u16=0", f"set=0x0042#1:12:u16={style}"])
+    saved = opx.parse(chart.open(data, save=True).saved)
+    groups = [(_u16(r, 10), _u16(r, 12)) for r in saved.records() if r.id == 0x0041]
+    types = [_u16(r, 2) for r in saved.records() if r.id == 0x0051]
+    styles = [_u16(r, 12) for r in saved.records() if r.id == 0x0042]
+    assert (groups, types, styles) == ([(1, 0), (3, 3)], [0, 2, 2, 2], [0, style])
+
+
+@pytest.mark.parametrize("name, boxes", [
+    ("OrgPlus26OnOrdinaryGroup", [(504, 86, 560, 170), (584, 86, 640, 137), (664, 86, 720, 170)]),
+    ("OrgPlus24OnBoxAlone", [(504, 183, 560, 267), (584, 86, 640, 137), (584, 183, 640, 267), (664, 183, 720, 267)]),
+    ("OrgPlus32OnBoxAlone", [(532, 183, 588, 267), (556, 183, 612, 267), (584, 86, 640, 137), (636, 183, 692, 267)]),
+])
+def test_a_chain_style_reads_past_the_entries_of_its_group(chart, name, boxes):
+    # docs/format/layout-styles.md#an-assistant-style-on-an-ordinary-group: with no box before the one it needs, the
+    # row routine reads the block where that box would be; for 32 the entry before the first starts at the header's
+    # last dword, so what trails the chain is the header's depth, and the boxes below overlap
+    with open(os.path.join(GENERATED, "Style", name + ".opx"), "rb") as f:
+        verdict = chart.open(f.read(), metafile=True)
+    assert verdict.accepted and sorted(Scene.of(verdict).boxes) == boxes
 
 
 def test_a_wide_encloser_in_a_column_lets_the_boxes_stand_nearer(chart):

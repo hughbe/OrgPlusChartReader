@@ -15,8 +15,12 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// <param name="Faces">The document's face map: each font index's place in the installed fonts
 /// (<see cref="FontCatalog.InstalledFamilies"/>), or -1.</param>
 /// <param name="Templates">The compiled templates by class and id.</param>
+/// <param name="SilentPositions">Each silent position's group and entry, in the order of the file's box records. The
+/// groups number only the boxes that aren't silent positions (<see cref="BoxEntry.Box"/>), so this is how a silent
+/// position's entry is found from its record.</param>
 public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextObject?[][] Texts,
-    TextObject?[] Fields, TextObject?[] Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates);
+    TextObject?[] Fields, TextObject?[] Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates,
+    (int Group, int Entry)[] SilentPositions);
 
 /// <summary>
 /// Reads a chart's groups as the program's open does (docs/rendering/groups.md#reading-the-groups): the canvas's
@@ -27,12 +31,15 @@ public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int S
 /// </summary>
 public static partial class GroupReader
 {
-    /// <summary>What the canvas section sets for every group and box read after it.</summary>
+    /// <summary>
+    /// What the canvas section sets for every group and box read after it: until it sets them, a new chart's
+    /// (docs/format/structure.md#defaults).
+    /// </summary>
     private sealed class Defaults
     {
         public int ViewUnits = 144;
-        public BorderRecord? Border;
-        public BoxLayoutRecord? Layout;
+        public BorderRecord? Border = Chart.NewChartBorder();
+        public BoxLayoutRecord? Layout = Chart.NewChartLayout();
         public ShadowRecord? Shadow;
         public uint SegmentFlags;
         public int LineThickness = 2, LineColour;
@@ -68,12 +75,14 @@ public static partial class GroupReader
         }
 
         return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
-            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates);
+            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates,
+            reader.SilentPositions.ToArray());
     }
 
     private sealed partial class Reader
     {
         public readonly List<Group?> Groups = [];
+        public readonly List<(int Group, int Entry)> SilentPositions = [];
         public readonly Levels Levels = new(0, 1);
         public readonly Defaults Canvas = new();
         public bool OlderFormat;
@@ -661,6 +670,7 @@ public static partial class GroupReader
                 if (!(anywhere || index == group.Count - 1 && (EndsSilent(group.Style) || group.Style == 34)))
                     throw new InvalidDataException($"Group {group.Id} has a silent position where its style allows none.");
                 entry.Flags |= EntryFlags.Silent;
+                SilentPositions.Add((group.Id, index));
             }
             else
             {

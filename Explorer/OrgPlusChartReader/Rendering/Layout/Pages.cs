@@ -81,9 +81,11 @@ public sealed class Pages
     /// <summary>
     /// The pages of the chart <paramref name="read"/>, laid out by <paramref name="layout"/> from its top group: the
     /// page setup's margins, centring and anchor, then the open's passes (<c>0x41A77F</c>, then <c>0x4D440A</c>).
+    /// <paramref name="anchorY"/> replaces the stored anchor's y: a chart from another edition keeps the y the program
+    /// found when it centred the chart before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
     /// </summary>
     public static Pages Settle(OrganizationChart file, ChartGroups read, GroupLayout layout, int pageWidth = 1224,
-        int pageHeight = 1584)
+        int pageHeight = 1584, int? anchorY = null)
     {
         var top = (uint)read.Root < (uint)read.Groups.Length ? read.Groups[read.Root] : null;
         var pages = new Pages(read.Title, layout.Control ?? throw new InvalidOperationException("The layout has no text control."), top)
@@ -92,6 +94,8 @@ public sealed class Pages
             PageHeight = pageHeight,
         };
         pages.Read(file.Records);
+        if (anchorY is { } y)
+            pages.AnchorY = y;
         if (top is not null)
         {
             pages.Width = top.Rect.Right - top.Rect.Left;

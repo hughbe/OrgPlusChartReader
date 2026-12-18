@@ -29,6 +29,7 @@ public class CorpusTests
         bool all = Environment.GetEnvironmentVariable("ORGPLUS_CORPUS_ALL") == "1"; // every difference, not the first two
 
         var differ = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var progress = Progress(paths.Count, differ);
         Parallel.ForEach(paths, path =>
         {
             try
@@ -49,6 +50,8 @@ public class CorpusTests
             {
                 differ.Add($"{Path.GetRelativePath(folder, path)}: {e.GetType().Name} {e.Message}");
             }
+
+            progress();
         });
 
         var report = differ.OrderBy(s => s, StringComparer.Ordinal).ToList();
@@ -59,6 +62,28 @@ public class CorpusTests
         }
 
         Assert.True(report.Count == 0, $"{report.Count} of {paths.Count} charts differ:\n" + string.Join("\n", report.Take(50)));
+    }
+
+    /// <summary>
+    /// A step to call after each chart, which with <c>ORGPLUS_CORPUS_PROGRESS</c> set appends a line to that file at
+    /// every 5% of the charts: how many are done and how many differ.
+    /// </summary>
+    private static Action Progress(int total, System.Collections.Concurrent.ConcurrentBag<string> differ)
+    {
+        string? file = Environment.GetEnvironmentVariable("ORGPLUS_CORPUS_PROGRESS");
+        if (string.IsNullOrEmpty(file))
+            return static () => { };
+        int done = 0, step = Math.Max(1, total / 20);
+        var gate = new object();
+        return () =>
+        {
+            int n = Interlocked.Increment(ref done);
+            if (n % step == 0 || n == total)
+            {
+                lock (gate)
+                    File.AppendAllText(file, $"{n} of {total} ({100L * n / total}%), {differ.Count} differ\n");
+            }
+        };
     }
 
     /// <summary>

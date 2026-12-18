@@ -168,58 +168,46 @@ using OrgPlusChartReader.Rendering;
 var model   = Chart.From(chart);                    // the chart as the program holds it
 var fonts   = FontCatalog.Mac();                    // where to find TrueType files
 var layout  = ChartLayout.Compute(model, fonts);    // where everything goes
-var drawing = ChartDrawing.Draw(model, layout);     // what to draw, in order
+var drawing = ChartDrawing.Draw(layout);            // what to draw, in order
 var raster  = ChartRaster.Render(layout, drawing, fonts, dpi: 96);
 File.WriteAllBytes("chart.png", raster.ToPng());
 ```
 
 | Type | What it does | Documented in |
 |---|---|---|
-| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles (`TextStyle`, which includes the name format and whether the label is shown). It also holds the canvas defaults, fonts, templates, page setup, title parts and the document's fields (`FieldDefinitions`: each field's index, kind and label, as the program reads them). | [the structure](format/structure.md) |
+| `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles (`TextStyle`, which includes the name format and whether the label is shown). It also holds the canvas defaults, fonts, templates, page setup, title parts, the document's fields (`FieldDefinitions`: each field's index, kind and label, as the program reads them) and `File`, the file it was read from (for a chart from another edition, as the program converts it). | [the structure](format/structure.md) |
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
-| `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight)` places everything. | [rendering](rendering/README.md), steps 1–8 |
-| `ChartDrawing` | `ChartDrawing.Draw(chart, layout)` lists the primitives the program draws, in its order. `ChartDrawing.Draw(groupLayout, top, x, y, area)` draws a chart laid out by `GroupLayout` as the program's walks and painters do: the shadows, the second shadows, then the lines and boxes, from the top group with its origin at the anchor (*x*, *y*), each box's fields' text and labels included. `ChartDrawing.Draw(read, groupLayout, pages, area)` draws the title as well, and the chart from the anchor `pages` settled. Neither draws the drawing shapes or the connectors yet. `Texts` holds the strings its text primitives draw, as it does for the other `Draw`. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
+| `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
+| `ChartDrawing` | `ChartDrawing.Draw(layout)` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text and labels included. `Draw(layout, area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
 | `ChartRaster` | `ChartRaster.Render(layout, drawing, fonts, dpi)` paints the primitives by GDI's rules; `ToPng()` encodes the result. | [rasterising](rendering/rasterising.md) |
 
 ### What the layout gives
 
 | `ChartLayout` property | Holds |
 |---|---|
-| `Boxes` | each box's rectangle and drawn outline, as laid out |
-| `DrawnBox(b)` | a box as the program draws it: its frame lower than laid out where rows of empty fields leave room the measure doesn't count ([lines inside boxes](rendering/drawing.md#lines-inside-boxes)) |
-| `Lines` | each connecting-line segment, with its number and pen |
-| `Frames` | each stack's frame |
-| `Shapes` | each drawing shape's rectangle and outline |
+| `Read` | the chart's groups as the program reads them (`ChartGroups`): the groups by id, the table of levels, the top group, each box's texts, the fields, the title's parts, the face map and the compiled templates |
+| `Groups` | the `GroupLayout` that laid them out, its groups as the program keeps them |
+| `Result` | what laying out came to: `Done`, or the error the program stops opening the chart with |
+| `Pages` | the pages across and down, the margins, the title's parts and the anchor the walk starts the top group at |
+| `Boxes` | each box as the program draws it: its rectangle and the outline its border is drawn along; a silent position is the point its line meets |
+| `Shapes`, `HiddenShapes` | each drawing shape's rectangle and outline, and whether it isn't drawn |
 | `Connectors` | each connector's path |
-| `Texts` | every string, with its baseline position and font |
+| `Texts` | the text boxes' lines |
 
 The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another size to lay the chart out on a different page ([the page](rendering/page.md)).
 
 ### How the layout is written
 
-`ChartLayout` is one class in several files under `Rendering/`, one per concern:
+The layout is a port of the program's own routines, read from its decompiled code, and is in `Rendering/Layout`. [How the program goes through the groups](rendering/groups.md) describes them.
 
-| File | Holds | Documented in |
-|---|---|---|
-| `ChartLayout.cs` | the public results, box sizes and text measurement, and the border's widths every rule is stated in: the outer width's smaller and larger halves, the hairline's unit, and how far an outline is beyond a reach | [box size](rendering/box-size.md), [reach](rendering/reach.md) |
-| `ChartLayout.Placement.cs` | which arrangement each style is, and the walk that packs each group's subtrees | [rendering](rendering/README.md) |
-| `ChartLayout.Contour.cs` | `Contour`, what a subtree occupies, and its `Band`s | below |
-| `ChartLayout.Rows.cs` | rows, staggered rows and chains | [rows](rendering/rows.md) |
-| `ChartLayout.Columns.cs` | columns, pairs, fours and split rows | [columns](rendering/columns.md), [assistants and co-managers](rendering/assistants-and-co-managers.md) |
-| `ChartLayout.Stacks.cs` | text lists below stacked boxes, stacks, enclosed and listed stacks, and their frames | [lists and stacks](rendering/lists-and-stacks.md) |
-| `ChartLayout.Vertical.cs` | levels: where each group stands down the page | [rows](rendering/rows.md#levels) |
-| `ChartLayout.Page.cs` | resolving the centres and centring the chart on the page | [the page](rendering/page.md) |
-| `ChartLayout.Fields.cs` | the fields a box shows: its Name field put through its name format by `TextControl`, and field labels | [text](rendering/text.md#name-formats) |
-| `ChartLayout.Lines.cs`, `ChartLayout.Connectors.cs`, `ChartLayout.Text.cs` | connecting lines, connectors, and the text, title and shapes | [connecting lines](rendering/connecting-lines.md), [connectors](rendering/connectors.md), [text](rendering/text.md), [shapes](rendering/shapes.md) |
-| `ChartLayout.Workspace.cs` | the lists, buffers and contours a layout borrows while it runs, kept per thread | [performance](#performance) |
-
-A `Contour` holds the two things the docs call a subtree's reach and its outline:
-
-- **what it is packed by**: its `Band`s, each a span of heights with the furthest left and right the subtree [reaches](rendering/reach.md) there, and marks for what counts only against some neighbours (a column's line, a row's next box). `Add` and `AddBox` add what is drawn and packed, `Pack` what is only packed against, and `AddUnpacked` what is drawn but not packed against;
-- **the program's outline**, which the chart is [centred on the page](rendering/page.md#centred) by: `OutlineLeft` and `OutlineRight`, with `AddOutline` and `AddOutlinePoint` for what counts only there.
-
-The layout is being rebuilt on the program's own routines, read from its decompiled code (`Harness/orgharness/layout.py`). The first piece is in `Rendering/Layout`: `Contour`, the program's [contour](rendering/contours.md), public for anyone packing subtrees as the program does. It is a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing. On it stand `Group`, a group as the program keeps one (its boxes' `BoxEntry`s, its line `Segment`s and its contour), and `GroupLayout`, which lays groups out by the program's routines; [how the program goes through the groups](rendering/groups.md) describes them. `GroupReader.Read` builds a chart's groups as the program's open does, into `ChartGroups`: the groups by id, the table of levels, the top group, the gap between subtrees, each box's texts, the fields and the title's parts (the texts as `TextObject`s), the face map and the compiled templates. `GroupLayout.Open` makes a layout of them with a text control that measures with a `FontCatalog`; its `Size` and `LayOut` then size and lay the chart out from its top as the program's open does, making the sizing driver's text control and blank text first (`MakeControl`). `GroupLayout.LayOut` lays a chart out from its top group, each group by its style's routine: `GroupLayout.Row` is the row routine and `GroupLayout.Column` the column routine, which lays out each row of its boxes through `LayOutRows`, the group layout. Each lays out the groups below through `LayOutBelow`, which a test overrides to replay a recording. `GroupLayout.Size` is the [sizing](rendering/box-size.md#how-the-program-sizes-boxes): it shares widths and heights through `Levels`, the table of levels, and measures each box with `MeasureBox` from its `TemplateLayout` (its template, compiled) and its `TextObject`s (each field's text as the program's text control measures it, kept as the program lays it out). Templates come from `TemplateLayout.Compile`, the program's [template compiler](format/records/0x0023-box-template.md#compiling), which also gives the copy without picture fields that a box marked by `0x0087` uses, and are looked up in `GroupLayout.Templates` by class and id. It measures text with `TextControl`, [the program's text control](rendering/text-control.md), set in `GroupLayout.Control`: `Load` takes a text object, or a text and its runs, and lays its lines out in the control's width, `Read` gives it back measured, `FormatName` puts it through a [name format](format/name-formats.md) with its runs, and `LabelWidth` measures a field's label. The control measures with a `FontCatalog` and takes face names from the document's fonts. `Pages.Settle` then settles the pages as the program does after the layout ([the page](rendering/page.md#how-the-pages-are-settled)): the pages across and down, the margins, [fitting to pages](rendering/page.md#fitting-to-pages), the title's six parts (`Parts`) and the anchor the walk starts the top group at (`AnchorX`, `AnchorY`). `ChartLayout` doesn't use these routines yet, except the text control's name formatter.
+- `Contour` is the program's [contour](rendering/contours.md): a view over a span of `Step`s (a height and a reach), two `ContourSide`s of a header and *depth* + 7 steps, with the program's operations: `Start`, `Clearance`, `Merge`, `Clear`, `InsertStep`, `DropFirstStep` and `Outline`. It allocates nothing.
+- `Group` is a group as the program keeps one: its boxes' `BoxEntry`s, its line `Segment`s and its contour.
+- `GroupReader.Read` builds a chart's groups as the program's open does, into `ChartGroups`.
+- `GroupLayout.Open` makes a layout of them with a text control that measures with a `FontCatalog`. `Size` is the [sizing](rendering/box-size.md#how-the-program-sizes-boxes): it shares widths and heights through `Levels`, the table of levels, and measures each box with `MeasureBox` from its `TemplateLayout` (its template, compiled by `TemplateLayout.Compile`, the program's [template compiler](format/records/0x0023-box-template.md#compiling)) and its `TextObject`s. `LayOut` lays the chart out from its top group, each group by its style's routine: `Row` is the row routine and `Column` the column routine, which lays out each row of its boxes through `LayOutRows`, the group layout. Each lays out the groups below through `LayOutBelow`, which a test overrides to replay a recording. Where the program reads or writes a group's block past its entries, the layout does the same on an image of the block (`GroupLayout.Block.cs`).
+- `TextControl` is [the program's text control](rendering/text-control.md): `Load` takes a text object, or a text and its runs, and lays its lines out in the control's width, `Read` gives it back measured, `FormatName` puts it through a [name format](format/name-formats.md) with its runs, and `LabelWidth` measures a field's label.
+- `Pages.Settle` settles the pages as the program does after the layout ([the page](rendering/page.md#how-the-pages-are-settled)): the pages across and down, the margins, [fitting to pages](rendering/page.md#fitting-to-pages), the title's six parts (`Parts`) and the anchor (`AnchorX`, `AnchorY`).
+- `GroupLayout.Walk` is the paint walk, and `ChartDrawing`'s group painters are the program's line painter and box painter.
 
 ### What the drawing gives
 
@@ -233,17 +221,7 @@ The layout is only exact with the same fonts the program measured with.
 
 ### What is covered
 
-Layout styles 0, 2 to 6, 25 (assistants) and 34 (co-managers), which are [all that Microsoft's edition offers](format/layout-styles.md), with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes and anchored shapes.
-
-All the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles) are laid out as the 1995 build lays them out:
-- staggered rows (1);
-- split rows (8);
-- stacks beside a line (7, 9) and enclosed stacks (19);
-- the columns 12, 16 and 22, and the text list 18;
-- pairs on a trunk (15);
-- the assistant styles 23, 24, 26, 28, 29, 32 and 33.
-
-Not yet: a chart whose [gap between subtrees](format/records/0x0020-page-info.md#the-gap-between-subtrees) (`0x0020` offset 20) differs from a group's gap between boxes. `ChartLayout` packs subtrees by the group's gap; `GroupLayout`, which is to replace it, keeps the two apart as the program does. Every sample has 22 for both.
+Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages. Pictures aren't drawn.
 
 ## Tools
 
@@ -284,7 +262,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `TemplateTests.cs` | `TemplateLayout.Compile` against the program's template compiler, over the templates recorded in `Data/templates.json.gz` (`python -m orgharness.templates`): the compiled block and its copy without picture fields, and the templates the program crashes on |
 | `TextControlTests.cs` | `TextControl` against the program's text control, over the sequences of messages recorded in `Data/textcontrol.json.gz` (`python -m orgharness.textcontrol --names`): each replayed on a control in the program's state, and the object it gives back compared byte for byte, the fonts' handles only as present or not. The name formatter's sequences cover 91 names in every format |
 | `Blocks.cs` | Reads and writes a `Group` as the program's group block, and the table of levels, a compiled template and a collection of text objects as the program keeps them, and names the field at an offset, for those tests |
-| `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)). `GroupPicture_MatchesTheProgram` lays each chart out with `GroupLayout`, settles its pages with `Pages`, draws it with the group painters and the title painter, checks the anchor against the one the program's walk started at (`Data/opened.json.gz`), and compares every line, fill and outline with the golden |
+| `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)): every line, fill, outline and string. `GroupPicture_MatchesTheProgram` also checks the anchor against the one the program's walk started at (`Data/opened.json.gz`) |
 | `PaintedTests.cs` | the group painters against charts the program printed after `python -m orgharness.painted` changed their groups' drawing at random as the print's first walk started (`Data/painted.json.gz`): each chart is laid out, its group blocks are replaced by the ones the walk found, and the drawing is compared as `GroupPicture_MatchesTheProgram` compares it. 60 of the cases are charts of random texts from `Data/opened-fuzz.json.gz`, kept in their cases, for the text painter. `ORGPLUS_PAINTED` names another recording, `ORGPLUS_PAINTED_ONLY` runs one case and `ORGPLUS_SHOW` sets how many differences to list |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
@@ -316,24 +294,23 @@ Pixels aren't compared with Windows ([rasterising](rendering/rasterising.md)).
 
 ## Performance
 
-Release build, Apple silicon. Timings vary by about a quarter from run to run.
+Release build, Apple M4. Timings vary by about a quarter from run to run. `Explorer/OrgPlusChartReader.Benchmarks` measures each step:
 
-Over all the samples, a chart takes about 22 µs to parse, 13 µs to build the `Chart`, 19 µs to lay out (with its lines, frames, shapes, connectors and text) and 3 µs to list the drawing's primitives.
+```bash
+dotnet run -c Release --project Explorer/OrgPlusChartReader.Benchmarks -- --filter "*PipelineBenchmarks*"
+```
 
-On large charts built record by record:
+Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 21 µs to lay out (allocating 65 KB) and 3 µs to list the drawing's primitives.
+
+On the largest charts the program opens, built record by record (`SyntheticCharts`): one more box down a column or stack, or one more level of the chain, and the program refuses the chart as [too large](format/reading.md#maximum-chart-size).
 
 | Chart | Parse | `Chart` | Layout | Drawing |
 |---|---|---|---|---|
-| 1,111 boxes, 10 wide and 3 deep (288 KB) | 3.3 ms | 1.8 ms | 1.5 ms | 1.1 ms |
-| 3,001 boxes in one row (745 KB) | 12 ms | 1.5 ms | 1.9 ms | 1.6 ms |
-| a chain 402 deep (118 KB) | 0.6 ms | 0.4 ms | 1.5 ms | 0.1 ms |
+| 373 boxes: a row of 12, each over a column of 30 | 0.30 ms | 0.21 ms | 1.2 ms (1.5 MB) | 0.10 ms |
+| 433 boxes: a row of 12, each over a stack of 35 | 0.43 ms | 0.28 ms | 1.4 ms (1.8 MB) | 0.03 ms |
+| a chain 24 deep | 0.02 ms | 0.02 ms | 0.07 ms (0.25 MB) | 0.01 ms |
 
-How the layout keeps its cost down:
-
-- **Packing is linear.** Each box's centre is held relative to its parent while subtrees are packed, and resolved in one pass down the tree. Only the contours grow with depth, and a subtree's contour is merged into its parent's in place.
-- **Text measurement allocates nothing.** A face's widths are read once into a 256-entry table indexed by Windows-1252 byte, pre-scaled per size and cached. The layout keeps the sizes it has resolved by font index, size, bold and italic.
-
-Parsing is the largest cost, because the reader copies each record's payload into its own array and makes an object for it.
+Most of the layout's time goes to reading the groups, which builds each box's text objects, and to sizing, which measures them through the text control. Laying out the groups takes 31 µs of the 373-box chart's time.
 
 ## The Swift reader
 
