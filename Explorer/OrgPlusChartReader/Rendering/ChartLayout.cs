@@ -175,6 +175,12 @@ public sealed partial class ChartLayout
     /// </summary>
     public BoxPlacement[] Shapes { get; private set; } = [];
 
+    /// <summary>
+    /// How far each drawing shape was moved from where it is stored to keep it on the page, in the order of
+    /// <see cref="Chart.Shapes"/>; (0, 0) for an anchored shape. The program saves the shape moved.
+    /// </summary>
+    public (int X, int Y)[] ShapeMoves { get; private set; } = [];
+
     /// <summary>For each drawing shape, whether it isn't drawn: a text box sized wholly above or left of the page.</summary>
     public bool[] HiddenShapes { get; private set; } = [];
 
@@ -199,14 +205,14 @@ public sealed partial class ChartLayout
             result = groups.LayOut(top, read.SubtreeGap, force: true);
         }
 
-        // A chart from another edition that was centred down the page keeps the anchor the program found when it centred
-        // the chart as it was before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
-        int? anchorY = chart.Unconverted is { } before ? Compute(before, fonts, pageWidth, pageHeight, today).Pages.AnchorY : null;
-        var pages = Pages.Settle(chart.File, read, groups, pageWidth, pageHeight, anchorY);
+        // A chart from another edition keeps the pages, and the shapes' places, the program settled when it opened the
+        // chart as it was before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
+        var opened = chart.Unconverted is { } before ? Compute(before, fonts, pageWidth, pageHeight, today) : null;
+        var pages = Pages.Settle(chart.File, read, groups, pageWidth, pageHeight, opened?.Pages);
         var layout = new ChartLayout(chart, fonts, read, groups, pages) { Result = result };
         layout.PlaceBoxes();
         var texts = new List<TextPlacement>();
-        layout.PlaceShapes(texts);
+        layout.PlaceShapes(texts, opened?.ShapeMoves);
         layout.Texts = texts.ToArray();
         layout.Connectors = layout.PlaceConnectors();
         return layout;

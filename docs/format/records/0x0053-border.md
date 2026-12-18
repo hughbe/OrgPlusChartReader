@@ -18,7 +18,7 @@ A border: its thickness, shape, line style and colour. `0x0053` is the border of
 | 6 | u16 | shadow summary | A summary of the [`0x0092`](0x0092-shadow.md) that follows, kept for older readers. [Below](#shadow-summary). |
 | 8 | u16 | **line style** | 1 solid, 3 dotted, 4 dashed ([line styles](0x0056-line.md#line-style)). |
 | 10 | RBG4 | **border colour** | The flag byte is always 0. |
-| 14 | u16 | border colour `HH` | 0, or 9 on drawing shapes. Ignored on read. |
+| 14 | u16 | border colour `HH` | 0, or 9 on a shape drawn since the chart was opened. Ignored on read, so a chart opened and saved again holds 0. |
 
 The program's exported name for a border's line style is the "border pattern".
 
@@ -128,7 +128,9 @@ On a border, 1 and 2 are solid, 3 dotted and 4 dashed. 0 and anything else leave
 
 ## The chart frame
 
-`0x0095` and [`0x0096`](0x0092-shadow.md) are the border and shadow of a frame the program can draw round the chart at the page margins ([drawing](../../rendering/drawing.md#the-chart-frame)). The border style is 0 in every sample.
+`0x0095` and [`0x0096`](0x0092-shadow.md) are the border and shadow of a frame the program can draw round the chart at the page margins ([drawing](../../rendering/drawing.md#the-chart-frame)). The border style is 0 in every sample but `Generated/Border/ChartFrame*`, which set it by editing the file.
+
+The save writes the frame's shadow summary from its shadow, whatever the file held: 0 when the border style or the shadow type is 0, otherwise the base and the left, right and top edges, whatever the offsets: 71 for shadow types 2 to 4 and 72 for any other type. The 3D Gold style's 152 is saved as 72.
 
 ## Versions
 
@@ -143,5 +145,7 @@ On a border, 1 and 2 are solid, 3 dotted and 4 dashed. 0 and anything else leave
 ## Evidence
 
 - The border reader, with its border-style and shadow-summary tables, is at `0x496232`.
+- The frame's summary on save: the program's saves of `Draw/Rectangle.opx` with the frame's border style 0 and 12, every shadow type from 0 to 9, offsets of −4 and 6 and a stored summary of 152 (`test_the_chart_frames_shadow_summary_is_written_from_its_shadow`), and of OrgPlus 4's `Acme Computers.opx`, which stores 152 and is saved with 72.
+- `HH`: `Generated/Draw/Rectangle.opx`, drawn with the program's rectangle tool, holds 9 on its shape's border; opened and saved again it holds 0.
 - The fill and outline painters that draw the shapes are at `0x43170A` and `0x42ECD2`.
 - Sweeping offset 2 from 0 to 60 in the harness: the values in the tables draw differently, and every other value changes nothing, not even the saved file.

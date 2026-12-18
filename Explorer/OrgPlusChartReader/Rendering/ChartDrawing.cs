@@ -173,8 +173,8 @@ public sealed partial class ChartDrawing
 
     /// <summary>
     /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units, by the page painter's
-    /// passes (<c>0x4AB1FA</c>): the title; each drawing shape's and connector's shadow; the groups' shadows; the
-    /// shapes and connectors; then the groups' second shadows, lines and boxes. The program draws pictures (shape
+    /// passes (<c>0x4AB1FA</c>): the title; the chart frame's shadow; each drawing shape's and connector's shadow; the
+    /// groups' shadows; the chart frame; the shapes and connectors; then the groups' second shadows, lines and boxes. The program draws pictures (shape
     /// types 6 and 8) before them all; the reader doesn't draw pictures.
     /// </summary>
     public static ChartDrawing Draw(ChartLayout layout, in Bounds area)
@@ -182,12 +182,17 @@ public sealed partial class ChartDrawing
         ArgumentNullException.ThrowIfNull(layout);
         var drawing = new ChartDrawing(layout.Chart, layout);
         drawing.PaintTitle(layout.Pages, layout.Read.Title, area);
+        var read = layout.Read;
+        if (read.Frame.ShadowType != 0)
+            drawing.PaintFrame(layout.Pages, Walk.Shadows);
         drawing._part = Part.Shadow;
         drawing.DrawShapesAndConnectors();
-        var read = layout.Read;
         Group? top = (uint)read.Root < (uint)read.Groups.Length ? read.Groups[read.Root] : null;
         if (top != null)
             drawing.PaintShadows(top, layout.Pages.AnchorX, layout.Pages.AnchorY, area);
+        if (read.Frame.ShadowType is > 4 and < 9)
+            drawing.PaintFrame(layout.Pages, Walk.SecondShadows);
+        drawing.PaintFrame(layout.Pages, Walk.Chart);
         drawing._part = Part.Body;
         drawing.DrawShapesAndConnectors();
         if (top != null)

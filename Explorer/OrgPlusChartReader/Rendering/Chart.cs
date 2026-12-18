@@ -43,8 +43,8 @@ public sealed class Chart
     public OrganizationChart File { get; private init; } = null!;
 
     /// <summary>
-    /// For a chart from another edition that was centred down the page, the chart as it was before the program
-    /// converted it, which the program centred to find the anchor y it keeps.
+    /// For a chart from another edition, the chart as it was before the program converted it, whose pages the program
+    /// settled first and keeps.
     /// </summary>
     internal Chart? Unconverted { get; private init; }
 
@@ -105,11 +105,11 @@ public sealed class Chart
             return Build(file, fromOtherEdition: false, unconverted: null);
         }
 
-        // The conversion clears centring down the page, but the program centred the chart once before converting it
-        // and keeps the anchor it saved then: the layout finds it by laying out the chart as it was.
+        // The program settles the pages once before converting the chart and keeps what it found then: the layout finds
+        // it by laying out the chart as it was.
         var original = Build(file, fromOtherEdition: false, unconverted: null);
         var converted = new OrganizationChart(OtherEditionConversion.ToOpx(file));
-        return Build(converted, fromOtherEdition: true, original.PageSetup.CenterVertically ? original : null);
+        return Build(converted, fromOtherEdition: true, original);
     }
 
     private static Chart Build(OrganizationChart file, bool fromOtherEdition, Chart? unconverted)

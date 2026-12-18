@@ -20,7 +20,15 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// position's entry is found from its record.</param>
 public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextObject?[][] Texts,
     TextObject?[] Fields, TextObject?[] Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates,
-    (int Group, int Entry)[] SilentPositions);
+    (int Group, int Entry)[] SilentPositions)
+{
+    /// <summary>
+    /// The chart frame's border and shadow (<c>0x0095</c>, <c>0x0096</c>; the document's <c>+0x25A</c> to <c>+0x286</c>
+    /// and <c>+0x398</c>), read as a box's are (docs/rendering/drawing.md#the-chart-frame). Its border widths are 0 when
+    /// the chart has no frame.
+    /// </summary>
+    public BoxEntry Frame { get; init; }
+}
 
 /// <summary>
 /// Reads a chart's groups as the program's open does (docs/rendering/groups.md#reading-the-groups): the canvas's
@@ -76,7 +84,7 @@ public static partial class GroupReader
 
         return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
             reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates,
-            reader.SilentPositions.ToArray());
+            reader.SilentPositions.ToArray()) { Frame = reader.Frame };
     }
 
     private sealed partial class Reader
@@ -91,6 +99,7 @@ public static partial class GroupReader
         public bool OtherEdition = true;
         public int Root = -1;
         public int SubtreeGap;
+        public BoxEntry Frame = new() { Box = -1 };
         private int _boxes;
 
         /// <summary>Reads the sections in the file's order: the global info section's <c>0x0FFC</c> marks an older
@@ -137,6 +146,12 @@ public static partial class GroupReader
                         break;
                     case BorderRecord border when border.Id == OrganizationChartRecordId.Border:
                         Canvas.Border = border;
+                        break;
+                    case BorderRecord frame when frame.Id == OrganizationChartRecordId.ChartFrameBorder:
+                        ApplyBorder(ref Frame, frame);
+                        break;
+                    case ShadowRecord frame when frame.Id == OrganizationChartRecordId.ChartFrameShadow:
+                        ApplyShadow(ref Frame, frame);
                         break;
                     case BoxLayoutRecord layout:
                         Canvas.Layout = layout;

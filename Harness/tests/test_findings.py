@@ -2034,6 +2034,102 @@ def test_another_editions_hidden_boxes_counts_and_selections(chart):
     assert (sum(r.id == 0x0050 for r in saved.records()), box_count(saved)) == (2, 3)
 
 
+def _recipe_input(name):
+    """The bytes a generated sample's recipe gives the program: its base with its edits."""
+    recipe = next(r for r in generate.RECIPES if r.name == name)
+    return mutate.edit(read(os.path.join(REPO, recipe.base)), list(recipe.edits))
+
+
+def _shape_rects(saved):
+    return [struct.unpack_from("<4i", r.payload, 4) for r in saved.find(0x0083)]
+
+
+def test_another_editions_fitted_chart_keeps_the_margins_and_scale_it_was_fitted_with(chart):
+    """docs/format/versions.md#opening-a-chart-from-another-edition: the open fits the chart to its one page, then the
+    conversion turns fitting off. The program saves the scale and the enlarged margins it fitted with. The same chart as
+    Microsoft's own stays fitted."""
+    data = _recipe_input("Edition/FitToPages")
+    saved = opx.parse(chart.open(data, save=True).saved)
+    fit, setup = saved.find(0x009B)[0], saved.find(0x0022)[0]
+    assert (_u16(fit, 2), _u16(fit, 4)) == (0, 813)
+    assert [_u32(setup, o) for o in (12, 16, 20, 24)] == [244, 123, 89, 89]
+    own = opx.parse(chart.open(mutate.edit(data, ["set=0x0002:2:u16=4"]), save=True).saved)
+    assert _u16(own.find(0x009B)[0], 2) == 1
+
+
+def test_another_editions_shapes_are_kept_inside_the_fitted_page_then_the_enlarged_margins(chart):
+    """docs/rendering/shapes.md#kept-on-the-page and docs/format/versions.md#opening-a-chart-from-another-edition: a
+    rectangle at 2000 to 2300 across and 1380 to 1500 down is kept inside the fitted page as the chart opens, then
+    inside the enlarged bottom margin after the conversion, and saved there."""
+    saved = opx.parse(chart.open(_recipe_input("Edition/FitToPagesShape"), save=True).saved)
+    assert _shape_rects(saved) == [(1369, 1075, 1375, 1489)]  # top, left, right, bottom
+
+
+def test_shapes_are_kept_6_inside_the_margins(chart):
+    """docs/rendering/shapes.md#kept-on-the-page: the open moves a shape to stay 6 inside the margins (0x4D4060), not
+    the page, and saves it moved."""
+    base = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))  # 300 wide, 150 high
+    margins = ["set=0x0022:12:u32=144", "set=0x0022:16:u32=100", "set=0x0022:20:u32=72", "set=0x0022:24:u32=50"]
+    for rect, kept in (((300, 100, 400, 450), (300, 150, 450, 450)), ((1500, 190, 490, 1600), (1428, 190, 490, 1528)),
+                       ((300, 1000, 1300, 450), (300, 818, 1118, 450))):
+        edits = margins + [f"set=0x0083:{4 * (k + 1)}:i32={v}" for k, v in enumerate(rect)]
+        saved = opx.parse(chart.open(mutate.edit(base, edits), save=True).saved)
+        assert _shape_rects(saved) == [kept]
+
+
+def test_the_open_selects_the_last_drawing_object(chart):
+    """docs/format/records/0x0088-selected.md: after a connector and a shape, neither selected, the shape is saved
+    selected with the value 1, its place among the connectors and shapes together; a chart's own selection of a shape
+    goes the same way."""
+    def selections(saved):
+        return {hex(path[-1]): [_u16(r, 0) for r in s.children if r.id == 0x0088]
+                for s, path in _sections(saved) if path[-1] in (0x400E, 0x4012)}
+
+    assert selections(opx.parse(chart.open(_recipe_input("Edition/SelectedDrawing"), save=True).saved)) == \
+        {"0x4012": [], "0x400e": [1]}
+    rectangle = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+    unselected = mutate.edit(rectangle, ["delete=0x0088#*"])
+    assert selections(opx.parse(chart.open(unselected, save=True).saved)) == {"0x4012": [], "0x400e": [0]}
+
+
+def test_the_chart_frames_shadow_summary_is_written_from_its_shadow(chart):
+    """docs/format/records/0x0053-border.md#shadow-summary: the save writes the frame's 0x0095 offset 6 from its
+    0x0096, whatever the file held: 0 without a border or a shadow, else 71 for shadow types 2 to 4 and 72 for the
+    others, whatever the offsets."""
+    base = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+
+    def summary(style, kind):
+        edits = [f"set=0x0095:2:u16={style}", "set=0x0095:6:u16=152", f"set=0x0096:2:u16={kind}", "set=0x0096:4:i16=-4",
+                 "set=0x0096:6:i16=6"]
+        return _u16(opx.parse(chart.open(mutate.edit(base, edits), save=True).saved).find(0x0095)[0], 6)
+
+    assert [summary(12, kind) for kind in range(10)] == [0, 72, 71, 71, 71, 72, 72, 72, 72, 72]
+    assert summary(0, 1) == 0
+
+
+def test_the_save_drops_the_records_the_program_doesnt_read(chart):
+    """docs/format/versions.md#what-the-open-and-save-set: OrgPlus 4's backgrounds and calculation order, and the older
+    calculation order, are lost; the banner is the program's own; recalculation is saved off; a border's HH is 0."""
+    saved = opx.parse(chart.open(_recipe_input("Edition/OrgPlus4Records"), save=True).saved)
+    assert not [r for r, _ in saved.root.walk() if r.id in (0x00A1, 0x00A2, 0x00A3, 0x00A4, 0x4016, 0x4020, 0x1000, 0x2000)]
+    assert bytes(saved.find(0x0D0A)[0].payload).startswith(b"\x08\x08(c) Copyright 1992 Banner Blue Software")
+    saved = opx.parse(chart.open(_recipe_input("Edition/Recalculation"), save=True).saved)
+    assert _u16(saved.find(0x0098)[0], 2) == 1
+    # docs/format/records/0x0053-border.md: a drawn shape's border HH of 9 isn't read, so the chart saved again holds 0
+    rectangle = read(os.path.join(REPO, "Samples", "Generated", "Draw", "Rectangle.opx"))
+    assert _u16(opx.parse(rectangle).find(0x0053)[-1], 14) == 9
+    assert _u16(opx.parse(chart.open(rectangle, save=True).saved).find(0x0053)[-1], 14) == 0
+
+
+def test_the_chart_frame_is_drawn_round_the_margins(chart):
+    """docs/rendering/drawing.md#the-chart-frame: a 4-wide frame round margins of 144 across and 72 down, with a drop
+    shadow 4 right and 4 down: its lines run 3 outside the margins across and 2 outside them down (0x4AAED6)."""
+    data = read(os.path.join(REPO, "Samples", "Generated", "Border", "ChartFrameDrop.opx"))
+    scene = Scene.of(chart.open(data, metafile=True))
+    assert {141, 1083} <= {l[0][0] for l in scene.vertical()}
+    assert {70, 1514} <= {l[0][1] for l in scene.horizontal()}
+
+
 def test_a_text_list_box_is_two_narrower_than_an_ordinary_one(chart):
     """docs/rendering/lists-and-stacks.md: a text-list box is its text + 14, so a row of one box under it reaches two left of it and
     pushes the column: its boxes stand 25 from the line when a box above the last has such a row, 23 otherwise."""

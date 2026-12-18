@@ -10,7 +10,7 @@ public sealed partial class ChartLayout
     /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
     /// width between the insets.
     /// </summary>
-    private void PlaceShapes(List<TextPlacement> texts)
+    private void PlaceShapes(List<TextPlacement> texts, (int X, int Y)[]? opened)
     {
         if (_chart.Shapes.Length == 0)
         {
@@ -19,6 +19,7 @@ public sealed partial class ChartLayout
 
         Shapes = new BoxPlacement[_chart.Shapes.Length];
         HiddenShapes = new bool[_chart.Shapes.Length];
+        ShapeMoves = new (int, int)[_chart.Shapes.Length];
         for (int s = 0; s < _chart.Shapes.Length; s++)
         {
             var shape = _chart.Shapes[s];
@@ -35,7 +36,15 @@ public sealed partial class ChartLayout
             var room = PageRoom(shape);
             if (shape.Anchor == null)
             {
-                KeepOnPage(room, ref left, ref top, ref right, ref bottom, stored: true, stretches: shape.Type != ShapeRecord.ShapeType.Text);
+                // A chart from another edition's shapes start where the open kept them before the conversion.
+                if (opened is { } moves && s < moves.Length)
+                {
+                    (left, top, right, bottom) = (left + moves[s].X, top + moves[s].Y, right + moves[s].X, bottom + moves[s].Y);
+                }
+
+                KeepOnPage(room, ref left, ref top, ref right, ref bottom, stored: opened == null,
+                    stretches: shape.Type != ShapeRecord.ShapeType.Text);
+                ShapeMoves[s] = (left - storedLeft, top - storedTop);
             }
 
             var lines = new List<string>();
@@ -159,23 +168,25 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A shape is moved, not resized, to stay 6 inside the page with what it reaches beyond its rectangle. As stored
-    /// (not anchored), one wholly above or left of the page (its bottom or right below 0) goes to the far side instead,
-    /// its far edge 6 short of it; and a line or rectangle partly above or left of it (an edge below 0) is stretched
-    /// from 6 in to 6 short of the far side, where a text box is moved (docs/rendering/shapes.md).
+    /// A shape is moved, not resized, to stay 6 inside the margins of the pages (<c>0x4D4060</c>) with what it reaches
+    /// beyond its rectangle. As stored (not anchored), one wholly above or left of the page (its bottom or right below
+    /// 0) goes to the far side instead, its far edge 6 short of it; and a line or rectangle partly above or left of it
+    /// (an edge below 0) is stretched from 6 in to 6 short of the far side, where a text box is moved
+    /// (docs/rendering/shapes.md).
     /// </summary>
     private void KeepOnPage((int Left, int Top, int Right, int Bottom) room, ref int left, ref int top, ref int right,
         ref int bottom, bool stored = false, bool stretches = false)
     {
-        int pageRight = Pages.Across * Pages.PageWidth - ShapeEdge, pageBottom = Pages.PageHeight - ShapeEdge;
+        int pageLeft = Pages.MarginLeft + ShapeEdge, pageTop = Pages.MarginTop + ShapeEdge;
+        int pageRight = Pages.SpanWidth - Pages.MarginRight - ShapeEdge, pageBottom = Pages.SpanHeight - Pages.MarginBottom - ShapeEdge;
         if (stored && stretches && left < 0 && right >= 0)
         {
-            (left, right) = (ShapeEdge + room.Left, pageRight - room.Right);
+            (left, right) = (pageLeft + room.Left, pageRight - room.Right);
         }
 
         if (stored && stretches && top < 0 && bottom >= 0)
         {
-            (top, bottom) = (ShapeEdge + room.Top, pageBottom - room.Bottom);
+            (top, bottom) = (pageTop + room.Top, pageBottom - room.Bottom);
         }
 
         if (stored && right < 0)
@@ -188,16 +199,16 @@ public sealed partial class ChartLayout
             (top, bottom) = (pageBottom - room.Bottom - (bottom - top), pageBottom - room.Bottom);
         }
 
-        int dx = Math.Max(0, ShapeEdge + room.Left - left);
-        int dy = Math.Max(0, ShapeEdge + room.Top - top);
-        if (right + room.Right + dx > Pages.Across * Pages.PageWidth - ShapeEdge)
+        int dx = Math.Max(0, pageLeft + room.Left - left);
+        int dy = Math.Max(0, pageTop + room.Top - top);
+        if (right + room.Right + dx > pageRight)
         {
-            dx = Pages.Across * Pages.PageWidth - ShapeEdge - room.Right - right;
+            dx = pageRight - room.Right - right;
         }
 
-        if (bottom + room.Bottom + dy > Pages.PageHeight - ShapeEdge)
+        if (bottom + room.Bottom + dy > pageBottom)
         {
-            dy = Pages.PageHeight - ShapeEdge - room.Bottom - bottom;
+            dy = pageBottom - room.Bottom - bottom;
         }
 
         left += dx;

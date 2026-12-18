@@ -1,5 +1,6 @@
-using System.Globalization;
+using System.Buffers.Binary;
 using System.Text.Json;
+using OrgPlusChartReader.Rendering;
 
 namespace OrgPlusChartReader.Tests;
 
@@ -12,6 +13,7 @@ namespace OrgPlusChartReader.Tests;
 public class OtherEditionTests
 {
     private static readonly string Generated = Path.Combine(AppContext.BaseDirectory, "Generated");
+    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
 
     public static IEnumerable<object[]> Samples()
     {
@@ -32,25 +34,26 @@ public class OtherEditionTests
         var entry = manifest.RootElement.EnumerateArray().Single(e => e.GetProperty("name").GetString() == name);
         string basePath = entry.GetProperty("base").GetString()!;
         Assert.StartsWith("Samples/Generated/", basePath, StringComparison.Ordinal);
-        var data = File.ReadAllBytes(Path.Combine(Generated, basePath.Substring("Samples/Generated/".Length)));
-        foreach (var edit in entry.GetProperty("edits").EnumerateArray())
-        {
-            Set(data, edit.GetString()!);
-        }
-
-        UpdateFooter(data);
+        var data = Mutate.Edit(File.ReadAllBytes(Path.Combine(Generated, basePath.Substring("Samples/Generated/".Length))),
+            entry.GetProperty("edits").EnumerateArray().Select(e => e.GetString()!));
 
         var chart = new OrganizationChart(data);
         Assert.True(OtherEditionConversion.Applies(chart));
-        var converted = OtherEditionConversion.ToOpx(chart, out var changes);
+        var converted = Paginated(data, OtherEditionConversion.ToOpx(chart, out var changes));
         var saved = File.ReadAllBytes(Path.Combine(Generated, name + ".opx"));
         var differences = OrgImportTests.CompareCharts(Settled(converted), Settled(saved));
         Assert.True(differences.Count == 0, string.Join("\n", differences.Take(20)));
 
-        // The message box lists what was changed between its first line and its last.
-        string message = entry.GetProperty("messages").EnumerateArray().Single().GetString()!;
-        var lines = message.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        Assert.Equal(lines.Skip(1).Take(lines.Count - 2), OtherEditionConversion.Messages(changes));
+        // The message box lists what was changed between its first line and its last; with nothing to list it isn't shown.
+        if (entry.GetProperty("messages").EnumerateArray().SingleOrDefault() is { ValueKind: JsonValueKind.String } shown)
+        {
+            var lines = shown.GetString()!.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+            Assert.Equal(lines.Skip(1).Take(lines.Count - 2), OtherEditionConversion.Messages(changes));
+        }
+        else
+        {
+            Assert.Empty(OtherEditionConversion.Messages(changes));
+        }
     }
 
     /// <summary>
@@ -77,33 +80,41 @@ public class OtherEditionTests
     }
 
     /// <summary>
-    /// Applies an orgharness.mutate edit of the form <c>set=0xID[#N]:OFFSET:u16=VALUE</c> to the Nth record with that id,
-    /// in file order.
+    /// The conversion with what the program's pagination settles as it opens the chart, which it saves
+    /// (docs/format/versions.md#opening-a-chart-from-another-edition): the margins and scale it fitted the chart with,
+    /// and each drawing shape where it was kept inside the margins. The layout of the chart works them out.
     /// </summary>
-    private static void Set(byte[] data, string edit)
+    private static byte[] Paginated(byte[] edited, byte[] converted)
     {
-        var parts = edit.Substring("set=".Length).Split(':');
-        Assert.True(edit.StartsWith("set=", StringComparison.Ordinal) && parts.Length == 3 && parts[2].StartsWith("u16=", StringComparison.Ordinal),
-            $"unsupported edit {edit}");
-        var selector = parts[0].Split('#');
-        int id = int.Parse(selector[0].Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        int which = selector.Length > 1 ? int.Parse(selector[1], CultureInfo.InvariantCulture) : 0;
-        int offset = int.Parse(parts[1], CultureInfo.InvariantCulture);
-        int value = int.Parse(parts[2].Substring(4), CultureInfo.InvariantCulture);
-
-        int seen = 0;
-        bool done = Walk(data, (record, payload) =>
+        var layout = ChartLayout.Compute(Chart.From(new OrganizationChart(edited)), s_fonts);
+        var pages = layout.Pages;
+        converted = (byte[])converted.Clone();
+        int shape = 0;
+        Walk(converted, (id, payload) =>
         {
-            if (record != id || seen++ != which)
+            var p = converted.AsSpan(payload);
+            switch (id)
             {
-                return false;
+                case 0x0022:
+                    BinaryPrimitives.WriteInt32LittleEndian(p[12..], pages.MarginLeft);
+                    BinaryPrimitives.WriteInt32LittleEndian(p[16..], pages.MarginRight);
+                    BinaryPrimitives.WriteInt32LittleEndian(p[20..], pages.MarginTop);
+                    BinaryPrimitives.WriteInt32LittleEndian(p[24..], pages.MarginBottom);
+                    break;
+                case 0x009B:
+                    BinaryPrimitives.WriteUInt16LittleEndian(p[4..], (ushort)pages.Scale);
+                    break;
+                case 0x0083 when shape < layout.ShapeMoves.Length:
+                    var (dx, dy) = layout.ShapeMoves[shape++];
+                    foreach (var (at, by) in new[] { (4, dy), (8, dx), (12, dx), (16, dy) })
+                        BinaryPrimitives.WriteInt32LittleEndian(p[at..], BinaryPrimitives.ReadInt32LittleEndian(p[at..]) + by);
+                    break;
             }
 
-            data[payload + offset] = (byte)value;
-            data[payload + offset + 1] = (byte)(value >> 8);
-            return true;
+            return false;
         });
-        Assert.True(done, $"{edit}: no such record");
+        UpdateFooter(converted);
+        return converted;
     }
 
     /// <summary>

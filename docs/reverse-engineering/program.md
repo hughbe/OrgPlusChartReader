@@ -52,7 +52,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x496F65` | the layout-style table for reading (file to internal) | [layout styles](../format/layout-styles.md) |
 | `0x4911BF` | the `0x0085` reader | [`0x0085`](../format/records/0x0085-picture-data.md) |
 | `0x44803B` | the shape loader's minimum-size check | [`0x0083`](../format/records/0x0083-shape.md#minimum-size) |
-| `0x49A311` | the conversion of a chart from another edition | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
+| `0x49A311` | the conversion of a chart from another edition; sets `+0x2A` to 3, turning fitting to pages off after the open fitted the chart | [versions](../format/versions.md#opening-a-chart-from-another-edition) |
 | `0x4997F1` | picks the four fields the conversion keeps | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x499657` | appends a template's fields to the conversion's four, those `0x49A861` passes | [versions](../format/versions.md#the-four-fields-kept) |
 | `0x49A861` | whether a field is defined and of kind 0, for the conversion's four | [versions](../format/versions.md#the-four-fields-kept) |
@@ -266,6 +266,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x436BF7` | sets a group's rectangle (`+0x1C`) from its contour, the widest reach of each side (`SetRect` at `0x436D83`): a stack's frame, and at the root the chart's outline | [contours](../rendering/contours.md#the-outline), [the page](../rendering/page.md) |
 | `0x4358C0` | a contour's right side, `0x40` + 8*d* bytes after its left | [contours](../rendering/contours.md) |
 | `0x4D3558` | the title layout: the six parts' rectangles from the side widths, then the pagination down. Ported in `Pages` | [drawing](../rendering/drawing.md#the-other-parts) |
+| `0x4D4060` | keeps each drawing shape 6 inside the margins on the span (`+0x7A`, `+0x7E`, `+0x56` − `+0x82`, `+0x5A` − `+0x86`) | [shapes](../rendering/shapes.md#kept-on-the-page) |
+| `0x48C4A5` | on every open: sets the document's `+0x2A` to 3, so the chart frame is always printed | [the chart frame](../rendering/drawing.md#the-chart-frame) |
 | `0x470629` | a title part's height at a width: lays its text out again unless it was laid out at that width less 8 | [drawing](../rendering/drawing.md#the-other-parts) |
 | `0x4AC1DE` | draws one title part, through `0x4ABFC1`, from its rectangle's corner | [drawing](../rendering/drawing.md#printing-it) |
 | `0x4AA598` | the page's background on screen: the page breaks, the margins and the dotted guides at each title side width | [`0x0020`](../format/records/0x0020-page-info.md#the-title-side-widths) |
@@ -278,7 +280,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x423193` | in the row routine: a chain below a silent position is laid out as style 25 | [layout styles](../format/layout-styles.md#styles-the-program-changes-as-it-lays-out) |
 | `0x4356B6` | draws a stack's frame in pieces round its hidden boxes, with a line of pen 0 across each cut; not for listed stacks (`0x43562D`) | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
 | `0x421AAD`–`0x421C5A` | in the column routine: hand the row routine its runs, after the branches are set | [hidden boxes](../rendering/drawing.md#hidden-boxes) |
-| `0x4AAED6` | builds the chart frame's rectangle | drawing |
+| `0x4AAED6` | builds the chart frame's rectangle: the margins on the span, inflated by the border's width (+ 1 across) and the shadow's room | [the chart frame](../rendering/drawing.md#the-chart-frame) |
 | `0x44EFF8` | marks the sides of a box its own lines take | [connectors](../rendering/connectors.md) |
 | `0x455322` | the connector handle routine | [`0x0055`](../format/records/0x0055-connector.md) |
 | `0x448F0C` | the mouse's minimum size for a free line | [`0x0083`](../format/records/0x0083-shape.md) |
@@ -289,6 +291,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 |---|---|---|
 | `0x4CF20C` | draws the chart into a metafile | [rendering](../rendering/README.md) |
 | `0x4AB1FA` | the page painter: the background, the title, the drawing shapes, then the chart's walks for the shadows (`0x5310A4`), for the second shadows (`0x5310A8`, when a painter set `0x5310B0`) and for the chart | [drawing](../rendering/drawing.md#order) |
+| `0x4AB080` | paints the chart frame as a stand-in box, its shadow before the chart's walks and its border after them | [the chart frame](../rendering/drawing.md#the-chart-frame) |
 | `0x431EDC` | the box painter, `DrawPosition` | [drawing](../rendering/drawing.md) |
 | `0x432FC5` | in the box painter: a line after a field (`02`), 2 right of its share or 1 left of where the line below leaves the box (`+0x60`) | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |
 | `0x432DB4`, `0x432F0A` | in the box painter: a line under a field (`03`), between the insets and to the border, at the field's entry's top (`+4`) and own height (`+0x10`); entries of 44 bytes at the box's `+0x158` | [lines inside boxes](../rendering/drawing.md#lines-inside-boxes) |

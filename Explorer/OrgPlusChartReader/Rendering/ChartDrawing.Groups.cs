@@ -52,6 +52,33 @@ public sealed partial class ChartDrawing
         _groups.Walk(top, x, y, area, ref painter);
     }
 
+    /// <summary>
+    /// The chart frame (<c>0x4AB080</c>, docs/rendering/drawing.md#the-chart-frame), painted as a box by the shadow or
+    /// the border painter: its rectangle (<c>0x4AAED6</c>) is the margins' enlarged by its border's widths, one more
+    /// across, and by its shadow's room. A raised, sunken or framed shadow (types 5 to 8) takes no room round the frame.
+    /// </summary>
+    private void PaintFrame(Pages pages, Walk walk)
+    {
+        var e = _layout.Read.Frame;
+        if (e.BorderOuter == 0)
+            return;
+        if (e.ShadowType is > 4 and < 9)
+            e.Shadow = default;
+        int widths = e.BorderOuter + e.BorderGap + e.BorderInner;
+        var r = new Bounds(pages.MarginLeft - widths - 1 - e.Shadow.Left, pages.MarginTop - widths - e.Shadow.Top,
+            pages.SpanWidth - pages.MarginRight + widths + 1 + e.Shadow.Right,
+            pages.SpanHeight - pages.MarginBottom + widths + e.Shadow.Bottom);
+
+        // The page painter clears the second walk's flag after the frame, so its shadow doesn't ask the groups for one.
+        bool second = _secondShadows;
+        _walk = walk;
+        if (walk == Walk.Shadows)
+            Shadow(e, r, 0, 0, 0, 0, 0);
+        else
+            Border(e, r, 0, 0, 0, 0, 0);
+        _secondShadows = second;
+    }
+
     private void Finish()
     {
         var gathered = _primitives;
