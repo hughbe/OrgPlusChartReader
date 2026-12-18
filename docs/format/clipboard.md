@@ -41,6 +41,8 @@ The program registers three formats of its own that carry no data. Each is a 2-b
 
 The copied data itself stays inside the program, which pastes it from its own memory. With `CF_TEXT`, `CF_DIB` and `CF_BITMAP`, these are the formats the program looks for when it updates its menus, to enable Paste.
 
+Edit > Paste on the chart pastes a picture from `CF_DIB`, else `CF_BITMAP` (with `CF_PALETTE`). Only a paste over a picture in a box reads `CF_METAFILEPICT`, before the other two. See [pictures](pictures.md#where-pictures-come-from).
+
 It also registers `Embed Source`, `Link Source`, `STDSCALE` and `Rich Text Format`. `Embed Source` saves the chart into a storage as an [embedded chart](embedding.md).
 
 ## Evidence

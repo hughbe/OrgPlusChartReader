@@ -10,6 +10,7 @@ The parts:
 - **`orgharness.app`** boots `ORGCHART.EXE` (the 1995 build, [versions](../docs/format/versions.md)) headless, opens a file in it and reports the verdict: accepted, or the message the program refuses it with. Any conversion messages the program shows are reported too.
 - **`orgharness.run`** is the command line for opening files, sweeping a field's values and tracing what the program reads.
 - **`orgharness.probes`** watches an open: `ReadTrace` records which bytes of the file the program's code reads, and which functions read them.
+- **`orgharness.stubtrace`** makes a recipe's sample while marking what the harness's Windows answers (`GetTextExtentPointA`, `GetDeviceCaps`, `GetProfileStringA`, the font list and others in `SOURCES`), and reports the saved records and offsets each answer reached: `python -m orgharness.stubtrace Font/FaceArial --boot`.
 - **`orgharness.effects`** changes bytes one at a time and reports what the program then does differently.
 - **`windowsharness.emu`** is the x86-32 emulator underneath (Unicorn). Every Win32 import is a Python stub: `winapi` (kernel), `user32` (a small window system), `gdi32` (device contexts that log every drawing call) and `other` (common dialogs, registry, OLE). `CompareStringA`, `lstrcmpA` and `lstrcmpiA` compare as Windows NT does, from Microsoft's sorting weights for code page 1252 (`windowsharness.collation`). Dialogs are laid out in pixels from their dialog units and font, windows keep their scroll bars' range and position, and the mouse goes to the window that captured it or the one under it (`user32.drag`).
 - **`windowsharness.disasm`** disassembles the program with imports and exports named, and finds callers and function starts.
@@ -145,7 +146,7 @@ The mouse actions are:
 - `ui.connect(box, box, edge, edge)`: draw a connector;
 - `ui.box_rects()` and `ui.box_centres()`: where the boxes are.
 
-The clipboard is real: `ui.set_clipboard(format, data)` puts data on it for Edit > Paste (205), and what the program copies is kept in `emu.state["clipboard"]`. Edit > Copy hands the clipboard an OLE data object of the program's own; `ui.clipboard_object_data(format)` asks it for a format through its `GetData`, as a pasting application would. Format `0xC004` (`ORGPLUS.4`) is the copied chart as an OPX file ([the clipboard](../docs/format/clipboard.md)).
+The clipboard is real: `ui.set_clipboard(format, data)` puts data on it for Edit > Paste (205), and what the program copies is kept in `emu.state["clipboard"]`. `ui.set_clipboard_bitmap(dib, depth, palette)` puts a device bitmap there as `CF_BITMAP` alone, with `CF_PALETTE` if asked, and the program reads its pixels back with `GetDIBits`; the clipboard makes no format from another. Edit > Copy hands the clipboard an OLE data object of the program's own; `ui.clipboard_object_data(format)` asks it for a format through its `GetData`, as a pasting application would. Format `0xC004` (`ORGPLUS.4`) is the copied chart as an OPX file ([the clipboard](../docs/format/clipboard.md)).
 
 Mouse work happens at View > Actual Size, because zoomed out to fit the window the painter draws some boxes as outlines only. `ui.restore_view()` puts the view back, and recipes do this before saving.
 

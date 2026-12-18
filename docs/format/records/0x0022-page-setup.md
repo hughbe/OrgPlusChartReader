@@ -26,7 +26,7 @@ Measurements are in view units.
 | 34 | u16 | use the default printer | 1: the chart prints to the default Windows printer, and the reader drops a saved printer name that differs from it. 0: the chart keeps its own printer. |
 | 36 | u32 | **chart anchor x** | The x of the chart's stem on the page. Used when offset 10 is clear. |
 | 40 | u32 | **chart anchor y** | The top of the chart, measured from the top of the page. Used when offset 8 is clear. |
-| 44 | string | printer | `device,driver,port`, such as `HP LaserJet 4/4M Plus PS 600,adobeps,LPT2:`. Often empty: a single NUL. |
+| 44 | string | printer | `device,driver,port`, such as `HP LaserJet 4/4M Plus PS 600,adobeps,LPT2:`. Often empty: a single NUL. When offset 34 is 1, the program saves the default printer: the `device=` line of the `[windows]` section of `WIN.INI`, as it is when the chart is saved. |
 
 How the margins, centring flags and anchor place the chart is in [The page](../../rendering/page.md).
 
@@ -60,3 +60,5 @@ When the program opens a chart from another edition it clears offset 8 and sets 
 
 - The pagination routine at `0x4D23C0` reads the two centring flags (document flags `0x00040000` and `0x00020000`).
 - A new chart and the [`0x0089`](0x0089-dev-mode.md) reader both set the edge allowance from what the printer reports.
+- `orgharness.stubtrace` follows the harness's answers to the saved file. The printer string at offset 44 comes from `GetProfileStringA` called in `0x4E14D9`. The harness has no `WIN.INI`, so its samples save an empty string. With `device=HP LaserJet 4,HPPCL5E,LPT1:` in `WIN.INI`, the program saved `HP LaserJet 4,HPPCL5E,LPT1:` (`test_the_saved_printer_is_the_default_printer_in_win_ini`).
+- The anchor x at offset 36 is computed from `GetTextExtentPointA` (called in `0x4E7BE0`) and `GetTextMetricsA` (`0x4E794D`): it depends on the widths of the chart's text, so it is only as faithful as the harness's text measurement.

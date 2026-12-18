@@ -34,9 +34,9 @@ The records that follow, by type, are in [the structure](../structure.md#drawing
 | 3 | horizontal line | |
 | 4 | vertical line | |
 | 5 | free (diagonal) line | |
-| 6 | picture | program only |
+| 6 | picture | program only: what pasting a device bitmap (`CF_BITMAP`) makes, stored as [`0x0081` and `0x0082`](0x0081-0x0082-bitmap.md) |
 | 7 | connector | never written here: connectors go in `0x4012` as [`0x0055`](0x0055-connector.md) |
-| 8 | picture | program only: what pasting a bitmap makes |
+| 8 | picture | program only: what pasting a packed bitmap (`CF_DIB`) makes |
 
 Types 6 and 8 share their editing code.
 
