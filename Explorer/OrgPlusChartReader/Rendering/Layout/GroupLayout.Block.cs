@@ -65,7 +65,7 @@ public partial class GroupLayout
     {
         int lines = LinesOffset(g);
         int contour = lines + SegmentSize * g.SegmentRoom;
-        var block = new byte[contour + 8 * g.ContourSteps.Length + 4];
+        var block = new byte[contour + 8 * g.ContourSlots + 4];
         Span<byte> b = block;
         // The header: class 0x65 and the id, then a dword whose low half is 2 and whose top byte is left from the
         // heap (never 0 in the recordings).
@@ -164,7 +164,7 @@ public partial class GroupLayout
         }
 
         int contour = e + SegmentSize * g.SegmentRoom;
-        for (int s = 0; s < g.ContourSteps.Length; s++)
+        for (int s = 0; s < g.ContourSlots; s++)
         {
             F(b, contour + 8 * s, ref g.ContourSteps[s].Height, write);
             F(b, contour + 8 * s + 4, ref g.ContourSteps[s].Reach, write);

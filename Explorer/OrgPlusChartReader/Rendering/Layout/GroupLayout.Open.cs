@@ -21,9 +21,36 @@ public partial class GroupLayout
     /// text control that measures with <paramref name="catalog"/>, each run's face taken through the document's face
     /// map. The control is made again for each sizing, as the program's driver makes it.
     /// </summary>
-    public static GroupLayout Open(ChartGroups chart, FontCatalog catalog)
+    public static GroupLayout Open(ChartGroups chart, FontCatalog catalog) => Open(chart, catalog, null);
+
+    /// <summary>
+    /// Makes a layout of <paramref name="chart"/>'s groups as <see cref="Open(ChartGroups, FontCatalog)"/> does, with
+    /// <paramref name="reuse"/>'s text control when it measures with the same catalog: a layout before, which is no
+    /// longer valid.
+    /// </summary>
+    public static GroupLayout Open(ChartGroups chart, FontCatalog catalog, GroupLayout? reuse)
     {
         var faces = chart.Faces;
+        Func<int, string?> faceName = face =>
+        {
+            // A face past the map is the first installed font (0x4DEB14). For an index the file's table doesn't
+            // give, the program takes the bytes before the font list as the font: in the harness they name no
+            // installed face, so GDI gives its stand-in for a proportional face.
+            int at = (uint)face < (uint)faces.Length ? faces[face] : 0;
+            return at >= 0 ? FontCatalog.InstalledFamilies[at] : "";
+        };
+
+        TextControl control;
+        if (reuse?.Control is { } old && ReferenceEquals(old.Catalog, catalog))
+        {
+            old.Reset(faceName, reuse._faces.AsSpan().SequenceEqual(faces));
+            control = old;
+        }
+        else
+        {
+            control = new TextControl(catalog, faceName);
+        }
+
         return new GroupLayout(chart.Groups)
         {
             SubtreeGap = chart.SubtreeGap,
@@ -32,16 +59,13 @@ public partial class GroupLayout
             Templates = chart.Templates,
             Texts = chart.Texts,
             ControlFormat = DocumentFormat,
-            Control = new TextControl(catalog, face =>
-            {
-                // A face past the map is the first installed font (0x4DEB14). For an index the file's table doesn't
-                // give, the program takes the bytes before the font list as the font: in the harness they name no
-                // installed face, so GDI gives its stand-in for a proportional face.
-                int at = (uint)face < (uint)faces.Length ? faces[face] : 0;
-                return at >= 0 ? FontCatalog.InstalledFamilies[at] : "";
-            }),
+            Control = control,
+            _faces = faces,
         };
     }
+
+    /// <summary>The face map the control's face names come from.</summary>
+    private int[] _faces = [];
 
     /// <summary>
     /// Makes the sizing driver's text control (<c>0x43F494</c>, docs/rendering/text-control.md#making-the-control):

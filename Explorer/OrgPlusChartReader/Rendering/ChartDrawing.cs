@@ -201,6 +201,8 @@ public sealed partial class ChartDrawing
     public static ChartDrawing Draw(ChartLayout layout, in Bounds area)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        if (layout.IsReused)
+            throw new InvalidOperationException("The layout's storage was given to another layout.");
         var drawing = new ChartDrawing(layout.Chart, layout);
         drawing.PaintTitle(layout.Pages, layout.Read.Title, area);
         drawing._part = Part.Pictures;

@@ -67,9 +67,11 @@ public static partial class GroupReader
     /// group with no boxes, a silent position where the group allows none, a parent box that isn't there, or groups
     /// hung more than 50 deep.</exception>
     /// <param name="today">The date a date code shows (<c>0x0061</c> property 4); now when not given.</param>
-    public static ChartGroups Read(OrganizationChart file, DateTime? today = null)
+    /// <param name="reuse">Groups read before, whose arrays and text blocks these take where they are the sizes they
+    /// need. They are no longer valid.</param>
+    public static ChartGroups Read(OrganizationChart file, DateTime? today = null, ChartGroups? reuse = null)
     {
-        using var reader = new Reader();
+        using var reader = new Reader(reuse);
         if (today is { } date)
             reader.Today = date;
         reader.FollowRecordBuffer(file.Records);
@@ -88,13 +90,50 @@ public static partial class GroupReader
             }
         }
 
-        return new ChartGroups(reader.Groups.ToArray(), reader.Levels, reader.Root, reader.SubtreeGap,
-            reader.BoxTexts.ToArray(), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates,
+        return new ChartGroups(ToArray(reader.Groups, reuse?.Groups), reader.Levels, reader.Root, reader.SubtreeGap,
+            ToArray(reader.BoxTexts, reuse?.Texts), reader.FieldTexts, reader.TitleTexts, reader.Faces, reader.Templates,
             reader.SilentPositions.ToArray()) { Frame = reader.Frame, Pictures = reader.Pictures };
+    }
+
+    /// <summary>A list's items in <paramref name="old"/> when it is as long, or else in a new array.</summary>
+    private static T[] ToArray<T>(List<T> list, T[]? old)
+    {
+        if (old is null || old.Length != list.Count)
+            return list.ToArray();
+        list.CopyTo(old);
+        return old;
     }
 
     private sealed partial class Reader
     {
+        /// <summary>The groups and texts of a layout before, whose storage this one takes.</summary>
+        private readonly ChartGroups? _old;
+
+        public Reader(ChartGroups? old)
+        {
+            _old = old;
+            FieldTexts = old?.Fields ?? new TextCollection();
+            TitleTexts = old?.Title ?? new TextCollection();
+            FieldTexts.Clear();
+            TitleTexts.Clear();
+        }
+
+        /// <summary>The group with this id in the layout before, if any.</summary>
+        private Group? OldGroup(int id) => _old is { } old && (uint)id < (uint)old.Groups.Length ? old.Groups[id] : null;
+
+        /// <summary>A box's texts: those of the box read in the same place in the layout before, emptied, or new.</summary>
+        private TextCollection NewBoxTexts(int box)
+        {
+            if (_old is { } old && (uint)box < (uint)old.Texts.Length)
+            {
+                var texts = old.Texts[box];
+                texts.Clear();
+                return texts;
+            }
+
+            return new TextCollection();
+        }
+
         public readonly List<Group?> Groups = [];
         public readonly List<(int Group, int Entry)> SilentPositions = [];
         public readonly Levels Levels = new(0, 1);
@@ -414,16 +453,14 @@ public static partial class GroupReader
                 throw new InvalidDataException($"Group {id} is in the file twice.");
 
             int parent = record.ParentGroupId;
-            var group = new Group(id, count, 0, 0)
-            {
-                Flags = GroupFlags.Stale | (record.AllowsSilentPositionAnywhere ? GroupFlags.SilentAnywhere : 0),
-                Parent = parent,
-                ParentEntry = record.ParentBoxNumber,
-                Style = ofAssistants ? 29 : 0,
-                LineThickness = Canvas.LineThickness,
-                LineColour = Canvas.LineColour,
-                Extra = silentLast ? 1 : 0,
-            };
+            var group = Group.Recycle(id, count, OldGroup(id));
+            group.Flags = GroupFlags.Stale | (record.AllowsSilentPositionAnywhere ? GroupFlags.SilentAnywhere : 0);
+            group.Parent = parent;
+            group.ParentEntry = record.ParentBoxNumber;
+            group.Style = ofAssistants ? 29 : 0;
+            group.LineThickness = Canvas.LineThickness;
+            group.LineColour = Canvas.LineColour;
+            group.Extra = silentLast ? 1 : 0;
             SetLineShadow(group, Canvas.LineShadow);
             ApplySpacing(group, Canvas.Layout);
             for (int i = 0; i < count; i++)
@@ -601,10 +638,7 @@ public static partial class GroupReader
                 if (depth != group.ContourDepth)
                 {
                     // The block grows at its end, where the contour is: the steps already there stay where they are.
-                    var steps = group.ContourSteps;
-                    Array.Resize(ref steps, Contour.Slots(depth));
-                    group.ContourSteps = steps;
-                    group.ContourDepth = depth;
+                    group.SetContourDepth(depth);
                 }
 
                 if (group.Parent == -1)
@@ -624,8 +658,7 @@ public static partial class GroupReader
             uint flags = 2;
             if (group.SegmentRoom != 0 && (group.Segments[0].Flags & 8) != 0)
                 flags |= 0x18;
-            var segments = group.Segments;
-            Array.Resize(ref segments, Math.Max(room, 1));
+            var segments = Group.Resize(group.Segments, Math.Max(room, 1), ref group.SpareSegments);
             for (int s = group.SegmentRoom; s < room; s++)
                 segments[s] = new Segment { Flags = flags };
             group.Segments = segments;
@@ -696,7 +729,7 @@ public static partial class GroupReader
             else
             {
                 entry.Box = _boxes++;
-                BoxTexts.Add(new TextCollection());
+                BoxTexts.Add(NewBoxTexts(_boxes - 1));
             }
 
             Set(ref entry.Flags, EntryFlags.Hidden, box.IsHidden);

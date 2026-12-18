@@ -148,7 +148,7 @@ internal static class Blocks
         }
 
         int contour = I(b, 0xA4);
-        for (int s = 0; s < g.ContourSteps.Length; s++)
+        for (int s = 0; s < g.ContourSlots; s++)
         {
             g.ContourSteps[s] = new Step(I(b, contour + 8 * s), I(b, contour + 8 * s + 4));
         }
@@ -219,8 +219,8 @@ internal static class Blocks
             to.Segments = from.Segments;
         to.SegmentRoom = from.SegmentRoom;
         to.ContourDepth = from.ContourDepth;
-        if (to.ContourSteps.Length == from.ContourSteps.Length)
-            from.ContourSteps.CopyTo(to.ContourSteps, 0);
+        if (to.ContourSteps.Length >= from.ContourSlots)
+            from.ContourSteps.AsSpan(0, from.ContourSlots).CopyTo(to.ContourSteps);
         else
             to.ContourSteps = from.ContourSteps;
     }
@@ -354,7 +354,7 @@ internal static class Blocks
         }
 
         int contour = I(b, 0xA4);
-        for (int s = 0; s < g.ContourSteps.Length; s++)
+        for (int s = 0; s < g.ContourSlots; s++)
         {
             W(b, contour + 8 * s, g.ContourSteps[s].Height);
             W(b, contour + 8 * s + 4, g.ContourSteps[s].Reach);
@@ -604,7 +604,7 @@ internal static class Blocks
             return $"segment {s} {new[] { "y1", "x1", "y2", "x2", "flags" }[(at - lines) % 0x14 / 4]}";
         }
 
-        if (at >= contour && at < contour + 8 * g.ContourSteps.Length)
+        if (at >= contour && at < contour + 8 * g.ContourSlots)
         {
             int slot = (at - contour) / 8, side = g.ContourDepth + 8;
             string which = slot < side ? "left" : "right";

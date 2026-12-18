@@ -198,6 +198,14 @@ File.WriteAllBytes("chart.png", raster.ToPng());
 
 The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another size to lay the chart out on a different page ([the page](rendering/page.md)).
 
+A viewer that lays a chart out again, after an edit or on another page, can pass the layout before as `reuse`:
+
+```csharp
+layout = ChartLayout.Compute(model, fonts, reuse: layout);
+```
+
+The new layout takes the old one's groups, entries, texts, field places, placements and text control, wherever they are the sizes it needs, and makes new ones where they aren't. It comes out the same as a layout made from nothing. The old layout is then marked `IsReused`: drawing it, or passing it as `reuse` again, throws, since its storage is now the new layout's.
+
 ### How the layout is written
 
 The layout is a port of the program's own routines, read from its decompiled code, and is in `Rendering/Layout`. [How the program goes through the groups](rendering/groups.md) describes them.
@@ -322,7 +330,16 @@ The layout's time goes mostly to reading the groups, which builds each box's tex
 - the sizing stores a text's measure in its slot, in place of the text, moving the objects after it only when the sizes differ;
 - the text control keeps the font it found for each face, height and style.
 
-What a layout still allocates is its model: each box's block of texts (about 210 bytes a field and a 172-byte header), an entry (about 260 bytes) and the field places for each box, and the placements it returns.
+What a new layout still allocates is its model: each box's block of texts (about 210 bytes a field and a 172-byte header), an entry (about 260 bytes) and the field places for each box, and the placements it returns. A layout that [reuses](#what-the-layout-gives) the one before keeps that model and allocates little more than the reader's lists and the group objects themselves:
+
+| Chart | New layout | Reused |
+|---|---|---|
+| a sample, on average | 22 KB | 8.5 KB |
+| 373 boxes in columns | 0.65 MB | 21 KB |
+| 433 boxes in stacks | 0.75 MB | 21 KB |
+| a chain 24 deep | 0.16 MB | 27 KB |
+
+It takes the same time as a new layout, or up to a fifth less on the large charts. To make that possible, a group's contour may be kept in a longer array than its depth needs: `Group.ContourSlots` says how many of `ContourSteps` it takes.
 
 ## The Swift reader
 
