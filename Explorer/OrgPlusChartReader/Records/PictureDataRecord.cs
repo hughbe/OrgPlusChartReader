@@ -55,7 +55,11 @@ public class PictureDataRecord : OrganizationChartRecord
         /// <summary>A packed device-independent bitmap (picture class 0x6E), as pasted from the clipboard.</summary>
         PackedBitmap = 0,
 
-        /// <summary>A metafile (picture class 0x6D).</summary>
+        /// <summary>
+        /// A Windows metafile (picture class 0x6D), as <c>GetMetaFileBitsEx</c> gives it: a <c>METAHEADER</c>, then the
+        /// records. The program makes one when a metafile is pasted over a picture in a box, with <see cref="Bounds"/> the
+        /// clipboard's <c>METAFILEPICT</c> extents in view units (docs/format/pictures.md).
+        /// </summary>
         Metafile = 1,
     }
 }

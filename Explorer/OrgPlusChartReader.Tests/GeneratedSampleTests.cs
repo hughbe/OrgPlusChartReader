@@ -3081,6 +3081,32 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("BoxMetafile", 72, 144, 72, 200, 100)]
+    [InlineData("BoxMetafileUnsized", 72, 50, 50, 100, 100)] // extents of 0 or less give 50
+    [InlineData("BoxMetafileLarge", 56044, 144, 72, 200, 100)]
+    public void PastedMetafile_IsOneChunkOfKindMetafile(string name, int length, int width, int height, int shownWidth, int shownHeight)
+    {
+        // docs/format/pictures.md#pasting-over-a-picture-in-a-box: a metafile pasted over a picture in a box
+        var records = Records($"Picture/{name}");
+        var chunk = records.OfType<PictureDataRecord>().Single();
+        Assert.Equal(PictureDataRecord.PictureKind.Metafile, chunk.Kind);
+        Assert.Equal(1, chunk.ChunkCount);
+        Assert.Equal(((short)0, (short)0, (short)width, (short)height), chunk.Bounds);
+        Assert.Equal(length, chunk.Data.Length);
+
+        // a METAHEADER: type 1 (in memory), 9 words long, version 0x300, then the file's size in words
+        byte[] data = PictureDataRecord.Combine([chunk]);
+        Assert.Equal((1, 9, 0x300), (BitConverter.ToUInt16(data, 0), BitConverter.ToUInt16(data, 2), BitConverter.ToUInt16(data, 4)));
+        Assert.Equal((uint)(length / 2), BitConverter.ToUInt32(data, 6));
+        Assert.Empty(records.OfType<BitmapHeaderRecord>());
+
+        // the box's picture is shown fitted inside the old one's 200 x 100, keeping the metafile's proportions
+        var size = records.OfType<PictureSizeRecord>().Last();
+        Assert.Equal((shownWidth, shownHeight), ((int)size.Width, (int)size.Height));
+        Assert.Equal((size.Width, size.Height), (size.Width2, size.Height2));
+    }
+
+    [Theory]
     [InlineData("Paste24Bit", 64, 32)]
     [InlineData("PasteLarge", 400, 100)]
     [InlineData("PasteScaled", 720, 576)] // 1000 x 800, scaled down to fit 5 x 4 inches

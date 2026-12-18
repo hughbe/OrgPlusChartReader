@@ -48,6 +48,7 @@ class Recipe:
     # instead of a base: a text file to import, {"data", "ext" ("TXT" or "TAB"), "employee", "manager"}, the columns
     # dragged to the names in the matching dialog (both None to answer that the records don't name their managers)
     text: Optional[dict] = None
+    build: Optional[Callable[[], bytes]] = None  # instead of a base: a function that makes the chart
 
 
 def _numbered(count, extra=None):
@@ -344,6 +345,73 @@ def _paste_bitmap(width: int, height: int, bpp: int = 24, palette: bool = False,
         ui.set_clipboard_bitmap(dib, bpp, palette)
         ui.command(205)  # Edit > Paste, with nothing selected
     step.__doc__ = f"paste a {width} x {height} {bpp}-bit device bitmap (CF_BITMAP{' and CF_PALETTE' if palette else ''})"
+    return step
+
+
+def box_picture(size=(200, 100), crop=(0, 0)) -> bytes:
+    """A one-box chart whose Title field is a Picture field (kind 4) holding Picture/Paste24Bit's bitmap, shown at
+    `size` (its 0x0080), as docs/format/pictures.md#a-picture-in-a-box says such a file must be. Microsoft's
+    edition can't make one, but opens and edits it."""
+    import copy
+
+    picture = opx.parse(open(os.path.join(REPO_DIR, "Samples", "Generated", "Picture", "Paste24Bit.opx"), "rb").read())
+    tree = opx.parse(trees.build([], texts={1: ["Box one", "", "", ""]}))
+    sections = []
+
+    def walk(item, path):
+        for child in item.children:
+            if child.is_section:
+                sections.append((child, path + [child.id]))
+                walk(child, path + [child.id])
+
+    walk(tree.root, [])
+    definitions = next(s for s, path in sections if path[-1] == 0x4008 and 0x4005 in path)
+    [c for c in definitions.children if c.id == 0x0012][1].payload[0:2] = struct.pack("<H", 4)  # Title: a Picture
+    box = next(s for s, path in sections if path[-1] == 0x4008 and 0x4007 in path)
+    kids = box.children
+    i = next(k for k, c in enumerate(kids) if c.id == 0x0011 and c.payload[:2] == b"\x01\x00")
+    rest = kids[i + 1:]
+    end = next((k for k, c in enumerate(rest) if c.id == 0x0011), len(rest))
+    records = [copy.deepcopy(r) for r in picture.find(0x0085)] + [copy.deepcopy(picture.find(0x0080)[0])]
+    records[-1].payload[2:10] = struct.pack("<II", *size)
+    records[-1].payload[18:26] = struct.pack("<II", *crop)
+    box.children = kids[:i + 1] + records + [c for c in rest[:end] if c.id != 0x0060] + rest[end:]
+    return opx.serialize(tree)
+
+
+def wmf_record(function: int, *words: int) -> bytes:
+    """A metafile record (MS-WMF 2.3): its size in words, its function, then its parameters."""
+    return struct.pack("<IH", 3 + len(words), function) + struct.pack(f"<{len(words)}h", *words)
+
+
+def wmf(records: Sequence[bytes]) -> bytes:
+    """A standard Windows metafile, as GetMetaFileBitsEx gives one: META_HEADER, the records, META_EOF."""
+    body = b"".join(records) + struct.pack("<IH", 3, 0)
+    largest, at = 3, 0
+    while at < len(body):
+        size = struct.unpack_from("<I", body, at)[0]
+        largest, at = max(largest, size), at + 2 * size
+    return struct.pack("<HHHIHIH", 1, 9, 0x300, 9 + len(body) // 2, 0, largest, 0) + body
+
+
+# window origin and extent, a rectangle and an ellipse: a picture 1000 x 500 in its own units
+SMALL_WMF = wmf([wmf_record(0x020B, 0, 0), wmf_record(0x020C, 500, 1000), wmf_record(0x041B, 490, 990, 10, 10),
+                 wmf_record(0x0418, 400, 800, 100, 200)])
+
+
+def _paste_metafile_into_box(data: bytes, mm: int, x_ext: int, y_ext: int):
+    """Select the box, click its first line to edit it, click its picture, and paste a metafile put on the
+    clipboard as CF_METAFILEPICT alone, extents in 0.01 mm."""
+    def step(ui):
+        ui.actual_size()
+        left, top, right, bottom = ui.box_rects()[0]
+        x = (left + right) // 2
+        for y in ((top + bottom) // 2, top + 20, top + 80):  # the box, its Name line, its picture
+            ui.click(ui.chart_window, x, y)
+        ui.set_clipboard_metafile(data, mm, x_ext, y_ext)
+        ui.command(205)  # Edit > Paste
+    step.__doc__ = (f"paste a {len(data)}-byte metafile (CF_METAFILEPICT, mapping mode {mm}, extents {x_ext} x {y_ext})"
+                    " over the box's picture")
     return step
 
 
@@ -1456,6 +1524,17 @@ def _picture_recipes() -> List[Recipe]:
                note="a 64 x 32 black and white bitmap pasted as CF_BITMAP"),
         Recipe("Picture/PasteBitmapLarge", one, [_paste_bitmap(400, 100, 24, across=True)],
                note="a 400 x 100 bitmap pasted as CF_BITMAP, in six chunks, red, green and blue stripes from the bottom"),
+        Recipe("Picture/BoxMetafile", "", [_paste_metafile_into_box(SMALL_WMF, 8, 2540, 1270)], build=box_picture,
+               note="a 1 x 0.5 inch metafile pasted over a 200 x 100 picture in a box: one 0x0085 of kind 1, 144 x 72"),
+        Recipe("Picture/BoxMetafileUnsized", "", [_paste_metafile_into_box(SMALL_WMF, 7, -2540, -1270)],
+               build=box_picture,
+               note="a metafile with no size (negative extents) pasted over a picture in a box: 50 x 50, shown 100 x 100"),
+        Recipe("Picture/BoxMetafileLarge", "",
+               [_paste_metafile_into_box(wmf([wmf_record(0x020B, 0, 0), wmf_record(0x020C, 500, 1000)] +
+                                             [wmf_record(0x041B, 10 + i % 400, 20 + i % 900, 10, 10)
+                                              for i in range(4000)]), 8, 2540, 1270)],
+               build=box_picture,
+               note="a 56 044-byte metafile pasted over a picture in a box: one chunk, which the program can't reopen"),
     ]
 
 
@@ -1780,6 +1859,8 @@ RECIPES: List[Recipe] = (_menu_recipes() + _colour_recipes() + _font_recipes() +
 
 
 def _base(recipe: Recipe) -> bytes:
+    if recipe.build is not None:
+        return recipe.build()
     if recipe.text is not None:
         return recipe.text["data"]
     if recipe.org is not None:
@@ -1812,6 +1893,8 @@ def make(chart: OrgChart, recipe: Recipe) -> dict:
         accepted = verdict.accepted
     result = {"name": recipe.name, "base": recipe.base, "note": recipe.note,
               "commands": [getattr(c, "__doc__", None) or repr(c) if callable(c) else c for c in recipe.commands]}
+    if recipe.build is not None:
+        result["build"] = f"orgharness.generate.{recipe.build.__name__}()"
     if recipe.tree is not None:
         result["tree"] = recipe.tree
         result["texts"] = {str(b): list(lines) for b, lines in sorted((recipe.texts or {}).items())}

@@ -251,7 +251,13 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42C754` | the line painter, with the dash patterns | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
-| `0x4CDEF7` | reads a picture from the clipboard: `CF_METAFILEPICT`, else `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x44B05E` | Edit > Paste on the chart: pastes boxes in the program's own formats, or a picture with `0x46271C` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x46271C` | pastes a picture shape from `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE`; never `CF_METAFILEPICT` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x4F61FC` | an Edit command (201–211) in a box's edit session; with no text control open it sends the command to `0x4F6170`, then `0x4CE5DA` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CE5DA` | the commands for a picture selected in a box's edit session: Edit > Copy (203), Paste (205) and Clear (211) | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CDEF7` | reads a picture in a box from the clipboard: `CF_METAFILEPICT`, else `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CDD43` | reads `CF_METAFILEPICT`: the rectangle from its extents (× 144 ÷ 2540, 50 when 0 or less), then `CopyMetaFileA` and `GetMetaFileBitsEx` | [`0x0085`](../format/records/0x0085-picture-data.md#picture-kind) |
+| `0x4620B0` | draws a metafile picture with `PlayMetaFile` | [shapes](../rendering/shapes.md#pictures) |
 | `0x460080` | turns a bitmap and palette into a DIB with `GetDIBits`, in bands of about 20 000 bytes from the top | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#a-pasted-bitmap) |
 | `0x44D989` | takes `CF_PALETTE` and turns a bitmap into a DIB with `0x460080` | pictures |
 | `0x46246D` | draws a bitmap picture, one `StretchDIBits` per chunk from the top, setting the shared header's `biHeight` to each chunk's rows | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |

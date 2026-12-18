@@ -376,7 +376,7 @@ def test_a_pasted_cf_bitmap_is_saved_as_a_bitmap_with_a_palette(chart, bpp, pale
 
 
 def test_paste_takes_cf_dib_before_cf_bitmap(chart):
-    """0x4CDEF7 asks for CF_BITMAP only when the clipboard has neither CF_DIB nor CF_METAFILEPICT."""
+    """0x46271C, Edit > Paste on the chart, asks for CF_BITMAP only when the clipboard has no CF_DIB."""
     def step(ui):
         ui.set_clipboard_bitmap(generate._dib(64, 32, 24), 24)
         ui.set_clipboard(8, generate._dib(64, 32, 24))
@@ -388,19 +388,148 @@ def test_paste_takes_cf_dib_before_cf_bitmap(chart):
     assert struct.unpack_from("<H", tree.find(0x0083)[0].payload, 2)[0] == 8
 
 
+def _paste_on_chart(chart, *formats):
+    def step(ui):
+        for f in formats:
+            if f == "metafile":
+                ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270)
+            elif f == "dib":
+                ui.set_clipboard(8, generate._dib(16, 8, 24))
+            else:
+                ui.set_clipboard_bitmap(generate._dib(16, 8, 24), 24)
+        ui.command(205)
+    step.__doc__ = f"paste with {', '.join(formats)} on the clipboard"
+    return generate.make(chart, generate.Recipe("Picture/Chart", "Samples/Layout/OneBox.opx", [step]))
+
+
+@pytest.mark.parametrize("formats, records", [
+    (("metafile",), set()), (("metafile", "dib"), {0x0085}), (("metafile", "bitmap"), {0x0081, 0x0082}),
+])
+def test_chart_paste_ignores_a_metafile(chart, formats, records):
+    """docs/format/pictures.md#where-pictures-come-from: Edit > Paste on the chart (0x46271C) never reads
+    CF_METAFILEPICT. With only a metafile it pastes nothing; with a bitmap too it pastes the bitmap."""
+    result = _paste_on_chart(chart, *formats)
+    tree = opx.parse(result["saved"])
+    assert {r.id for r, _ in tree.root.walk() if r.id in (0x0081, 0x0082, 0x0085)} == records
+    if not records:
+        assert not tree.find(0x0083)
+        assert result["messages"] == ["You must first select a single box.\nPress F1 for Help."]
+
+
+def _paste_into_box(chart, put, size=(200, 100)):
+    def step(ui):
+        ui.actual_size()
+        left, top, right, bottom = ui.box_rects()[0]
+        for y in ((top + bottom) // 2, top + 20, top + 80):  # the box, its Name line, its picture
+            ui.click(ui.chart_window, (left + right) // 2, y)
+        put(ui)
+        ui.command(205)
+    step.__doc__ = "paste over the box's picture"
+    result = generate.make(chart, generate.Recipe("Picture/Box", "", [step], build=lambda: generate.box_picture(size)))
+    return opx.parse(result["saved"])
+
+
+def _box_size(tree):
+    return struct.unpack_from("<2I", tree.find(0x0080)[-1].payload, 2)
+
+
+@pytest.mark.parametrize("mm, extents, rect, shown", [
+    (8, (2540, 1270), (144, 72), (200, 100)),  # MM_ANISOTROPIC, 1 x 0.5 inch
+    (7, (-2540, -1270), (50, 50), (100, 100)),  # MM_ISOTROPIC with no size: 50 x 50
+    (1, (200, 100), (11, 5), (200, 90)),  # MM_TEXT: still read as 0.01 mm
+    (8, (254, 127), (14, 7), (200, 100)),  # a small picture is scaled up
+    (8, (882, 2646), (50, 150), (33, 100)),
+])
+def test_a_pasted_metafile_is_kind_1(chart, mm, extents, rect, shown):
+    """docs/format/pictures.md#pasting-over-a-picture-in-a-box: a metafile pasted over a picture in a box is one
+    0x0085 of kind 1 holding GetMetaFileBitsEx's bits, its rectangle the METAFILEPICT extents x 144 / 2540
+    (0x4CDD43), and it is shown fitted inside the old picture's size."""
+    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, mm, *extents))
+    [chunk] = [bytes(r.payload) for r in tree.find(0x0085)]
+    assert struct.unpack_from("<HHHH4h", chunk) == (1, len(generate.SMALL_WMF), 1, 1, 0, 0, *rect)
+    assert chunk[16:] == generate.SMALL_WMF
+    assert _box_size(tree) == shown
+
+
+@pytest.mark.parametrize("size, shown", [((100, 50), (100, 50)), ((400, 300), (400, 200))])
+def test_a_pasted_picture_fits_the_old_ones_size(chart, size, shown):
+    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270), size)
+    assert _box_size(tree) == shown
+    box = tree.find(0x0080)[-1].payload
+    assert struct.unpack_from("<6I", box, 2) == (*shown, *shown, 0, 0)
+
+
+@pytest.mark.parametrize("formats, records", [
+    (("metafile",), [0x0085]), (("dib",), [0x0085]), (("bitmap",), [0x0081, 0x0082]),
+    (("metafile", "dib"), [0x0085]), (("dib", "bitmap"), [0x0085]), (("metafile", "bitmap"), [0x0085]),
+])
+def test_box_paste_takes_a_metafile_first(chart, formats, records):
+    """0x4CDEF7 takes CF_METAFILEPICT, else CF_DIB, else CF_BITMAP: a metafile is kind 1, a DIB kind 0."""
+    def put(ui):
+        for f in formats:
+            if f == "metafile":
+                ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270)
+            elif f == "dib":
+                ui.set_clipboard(8, generate._dib(16, 8, 24))
+            else:
+                ui.set_clipboard_bitmap(generate._dib(16, 8, 24), 24)
+    tree = _paste_into_box(chart, put)
+    found = [r for r, _ in tree.root.walk() if r.id in (0x0081, 0x0082, 0x0085)]
+    assert sorted({r.id for r in found}) == records
+    if records == [0x0085]:
+        kind = struct.unpack_from("<H", found[0].payload, 6)[0]
+        assert kind == (1 if "metafile" in formats else 0)
+
+
+@pytest.mark.parametrize("rects, accepted", [(2337, True), (2338, False)])
+def test_a_pasted_metafile_of_32768_bytes_is_refused(chart, rects, accepted):
+    """docs/format/records/0x0085-picture-data.md#the-length-is-read-as-signed, in box text."""
+    data = generate.wmf([generate.wmf_record(0x020B, 0, 0), generate.wmf_record(0x020C, 500, 1000)] +
+                        [generate.wmf_record(0x041B, 10, 20, 10, 10)] * rects)
+    assert (len(data) < 32768) == accepted
+    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(data, 8, 2540, 1270))
+    verdict = chart.open(opx.serialize(tree))
+    assert verdict.accepted == accepted
+    if not accepted:
+        assert "maximum number of characters per box" in verdict.message
+
+
+def test_a_metafile_picture_is_played_into_the_shown_rectangle(chart):
+    """docs/rendering/shapes.md#pictures: 0x4620B0 clips to the shown rectangle, sets the window extent to the
+    0x0085 rectangle and plays the metafile."""
+    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270))
+    chart.open(opx.serialize(tree))
+    emu = chart.emu
+    emu.log_apis = True
+    start = len(emu.api_log)
+    chart.paint()
+    log = emu.api_log[start:]
+    k = next(i for i, c in enumerate(log) if c.name == "PlayMetaFile")
+    calls = {c.name: c.args for c in log[k - 6:k]}
+    assert tuple(calls["IntersectClipRect"][1:]) == (0, 0, 200, 100)
+    assert tuple(calls["SetWindowOrgEx"][1:3]) == (0, 0)
+    assert tuple(calls["SetWindowExtEx"][1:3]) == (144, 72)
+
+
 FACE_ARIAL = os.path.join(REPO, "Samples", "Generated", "Font", "FaceArial.opx")
 
 
-@pytest.mark.parametrize("edit", ["set=0x0025:2:hex=" + b"arial".hex(), "set=0x0025:2:hex=" + b"ARIAL".hex(),
-                                  "set=0x009C:2:u16=161", "set=0x009C:2:u16=2"])
-def test_the_saved_font_is_the_one_the_program_matched(chart, edit):
-    """docs/format/records/0x0025-0x009c-fonts.md: the save writes the installed font's entry (0x4DDBDF), so the
-    face is spelled as Windows lists it, and a character set the harness's font list doesn't have becomes ANSI."""
-    verdict = chart.open(mutate.edit(read(FACE_ARIAL), [edit]), save=True)
+@pytest.mark.parametrize("face, charset, saved_face, saved_charset", [
+    (b"arial", 0, b"Arial", 0), (b"ARIAL", 0, b"Arial", 0),
+    (b"Arial", 161, b"Arial", 161), (b"Arial", 204, b"Arial", 204), (b"Arial", 238, b"Arial", 238),
+    (b"Arial", 2, b"Arial", 0), (b"Arial", 222, b"Arial", 0),  # Symbol and Thai: Arial doesn't cover them
+    (b"Zzzzz", 161, b"Verdana", 0),  # not installed: the substitute, in its first character set
+])
+def test_the_saved_font_is_the_one_the_program_matched(chart, face, charset, saved_face, saved_charset):
+    """docs/format/records/0x0025-0x009c-fonts.md: the save writes the entry of the installed-font list (0x4DDBDF)
+    the font matched: the face as Windows spells it, in the file's character set if the font covers it, and
+    otherwise in the face's first."""
+    edits = ["set=0x0025:2:hex=" + face.hex(), f"set=0x009C:2:u16={charset}"]
+    verdict = chart.open(mutate.edit(read(FACE_ARIAL), edits), save=True)
     assert verdict.accepted
     saved = opx.parse(verdict.saved)
-    assert bytes(saved.find(0x0025)[0].payload)[2:] == b"Arial\0"
-    assert struct.unpack_from("<H", bytes(saved.find(0x009C)[0].payload), 2)[0] == 0
+    assert bytes(saved.find(0x0025)[0].payload)[2:] == saved_face + b"\0"
+    assert struct.unpack_from("<H", bytes(saved.find(0x009C)[0].payload), 2)[0] == saved_charset
 
 
 def test_the_saved_printer_is_the_default_printer_in_win_ini(chart):
@@ -1151,24 +1280,9 @@ def test_the_extension_picks_the_reader(chart, extension, message):
 
 
 def _box_picture(size=(200, 100), crop=(0, 0)):
-    import copy
+    from orgharness import generate
 
-    from orgharness import trees
-
-    picture = opx.parse(read(os.path.join(REPO, "Samples", "Generated", "Picture", "Paste24Bit.opx")))
-    tree = opx.parse(trees.build([], texts={1: ["Box one", "", "", ""]}))
-    definitions = next(s for s, path in _sections(tree) if path[-1] == 0x4008 and 0x4005 in path)
-    [c for c in definitions.children if c.id == 0x0012][1].payload[0:2] = struct.pack("<H", 4)  # Title is a Picture field
-    box = next(s for s, path in _sections(tree) if path[-1] == 0x4008 and 0x4007 in path)
-    kids = box.children
-    i = next(k for k, c in enumerate(kids) if c.id == 0x0011 and c.payload[:2] == b"\x01\x00")
-    rest = kids[i + 1:]
-    end = next((k for k, c in enumerate(rest) if c.id == 0x0011), len(rest))
-    records = [copy.deepcopy(r) for r in picture.find(0x0085)] + [copy.deepcopy(picture.find(0x0080)[0])]
-    records[-1].payload[2:10] = struct.pack("<II", *size)
-    records[-1].payload[18:26] = struct.pack("<II", *crop)
-    box.children = kids[:i + 1] + records + [c for c in rest[:end] if c.id != 0x0060] + rest[end:]
-    return opx.serialize(tree)
+    return generate.box_picture(size, crop)
 
 
 @pytest.mark.parametrize("size", [(200, 100), (300, 100)])

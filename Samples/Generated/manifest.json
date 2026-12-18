@@ -5871,6 +5871,45 @@
     "file": "Palette/FirstSwatch.opx"
   },
   {
+    "name": "Picture/BoxMetafile",
+    "base": "",
+    "note": "a 1 x 0.5 inch metafile pasted over a 200 x 100 picture in a box: one 0x0085 of kind 1, 144 x 72",
+    "commands": [
+      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270) over the box's picture"
+    ],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxMetafile.opx"
+  },
+  {
+    "name": "Picture/BoxMetafileLarge",
+    "base": "",
+    "note": "a 56 044-byte metafile pasted over a picture in a box: one chunk, which the program can't reopen",
+    "commands": [
+      "paste a 56044-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270) over the box's picture"
+    ],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxMetafileLarge.opx"
+  },
+  {
+    "name": "Picture/BoxMetafileUnsized",
+    "base": "",
+    "note": "a metafile with no size (negative extents) pasted over a picture in a box: 50 x 50, shown 100 x 100",
+    "commands": [
+      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 7, extents -2540 x -1270) over the box's picture"
+    ],
+    "build": "orgharness.generate.box_picture()",
+    "refused": [],
+    "messages": [],
+    "dialogs": [],
+    "file": "Picture/BoxMetafileUnsized.opx"
+  },
+  {
     "name": "Picture/Paste1Bit",
     "base": "Samples/Layout/OneBox.opx",
     "note": "a 64 x 32 1-bit bitmap pasted",

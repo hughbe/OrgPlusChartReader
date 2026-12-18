@@ -236,6 +236,16 @@ class UI:
         if palette:
             clipboard[9] = gdi32.new_palette(self.emu, [c + (0,) for c in gdi32._dib_table(dib)])  # CF_PALETTE
 
+    def set_clipboard_metafile(self, wmf: bytes, mm: int, x_ext: int, y_ext: int) -> None:
+        """Put a picture on the clipboard as CF_METAFILEPICT alone: a METAFILEPICT of mapping mode mm and extents
+        (in 0.01 mm for MM_ANISOTROPIC and MM_ISOTROPIC) naming a metafile that holds the WMF's bytes."""
+        import struct
+
+        from windowsharness import gdi32
+
+        handle = gdi32.new_metafile(self.emu, wmf)
+        self.emu.state.setdefault("clipboard", {})[3] = struct.pack("<iiiI", mm, x_ext, y_ext, handle)
+
     def choose_font(self, **choice) -> None:
         """Answer the common Font dialog: face, points, bold, italic, underline, strikeout, colour."""
         self.answer("CHOOSEFONT", lambda current: dict(choice))
