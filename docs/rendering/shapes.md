@@ -60,6 +60,7 @@ Types 6 and 8 print only their bitmap.
 
 - A pasted bitmap is drawn with `StretchDIBits`, 4 view units inside the shape's rectangle, at one view unit per pixel, scaled down to fit 720 × 576 if larger.
 - A picture shape is drawn to its `0x0083` rectangle.
+- A metafile picture (`0x0085` kind 1) is played with `PlayMetaFile`, clipped to the rectangle it is shown in. The window origin is 0, 0 and the window extent is the width and height of the `0x0085` rectangle; the viewport is the shown rectangle. A metafile that sets its own window origin and extent, as most do, replaces the program's.
 
 How pictures are stored is in [Pictures](../format/pictures.md).
 

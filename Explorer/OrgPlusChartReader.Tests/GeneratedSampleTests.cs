@@ -1549,6 +1549,76 @@ public class GeneratedSampleTests
     }
 
     [Theory]
+    [InlineData("PasteBitmap1", 1, 64, 32, 1, 32)]
+    [InlineData("PasteBitmap8", 8, 64, 32, 1, 32)]
+    [InlineData("PasteBitmap24", 24, 64, 32, 1, 32)]
+    [InlineData("PasteBitmapLarge", 24, 400, 100, 6, 17)]
+    public void PastedDeviceBitmap_IsABitmapWithAPalette(string name, int bitsPerPixel, int width, int height, int chunks, int rowsPerChunk)
+    {
+        // docs/format/records/0x0081-0x0082-bitmap.md: a CF_BITMAP paste is a type 6 shape with 0x0081 and 0x0082
+        var records = Records($"Picture/{name}");
+        Assert.Equal(ShapeRecord.ShapeType.BitmapPicture, records.OfType<ShapeRecord>().Single().Type);
+        Assert.Empty(records.OfType<PictureDataRecord>());
+
+        var header = records.OfType<BitmapHeaderRecord>().Single();
+        var data = records.OfType<BitmapDataRecord>().ToList();
+        int colours = bitsPerPixel == 24 ? 0 : 1 << bitsPerPixel;
+        int rowSize = (width * bitsPerPixel + 31) / 32 * 4;
+        Assert.Equal((chunks, height, width, rowsPerChunk, colours), (data.Count, header.PixelHeight, header.PixelWidth, header.RowsPerChunk, header.ColorCount));
+        Assert.Equal((uint)(rowSize * height), header.PixelDataSize);
+        Assert.Equal(43 + 4 * colours, header.BitmapStart.Length);
+        Assert.Equal(colours, header.Palette.Count);
+
+        // the chunks run from the top: rows still to come falls, and only the last is short
+        Assert.Equal(Enumerable.Range(1, chunks).Select(k => Math.Max(0, height - rowsPerChunk * k)), data.Select(x => (int)x.RowsRemaining));
+        Assert.Equal(height, data.Sum(x => x.RowCount));
+        Assert.All(data, x => Assert.Equal(rowsPerChunk * rowSize, x.Data.Length));
+
+        byte[] dib = BitmapDataRecord.Combine(header, data);
+        Assert.Equal((width, height, bitsPerPixel), (BitConverter.ToInt32(dib, 4), BitConverter.ToInt32(dib, 8), (int)BitConverter.ToUInt16(dib, 14)));
+        Assert.Equal(40 + colours * 4 + rowSize * height, dib.Length);
+    }
+
+    [Fact]
+    public void PastedDeviceBitmap_CombinesBottomRowFirst()
+    {
+        // PasteBitmapLarge has red, green and blue stripes across, the red one at the bottom.
+        var records = Records("Picture/PasteBitmapLarge");
+        byte[] dib = BitmapDataRecord.Combine(records.OfType<BitmapHeaderRecord>().Single(), records.OfType<BitmapDataRecord>());
+        int rowSize = 400 * 3;
+        byte[] Pixel(int row) => dib.Skip(40 + row * rowSize).Take(3).ToArray();
+        Assert.Equal(new byte[] { 0, 0, 0xFF }, Pixel(0)); // blue, green, red: red
+        Assert.Equal(new byte[] { 0, 0xFF, 0 }, Pixel(50));
+        Assert.Equal(new byte[] { 0xFF, 0, 0 }, Pixel(99));
+    }
+
+    [Theory]
+    [InlineData("BoxMetafile", 72, 144, 72, 200, 100)]
+    [InlineData("BoxMetafileUnsized", 72, 50, 50, 100, 100)] // extents of 0 or less give 50
+    [InlineData("BoxMetafileLarge", 56044, 144, 72, 200, 100)]
+    public void PastedMetafile_IsOneChunkOfKindMetafile(string name, int length, int width, int height, int shownWidth, int shownHeight)
+    {
+        // docs/format/pictures.md#pasting-over-a-picture-in-a-box: a metafile pasted over a picture in a box
+        var records = Records($"Picture/{name}");
+        var chunk = records.OfType<PictureDataRecord>().Single();
+        Assert.Equal(PictureDataRecord.PictureKind.Metafile, chunk.Kind);
+        Assert.Equal(1, chunk.ChunkCount);
+        Assert.Equal(((short)0, (short)0, (short)width, (short)height), chunk.Bounds);
+        Assert.Equal(length, chunk.Data.Length);
+
+        // a METAHEADER: type 1 (in memory), 9 words long, version 0x300, then the file's size in words
+        byte[] data = PictureDataRecord.Combine([chunk]);
+        Assert.Equal((1, 9, 0x300), (BitConverter.ToUInt16(data, 0), BitConverter.ToUInt16(data, 2), BitConverter.ToUInt16(data, 4)));
+        Assert.Equal((uint)(length / 2), BitConverter.ToUInt32(data, 6));
+        Assert.Empty(records.OfType<BitmapHeaderRecord>());
+
+        // the box's picture is shown fitted inside the old one's 200 x 100, keeping the metafile's proportions
+        var size = records.OfType<PictureSizeRecord>().Last();
+        Assert.Equal((shownWidth, shownHeight), ((int)size.Width, (int)size.Height));
+        Assert.Equal((size.Width, size.Height), (size.Width2, size.Height2));
+    }
+
+    [Theory]
     [InlineData("Paste24Bit", 64, 32)]
     [InlineData("PasteLarge", 400, 100)]
     [InlineData("PasteScaled", 720, 576)] // 1000 x 800, scaled down to fit 5 x 4 inches

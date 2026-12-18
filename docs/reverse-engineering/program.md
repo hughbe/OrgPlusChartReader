@@ -28,6 +28,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x46EA6A` | `WriteRecord(file, id, length, data)`: every record goes through it. 104 call sites. | [container](../format/container.md) |
 | `0x46EE16` | save set-up: takes the canvas defaults from the starting group's first box | [structure](../format/structure.md#defaults) |
 | `0x469770` | the GLOBALINFO writer | [`0x0FFD`](../format/records/0x0ffd-global-info.md) |
+| `0x4E14D9` | reads the default printer, `WIN.INI`'s `[windows] device=`, which the page setup saves | [`0x0022`](../format/records/0x0022-page-setup.md) |
 | `0x46AA85` | the font table writer | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x46FEB2` | the layout-style table for writing (internal to file) | [layout styles](../format/layout-styles.md) |
 | `0x469CDD` | writes preserved objects (class `0x6F`) as `0x1000 + n`, stopping at the first *n* ≥ 1000 | [preserved](../format/records/0x1000-preserved.md) |
@@ -47,6 +48,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x48B920` | the OPX loader | |
 | `0x48C2BD` | the header check | [versions](../format/records/0x0002-0x0003-version.md) |
 | `0x4974E2` | the checksum check | [container](../format/container.md#footer) |
+| `0x4DDBDF` | lists the installed fonts with `EnumFontFamiliesExA`, one entry per face and character set (callback `0x4DD9AD`); the font table points into the list | [fonts](../format/records/0x0025-0x009c-fonts.md) |
 | `0x494089` | the record-header reader, shared by 21 reader functions | |
 | `0x496232` | the border reader, with the border-style and shadow-summary tables | [`0x0053`](../format/records/0x0053-border.md) |
 | `0x496F65` | the layout-style table for reading (file to internal) | [layout styles](../format/layout-styles.md) |
@@ -320,6 +322,16 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x42C754` | the line painter, with the dash patterns. Its last argument but one moves each end in by a unit; it takes a line whose x ends are equal as upright before it moves them | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
 | `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
+| `0x44B05E` | Edit > Paste on the chart: pastes boxes in the program's own formats, or a picture with `0x46271C` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x46271C` | pastes a picture shape from `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE`; never `CF_METAFILEPICT` | [pictures](../format/pictures.md#where-pictures-come-from) |
+| `0x4F61FC` | an Edit command (201–211) in a box's edit session; with no text control open it sends the command to `0x4F6170`, then `0x4CE5DA` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CE5DA` | the commands for a picture selected in a box's edit session: Edit > Copy (203), Paste (205) and Clear (211) | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CDEF7` | reads a picture in a box from the clipboard: `CF_METAFILEPICT`, else `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
+| `0x4CDD43` | reads `CF_METAFILEPICT`: the rectangle from its extents (× 144 ÷ 2540, 50 when 0 or less), then `CopyMetaFileA` and `GetMetaFileBitsEx` | [`0x0085`](../format/records/0x0085-picture-data.md#picture-kind) |
+| `0x4620B0` | draws a metafile picture with `PlayMetaFile` | [shapes](../rendering/shapes.md#pictures) |
+| `0x460080` | turns a bitmap and palette into a DIB with `GetDIBits`, in bands of about 20 000 bytes from the top | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#a-pasted-bitmap) |
+| `0x44D989` | takes `CF_PALETTE` and turns a bitmap into a DIB with `0x460080` | pictures |
+| `0x46246D` | draws a bitmap picture, one `StretchDIBits` per chunk from the top, setting the shared header's `biHeight` to each chunk's rows | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
 
 ### Calculation
 

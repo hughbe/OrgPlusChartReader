@@ -81,6 +81,8 @@ When the program opens a chart from another edition it sets the default styles t
 
 ## Evidence
 
+- `orgharness.stubtrace` finds the scroll positions (offsets 30–33) marked by `GetScrollPos` in `0x4B4972`, and, in a chart at Size to Window, the magnification (offset 12) marked by `GetClientRect` in `0x4BA684` and `LPtoDP` in `0x4E3D42`. Both depend on the size of the program's window.
+
 - The writer is at `0x469770`.
 - Offset 0 in other programs' files: 4 in all six of Org Plus for Windows 3.0's (`Samples/OrgPlus3`, `Samples/OPS`), 4 in all 46 of OrgPlus 4's charts and styles, 34 in all 68 of OrgPlus 5's charts and templates. `Ctor_OrgPlus3Samples_AreOrgPlusForWindowsFiles`, `test_orgplus4_writes_the_classic_format`, `test_orgplus5_keeps_its_document_beside_a_preview`.
 - After an import the current box is the top box: offset 20 is the root group's id, which a [text import](../text.md#the-chart) need not number 1 (sample `Generated/TextImport/TopGroup`, root group 3).

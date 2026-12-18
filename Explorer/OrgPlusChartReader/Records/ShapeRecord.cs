@@ -59,6 +59,21 @@ public class ShapeRecord : OrganizationChartRecord
         Text = 0x02,
         HorizontalLine = 0x03,
         VerticalLine = 0x04,
-        FreeLine = 0x05
+        FreeLine = 0x05,
+
+        /// <summary>
+        /// A picture stored as a bitmap with a palette (<see cref="BitmapHeaderRecord"/> and
+        /// <see cref="BitmapDataRecord"/>): what pasting a device bitmap (<c>CF_BITMAP</c>) makes.
+        /// </summary>
+        BitmapPicture = 0x06,
+
+        /// <summary>A connector. Never written as a shape: connectors are <see cref="ConnectorRecord"/>s.</summary>
+        Connector = 0x07,
+
+        /// <summary>
+        /// A picture stored as data chunks (<see cref="PictureDataRecord"/>): what pasting a packed bitmap
+        /// (<c>CF_DIB</c>) makes.
+        /// </summary>
+        DataPicture = 0x08,
     }
 }
