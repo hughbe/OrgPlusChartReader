@@ -41,6 +41,14 @@ public sealed class TextCollection
         Init(block);
     }
 
+    /// <summary>Empties the collection, keeping its block for the objects stored next: a layout that takes over another
+    /// layout's collections starts each from empty.</summary>
+    internal void Clear()
+    {
+        if (!ReferenceEquals(_bytes, s_empty))
+            Init(_bytes);
+    }
+
     /// <summary>The block's size: its header and offsets, and the objects after them.</summary>
     public int Size => I(SizeAt);
 

@@ -58,6 +58,20 @@ public partial class GroupLayout
             ? TheControl.LabelWidth(label, text)
             : 0;
 
+    /// <summary>A box's field places, as new: the ones its entry had in the layout before when they are as many,
+    /// cleared, or else new ones.</summary>
+    private static FieldPlace[] NewPlaces(ref BoxEntry entry, int count)
+    {
+        if (entry.SparePlaces is { } spare && spare.Length == count)
+        {
+            entry.SparePlaces = null;
+            Array.Clear(spare);
+            return spare;
+        }
+
+        return new FieldPlace[count];
+    }
+
     private TextControl TheControl => Control ?? throw new InvalidOperationException("The measure needs a text control.");
 
     /// <summary>
@@ -90,7 +104,7 @@ public partial class GroupLayout
         var previous = entry.FieldCount == 0 ? null : entry.Places;
         // Measured again with as many fields, a box places them in the array it has: each field's place is read only
         // for its own field, before it is written.
-        var places = previous?.Length == fields.Length ? previous : new FieldPlace[fields.Length];
+        var places = previous?.Length == fields.Length ? previous : NewPlaces(ref entry, fields.Length);
         // The program keeps the result of the last store it made (its local at -0x5BC): when the last was refused, the
         // measure ends with that, unless the box's field places changed size, whose reallocation gives the result.
         bool refused = false;

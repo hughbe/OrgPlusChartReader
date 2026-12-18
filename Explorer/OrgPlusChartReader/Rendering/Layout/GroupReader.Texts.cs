@@ -79,7 +79,8 @@ public static partial class GroupReader
         /// <summary>Whether a field's text is a print time code (<c>0x5318A0</c>).</summary>
         public bool TimeCoded;
 
-        public readonly TextCollection FieldTexts = new(), TitleTexts = new();
+        /// <summary>The document's fields and the title's parts: new, or the layout before's, emptied.</summary>
+        public readonly TextCollection FieldTexts, TitleTexts;
 
         /// <summary>The pictures in boxes' fields, by class and first store id.</summary>
         public Dictionary<(int Class, int Id), ChartPicture>? Pictures;

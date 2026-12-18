@@ -115,7 +115,7 @@ public sealed partial class ChartLayout
         TextList, // in a text list: internal styles 13 and 18
     }
 
-    private ChartLayout(Chart chart, FontCatalog fonts, ChartGroups read, GroupLayout groups, Pages pages)
+    private ChartLayout(Chart chart, FontCatalog fonts, ChartGroups read, GroupLayout groups, Pages pages, ChartLayout? reuse)
     {
         _chart = chart;
         _fonts = fonts;
@@ -123,13 +123,26 @@ public sealed partial class ChartLayout
         Groups = groups;
         Pages = pages;
         int n = chart.Boxes.Length;
-        Boxes = new BoxPlacement[n];
-        _centre = new int[n];
-        _aboveFrame = new int[n];
-        _belowFrame = new int[n];
-        _outer = new int[n];
-        _kind = new BoxKind[n];
+        Boxes = Cleared(reuse?.Boxes, n);
+        _centre = Cleared(reuse?._centre, n);
+        _aboveFrame = Cleared(reuse?._aboveFrame, n);
+        _belowFrame = Cleared(reuse?._belowFrame, n);
+        _outer = Cleared(reuse?._outer, n);
+        _kind = Cleared(reuse?._kind, n);
     }
+
+    /// <summary><paramref name="old"/> cleared when it is <paramref name="length"/> long, or else a new array.</summary>
+    private static T[] Cleared<T>(T[]? old, int length)
+    {
+        if (old is null || old.Length != length)
+            return new T[length];
+        Array.Clear(old);
+        return old;
+    }
+
+    /// <summary>Whether another layout took this one's storage (<see cref="Compute"/>'s <c>reuse</c>): its groups,
+    /// texts and placements are then that layout's.</summary>
+    public bool IsReused { get; private set; }
 
     /// <summary>The chart laid out.</summary>
     public Chart Chart => _chart;
@@ -191,13 +204,24 @@ public sealed partial class ChartLayout
     /// Lays a chart out on a Letter page, or on the page given in view units, as the program does when it opens it on
     /// <paramref name="today"/> (the date a date code shows; now when not given).
     /// </summary>
+    /// <param name="reuse">A layout whose storage this one takes, for a viewer that lays a chart out again: its groups,
+    /// entries, texts and placements, where they are the sizes this layout needs. Laying out the same chart again
+    /// then allocates little. <paramref name="reuse"/> is no longer valid afterwards (<see cref="IsReused"/>).</param>
+    /// <exception cref="InvalidOperationException"><paramref name="reuse"/> was reused already.</exception>
     public static ChartLayout Compute(Chart chart, FontCatalog fonts, int pageWidth = LetterPageWidth,
-        int pageHeight = LetterPageHeight, DateTime? today = null)
+        int pageHeight = LetterPageHeight, DateTime? today = null, ChartLayout? reuse = null)
     {
         ArgumentNullException.ThrowIfNull(chart);
         ArgumentNullException.ThrowIfNull(fonts);
-        var read = GroupReader.Read(chart.File, today);
-        var groups = GroupLayout.Open(read, fonts);
+        if (reuse is not null)
+        {
+            if (reuse.IsReused)
+                throw new InvalidOperationException("The layout's storage was given to another layout already.");
+            reuse.IsReused = true;
+        }
+
+        var read = GroupReader.Read(chart.File, today, reuse?.Read);
+        var groups = GroupLayout.Open(read, fonts, reuse?.Groups);
         var result = LayoutResult.Done;
         if ((uint)read.Root < (uint)read.Groups.Length && read.Groups[read.Root] is { } top)
         {
@@ -209,7 +233,7 @@ public sealed partial class ChartLayout
         // chart as it was before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
         var opened = chart.Unconverted is { } before ? Compute(before, fonts, pageWidth, pageHeight, today) : null;
         var pages = Pages.Settle(chart.File, read, groups, pageWidth, pageHeight, opened?.Pages);
-        var layout = new ChartLayout(chart, fonts, read, groups, pages) { Result = result };
+        var layout = new ChartLayout(chart, fonts, read, groups, pages, reuse) { Result = result };
         layout.PlaceBoxes();
         var texts = new List<TextPlacement>();
         layout.PlaceShapes(texts, opened?.ShapeMoves);

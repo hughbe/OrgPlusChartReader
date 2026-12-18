@@ -14,7 +14,7 @@ public sealed partial class TextControl
     private const int Header = 0x50, LineSize = 0x30, RunSize = 0x50;
 
     private readonly FontCatalog _catalog;
-    private readonly Func<int, string?> _faceName;
+    private Func<int, string?> _faceName;
     private readonly List<(int Face, int Size, int Style, FontSize Font)> _fonts = [];
 
     private TextLine[] _lines = new TextLine[4];
@@ -32,6 +32,38 @@ public sealed partial class TextControl
     {
         _catalog = catalog;
         _faceName = faceName;
+    }
+
+    /// <summary>The catalog the control measures with.</summary>
+    internal FontCatalog Catalog => _catalog;
+
+    /// <summary>
+    /// Makes the control as a new one with <paramref name="faceName"/> would be, keeping its buffers, and the fonts it
+    /// found for each face when <paramref name="sameFaces"/> says the face names are those it had: a layout that takes
+    /// over another layout's control.
+    /// </summary>
+    internal void Reset(Func<int, string?> faceName, bool sameFaces)
+    {
+        _faceName = faceName;
+        _fonts.Clear();
+        if (!sameFaces)
+            _resolved.Clear();
+        _lastResolved = (-1, -1, -1);
+        _lastFont = null;
+        _selected = null;
+        _labelFont = null;
+        _lineCount = 0;
+        _runCount = 1;
+        _length = 0;
+        _runs[0] = default;
+        Array.Clear(_data);
+        Left = Top = Right = Bottom = 0;
+        Width = Limit = 32000;
+        Kind = 0;
+        Flags = 0;
+        Alignment = 0;
+        NameFormat = 0;
+        Field44 = 0;
     }
 
     /// <summary>The space between the control's edges and its text (<c>+0x20</c>..<c>+0x2C</c>).</summary>

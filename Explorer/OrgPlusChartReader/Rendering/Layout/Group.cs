@@ -265,6 +265,10 @@ public struct BoxEntry
     /// box is first measured.</summary>
     public FieldPlace[] Places;
 
+    /// <summary>The field places this entry had in the layout before, which the measure uses instead of new ones of the
+    /// same length.</summary>
+    internal FieldPlace[]? SparePlaces;
+
     public readonly int FieldCount => Places?.Length ?? 0;
 }
 
@@ -301,13 +305,97 @@ public struct FieldPlace
 public sealed class Group
 {
     public Group(int id, int count, int contourDepth, int segmentRoom)
+        : this(id, new BoxEntry[count], new Step[Contour.Slots(contourDepth)], new Segment[Math.Max(segmentRoom, 1)])
+    {
+        ContourDepth = contourDepth;
+        SegmentRoom = segmentRoom;
+    }
+
+    private Group(int id, BoxEntry[] entries, Step[] steps, Segment[] segments)
     {
         Id = id;
-        Entries = new BoxEntry[count];
-        ContourDepth = contourDepth;
-        ContourSteps = new Step[Contour.Slots(contourDepth)];
-        Segments = new Segment[Math.Max(segmentRoom, 1)];
-        SegmentRoom = segmentRoom;
+        Entries = entries;
+        ContourSteps = steps;
+        Segments = segments;
+    }
+
+    /// <summary>
+    /// A group as the reader makes one, with no contour or segments yet, in the arrays of <paramref name="old"/>, a
+    /// group of a layout before, where they are the lengths it needs: its entries, cleared, when it has as many boxes;
+    /// and its contour and segments, which <see cref="Resize{T}"/> takes when the group grows to their lengths. Each
+    /// entry keeps its field places for the measure (<see cref="BoxEntry.SparePlaces"/>).
+    /// </summary>
+    internal static Group Recycle(int id, int count, Group? old)
+    {
+        if (old is null)
+            return new Group(id, count, 0, 0);
+
+        BoxEntry[] entries;
+        if (old.Entries.Length == count)
+        {
+            entries = old.Entries;
+            foreach (ref var entry in entries.AsSpan())
+            {
+                var spare = entry.Places is { Length: > 0 } places ? places : entry.SparePlaces;
+                entry = default;
+                entry.SparePlaces = spare;
+            }
+        }
+        else
+        {
+            entries = new BoxEntry[count];
+        }
+
+        // The contour keeps the old one's steps, as many as it may grow to.
+        var steps = old.ContourSteps;
+        steps.AsSpan(0, Contour.Slots(0)).Clear();
+        return new Group(id, entries, steps, new Segment[1]) { SpareSegments = old.Segments };
+    }
+
+    /// <summary>A group's segments from a layout before, taken by <see cref="Resize{T}"/> when the group grows to their
+    /// length.</summary>
+    internal Segment[]? SpareSegments;
+
+    /// <summary>
+    /// Takes the contour from <see cref="ContourDepth"/> to <paramref name="depth"/>, keeping the steps already there,
+    /// as the program's block grows or shrinks at its end, the steps it gains cleared. A longer array of steps keeps
+    /// them; a shorter one is replaced by one as long as they need.
+    /// </summary>
+    internal void SetContourDepth(int depth)
+    {
+        int used = ContourSlots, slots = Contour.Slots(depth);
+        if (slots > ContourSteps.Length)
+        {
+            var grown = new Step[slots];
+            ContourSteps.AsSpan(0, used).CopyTo(grown);
+            ContourSteps = grown;
+        }
+        else if (slots > used)
+        {
+            ContourSteps.AsSpan(used, slots - used).Clear();
+        }
+
+        ContourDepth = depth;
+    }
+
+    /// <summary>
+    /// <paramref name="array"/> made <paramref name="length"/> long, keeping what fits, as <see cref="Array.Resize{T}"/>
+    /// does; in <paramref name="spare"/>, cleared, when it is that long, which it then gives up.
+    /// </summary>
+    internal static T[] Resize<T>(T[] array, int length, ref T[]? spare)
+    {
+        if (array.Length == length)
+            return array;
+        if (spare is { } taken && taken.Length == length && !ReferenceEquals(taken, array))
+        {
+            spare = null;
+            Array.Clear(taken);
+            array.AsSpan(0, Math.Min(array.Length, length)).CopyTo(taken);
+            return taken;
+        }
+
+        Array.Resize(ref array, length);
+        return array;
     }
 
     public int Id { get; }
@@ -377,10 +465,14 @@ public sealed class Group
     /// <summary>How many of the last entries are not the group's own boxes (a chain's silent position, say).</summary>
     public int Extra;
 
-    /// <summary>How many levels the subtree goes down, and its contour.</summary>
+    /// <summary>How many levels the subtree goes down, and its contour: the first <see cref="ContourSlots"/> steps of
+    /// <see cref="ContourSteps"/>, which may be longer.</summary>
     public int ContourDepth;
 
     public Step[] ContourSteps;
+
+    /// <summary>How many steps the contour takes (<see cref="Contour.Slots"/>).</summary>
+    public int ContourSlots => Contour.Slots(ContourDepth);
 
     public Contour Contour => new(ContourSteps, ContourDepth);
 
