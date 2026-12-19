@@ -278,6 +278,34 @@ internal sealed partial class ChartEdit
         }
     }
 
+    /// <summary>Types a field of a box: what the program does when its text editing of the box ends.</summary>
+    public static void SetText(Box box, int field, TextRecord record, string text)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        edit.Log(null, group, index, field, text, record.Value);
+        record.Value = text;
+        edit.Typed(group, index);
+        edit.Commit();
+    }
+
+    // Typing into a box (0x4C8E27): the first character opens the box's text for editing, which takes the selection
+    // away and leaves the current box's group unset (the document's +0x42 is -1); its text is measured again.
+    private void Typed(Group group, int index)
+    {
+        foreach (var g in _groups)
+        {
+            if (g is null)
+                continue;
+            foreach (ref var entry in g.Entries.AsSpan())
+                entry.Kind &= ~EntryKind.Selected;
+        }
+
+        _current = (-1, index);
+        group.Entries[index].Kind |= EntryKind.Unsized;
+        MarkUp(group);
+    }
+
     // The new box is selected alone (0x43DB0F with 0x457).
     private void Select(Group group, int index)
     {

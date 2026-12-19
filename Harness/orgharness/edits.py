@@ -117,11 +117,13 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
     said = len(chart.emu.messages)
     refused = []
     rects = enlarge(ui)
+    seen = {}
     for step in steps:
         kind = step[0]
         if kind in ("tool", "select"):
             tool, name = (step[1], step[2]) if kind == "tool" else (3001, step[2] if len(step) > 2 else step[1])
-            point = box_point(ui, name)
+            # A box keeps its place when its text is typed, so one renamed by an earlier step is found where it was.
+            point = box_point(ui, name) or seen.get(name)
             if point is None:
                 return {"missing": name}
             ui.tool(tool)
@@ -139,6 +141,25 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
             end = {"left": (l + 3, t + 3), "right": (r - 3, t + 3)}[step[3]]
             ui.tool(3001)
             ui.drag(ui.chart_window, ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), end)
+        elif kind == "type":
+            # Typing into a box (0x4C8E27): the first character, sent to the chart window, opens the selected box's
+            # text for editing and replaces its first field; the rest go to the text's window, and Tab moves to the
+            # next field. The box is clicked first unless the step names none (the box a tool just made). The save
+            # ends the editing.
+            if step[1] is not None:
+                point = seen[step[1]] = box_point(ui, step[1])
+                if point is None:
+                    return {"missing": step[1]}
+                ui.tool(3001)
+                ui.click(ui.chart_window, *point)
+            target = ui.chart_window
+            for f, text in enumerate(step[2]):
+                if f:
+                    user32.send(ui.emu, target, 0x0100, 0x09, 1)  # WM_KEYDOWN VK_TAB
+                    user32.send(ui.emu, target, 0x0101, 0x09, 1)
+                for c in text:
+                    user32.send(ui.emu, target, 0x0102, ord(c), 1)  # WM_CHAR
+                    target = user32._state(ui.emu)["focus"]
         elif kind == "command":
             try:
                 ui.command(step[1])
@@ -173,6 +194,9 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
                 out.append((f"{base}/{box}/{name}", file, [["tool", tool, box]]))
             select = ["select", box, *REACH[(base, box)]] if (base, box) in REACH else ["select", box]
             out.append((f"{base}/{box}/Delete", file, [select, ["command", 211]]))
+            if (base, box) not in REACH:
+                out.append((f"{base}/{box}/TypeShort", file, [["type", box, ["Q"]]]))
+                out.append((f"{base}/{box}/TypeLong", file, [["type", box, ["Bartholomew Fitzwilliam-Smythe", "Head of Corporate Strategy"]]]))
         # Edits one after another, which the program makes on the chart as it laid it out after the edit before: a tool
         # leaves its new box selected, so Clear then takes that out.
         chains = {
@@ -180,9 +204,12 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             "CoWorkerThenClear": [["tool", 3006, "B01"], ["command", 211]],
             "SubordinateThenAssistant": [["tool", 3004, "B01"], ["tool", 3008, "B01"]],
             "ManagerThenSubordinate": [["tool", 3007, "B01"], ["tool", 3004, "B01"]],
+            "SubordinateThenType": [["tool", 3004, "B01"], ["type", None, ["Ann Lee", "Sales"]]],
         }
         if count >= 2 and (base, "B02") not in REACH:
             chains["ClearThenSubordinate"] = [["select", "B02"], ["command", 211], ["tool", 3004, "B01"]]
+            # A tool used on another box ends the typing; used on the box being typed it is refused.
+            chains["TypeThenSubordinate"] = [["type", "B02", ["Jowain"]], ["tool", 3004, "B01"]]
         if count >= 3 and (base, "B02") not in REACH and (base, "B03") not in REACH:
             chains["ClearTwice"] = [["select", "B02"], ["command", 211], ["select", "B03"], ["command", 211]]
         for name, steps in chains.items():

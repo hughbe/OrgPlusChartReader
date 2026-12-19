@@ -46,6 +46,8 @@ public static partial class ProgramSave
         // After edits, the save writes the groups as the edits left them and the pages where the layout after the last
         // edit put them, which can differ from an open of the same records (docs/editing.md#laying-out-after-an-edit).
         var replayed = chart.Edits is { } edits ? ChartEdit.Replay(edits, fonts) : default;
+        if (replayed.Refused is { Count: > 0 } refused)
+            ChartEdit.Undo(chart, refused);
         var pages = replayed.Pages ?? layout.Pages;
         bool converted = model.FromOtherEdition;
         if (converted)

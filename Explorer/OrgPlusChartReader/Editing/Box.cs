@@ -41,14 +41,18 @@ public sealed class Box
     /// when the box has none.</summary>
     public string GetText(int field) => TextRecord(field)?.Value ?? "";
 
-    /// <summary>Sets the text of one of the box's fields, keeping its styles.</summary>
+    /// <summary>
+    /// Sets the text of one of the box's fields, keeping its styles, as typing it into the box does: the box is
+    /// measured again and the chart laid out, and no box is selected after (docs/editing.md#typing-a-boxs-text).
+    /// </summary>
     public void SetText(int field, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        (TextRecord(field) ?? throw new ArgumentOutOfRangeException(nameof(field), field, "The box has no such field.")).Value = text;
+        var record = TextRecord(field) ?? throw new ArgumentOutOfRangeException(nameof(field), field, "The box has no such field.");
+        ChartEdit.SetText(this, field, record, text);
     }
 
-    private TextRecord? TextRecord(int field)
+    internal TextRecord? TextRecord(int field)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(field);
         if (Texts() is not { } texts)

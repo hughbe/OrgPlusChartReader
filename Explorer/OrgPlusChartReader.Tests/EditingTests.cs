@@ -53,6 +53,17 @@ public class EditingTests
                     };
                     break;
                 }
+                case "type":
+                {
+                    // Typing a box's fields in turn, Tab between them; a step naming no box types into the one a tool
+                    // just made.
+                    var box = a[1].ValueKind == JsonValueKind.Null ? selected! : Named(chart, a[1].GetString()!);
+                    int field = 0;
+                    foreach (var text in a[2].EnumerateArray())
+                        box.SetText(field++, text.GetString()!);
+                    selected = null;
+                    break;
+                }
                 case "select":
                     selected = Named(chart, a[1].GetString()!);
                     break;
