@@ -46,7 +46,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | `docs/rendering` | How the program lays out and draws a chart, one page per step |
 | `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |
 | `docs/reverse-engineering` | Methods, the program's routines by address (`program.md`), and `open-questions.md` |
-| `Explorer/OrgPlusChartReader` | The C# reader and writer (.NET 10). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. A record's properties read and write its payload; most are partial properties with a field attribute (`RecordFields.cs`) whose code `OrgPlusChartReader.Generators` writes. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
+| `Explorer/OrgPlusChartReader` | The C# reader and writer (.NET 10). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. A record's properties read and write its payload; most are partial properties with a field attribute (`RecordFields.cs`) whose code `OrgPlusChartReader.Generators` writes. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout, a rasteriser that draws the result to PNG and `ChartSvg`, which writes it as SVG |
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 10). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
@@ -91,6 +91,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests          # C# tests
 ORGPLUS_CORPUS=$PWD/Harness/.cache/corpus dotnet test Explorer/OrgPlusChartReader.Tests --filter CorpusTests   # layout against ~13,900 charts
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.svg
 cd Harness && .venv/bin/python -m orgharness.generate ../Samples/Generated --only Picture
 cd Harness && .venv/bin/python -m orgharness.run open ../Samples/Lots.opx
 ```

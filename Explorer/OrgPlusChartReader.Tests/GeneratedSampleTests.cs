@@ -253,16 +253,16 @@ public class GeneratedSampleTests
     /// The lines drawn inside the boxes (docs/rendering/drawing.md#lines-inside-boxes): a box's lines that don't run
     /// along its outline.
     /// </summary>
-    private static IEnumerable<Primitive> LinesInside(ChartLayout layout) => ChartDrawing.Draw(layout).Primitives
+    private static IEnumerable<Primitive> LinesInside(ChartLayout layout) => layout.Draw().Primitives
         .Where(p => p.Kind == PrimitiveKind.Line && p.Box >= 0 && layout.Boxes[p.Box] is var b
             && !(p.X1 == p.X2 && (p.X1 == b.OutlineLeft || p.X1 == b.OutlineRight))
             && !(p.Y1 == p.Y2 && (p.Y1 == b.OutlineTop || p.Y1 == b.OutlineBottom)));
 
     /// <summary>The strings the chart is drawn with: the title's, the boxes' and the text boxes'.</summary>
-    private static TextPlacement[] Texts(ChartLayout layout) => ChartDrawing.Draw(layout).Texts;
+    private static TextPlacement[] Texts(ChartLayout layout) => layout.Draw().Texts;
 
     /// <summary>The lines the groups are connected by, as drawn.</summary>
-    private static IEnumerable<Primitive> ConnectingLines(ChartLayout layout) => ChartDrawing.Draw(layout).Primitives
+    private static IEnumerable<Primitive> ConnectingLines(ChartLayout layout) => layout.Draw().Primitives
         .Where(p => p.Kind == PrimitiveKind.Line && p.Box < 0 && p.Shape < 0 && p.Connector < 0);
 
     /// <summary>The x of the stem down from a group's parent box: the vertical line that leaves its bottom.</summary>
@@ -602,11 +602,11 @@ public class GeneratedSampleTests
         // group out again as a row, and the program accepts the chart. The fills are the program's.
         var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", sample + ".opx")));
         Flatten(file.Records).OfType<GroupLayoutRecord>().ElementAt(2).Style = 33;
-        var layout = ChartLayout.Compute(Chart.From(file), FontCatalog.Mac());
+        var layout = ChartLayout.Compute(file, FontCatalog.Mac());
         Assert.Equal(LayoutResult.Done, layout.Result);
         Assert.Equal(0, layout.Read.Groups[2]!.Style);
         var drawn = new List<string>();
-        foreach (var p in ChartDrawing.Draw(layout).Primitives)
+        foreach (var p in layout.Draw().Primitives)
         {
             if (p.Kind == PrimitiveKind.FillRectangle)
                 drawn.Add($"{p.X1},{p.Y1},{p.X2},{p.Y2}");
@@ -631,7 +631,7 @@ public class GeneratedSampleTests
         Assert.Equal(33, chart.Groups[chart.Boxes[stacked].ChildGroups[0]].Style);
         Assert.Equal(34, layout.Boxes[root].Right - layout.Boxes[root].Left);
         Assert.Equal((580, 643), (layout.Boxes[stacked].OutlineLeft, layout.Boxes[stacked].OutlineRight));
-        var drawing = ChartDrawing.Draw(layout);
+        var drawing = layout.Draw();
         Assert.DoesNotContain(drawing.Primitives, p => p.Box == enclosed && p.Kind == PrimitiveKind.Text);
         Assert.Contains(drawing.Primitives, p => p.Box == enclosed && p.Kind == PrimitiveKind.Line && p.X1 == 580 && p.X2 == 580);
     }
@@ -1387,8 +1387,8 @@ public class GeneratedSampleTests
 
         var chart = Chart.From(file);
         Assert.Contains(chart.Groups, g => g.Style == own && g.LaidOutStyle == saved);
-        var original = ChartDrawing.Draw(ChartLayout.Compute(Chart.From(new OrganizationChart(bytes)), FontCatalog.Mac()));
-        var drawn = ChartDrawing.Draw(ChartLayout.Compute(chart, FontCatalog.Mac()));
+        var original = ChartLayout.Compute(new OrganizationChart(bytes), FontCatalog.Mac()).Draw();
+        var drawn = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
         Assert.Equal(original.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)), drawn.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)));
     }
 
@@ -1414,7 +1414,7 @@ public class GeneratedSampleTests
     private static HashSet<string> HiddenBoxLines(string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", name + ".opx"))));
-        var drawing = ChartDrawing.Draw(ChartLayout.Compute(chart, FontCatalog.Mac()));
+        var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
         var lines = new HashSet<string>();
         foreach (var p in drawing.Primitives.Where(p => p.Kind == PrimitiveKind.Line))
         {
@@ -1688,7 +1688,7 @@ public class GeneratedSampleTests
     public void PictureShape_IsDrawnBeforeTheOtherShapes()
     {
         // docs/rendering/shapes.md#pictures: Picture/AfterRectangle stores its picture after its rectangle
-        var drawing = ChartDrawing.Draw(Layout("Picture/AfterRectangle"));
+        var drawing = Layout("Picture/AfterRectangle").Draw();
         var primitives = drawing.Primitives.ToList();
         int image = primitives.FindIndex(p => p.Kind == PrimitiveKind.Image);
         int rectangle = primitives.FindIndex(p => p.Shape == 0);
@@ -1702,7 +1702,7 @@ public class GeneratedSampleTests
     {
         // docs/rendering/shapes.md#pictures: PasteBitmapLarge's 100 rows in bands of 17, over 100 view units from the
         // shape's top less its inset, the last band taking the rest
-        var drawing = ChartDrawing.Draw(Layout("Picture/PasteBitmapLarge"));
+        var drawing = Layout("Picture/PasteBitmapLarge").Draw();
         var images = drawing.Primitives.Where(p => p.Kind == PrimitiveKind.Image).ToList();
         Assert.Equal([150, 167, 184, 201, 218, 235], images.Select(p => p.Y1));
         Assert.Equal(250, images[^1].Y2);
@@ -1721,12 +1721,12 @@ public class GeneratedSampleTests
     {
         // docs/rendering/drawing.md#pictures-in-boxes: the picture at its shown size, moved across by its alignment,
         // then a frame one unit wide round it in the box's border colour
-        var drawing = ChartDrawing.Draw(Layout($"Picture/{name}"));
+        var drawing = Layout($"Picture/{name}").Draw();
         var frame = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle);
         Assert.Equal(1, frame.Width);
         var image = Assert.Single(drawing.Primitives, p => p.Kind == PrimitiveKind.Image);
         Assert.Equal((frame.X1, frame.Y1, frame.X2, frame.Y2), (image.X1, image.Y1, image.X2, image.Y2));
-        int fieldLeft = ChartDrawing.Draw(Layout("Picture/BoxDibActualSize")).Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle).X1;
+        int fieldLeft = Layout("Picture/BoxDibActualSize").Draw().Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle).X1;
         Assert.Equal(fieldLeft + offset, frame.X1);
     }
 
@@ -1736,7 +1736,7 @@ public class GeneratedSampleTests
     public void MetafileInABox_IsOnlyItsFrame(string name)
     {
         // docs/rendering/drawing.md#pictures-in-boxes: the program plays no metafile into the metafile it prints to
-        var drawing = ChartDrawing.Draw(Layout($"Picture/{name}"));
+        var drawing = Layout($"Picture/{name}").Draw();
         Assert.Single(drawing.Primitives, p => p.Kind == PrimitiveKind.Rectangle);
         Assert.DoesNotContain(drawing.Primitives, p => p.Kind == PrimitiveKind.Image);
     }
@@ -1750,7 +1750,7 @@ public class GeneratedSampleTests
     [InlineData("BoxDibTopDown")]
     public void PackedBitmap_DecodesAsWindowsDoes(string name)
     {
-        var image = ChartDrawing.Draw(Layout($"Picture/{name}")).Images.Single();
+        var image = Layout($"Picture/{name}").Draw().Images.Single();
         var rgb = image.ToRgb();
         Assert.Equal(3 * 64 * 32, rgb.Length);
         byte[] info = image.Info.ToArray();
@@ -1795,8 +1795,8 @@ public class GeneratedSampleTests
         }
     }
 
-    private static ChartLayout Layout(string sample) => ChartLayout.Compute(Chart.From(new OrganizationChart(
-        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", sample + ".opx")))), FontCatalog.Mac());
+    private static ChartLayout Layout(string sample) => ChartLayout.Compute(new OrganizationChart(
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", sample + ".opx"))), FontCatalog.Mac());
 
     [Fact]
     public void GeneratedSample_HasTheProgramsHeaderAndSettings()

@@ -4,29 +4,34 @@ using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org|document> [--embedded <n>] [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org|document> [--embedded <n>] [--png <out.png> [--dpi <n>]] [--svg <out.svg>] [--opx <out.opx>]");
     return 1;
+}
+
+// The value given after an option, or null when the option isn't given.
+string? Option(string name)
+{
+    int at = Array.IndexOf(args, name);
+    return at > 0 && at + 1 < args.Length ? args[at + 1] : null;
 }
 
 try
 {
     byte[] data = File.ReadAllBytes(args[0]);
-    int png = Array.IndexOf(args, "--png");
     OrganizationChart chart;
     if (OrgPlusChart.IsOrgPlusChart(data))
     {
         // A .ORG chart is printed as it is, or converted to the chart the program makes of it (docs/format/org.md#importing)
         // to be written as an OPX file or drawn.
         var org = new OrgPlusChart(data);
-        int opx = Array.IndexOf(args, "--opx");
-        if (opx > 0 && opx + 1 < args.Length)
+        if (Option("--opx") is { } opxPath)
         {
-            File.WriteAllBytes(args[opx + 1], OrgPlusImport.ToOpx(org));
-            Console.WriteLine($"Wrote the imported chart to {args[opx + 1]}");
+            File.WriteAllBytes(opxPath, OrgPlusImport.ToOpx(org));
+            Console.WriteLine($"Wrote the imported chart to {opxPath}");
             return 0;
         }
 
-        if (png < 0)
+        if (Option("--png") is null && Option("--svg") is null)
         {
             DumpOrg(org);
             return 0;
@@ -37,8 +42,7 @@ try
     else if (data.Length >= 4 && data[0] == (byte)'U' && data[1] == (byte)'O' && data[2] == (byte)'C' && data[3] == (byte)'F')
     {
         chart = new OrganizationChart(data);
-        int opx = Array.IndexOf(args, "--opx");
-        if (opx > 0 && opx + 1 < args.Length)
+        if (Option("--opx") is { } opxPath)
         {
             // A chart from another Org Plus edition is converted as Microsoft's edition converts it when it opens it
             // (docs/format/versions.md#opening-a-chart-from-another-edition).
@@ -48,13 +52,13 @@ try
                 return 1;
             }
 
-            File.WriteAllBytes(args[opx + 1], OtherEditionConversion.ToOpx(chart, out var changes));
+            File.WriteAllBytes(opxPath, OtherEditionConversion.ToOpx(chart, out var changes));
             foreach (var line in OtherEditionConversion.Messages(changes))
             {
                 Console.WriteLine(line);
             }
 
-            Console.WriteLine($"Wrote the converted chart to {args[opx + 1]}");
+            Console.WriteLine($"Wrote the converted chart to {opxPath}");
             return 0;
         }
     }
@@ -69,8 +73,7 @@ try
             return 1;
         }
 
-        int at = Array.IndexOf(args, "--embedded");
-        int which = at > 0 && at + 1 < args.Length ? int.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 0;
+        int which = Option("--embedded") is { } n ? int.Parse(n, System.Globalization.CultureInfo.InvariantCulture) : 0;
         for (int i = 0; i < embedded.Count; i++)
         {
             var e = embedded[i];
@@ -86,17 +89,29 @@ try
         chart = embedded[which].Open();
     }
 
-    if (png > 0 && png + 1 < args.Length)
+    if (Option("--svg") is not null || Option("--png") is not null)
     {
-        // Lay the chart out and draw it as GDI would (docs/library.md), with the fonts macOS has.
-        int dpiAt = Array.IndexOf(args, "--dpi");
-        double dpi = dpiAt > 0 && dpiAt + 1 < args.Length ? double.Parse(args[dpiAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 96;
-        var model = Chart.From(chart);
-        var fonts = FontCatalog.Mac();
-        var layout = ChartLayout.Compute(model, fonts);
-        var raster = ChartRaster.Render(layout, ChartDrawing.Draw(layout), fonts, dpi);
-        File.WriteAllBytes(args[png + 1], raster.ToPng());
-        Console.WriteLine($"Wrote {raster.Width} x {raster.Height} pixels to {args[png + 1]}");
+        // Lay the chart out and draw it as the program prints it (docs/library.md#rendering), measuring text with the
+        // fonts macOS has; write it as SVG, as a PNG painted as GDI would, or both.
+        var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+        if (Option("--svg") is { } svgPath)
+        {
+            using (var file = File.Create(svgPath))
+            {
+                drawing.WriteSvg(file);
+            }
+
+            Console.WriteLine($"Wrote {svgPath}");
+        }
+
+        if (Option("--png") is { } pngPath)
+        {
+            double dpi = Option("--dpi") is { } d ? double.Parse(d, System.Globalization.CultureInfo.InvariantCulture) : 96;
+            var raster = drawing.Rasterize(dpi);
+            File.WriteAllBytes(pngPath, raster.ToPng());
+            Console.WriteLine($"Wrote {raster.Width} x {raster.Height} pixels to {pngPath}");
+        }
+
         return 0;
     }
 

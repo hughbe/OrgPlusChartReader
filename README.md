@@ -22,7 +22,7 @@ Start at [docs](docs/README.md).
 | Path | What |
 |---|---|
 | [`docs`](docs/README.md) | The documentation |
-| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 10): reads a file, writes it back, lays the chart out and draws it to PNG |
+| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 10): reads a file, writes it back, lays the chart out and draws it to PNG or SVG |
 | [`Explorer/OrgPlusChartDumper`](Explorer/OrgPlusChartDumper) | Prints a file's records and fields, or draws it |
 | [`Explorer/OrgPlusChartExplorer`](Explorer/OrgPlusChartExplorer) | A Windows Forms viewer and differ (Windows only) |
 | [`Harness`](Harness/README.md) | Python tools that run the original program in an emulator, to experiment on it |
@@ -35,19 +35,16 @@ Start at [docs](docs/README.md).
 using OrgPlusChartReader;
 using OrgPlusChartReader.Rendering;
 
-using var stream = File.OpenRead("chart.opx");
-var chart = new OrganizationChart(stream);
+var chart = OrganizationChart.Open("chart.opx");   // or an .ORG file, or a document with a chart in it
 
 foreach (var record in chart.Records)
 {
     Console.WriteLine(record.Id);
 }
 
-var model   = Chart.From(chart);
-var fonts   = FontCatalog.Mac();
-var layout  = ChartLayout.Compute(model, fonts);
-var drawing = ChartDrawing.Draw(model, layout);
-File.WriteAllBytes("chart.png", ChartRaster.Render(layout, drawing, fonts, dpi: 96).ToPng());
+var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+File.WriteAllBytes("chart.png", drawing.ToPng(dpi: 96));
+File.WriteAllText("chart.svg", drawing.ToSvg());
 ```
 
 [The library](docs/library.md) has the rest.
@@ -58,6 +55,10 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 
 ```bash
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
+```
+
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.svg
 ```
 
 ```bash

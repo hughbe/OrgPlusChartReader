@@ -9,8 +9,7 @@ The API is pre-release: names change as findings name fields.
 ```csharp
 using OrgPlusChartReader;
 
-using var stream = File.OpenRead("chart.opx");
-var chart = new OrganizationChart(stream);   // the stream is left open
+var chart = OrganizationChart.Open("chart.opx");
 
 foreach (var record in chart.Records)
 {
@@ -20,7 +19,8 @@ foreach (var record in chart.Records)
 
 | Member | |
 |---|---|
-| `OrganizationChart(Stream)`, `OrganizationChart(byte[])` | Parses the file. Throws `InvalidDataException` for a malformed file, a truncated one included. |
+| `OrganizationChart.Open(path)`, `OrganizationChart.Open(byte[])` | Opens a chart from any file the library reads: an `.opx` or `.ops` chart; an Org Plus `.ORG` chart, imported as the program imports it ([`.ORG` files](#org-files)); or a Word, Excel or PowerPoint document or OLE storage, whose first chart it opens ([charts embedded in documents](#charts-embedded-in-documents)). Throws `InvalidDataException` when there's no chart, or a malformed one. |
+| `OrganizationChart(Stream)`, `OrganizationChart(byte[])` | Parses an `.opx` or `.ops` file and nothing else. The stream is left open. Throws `InvalidDataException` for a malformed file, a truncated one included. |
 | `Records` | The top-level records and sections, in order. The last is the footer. The list can be changed: see [writing a file](#writing-a-file). |
 | `Footer` | The [footer record](format/records/0x0fff-footer.md). |
 | `SlackBytes` | Any bytes between the root section and the footer ([slack bytes](format/container.md#slack-bytes)). Settable. |
@@ -134,7 +134,7 @@ The bytes match what the program saves. Unlike the program, the importer takes m
 A chart another Org Plus edition wrote (its [writer id](format/records/0x0002-0x0003-version.md) isn't 4) is converted by the program when it opens it ([opening a chart from another edition](format/versions.md#opening-a-chart-from-another-edition)). `OtherEditionConversion` makes the chart it then holds, as the file it would save, and the changes its message lists:
 
 ```csharp
-var original = new OrganizationChart(File.ReadAllBytes("SAMPLE2.OPX"));
+var original = OrganizationChart.Open("SAMPLE2.OPX");
 if (OtherEditionConversion.Applies(original))
 {
     byte[] opx = OtherEditionConversion.ToOpx(original, out var changes);
@@ -197,56 +197,59 @@ The reader is more forgiving than the original program. It reads a file with bad
 ## Writing a file
 
 ```csharp
-var chart = new OrganizationChart(File.ReadAllBytes("chart.opx"));
+var chart = OrganizationChart.Open("chart.opx");
 foreach (var name in chart.EnumerateRecords().OfType<FontNameRecord>())
 {
     name.Value = "Arial";
 }
 
-File.WriteAllBytes("arial.opx", chart.ToBytes());
+chart.Save("arial.opx");
 ```
 
 | Member | |
 |---|---|
 | `EnumerateRecords()` | Every record and section, depth first. |
 | `ToBytes()` | The file as it is now: the signature, the records and sections in `Records`, `SlackBytes`, and a new footer with both checksums. |
-| `Save(Stream)` | Writes `ToBytes()` to a stream. |
+| `Save(Stream)`, `Save(path)` | Writes `ToBytes()` to a stream or a file. |
 
 A chart read and written without changes comes back byte for byte: every sample and every chart in the corpus does. Records and sections can be added to, removed from or moved between the `Records` lists; `OrganizationChartRecord.Create` makes a record from an id and a payload, and `new OrganizationChartSubstream(id)` an empty section.
 
 The writer writes what the records hold. `ProgramSave.Apply(chart, fonts)` first makes the changes the 1995 build makes when it opens a chart and saves it ([what the program changes](writing.md#what-the-program-changes)), so that `ToBytes()` then gives the file the program would save:
 
 ```csharp
-var chart = new OrganizationChart(File.ReadAllBytes("chart.opx"));
+var chart = OrganizationChart.Open("chart.opx");
 ProgramSave.Apply(chart, FontCatalog.Mac());
-File.WriteAllBytes("saved.opx", chart.ToBytes());
+chart.Save("saved.opx");
 ```
 
 It lays the chart out with the fonts given, because the save writes where the open's layout and pagination put things. Two optional arguments give the size of the program's chart window in view units at Actual Size (800 by 600, the harness's), which a chart at Size to Window is saved fitted to. It throws `InvalidDataException` for a chart the program refuses. Every sample the program opens comes out as the program saves it, byte for byte (`ProgramSaveTests`). [Writing](writing.md) has the rules a file must follow for the program to open it.
 
 ## Rendering
 
-The namespace `OrgPlusChartReader.Rendering` goes from a parsed file to pixels in four steps:
+The namespace `OrgPlusChartReader.Rendering` lays a chart out and draws it:
 
 ```csharp
 using OrgPlusChartReader.Rendering;
 
-var model   = Chart.From(chart);                    // the chart as the program holds it
 var fonts   = FontCatalog.Mac();                    // where to find TrueType files
-var layout  = ChartLayout.Compute(model, fonts);    // where everything goes
-var drawing = ChartDrawing.Draw(layout);            // what to draw, in order
-var raster  = ChartRaster.Render(layout, drawing, fonts, dpi: 96);
-File.WriteAllBytes("chart.png", raster.ToPng());
+var layout  = ChartLayout.Compute(chart, fonts);    // where everything goes
+var drawing = layout.Draw();                        // what to draw, in order
+
+File.WriteAllBytes("chart.png", drawing.ToPng(dpi: 96));
+File.WriteAllText("chart.svg", drawing.ToSvg());
 ```
+
+A drawing keeps its layout, and a layout the fonts it measured text with, so the picture's text is drawn with the fonts it was laid out with.
 
 | Type | What it does | Documented in |
 |---|---|---|
 | `Chart` | The chart as the program holds it, built from the records in one pass. Groups and boxes are kept in flat arrays that refer to each other by index. Each box has its record, layout, border, shadow, and fields with their resolved text styles (`TextStyle`, which includes the name format and whether the label is shown). It also holds the canvas defaults, fonts, templates, page setup, title parts, the document's fields (`FieldDefinitions`: each field's index, kind and label, as the program reads them) and `File`, the file it was read from (for a chart from another edition, as the program converts it). | [the structure](format/structure.md) |
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
-| `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
-| `ChartDrawing` | `ChartDrawing.Draw(layout)` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `Draw(layout, area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw and `Images` the bitmaps its image primitives draw, both by the primitive's `Item`. A picture is drawn as the program prints it: bitmaps by `StretchDIBits`' rules and frames round pictures in boxes, but no metafiles. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
-| `ChartRaster` | `ChartRaster.Render(layout, drawing, fonts, dpi)` paints the primitives by GDI's rules; `ToPng()` encodes the result. | [rasterising](rendering/rasterising.md) |
+| `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does, from an `OrganizationChart` or a `Chart` built from one: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
+| `ChartDrawing` | `layout.Draw()` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `layout.Draw(area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw and `Images` the bitmaps its image primitives draw, both by the primitive's `Item`. A picture is drawn as the program prints it: bitmaps by `StretchDIBits`' rules and frames round pictures in boxes, but no metafiles. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
+| `ChartRaster` | `drawing.Rasterize(dpi)` paints the primitives by GDI's rules and gives the pixels; `ToPng()` encodes them. `drawing.ToPng(dpi)` does both. | [rasterising](rendering/rasterising.md) |
+| SVG | `drawing.WriteSvg(stream)` writes the primitives as an SVG document; `drawing.ToSvg()` returns it as a string. | [SVG](#svg) |
 | `ChartPicture`, `DrawnImage` | A picture as its records hold it: a packed bitmap, a bitmap with a palette in bands, or a metafile (`ChartShape.Picture` for a picture shape, `ChartGroups.Pictures` for pictures in boxes). A `DrawnImage` is one `StretchDIBits` call's bitmap; `ToRgb()` decodes it as Windows does: 1, 4, 8, 16, 24 and 32 bits a pixel, run-length encoded 4 and 8 bits, either way up. | [pictures](format/pictures.md), [drawing them](rendering/shapes.md#pictures) |
 
 ### What the layout gives
@@ -267,7 +270,7 @@ The page defaults to Letter in portrait, 1224 × 1584 view units. Pass another s
 A viewer that lays a chart out again, after an edit or on another page, can pass the layout before as `reuse`:
 
 ```csharp
-layout = ChartLayout.Compute(model, fonts, reuse: layout);
+layout = ChartLayout.Compute(chart, fonts, reuse: layout);
 ```
 
 The new layout takes the old one's groups, entries, texts, field places, placements and text control, wherever they are the sizes it needs, and makes new ones where they aren't. It comes out the same as a layout made from nothing. The old layout is then marked `IsReused`: drawing it, or passing it as `reuse` again, throws, since its storage is now the new layout's.
@@ -287,7 +290,18 @@ The layout is a port of the program's own routines, read from its decompiled cod
 
 ### What the drawing gives
 
-Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a polygon's outline; or a string.
+Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a rectangle's or polygon's outline; a string; or a bitmap stretched over a rectangle. A primitive may be clipped to a rectangle, and a shadow also has its box's rectangle cut out of what it draws.
+
+### SVG
+
+`WriteSvg` writes the same primitives as `Rasterize` paints, as SVG, in view units: the `viewBox` is every page across, and the document's size is the page's in inches, so it prints at the chart's size.
+
+- Lines have round ends and joins, as GDI's pens do. A rectangle's outline is drawn inside its edges, as GDI's `Rectangle` draws it.
+- Each string is an SVG `text` element, so it can be selected and searched. Each character is placed at its GDI advance from the one before, measured with the fonts given, so the text takes the same width as in the program's picture even where the viewer substitutes a font. The font family names the face the chart asks for, then the face the catalog used for it, when that differs. An underline is a rectangle at the font's underline position and thickness, as the rasteriser draws it.
+- A bitmap is embedded as a PNG and stretched over its rectangle without smoothing, as `StretchDIBits` draws it.
+- Each clip rectangle is written once, as a `clipPath` after the drawing. A shadow's clip is the page with its box cut out.
+
+It writes UTF-8 straight to the stream through a pooled buffer.
 
 ### Fonts
 
@@ -297,7 +311,7 @@ The layout is only exact with the same fonts the program measured with.
 
 ### What is covered
 
-Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages. Pictures aren't drawn.
+Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages, and pictures that are bitmaps. Pictures that are metafiles aren't drawn.
 
 ## Tools
 
@@ -309,6 +323,10 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 
 ```bash
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png --dpi 144
+```
+
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.svg
 ```
 
 It prints each record's `Properties`, so it follows the reader. Given `--opx out.opx`, a chart from another edition is written as the program converts it, and the program's message printed.
@@ -342,6 +360,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)): every line, fill, outline and string. `GroupPicture_MatchesTheProgram` also checks the anchor against the one the program's walk started at (`Data/opened.json.gz`) |
 | `PaintedTests.cs` | the group painters against charts the program printed after `python -m orgharness.painted` changed their groups' drawing at random as the print's first walk started (`Data/painted.json.gz`): each chart is laid out, its group blocks are replaced by the ones the walk found, and the drawing is compared as `GroupPicture_MatchesTheProgram` compares it. 60 of the cases are charts of random texts from `Data/opened-fuzz.json.gz`, kept in their cases, for the text painter. `ORGPLUS_PAINTED` names another recording, `ORGPLUS_PAINTED_ONLY` runs one case and `ORGPLUS_SHOW` sets how many differences to list |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `SvgTests.cs` | every chart's SVG is well-formed and has an element for each primitive; text at its advances, clips, and embedded pictures |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
 | `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |
 | `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
@@ -378,6 +397,8 @@ dotnet run -c Release --project Explorer/OrgPlusChartReader.Benchmarks -- --filt
 ```
 
 Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 20 µs to lay out (allocating 22 KB) and 3 µs to list the drawing's primitives.
+
+Painting a sample at 96 dpi takes about 0.5 ms and allocates its picture, about 3.7 MB for a page. Writing it as SVG takes about 7 µs and allocates about 2.7 KB, most of it for the pictures it embeds.
 
 Reading a chart allocates about 20 KB on average: one copy of the file, and an object for each record, whose payload is a slice of that copy. Building the `Chart` allocates about 21 KB.
 

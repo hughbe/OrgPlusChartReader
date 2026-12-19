@@ -100,7 +100,7 @@ internal sealed class Prepared
         if (through >= Step.Drawing)
         {
             var drawn = Keep(p, Step.Drawing, Enumerable.Range(0, p.Charts.Length).ToArray(),
-                i => (i, Drawing: ChartDrawing.Draw(p.Layouts[i])));
+                i => (i, Drawing: p.Layouts[i].Draw()));
             p.Charts = drawn.Select(x => p.Charts[x.i]).ToArray();
             p.Layouts = drawn.Select(x => p.Layouts[x.i]).ToArray();
             p.Drawings = drawn.Select(x => x.Drawing).ToArray();

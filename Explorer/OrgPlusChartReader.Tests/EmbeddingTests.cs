@@ -47,6 +47,27 @@ public class EmbeddingTests
     }
 
     [Fact]
+    public void Open_ReadsAChartFileAnOrgFileOrADocumentsFirstChart()
+    {
+        // A chart file is read as it is, and a caller's array is never changed through the chart.
+        var file = OrganizationChart.Open(Small);
+        Assert.Equal(Small, file.ToBytes());
+
+        // An Org Plus .ORG chart is imported as the program imports it.
+        string org = Path.Combine(AppContext.BaseDirectory, "Generated", "Org", "AmountLevels.org");
+        Assert.Equal(OrgPlusImport.ToOpx(new OrgPlusChart(File.ReadAllBytes(org))), OrganizationChart.Open(org).ToBytes());
+
+        // A document gives its first chart, past anything else in it that isn't one.
+        byte[] doc = Build(Guid.Empty, Stream("WordDocument", new byte[9000]),
+            Storage("ObjectPool", Guid.Empty, Storage("_1000", Guid.Empty, Stream("CONTENTS", "not a chart"u8.ToArray())),
+                Object("_1001", Large), Object("_1002", Small)));
+        Assert.Equal(Large, OrganizationChart.Open(doc).ToBytes());
+
+        Assert.Throws<InvalidDataException>(() => OrganizationChart.Open(Build(Guid.Empty, Stream("WordDocument", new byte[600]))));
+        Assert.Throws<InvalidDataException>(() => OrganizationChart.Open("not a chart"u8.ToArray()));
+    }
+
+    [Fact]
     public void AnOrgPlus5Object_KeepsTheChartAloneInContents()
     {
         // As in OrgPlus 5's Acme_Computers.doc: Contents holds the chart file with no length before it, beside a PRINT

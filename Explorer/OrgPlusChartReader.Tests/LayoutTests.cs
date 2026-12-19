@@ -113,7 +113,7 @@ public class LayoutTests
     internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden, ChartLayout layout)
     {
         // The program prints the whole chart, however many pages it takes.
-        var drawing = ChartDrawing.Draw(layout, new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
+        var drawing = layout.Draw(new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584));
 
         string Line(int x1, int y1, int x2, int y2, int width, int colour, string clip)
         {
@@ -246,7 +246,7 @@ public class LayoutTests
     public void Texts_MatchTheProgram(string path)
     {
         var chart = Load(path);
-        var drawing = ChartDrawing.Draw(ChartLayout.Compute(chart, s_fonts));
+        var drawing = ChartLayout.Compute(chart, s_fonts).Draw();
         var expected = s_goldens.Value[path].GetProperty("texts").EnumerateArray().Select(t =>
         {
             var font = t[3];

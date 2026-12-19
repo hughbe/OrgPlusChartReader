@@ -48,12 +48,11 @@ public sealed class ChartRaster
     /// <summary>
     /// Draws the whole chart, every page across, at <paramref name="dpi"/> pixels per inch (a view unit is 1/144 inch).
     /// </summary>
-    public static ChartRaster Render(ChartLayout layout, ChartDrawing drawing, FontCatalog fonts, double dpi = 96)
+    internal static ChartRaster Render(ChartDrawing drawing, double dpi)
     {
-        if (layout == null) throw new ArgumentNullException(nameof(layout));
-        if (drawing == null) throw new ArgumentNullException(nameof(drawing));
-        if (fonts == null) throw new ArgumentNullException(nameof(fonts));
-        if (dpi <= 0) throw new ArgumentOutOfRangeException(nameof(dpi));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
+        var layout = drawing.Layout;
+        var fonts = layout.Fonts;
 
         double scale = dpi / 144;
         var raster = new ChartRaster(Math.Max(1, Device(layout.PagesAcross * layout.PageWidth, scale)),

@@ -78,7 +78,7 @@ public class PipelineBenchmarks
         var layouts = _input.Layouts;
         for (int i = 0; i < charts.Length; i++)
         {
-            last = ChartDrawing.Draw(layouts[i]);
+            last = layouts[i].Draw();
         }
 
         return last;
@@ -108,7 +108,7 @@ public class RasterBenchmarks
         ChartRaster? last = null;
         for (int i = 0; i < _input.Drawings.Length; i++)
         {
-            last = ChartRaster.Render(_input.Layouts[i], _input.Drawings[i], Benchmarks.Inputs.Fonts);
+            last = _input.Drawings[i].Rasterize();
         }
 
         return last;
@@ -131,7 +131,7 @@ public class PngBenchmarks
     public void Setup()
     {
         var input = Prepared.For(Input, Prepared.Step.Drawing);
-        _rasters = input.Drawings.Select((d, i) => ChartRaster.Render(input.Layouts[i], d, Benchmarks.Inputs.Fonts)).ToArray();
+        _rasters = input.Drawings.Select((d, i) => d.Rasterize()).ToArray();
     }
 
     [Benchmark]
@@ -144,5 +144,32 @@ public class PngBenchmarks
         }
 
         return last;
+    }
+}
+
+/// <summary>
+/// Writing the primitives as SVG: <c>ChartSvg.Write</c>, to a stream that keeps nothing, so only the writer's own
+/// work and allocations count. Not run over the corpus.
+/// </summary>
+[MemoryDiagnoser]
+public class SvgBenchmarks
+{
+    private Prepared _input = null!;
+
+    [ParamsSource(nameof(Inputs))]
+    public string Input { get; set; } = "";
+
+    public static IEnumerable<string> Inputs() => Benchmarks.Inputs.All().Where(n => n != Benchmarks.Inputs.Corpus);
+
+    [GlobalSetup]
+    public void Setup() => _input = Prepared.For(Input, Prepared.Step.Drawing);
+
+    [Benchmark]
+    public void Svg()
+    {
+        for (int i = 0; i < _input.Drawings.Length; i++)
+        {
+            _input.Drawings[i].WriteSvg(Stream.Null);
+        }
     }
 }
