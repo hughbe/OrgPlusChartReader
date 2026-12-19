@@ -45,6 +45,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | `docs/format/records` | One page per record or record family, named `0xNNNN-name.md`; `README.md` indexes them |
 | `docs/rendering` | How the program lays out and draws a chart, one page per step |
 | `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |
+| `docs/editing.md` | How the program's tools, menus and mouse change a chart, which the C# editing API (`Explorer/OrgPlusChartReader/Editing`) follows |
 | `docs/reverse-engineering` | Methods, the program's routines by address (`program.md`), and `open-questions.md` |
 | `Explorer/OrgPlusChartReader` | The C# reader and writer (.NET 10). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. A record's properties read and write its payload; most are partial properties with a field attribute (`RecordFields.cs`) whose code `OrgPlusChartReader.Generators` writes. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout, a rasteriser that draws the result to PNG and `ChartSvg`, which writes it as SVG |
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 10). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |

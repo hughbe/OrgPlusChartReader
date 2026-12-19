@@ -505,7 +505,7 @@ public static partial class GroupReader
         }
 
         /// <summary>The line segments a group of <paramref name="count"/> boxes has room for.</summary>
-        private static int Room(int count) => count / 2 + count * 4 + 4;
+        internal static int Room(int count) => count / 2 + count * 4 + 4;
 
         /// <summary>Ends a group: a group with assistants hangs below their silent position, the assistants below the
         /// box the group names, each in turn (<c>0x48DD1C</c>, <c>0x496E3B</c>).</summary>
@@ -653,7 +653,7 @@ public static partial class GroupReader
 
         /// <summary>Gives a group room for <paramref name="room"/> line segments (<c>0x42799D</c>): new ones take the
         /// group's default flags.</summary>
-        private static void ResizeSegments(Group group, int room)
+        internal static void ResizeSegments(Group group, int room)
         {
             if (room == group.SegmentRoom)
                 return;
@@ -886,7 +886,7 @@ public static partial class GroupReader
         }
 
         /// <summary>The room a shadow takes beside its box (<c>0x425F90</c>).</summary>
-        private static Bounds ShadowRoom(int type, int x, int y)
+        internal static Bounds ShadowRoom(int type, int x, int y)
         {
             var room = default(Bounds);
             switch (type)
@@ -940,6 +940,16 @@ public static partial class GroupReader
     internal static BoxEntry ShapeFrame(ShapeRecord.ShapeType type, BorderRecord? border, ShadowRecord? shadow, int viewUnits) =>
         Reader.ShapeFrame(type, border, shadow, viewUnits);
 
+    /// <summary>The line segments a group of <paramref name="count"/> boxes has room for (<c>0x42799D</c>).</summary>
+    internal static int SegmentRoom(int count) => Reader.Room(count);
+
+    /// <summary>The room a box's shadow keeps round it, by its type and offsets (docs/rendering/reach.md).</summary>
+    internal static Bounds ShadowRoom(int type, int x, int y) => Reader.ShadowRoom(type, x, y);
+
+    /// <summary>Gives a group room for <paramref name="room"/> line segments, the new ones as the program makes them
+    /// (<c>0x42799D</c>).</summary>
+    internal static void ResizeSegments(Group group, int room) => Reader.ResizeSegments(group, room);
+
     /// <summary>The internal layout style for a file's style number (<c>0x496F65</c>); 0 for a number it doesn't
     /// know.</summary>
     public static int InternalStyle(int style) => style switch
@@ -951,10 +961,10 @@ public static partial class GroupReader
         _ => 0,
     };
 
-    private static int ColourRef(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
+    internal static int ColourRef(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
 
     /// <summary>The window's text and background colours (<c>0x5333DC</c>, <c>0x5334A4</c>), black and white.</summary>
-    private const int Foreground = 0, Background = 0xFFFFFF;
+    internal const int Foreground = 0, Background = 0xFFFFFF;
 
     private static void Set(ref EntryFlags flags, EntryFlags flag, bool on) => flags = on ? flags | flag : flags & ~flag;
 

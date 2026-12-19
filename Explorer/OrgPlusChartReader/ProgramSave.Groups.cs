@@ -8,7 +8,7 @@ public static partial class ProgramSave
 {
     // The save numbers the boxes again before it writes them (0x46FD2F): a group's entries one after another, silent
     // positions included, then the groups below them in the order of their entries. It returns how many there are.
-    private static int Renumber(ChartGroups groups)
+    internal static int Renumber(ChartGroups groups)
     {
         int next = 1;
         if (Top(groups) is { } top)
@@ -35,37 +35,38 @@ public static partial class ProgramSave
         }
     }
 
-    private static Group? Top(ChartGroups groups) =>
+    internal static Group? Top(ChartGroups groups) =>
         (uint)groups.Root < (uint)groups.Groups.Length ? groups.Groups[groups.Root] : null;
 
-    private static Group? Below(ChartGroups groups, in BoxEntry entry) =>
+    internal static Group? Below(ChartGroups groups, in BoxEntry entry) =>
         (uint)entry.Below < (uint)groups.Groups.Length ? groups.Groups[entry.Below] : null;
 
     // The styles whose last box may be a silent position (0x4384A4), whose boxes the save writes as assistants.
-    private static bool EndsSilent(int style) => style is 23 or 24 or 25 or 26 or 28 or 29 or 32 or 33;
+    internal static bool EndsSilent(int style) => style is 23 or 24 or 25 or 26 or 28 or 29 or 32 or 33;
 
     // What the canvas defaults are, which a box's layout, a group's line shadow and a segment's line are written
     // against (docs/format/structure.md#defaults).
-    private readonly record struct Defaults(byte[] Layout, Lines Lines, uint LineFlags);
+    internal readonly record struct Defaults(byte[] Layout, Lines Lines, uint LineFlags);
 
     // Writes the groups section (0x46B4EC) from the top group down (0x46B5CF). Each box keeps its texts from the file;
     // the rest is written from the chart as the open left it.
-    private static void WriteGroups(OrganizationChartSubstream canvas, ChartGroups groups, Defaults defaults)
+    internal static void WriteGroups(OrganizationChartSubstream canvas, ChartGroups groups, Defaults defaults,
+        List<BoxRecords>? boxes = null, List<(int Record, BoxRecord Written)>? written = null)
     {
         if (Find(canvas, OrganizationChartRecordId.GroupsSection) is not { } section || Top(groups) is not { } top)
         {
             return;
         }
 
-        var boxes = FindBoxes(canvas);
-        var written = new List<OrganizationChartRecord>(section.Records.Count);
-        WriteGroup(written, groups, top, parentOrder: 0, boxes, defaults);
+        boxes ??= FindBoxes(canvas);
+        var records = new List<OrganizationChartRecord>(section.Records.Count);
+        WriteGroup(records, groups, top, parentOrder: 0, boxes, defaults, written);
         section.Records.Clear();
-        section.Records.AddRange(written);
+        section.Records.AddRange(records);
     }
 
     private static void WriteGroup(List<OrganizationChartRecord> records, ChartGroups groups, Group group, int parentOrder,
-        List<BoxRecords> boxes, Defaults defaults)
+        List<BoxRecords> boxes, Defaults defaults, List<(int Record, BoxRecord Written)>? written)
     {
         // A co-manager group's silent position isn't written.
         int count = group.Style == 34 ? group.Count - 1 : group.Count;
@@ -102,6 +103,10 @@ public static partial class ProgramSave
         for (int i = 0; i < count; i++)
         {
             WriteBox(boxesSection.Records, groups, group, group.Entries[i], boxes, defaults);
+            if (written is not null && boxesSection.Records.FindLast(static r => r.Id == OrganizationChartRecordId.Box) is BoxRecord box)
+            {
+                written.Add((group.Entries[i].Record, box));
+            }
         }
 
         records.Add(boxesSection);
@@ -111,7 +116,7 @@ public static partial class ProgramSave
         {
             if (Below(groups, group.Entries[i]) is { } below)
             {
-                WriteGroup(records, groups, below, group.Style == 34 ? group.Entries[0].Order : group.Entries[i].Order, boxes, defaults);
+                WriteGroup(records, groups, below, group.Style == 34 ? group.Entries[0].Order : group.Entries[i].Order, boxes, defaults, written);
             }
         }
     }

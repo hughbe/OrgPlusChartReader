@@ -122,6 +122,9 @@ class UI:
         self._mouse(hwnd, 0x0201, x1, y1, 1)
         for i in range(1, steps + 1):
             self._mouse(hwnd, 0x0200, x1 + (x2 - x1) * i // steps, y1 + (y2 - y1) * i // steps, 1)
+        # Dragging a box, the program judges where it would drop by the point the mouse moved from (0x4A42B7), so the
+        # mouse rests at the end for a second move, as a hand's would.
+        self._mouse(hwnd, 0x0200, x2, y2, 1)
         self._mouse(hwnd, 0x0202, x2, y2, 0)
 
     def tool(self, ident: int) -> None:
@@ -134,7 +137,11 @@ class UI:
 
     @property
     def chart_window(self) -> int:
-        return self._window("OPWCHARTCLASS")
+        """The newest chart window: File > New opens another beside the first."""
+        windows = [hwnd for hwnd, win in user32.windows(self.emu).items() if win.cls.name == "OPWCHARTCLASS"]
+        if not windows:
+            raise LookupError("no OPWCHARTCLASS window")
+        return windows[-1]
 
     def actual_size(self) -> None:
         """View > Actual Size, for mouse work. Zoomed out to fit the window the

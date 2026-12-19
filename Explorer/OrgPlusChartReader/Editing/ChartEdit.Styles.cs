@@ -1,0 +1,400 @@
+using System.Drawing;
+using OrgPlusChartReader.Rendering.Layout;
+using static OrgPlusChartReader.BorderRecord;
+
+namespace OrgPlusChartReader;
+
+// The Boxes menu's commands on one box (docs/editing.md#box-styles).
+internal sealed partial class ChartEdit
+{
+    private static readonly BorderStyle[] Borders =
+    [
+        BorderStyle.None, BorderStyle.Hairline, BorderStyle.Single1, BorderStyle.Single2, BorderStyle.Single3,
+        BorderStyle.Single4, BorderStyle.Double1, BorderStyle.Double2, BorderStyle.Double3, BorderStyle.Double4,
+        BorderStyle.Double5, BorderStyle.Double6,
+    ];
+
+    /// <summary>A box's border, as its entry holds it once the chart is read.</summary>
+    public static BorderStyle BorderOf(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        ref var entry = ref group.Entries[index];
+        if ((entry.Kind & EntryKind.Borderless) != 0)
+            return BorderStyle.None;
+        foreach (var style in Borders)
+        {
+            if (Pen(style) == entry.BorderStyle)
+                return style;
+        }
+
+        return BorderStyle.Single1;
+    }
+
+    // Boxes > Border Style: the pen code (1500 + outer width + 10 x inner width) and the widths of its lines.
+    public static Action<ChartEdit, Group, int> Border(BorderStyle style)
+    {
+        int pen = Pen(style);
+        return (_, group, index) =>
+        {
+            ref var entry = ref group.Entries[index];
+            int outer = (pen - 1500) % 10, inner = (pen - 1500) / 10;
+            entry.BorderStyle = pen;
+            (entry.BorderOuter, entry.BorderGap, entry.BorderInner) = (outer, inner == 0 ? 0 : 2, inner);
+            if (pen == 1500)
+                entry.Kind |= EntryKind.Borderless;
+            else
+                entry.Kind &= ~EntryKind.Borderless;
+        };
+    }
+
+    private static int Pen(BorderStyle style) => style switch
+        {
+            BorderStyle.None => 1500,
+            BorderStyle.Hairline => 1501,
+            BorderStyle.Single1 => 1502,
+            BorderStyle.Single2 => 1504,
+            BorderStyle.Single3 => 1506,
+            BorderStyle.Single4 => 1508,
+            BorderStyle.Double1 => 1542,
+            BorderStyle.Double2 => 1524,
+            BorderStyle.Double3 => 1562,
+            BorderStyle.Double4 => 1526,
+            BorderStyle.Double5 => 1582,
+            BorderStyle.Double6 => 1528,
+            _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such border."),
+        };
+
+    // Boxes > Shadow: each of the menu's shadows is a type and offsets; the shadow keeps its colours.
+    private static readonly (BoxShadow Shadow, int Type, int X, int Y)[] Shadows =
+    [
+        (BoxShadow.None, 0, 0, 0), (BoxShadow.DropLeft, 1, -4, 4), (BoxShadow.BlockLeft, 2, -4, 4),
+        (BoxShadow.TaperedDown, 3, 4, 4), (BoxShadow.Flared, 4, 4, 4), (BoxShadow.DropRight, 1, 4, 4),
+        (BoxShadow.BlockRight, 2, 4, 4), (BoxShadow.TaperedUp, 3, 4, -4),
+    ];
+
+    /// <summary>A box's shadow as one of the menu's, or null for a shadow the menu doesn't make.</summary>
+    public static BoxShadow? ShadowOf(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        ref var entry = ref group.Entries[index];
+        foreach (var (shadow, type, x, y) in Shadows)
+        {
+            if (entry.ShadowType == type && (type == 0 || entry.ShadowX == x && entry.ShadowY == y))
+                return shadow;
+        }
+
+        return null;
+    }
+
+    public static Action<ChartEdit, Group, int> Shadow(BoxShadow shadow)
+    {
+        var (_, type, x, y) = Array.Find(Shadows, s => s.Shadow == shadow) is { Shadow: var found } match && found == shadow
+            ? match
+            : throw new ArgumentOutOfRangeException(nameof(shadow), shadow, "Microsoft Organization Chart has no such shadow.");
+        return (_, group, index) =>
+        {
+            ref var entry = ref group.Entries[index];
+            (entry.ShadowType, entry.ShadowX, entry.ShadowY) = (type, x, y);
+            entry.Shadow = GroupReader.ShadowRoom(type, x, y);
+        };
+    }
+
+    // Boxes > Border Line Style: the pattern of the border's lines.
+    public static Action<ChartEdit, Group, int> BorderLine(BorderLineStyle style) => (_, group, index) =>
+        group.Entries[index].BorderPattern = style switch
+        {
+            BorderLineStyle.Solid => 1,
+            BorderLineStyle.Dotted => 2,
+            BorderLineStyle.Dashed => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such line style."),
+        };
+
+    public static BorderLineStyle BorderLineOf(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        return group.Entries[index].BorderPattern switch { 2 => BorderLineStyle.Dotted, 3 => BorderLineStyle.Dashed, _ => BorderLineStyle.Solid };
+    }
+
+    // Boxes > Box Color: the fill, or the default fill (the colour dialog's "default" swatch), which isn't painted.
+    public static Action<ChartEdit, Group, int> Fill(Color? colour) => (_, group, index) =>
+        group.Entries[index].FillColour = colour is { } c ? GroupReader.ColourRef(c) : unchecked((int)0xFF000000) | GroupReader.Background;
+
+    public static Color? FillOf(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        int fill = group.Entries[index].FillColour;
+        return (fill & unchecked((int)0xFF000000)) != 0 ? null : Colour(fill);
+    }
+
+    // Boxes > Border Color.
+    public static Action<ChartEdit, Group, int> BorderColour(Color colour) => (_, group, index) =>
+        group.Entries[index].BorderColour = GroupReader.ColourRef(colour);
+
+    public static Color BorderColourOf(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        return Colour(group.Entries[index].BorderColour);
+    }
+
+    private static Color Colour(int colourRef) => Color.FromArgb(colourRef & 0xFF, colourRef >> 8 & 0xFF, colourRef >> 16 & 0xFF);
+
+    // Styles > a group style with the group selected (Select > Group): each command is 300 + the internal style.
+    public static int StyleCommand(GroupStyle style) => style switch
+    {
+        GroupStyle.Row => 300,
+        GroupStyle.Column => 306,
+        GroupStyle.Pairs => 305,
+        GroupStyle.Fours => 303,
+        GroupStyle.TextList => 313,
+        GroupStyle.Stack => 314,
+        GroupStyle.Assistants => 325,
+        GroupStyle.CoManagers => 334,
+        _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such style."),
+    };
+
+    /// <summary>Sets the style of the box's whole group, as the Styles menu does with the group selected.</summary>
+    public static void SetGroupStyle(Box box, GroupStyle style)
+    {
+        int command = StyleCommand(style);
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
+            throw new NotSupportedException("A group style on a group whose silent positions may stand anywhere isn't ported yet.");
+
+        // The Styles menu refuses a group style for an assistant (0x41CA83), and then makes it the default style for
+        // new groups instead, as it does whenever it styles nothing (0x41B63B).
+        // The assistants' style is set by _PGAsst instead (command 325).
+        int internalStyle = command - 300;
+        bool assistants = ProgramSave.EndsSilent(group.Style) && internalStyle is < 23 or 34;
+        Action<ChartEdit, Group, int> change = assistants
+            ? (e, _, _) => e.SetDefaultStyle(internalStyle)
+            : style == GroupStyle.Assistants
+                ? (e, g, _) => e.ApplyAssistantStyles(g, internalStyle)
+                : (e, g, _) => e.ApplyGroupStyle(g, internalStyle);
+        edit.Log(null, group, index, change: change, whole: true);
+        edit.Command(group, index, change, whole: true);
+        edit.Commit();
+        if (assistants)
+            throw new InvalidOperationException("You cannot change the style of an assistant position.");
+    }
+
+    // The document's default styles (+0x1F6 and +0x1FE), which the save writes to 0x0FFD offsets 14 and 18.
+    private void SetDefaultStyle(int style)
+    {
+        if (_info is null)
+            return;
+        if (style is >= 23 and <= 33)
+        {
+            _info.DefaultAssistantStyle = (ushort)ProgramSave.FileStyle(style);
+        }
+        else
+        {
+            _info.GroupsStyle = (GlobalInfoRecord.GlobalGroupsStyle)ProgramSave.FileStyle(style);
+            _info.GroupStyleParameter = 0;
+        }
+    }
+
+    // The Styles menu's walk (0x401000) calls _PGAsst on a group after the groups below it, so after the group selected
+    // come the groups above it, which the first may have flagged to be joined.
+    private void ApplyAssistantStyles(Group group, int style)
+    {
+        var above = new List<Group>();
+        for (var g = Group(group.Parent); g is not null; g = Group(g.Parent))
+            above.Add(g);
+        ApplyAssistantStyle(group, style);
+        foreach (var g in above)
+        {
+            if (Group(g.Id) == g)
+                ApplyAssistantStyle(g, style);
+        }
+    }
+
+    // _PGAsst (0x40578C) on a whole group: the group becomes a group of assistants. A group that isn't one yet gets a
+    // silent position last (0x417E0C), and co-managers stop being co-managers first. The box above is flagged for its
+    // group to be joined with this one when it is styled in turn. A group already of the style is left alone.
+    private void ApplyAssistantStyle(Group group, int style)
+    {
+        if ((group.Flags & JoinSilent) != 0)
+            JoinSilentGroups(group);
+        if (group.Style == style)
+            return;
+        bool anywhere = (group.Flags & GroupFlags.SilentAnywhere) != 0;
+        bool selected = false;
+        if (!anywhere)
+        {
+            for (int i = 0; i < group.Count; i++)
+                selected |= (group.Entries[i].Kind & EntryKind.Selected) != 0;
+        }
+        else
+        {
+            selected = (group.Flags & JoinAnywhere) != 0;
+        }
+
+        if (!selected)
+            return;
+        for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+            group.Segments[s].Flags &= ~0x100u;
+        if (ProgramSave.EndsSilent(group.Style))
+        {
+            SetBranchStyle(group, style);
+        }
+        else if (anywhere)
+        {
+            JoinAnywhereGroups(group);
+            SetBranchStyle(group, style);
+        }
+        else
+        {
+            MakeAssistants(group, style);
+            SetBranchStyle(group, style == 0x1F ? (group.Count < 3 ? 0x1D : 0x19) : style);
+        }
+    }
+
+    // 0x417E0C with the whole group selected: a silent position last, unless the group has one.
+    private void MakeAssistants(Group group, int style)
+    {
+        Forget(group);
+        if (Group(group.Parent) is { } parent)
+        {
+            bool parentAnywhere = (parent.Flags & GroupFlags.SilentAnywhere) != 0;
+            if (parentAnywhere)
+                parent.Flags |= JoinAnywhere;
+            if (parent.Count - 1 == group.ParentEntry && ProgramSave.EndsSilent(parent.Style))
+                parent.Flags |= JoinSilent;
+            else if (!parentAnywhere && style is 0x18 or 0x1A or 0x20)
+                parent.Entries[group.ParentEntry].Flags |= EntryFlags.ChainBelow;
+        }
+
+        if (group.Style == 34)
+            EndCoManagers(group);
+        if (group.Extra < 1)
+        {
+            Insert(group, group.Count, -1, default, 0, EntryFlags.None);
+            MakeSilent(group, group.Count - 1, -1);
+            group.Extra = 1;
+        }
+    }
+
+    // _PGGroup (0x401D24) on a whole group. A group below a silent position of a group whose silent positions may stand
+    // anywhere is styled from that group, which counts its selected lines and so leaves the group's own selected; an
+    // assistants' group is left alone; any other has its lines deselected first.
+    private void ApplyGroupStyle(Group group, int style)
+    {
+        if ((group.Flags & GroupFlags.ParentSilentAnywhere) == 0)
+        {
+            if (ProgramSave.EndsSilent(group.Style))
+                return;
+            for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+                group.Segments[s].Flags &= ~0x100u;
+        }
+
+        SetBranchStyle(group, style);
+    }
+
+    // _PGSetBranchID (0x405C9F): a whole group takes a style. A text list (13) aligns its boxes' texts left and style 18
+    // right; the group's stack gap is kept only by the stacking styles; its lines take the first segment's settings;
+    // and the box above encloses the group for styles 19 and 28, or hangs a chain for 24, 26 and 32. The menu always
+    // passes a stem position of 0, which only rows, columns and co-managers keep (0x4013C1).
+    private void SetBranchStyle(Group group, int style)
+    {
+        int old = group.Style;
+        if (old == style && group.ParentOver == 0)
+            return;
+        bool hidden = false;
+        for (int i = 0; i < group.Count; i++)
+            hidden |= (group.Entries[i].Flags & EntryFlags.GroupsHidden) != 0;
+        if (style == 34 && hidden)
+            throw new InvalidOperationException("Co-managers can't have their groups below hidden.");
+
+        group.Style = style;
+        group.StemOffset = 0;
+        group.ParentOver = 0;
+        switch (style)
+        {
+            case 0x17 or 0x19 or 0x1D:
+                group.ParentToLine = 0;
+                break;
+            case 0x18 or 0x1A or 0x20:
+                group.StemAbove = 0;
+                break;
+        }
+
+        for (int i = 0; i < group.Count; i++)
+        {
+            if (style is 13 or 18)
+            {
+                group.Entries[i].Kind |= EntryKind.Unsized;
+                if (BoxOf(group.Entries[i]) is { } box)
+                    Align(box, style == 13 ? 0u : 2u);
+            }
+        }
+
+        if (style is not (4 or 9 or 13 or 14 or 18 or 19 or 28 or 33))
+            group.Field88 = 0;
+        group.Flags |= GroupFlags.Stale;
+
+        // The walk's count of selected lines includes this group's, so they are deselected.
+        var segments = group.Segments;
+        for (int s = 0; s < group.LineCount && s < segments.Length; s++)
+            segments[s].Flags &= ~0x100u;
+        int from = style switch
+        {
+            4 or 9 or 14 or 33 => old is 19 or 28 ? 0 : 1,
+            19 or 28 => 0,
+            _ => old is 19 or 28 ? 0 : group.Count - group.Extra + 1,
+        };
+        for (int s = from; s < group.SegmentRoom && s < segments.Length; s++)
+            segments[s].Flags = segments[0].Flags;
+
+        if (Group(group.Parent) is { } parent)
+        {
+            ref var above = ref parent.Entries[group.ParentEntry];
+            if (style is 19 or 28)
+            {
+                above.Kind |= EntryKind.Unsized | EntryKind.Encloses;
+            }
+            else if ((above.Kind & EntryKind.Encloses) != 0)
+            {
+                above.Kind = (above.Kind | EntryKind.Unsized) & ~EntryKind.Encloses;
+            }
+
+            if (style is 0x18 or 0x1A or 0x20)
+                above.Flags |= EntryFlags.ChainBelow;
+            else
+                above.Flags &= ~EntryFlags.ChainBelow;
+        }
+
+        if (old == 34 && !ProgramSave.EndsSilent(group.Style))
+        {
+            group.Style = old;
+            EndCoManagers(group);
+            group.Style = style;
+        }
+
+        if (style == 34)
+            MakeCoManagers(group);
+    }
+
+    // 0x4DA77C: every field of a box's text takes an alignment (0 left, 1 centre, 2 right).
+    private static void Align(Box box, uint alignment)
+    {
+        if (box.Texts() is not { } texts)
+            return;
+        foreach (var record in texts.Records)
+        {
+            if (record is not OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles)
+                continue;
+            foreach (var style in styles.Records)
+            {
+                if (style is TextStyleRecord { Property: TextStyleRecord.TextStyleProperty.Alignment } aligned)
+                    aligned.Value = alignment;
+            }
+        }
+    }
+}
+

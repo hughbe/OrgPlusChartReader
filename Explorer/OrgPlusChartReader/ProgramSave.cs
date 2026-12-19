@@ -38,12 +38,20 @@ public static partial class ProgramSave
     {
         ArgumentNullException.ThrowIfNull(chart);
         ArgumentNullException.ThrowIfNull(fonts);
+        // A new chart nobody has edited is saved as File > New made it (docs/editing.md#a-new-chart).
+        if (chart.IsNew && chart.Edits is null)
+            return;
 
         // A chart from another edition is converted as the program opens it, which the model does, with the pages the
         // open settled before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).
         var model = Chart.From(chart);
         var layout = ChartLayout.Compute(model, fonts);
-        var pages = layout.Pages;
+        // After edits, the save writes the groups as the edits left them and the pages where the layout after the last
+        // edit put them, which can differ from an open of the same records (docs/editing.md#laying-out-after-an-edit).
+        var replayed = chart.Edits is { } edits ? ChartEdit.Replay(edits, fonts) : default;
+        if (replayed.Refused is { Count: > 0 } refused)
+            ChartEdit.Undo(chart, refused);
+        var pages = replayed.Pages ?? layout.Pages;
         bool converted = model.FromOtherEdition;
         if (converted)
         {
@@ -66,11 +74,12 @@ public static partial class ProgramSave
             ReadFieldDefinitions(global);
         }
 
-        // The save writes the chart as the open's layout left it.
-        var groups = layout.Read;
+        // The save writes the chart as the open's layout left it, or the edits after it.
+        var groups = replayed.Groups ?? layout.Read;
         if (global?.Records.OfType<GlobalInfoRecord>().FirstOrDefault() is { } info)
         {
-            SetGlobalInfo(info, groups);
+            SetGlobalInfo(info, groups, chart.CurrentBoxIsSet);
+            chart.CurrentBoxIsSet = false;
             if (info.Magnification < 0)
             {
                 info.Magnification = (short)-SizeToWindow(pages, windowWidth, windowHeight);
@@ -128,7 +137,7 @@ public static partial class ProgramSave
     }
 
     // A box's place in the file: the list its box record (0x0051) is in, and where.
-    private readonly record struct BoxRecords(List<OrganizationChartRecord> List, int Index)
+    internal readonly record struct BoxRecords(List<OrganizationChartRecord> List, int Index)
     {
         // The box's own records: those after its box record, up to the next box.
         public int End
@@ -161,7 +170,7 @@ public static partial class ProgramSave
     }
 
     // The box records in the order the group reader reads them (GroupReader.ReadGroups), which BoxEntry.Record counts.
-    private static List<BoxRecords> FindBoxes(OrganizationChartSubstream canvas)
+    internal static List<BoxRecords> FindBoxes(OrganizationChartSubstream canvas)
     {
         var boxes = new List<BoxRecords>();
         if (Find(canvas, OrganizationChartRecordId.GroupsSection) is { } groups)
@@ -193,7 +202,7 @@ public static partial class ProgramSave
     // docs/format/structure.md#defaults: the canvas defaults are the top box's border, shadow, layout and template,
     // and its group's style (0x46EE16). A group whose silent positions may go anywhere gives way to the group below its
     // first box. Returns the default layout, which each box's is written against.
-    private static byte[] SetDefaults(OrganizationChartSubstream canvas, ChartGroups groups)
+    internal static byte[] SetDefaults(OrganizationChartSubstream canvas, ChartGroups groups)
     {
         var records = canvas.Records;
         if (TopForDefaults(groups) is not { } top)
@@ -455,7 +464,7 @@ public static partial class ProgramSave
 
 
     // The file's number for an internal layout style (0x46FEB2), the reverse of GroupReader.InternalStyle.
-    private static int FileStyle(int style) => style switch
+    internal static int FileStyle(int style) => style switch
     {
         2 => 1, 3 => 4, 4 => 9, 5 => 3, 6 => 2, 8 => 8, 9 => 7, 13 => 5, 14 => 6,
         12 or 15 or 16 or 18 or 19 or 22 or 23 or 24 or 25 or 26 or 29 or 32 or 34 => style,
@@ -465,7 +474,7 @@ public static partial class ProgramSave
     };
 
     // A group's lines as the reader keeps them: the pen and colour, the shadow, and each segment's style bits.
-    private readonly record struct Lines(int Thickness, int Colour, (int Type, int Colour, int Highlight, int X, int Y) Shadow);
+    internal readonly record struct Lines(int Thickness, int Colour, (int Type, int Colour, int Highlight, int X, int Y) Shadow);
 
     private static int Rgb(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
 
@@ -504,7 +513,7 @@ public static partial class ProgramSave
     // docs/format/structure.md#defaults: the canvas line and line shadow are the starting group's, or, when it has no
     // connecting lines, the first of the group below its first box; otherwise a new chart's (0x46EE16). A group then
     // writes its line shadow, and each segment its line, only when they differ from the defaults (0x46B5CF, 0x46F6D2).
-    private static (Lines Lines, uint Flags) SetLineDefaults(OrganizationChartSubstream canvas, ChartGroups groups)
+    internal static (Lines Lines, uint Flags) SetLineDefaults(OrganizationChartSubstream canvas, ChartGroups groups)
     {
         // The segment template starts solid and only the group below changes it (0x46EE16's 0x52DD70).
         var lines = new Lines(2, 0, (0, 0, 0xFFFFFF, 0, 0));
@@ -941,27 +950,28 @@ public static partial class ProgramSave
     }
 
     // docs/format/records/0x0ffd-global-info.md: what the open reads and the save writes back.
-    private static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups)
+    internal static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups, bool currentBoxIsSet = false)
     {
         info.Version = 4;
         info.IncludeTitleInExportedPictures = true;
         info.IncludeDrawingObjectsInExportedPictures = true;
 
         // The open reads offset 20 into both halves of the current box (0x48C60B), and then makes each selected box it
-        // finds the current one, walking down from the top group (0x407230).
-        short group = info.CurrentBoxGroupId, position = group;
+        // finds the current one, walking down from the top group (0x407230). A chart edited since it was read keeps the
+        // current box the edit left.
+        short group = info.CurrentBoxGroupId, position = currentBoxIsSet ? info.CurrentBoxPosition : group;
         int selected = 0;
         if (groups.Groups[groups.Root] is { } top)
         {
             WalkSelection(groups, top, ref group, ref position, ref selected);
         }
 
-        info.CurrentBoxGroupId = group;
-        info.CurrentBoxPosition = position;
+        if (!currentBoxIsSet)
+            (info.CurrentBoxGroupId, info.CurrentBoxPosition) = (group, position);
         info.SelectedBoxCount = (ushort)selected;
     }
 
-    private static void WalkSelection(ChartGroups groups, Group group, ref short current, ref short position, ref int selected)
+    internal static void WalkSelection(ChartGroups groups, Group group, ref short current, ref short position, ref int selected)
     {
         for (int i = 0; i < group.Count; i++)
         {
@@ -1058,7 +1068,7 @@ public static partial class ProgramSave
         }
     }
 
-    private static OrganizationChartSubstream? Find(OrganizationChartSubstream section, OrganizationChartRecordId id)
+    internal static OrganizationChartSubstream? Find(OrganizationChartSubstream section, OrganizationChartRecordId id)
     {
         foreach (var record in section.Records)
         {

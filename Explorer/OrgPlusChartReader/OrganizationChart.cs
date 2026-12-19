@@ -5,7 +5,7 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// A parsed Microsoft Organization Chart (.opx / .ops) file.
 /// </summary>
-public class OrganizationChart
+public partial class OrganizationChart
 {
     private const int FooterLength = 2 + 2 + 10; // ID + length + payload.
 

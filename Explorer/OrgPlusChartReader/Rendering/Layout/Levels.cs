@@ -249,9 +249,13 @@ public sealed class Levels(int count, int room)
 
     /// <summary>Takes a group's boxes that share their level's width, and those of the shown groups below them, out
     /// of their levels (<c>0x4291AF</c>). The program tests the width flag where it means to test either.</summary>
-    public void RemoveSubtree(IReadOnlyList<Group?> groups, Group group)
+    public void RemoveSubtree(IReadOnlyList<Group?> groups, Group group) => RemoveSubtree(groups, group, 0, 100);
+
+    /// <summary>Takes the boxes of entries <paramref name="from"/> to <paramref name="to"/> (exclusive) of a group, and
+    /// the whole of the shown groups below them, out of their levels (<c>0x4291AF</c>).</summary>
+    public void RemoveSubtree(IReadOnlyList<Group?> groups, Group group, int from, int to)
     {
-        for (int i = 0; i < group.Count && i < 100; i++)
+        for (int i = from; i < group.Count && i < to; i++)
         {
             ref var entry = ref group.Entries[i];
             if ((entry.Flags & EntryFlags.SharesWidth) != 0)

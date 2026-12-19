@@ -1,0 +1,242 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using OrgPlusChartReader.Rendering;
+using Xunit;
+
+namespace OrgPlusChartReader.Tests;
+
+/// <summary>
+/// Edits made through <see cref="Box"/> against the program: each case of Data/edits.json.gz, which
+/// Harness/orgharness/edits.py records, is an edit the 1995 build made through its box tools, mouse and Edit menu on a
+/// chart of Samples/Editing, and the SHA-256 of the file it saved. The same edit through the API, then
+/// <see cref="ProgramSave.Apply"/>, has to give the same file (docs/editing.md).
+/// </summary>
+public class EditingTests
+{
+    private static readonly Lazy<Dictionary<string, JsonElement>> Cases = new(() =>
+    {
+        using var stream = new GZipStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Data", "edits.json.gz")),
+            CompressionMode.Decompress);
+        return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(stream)!;
+    });
+
+    private static readonly FontCatalog Fonts = FontCatalog.Mac();
+
+    public static IEnumerable<object[]> Keys() =>
+        Cases.Value.Where(c => !c.Value.TryGetProperty("error", out _) && c.Value.GetProperty("steps").EnumerateArray().All(Made)).Select(c => new object[] { c.Key }).Order(Comparer<object[]>.Create((a, b) => string.CompareOrdinal((string)a[0], (string)b[0])));
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public void Edit_SavesWhatTheProgramSaves(string key)
+    {
+        var edit = Cases.Value[key];
+        var chart = OrganizationChart.Open(Path.Combine(AppContext.BaseDirectory, "Editing", edit.GetProperty("base").GetString() + ".opx"));
+        Box? selected = null;
+        int dragged = 0;
+        foreach (var step in edit.GetProperty("steps").EnumerateArray())
+        {
+            var a = step.EnumerateArray().ToArray();
+            switch (a[0].GetString())
+            {
+                case "tool":
+                {
+                    var box = Named(chart, a[2].GetString()!);
+                    // A tool leaves the new box selected.
+                    selected = a[1].GetInt32() switch
+                    {
+                        3004 => box.AddSubordinate(),
+                        3005 => box.AddCoWorker(Side.Left),
+                        3006 => box.AddCoWorker(Side.Right),
+                        3007 => box.AddManager(),
+                        3008 => box.AddAssistant(),
+                        var tool => throw new InvalidOperationException($"No tool {tool}."),
+                    };
+                    break;
+                }
+                case "type":
+                {
+                    // Typing a box's fields in turn, Tab between them; a step naming no box types into the one a tool
+                    // just made.
+                    var box = a[1].ValueKind == JsonValueKind.Null ? selected! : Named(chart, a[1].GetString()!);
+                    int field = 0;
+                    foreach (var text in a[2].EnumerateArray())
+                        box.SetText(field++, text.GetString()!);
+                    selected = null;
+                    break;
+                }
+                case "command" when a[1].GetInt32() == 101:
+                    // File > New.
+                    chart = OrganizationChart.New();
+                    selected = null;
+                    break;
+                case "command" when a[1].GetInt32() == 1106:
+                    // Select > Group: the API's group style selects the group itself.
+                    break;
+                case "command" when Commands.TryGetValue(a[1].GetInt32(), out var command):
+                    if (edit.TryGetProperty("refused", out _) || edit.TryGetProperty("messages", out _))
+                        Assert.Throws<InvalidOperationException>(() => command(selected!));
+                    else
+                        command(selected!);
+                    break;
+                case "colour":
+                {
+                    var colour = Swatches[(a[2].GetInt32(), a[3].GetInt32())];
+                    if (a[1].GetInt32() == 511)
+                        selected!.Fill = colour;
+                    else
+                        selected!.BorderColor = colour;
+                    break;
+                }
+                case "drag":
+                {
+                    // The selection tool drags a box onto another and drops it in the zone the program chose
+                    // (CHF_InvPos, 0x43B844), which can differ from the one aimed at: a drop beside the box's own
+                    // neighbour, or below its own manager, would leave the box where it is.
+                    var box = Named(chart, a[1].GetString()!);
+                    var onto = Named(chart, a[2].GetString()!);
+                    var placement = edit.TryGetProperty("drops", out var drops) ? drops[dragged++].GetInt32() switch
+                    {
+                        0x0C or 0x0E => Placement.After,
+                        0x12 => Placement.Subordinate,
+                        _ => Placement.Before,
+                    } : Placement.Subordinate;
+                    if (edit.TryGetProperty("messages", out _))
+                        Assert.Throws<InvalidOperationException>(() => box.MoveTo(onto, placement));
+                    else
+                        box.MoveTo(onto, placement);
+                    break;
+                }
+                case "select":
+                    selected = Named(chart, a[1].GetString()!);
+                    break;
+                case "command" when a[1].GetInt32() == 211:
+                    // A command the program refused (its menu item greyed) changed nothing.
+                    if (!edit.TryGetProperty("refused", out _))
+                        selected!.Delete();
+                    break;
+                default:
+                    throw new InvalidOperationException($"No step {a[0]}.");
+            }
+        }
+
+        // The harness zooms to Actual Size to find a box, and then puts the view back with View > Size to Window,
+        // which shows the whole chart unscrolled. A case of menu commands alone finds no box and leaves the view.
+        if (!edit.GetProperty("steps").EnumerateArray().All(s => s[0].GetString() == "command"))
+        {
+            var info = chart.EnumerateRecords().OfType<GlobalInfoRecord>().First();
+            info.Magnification = -1;
+            info.HorizontalScrollPosition = 0;
+            info.VerticalScrollPosition = 0;
+        }
+        ProgramSave.Apply(chart, Fonts);
+        if (edit.TryGetProperty("silent_sizes", out var sizes))
+            TakeSilentSizes(chart, sizes);
+        var bytes = chart.ToBytes();
+        if (Environment.GetEnvironmentVariable("ORGPLUS_EDIT_OUT") is { } dump)
+            File.WriteAllBytes(Path.Combine(dump, key.Replace('/', '_') + ".opx"), bytes);
+        Assert.Equal(edit.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
+
+    // The example in docs/library.md#editing-a-chart.
+    [Fact]
+    public void Example_Edits()
+    {
+        var chart = OrganizationChart.New();
+        var top = chart.TopBox!;
+        top.Name = "Ann Lee";
+        var bob = top.AddSubordinate();
+        bob.Name = "Bob";
+        bob.Title = "Sales";
+        var sue = bob.AddCoWorker(Side.Right);
+        var amy = top.AddAssistant();
+        sue.MoveTo(amy, Placement.Subordinate);
+        bob.Border = BorderRecord.BorderStyle.Double1;
+        bob.SetGroupStyle(GroupStyle.Column);
+        ProgramSave.Apply(chart, Fonts);
+        var saved = new OrganizationChart(chart.ToBytes());
+        Assert.Equal(["", "", "Ann Lee", "Bob"], saved.Boxes.Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("Ann Lee", saved.TopBox!.Name);
+        Assert.Equal(["Bob"], saved.TopBox.Subordinates.Select(b => b.Name));
+        Assert.Single(saved.TopBox.Assistants[0].Subordinates);
+    }
+
+    // The program saves the size of the silent position the assistants' style adds from a rectangle it never set
+    // (0x417E0C), which the harness records. The API saves 0 there; any other silent position's size is compared.
+    private static void TakeSilentSizes(OrganizationChart chart, JsonElement sizes)
+    {
+        bool silent = false;
+        int k = 0;
+        foreach (var record in chart.EnumerateRecords())
+        {
+            if (record is BoxRecord box)
+            {
+                silent = box.Type == BoxRecord.BoxType.SilentPosition;
+            }
+            else if (record is BoxLayoutRecord layout && silent)
+            {
+                silent = false;
+                var size = sizes[k++];
+                var (width, height) = (size[0].GetUInt16(), size[1].GetUInt16());
+                if (layout.BoxWidth == width && layout.BoxHeight == height)
+                    continue;
+                Assert.Equal((0, 0), ((int)layout.BoxWidth, (int)layout.BoxHeight));
+                (layout.BoxWidth, layout.BoxHeight) = (width, height);
+            }
+        }
+
+        Assert.Equal(sizes.GetArrayLength(), k);
+    }
+
+    // The Boxes and Styles menus' commands, as the API makes them.
+    private static readonly Dictionary<int, Action<Box>> Commands = new()
+    {
+        [1500] = b => b.Border = BorderRecord.BorderStyle.None,
+        [1501] = b => b.Border = BorderRecord.BorderStyle.Hairline,
+        [1502] = b => b.Border = BorderRecord.BorderStyle.Single1,
+        [1504] = b => b.Border = BorderRecord.BorderStyle.Single2,
+        [1506] = b => b.Border = BorderRecord.BorderStyle.Single3,
+        [1508] = b => b.Border = BorderRecord.BorderStyle.Single4,
+        [1542] = b => b.Border = BorderRecord.BorderStyle.Double1,
+        [1524] = b => b.Border = BorderRecord.BorderStyle.Double2,
+        [1562] = b => b.Border = BorderRecord.BorderStyle.Double3,
+        [1526] = b => b.Border = BorderRecord.BorderStyle.Double4,
+        [1582] = b => b.Border = BorderRecord.BorderStyle.Double5,
+        [1528] = b => b.Border = BorderRecord.BorderStyle.Double6,
+        [1601] = b => b.Shadow = BoxShadow.None,
+        [1602] = b => b.Shadow = BoxShadow.DropLeft,
+        [1603] = b => b.Shadow = BoxShadow.BlockLeft,
+        [1604] = b => b.Shadow = BoxShadow.TaperedDown,
+        [1605] = b => b.Shadow = BoxShadow.Flared,
+        [1606] = b => b.Shadow = BoxShadow.DropRight,
+        [1607] = b => b.Shadow = BoxShadow.BlockRight,
+        [1608] = b => b.Shadow = BoxShadow.TaperedUp,
+        [300] = b => b.SetGroupStyle(GroupStyle.Row),
+        [306] = b => b.SetGroupStyle(GroupStyle.Column),
+        [305] = b => b.SetGroupStyle(GroupStyle.Pairs),
+        [303] = b => b.SetGroupStyle(GroupStyle.Fours),
+        [313] = b => b.SetGroupStyle(GroupStyle.TextList),
+        [314] = b => b.SetGroupStyle(GroupStyle.Stack),
+        [325] = b => b.SetGroupStyle(GroupStyle.Assistants),
+        [334] = b => b.SetGroupStyle(GroupStyle.CoManagers),
+        [2101] = b => b.BorderLine = BorderLineStyle.Solid,
+        [2102] = b => b.BorderLine = BorderLineStyle.Dotted,
+        [2103] = b => b.BorderLine = BorderLineStyle.Dashed,
+    };
+
+    // The colour dialog's swatches by row and column, as the program's palette holds them (Colour samples).
+    private static readonly Dictionary<(int Row, int Column), System.Drawing.Color> Swatches = new()
+    {
+        [(0, 4)] = System.Drawing.Color.FromArgb(0, 0, 128),
+        [(1, 1)] = System.Drawing.Color.FromArgb(255, 255, 0),
+    };
+
+    private static bool Made(JsonElement step) => step[0].GetString() switch
+    {
+        "command" => step[1].GetInt32() is 101 or 211 or 1106 || Commands.ContainsKey(step[1].GetInt32()),
+        "colour" => step[1].GetInt32() is 511 or 513,
+        _ => true,
+    };
+
+    private static Box Named(OrganizationChart chart, string name) => chart.Boxes.First(b => b.Name == name);
+}

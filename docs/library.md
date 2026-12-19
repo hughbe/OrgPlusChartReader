@@ -224,6 +224,39 @@ chart.Save("saved.opx");
 
 It lays the chart out with the fonts given, because the save writes where the open's layout and pagination put things. Two optional arguments give the size of the program's chart window in view units at Actual Size (800 by 600, the harness's), which a chart at Size to Window is saved fitted to. It throws `InvalidDataException` for a chart the program refuses. Every sample the program opens comes out as the program saves it, byte for byte (`ProgramSaveTests`). [Writing](writing.md) has the rules a file must follow for the program to open it.
 
+## Editing a chart
+
+A chart's boxes can be added, removed, moved, typed into and styled as the 1995 build's tools, menus and mouse do ([editing](editing.md)). `ProgramSave.Apply` then gives the file the program would save after the same edits:
+
+```csharp
+var chart = OrganizationChart.New();               // or OrganizationChart.Open("chart.opx")
+var top = chart.TopBox!;
+top.Name = "Ann Lee";
+var bob = top.AddSubordinate();
+bob.Name = "Bob";
+bob.Title = "Sales";
+var sue = bob.AddCoWorker(Side.Right);
+var amy = top.AddAssistant();
+sue.MoveTo(amy, Placement.Subordinate);
+bob.Border = BorderRecord.BorderStyle.Double1;
+bob.SetGroupStyle(GroupStyle.Column);
+ProgramSave.Apply(chart, FontCatalog.Mac());
+chart.Save("edited.opx");
+```
+
+| Member of `Box` | What the program does |
+|---|---|
+| `Name`, `Title`, `Comment1`, `Comment2`, `SetText(field, text)` | Types the field. A text that would make the chart larger than 22 by 17 inches is put back when the chart is saved. |
+| `AddSubordinate()`, `AddCoWorker(side)`, `AddAssistant()`, `AddManager()` | Uses the box tool on the box, and returns the new box. |
+| `Delete()` | Edit > Clear with the box selected. The last box of a chart stays, with its text emptied. |
+| `MoveTo(target, placement)` | Drags the box onto `target` and drops it before or after it, or below it as a subordinate. Throws `InvalidOperationException` for a target that is the box or below it. |
+| `Border`, `Shadow`, `BorderLine`, `Fill`, `BorderColor` | The Boxes menu's commands. |
+| `SetGroupStyle(style)` | Select > Group, then a Styles menu command. Throws `InvalidOperationException` for the program's refusals, such as a row style on an assistant, after making the change the program makes instead. |
+
+`OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
+
+Every edit the harness makes in the program comes out byte for byte (`EditingTests`). One path isn't ported: a group style on a box that is itself in a group whose silent positions may stand anywhere, which no tool or sample makes. It throws `NotSupportedException`.
+
 ## Rendering
 
 The namespace `OrgPlusChartReader.Rendering` lays a chart out and draws it:

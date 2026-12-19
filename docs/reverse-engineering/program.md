@@ -368,6 +368,34 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4FE0B8` | the property setter | below |
 | `0x4E43FC`, `0x4E443E` | the two flag helpers, which turn a value into a bit with a branch | |
 
+### Editing
+
+| Address | Routine | Page |
+|---|---|---|
+| `0x4140DD` | a box tool's click: works out where the box goes, then sizes, lays out and paginates (`0x43F494`, `0x4375BE`, `0x41A77F`) | [editing](../editing.md#the-box-tools) |
+| `0x41179E` | makes a tool's box: copies the clicked box (`0x4115D4`), makes a group (`0x42662E`) or an entry (`0x42613C`, `0x426DD1`), hangs it (`0x4281FA`) | [editing](../editing.md#the-box-tools) |
+| `0x4381F6` | marks a group and the groups above it stale, and the entries they hang from as having boxes below to measure | [editing](../editing.md#laying-out-after-an-edit) |
+| `0x40D3EA` | Edit > Clear (211): takes the selected boxes out with `0x40C548`, joins groups with `0x408ED3`, sets the levels again (`0x427FCA`) and measures every box | [editing](../editing.md#deleting-boxes) |
+| `0x4AEB3A` | empties the texts of the last box when Clear would take every box | [editing](../editing.md#deleting-boxes) |
+| `0x4C8E27` | typing into a selected box: opens its text for editing on the first character, which `0x49E2D9` passes on | [editing](../editing.md#typing-a-boxs-text) |
+| `0x48141B`, `0x4811B3` | the end of the typing: refuses a chart over 22 by 17 inches (string 21, `0x4AE776`) and puts the text back | [editing](../editing.md#typing-a-boxs-text) |
+| `0x41B63B` | the Styles menu: walks the groups (`0x401000`) with a callback; styles nothing, it sets the default with `0x41C995` | [editing](../editing.md#group-styles) |
+| `0x41CA83` | refuses a style under 23 or co-managers for an assistant (message `0x1C`) | [editing](../editing.md#group-styles) |
+| `0x401000` | the Styles menu's walk: a group's callback runs after the groups below it, and sums their counts of selected boxes and lines into `+0x44` and `+0x48` | [editing](../editing.md#group-styles) |
+| `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`) | [editing](../editing.md#group-styles) |
+| `0x40578C` | `_PGAsst`: the assistants' styles (325, 331); makes a group of assistants with `0x417E0C` | [editing](../editing.md#group-styles) |
+| `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above | [editing](../editing.md#group-styles) |
+| `0x4DA77C` | sets the alignment of every field of a box's text | [editing](../editing.md#group-styles) |
+| `0x43A4CA` | `CHF_SelMsgL`: selects or deselects a group's lines; message `0x452` (Select > Group) selects them all | [editing](../editing.md#group-styles) |
+| `0x4194DC` | makes co-managers: a silent position last, and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
+| `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
+| `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers) |
+| `0x4A5E36` | the selection tool's button release: ends a drag and calls `0x415177` | [editing](../editing.md#moving-a-box) |
+| `0x415177` | moves a box: within its group with `0x428CFF`, otherwise out with `0x4294D2` and in with `0x426DD1` or as a new group with `0x4281FA` | [editing](../editing.md#moving-a-box) |
+| `0x43B844` | `CHF_InvPos`: the drop zone under the mouse (11 before, 12 after, 13 and 14 in a column, 18 below) | [editing](../editing.md#moving-a-box) |
+| `0x429FB8` | marks the shared sizes a group set to be worked out again | [editing](../editing.md#moving-a-box) |
+| `0x4291AF` | takes a group's boxes, and the groups below them, out of their levels' shared sizes | [box size](../rendering/box-size.md#shared-sizes) |
+
 ## Exported functions
 
 The names give the original terminology. Those the other pages rely on:
