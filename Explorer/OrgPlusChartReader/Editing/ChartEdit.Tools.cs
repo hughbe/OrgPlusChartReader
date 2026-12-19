@@ -13,11 +13,55 @@ internal sealed partial class ChartEdit
     {
         var edit = Begin(source.Chart);
         var (group, index) = edit.Locate(source);
+        if (edit.RefusesTool(group, index, tool))
+        {
+            edit.SelectOnly(group, index);
+            throw new InvalidOperationException("Unable to complete operation. You may be out of memory or disk space.");
+        }
+
         edit.Log(tool, group, index);
         var (made, at) = edit.Add(group, index, tool);
         int record = made.Entries[at].Record;
         var written = edit.Commit();
         return source.Chart.BoxFor(written[record]);
+    }
+
+    // The Subordinate tool walks down past groups whose silent positions may stand anywhere to the group below the last
+    // of them. A group the program makes that way holds only silent positions, each with a group below; one whose
+    // records put a box last, with nothing below it, leaves the walk no group, and the program fails with "out of
+    // memory" and changes nothing (docs/editing.md#the-box-tools).
+    private bool RefusesTool(Group group, int index, BoxTool tool)
+    {
+        if (tool != BoxTool.Subordinate)
+            return false;
+        int offset = group.Style == 34 ? group.Count - 1 - index : 0;
+        for (var below = Group(group.Entries[index + offset].Below); below is not null;)
+        {
+            if ((below.Flags & GroupFlags.SilentAnywhere) == 0 && !ProgramSave.EndsSilent(below.Style))
+                return false;
+            int last = below.Entries[below.Count - 1].Below;
+            if (Group(last) is not { } next)
+                return (below.Flags & GroupFlags.SilentAnywhere) != 0 && (below.Entries[below.Count - 1].Flags & EntryFlags.Silent) == 0;
+            below = next;
+        }
+
+        return false;
+    }
+
+    public static void Select(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        edit.SelectOnly(group, index);
+    }
+
+    // A click on the box: it is selected alone and current, and nothing else changes.
+    internal void SelectOnly(Group group, int index)
+    {
+        Action<ChartEdit, Group, int> nothing = static (_, _, _) => { };
+        Log(null, group, index, change: nothing);
+        Command(group, index, nothing);
+        Commit();
     }
 
     // What a new box takes from the box a tool was used on and from its group, and the window's settings for new
@@ -353,7 +397,8 @@ internal sealed partial class ChartEdit
         // Select > Group unsets the current box's group (the document's +0x42 is -1) and keeps its place.
         _current = (whole ? -1 : group.Id, index);
         change(this, group, index);
-        if (!whole)
+        // A change can take the box out of the group, as a style on the box alone splits it (0x417636).
+        if (!whole && index < group.Count)
             group.Entries[index].Kind |= EntryKind.Unsized;
         MarkUp(group);
     }

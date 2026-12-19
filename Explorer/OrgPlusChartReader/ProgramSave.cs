@@ -373,6 +373,8 @@ public static partial class ProgramSave
         var records = canvas.Records;
         if (TopForDefaults(groups) is not { } top)
         {
+            // With no group to take them from, the defaults are kept, but new boxes get template 0.
+            SetDefaultTemplate(canvas, 0);
             return records.OfType<BoxLayoutRecord>().FirstOrDefault()?.Payload.ToArray() ?? [];
         }
 
@@ -385,13 +387,7 @@ public static partial class ProgramSave
         }
 
         // The template for new boxes is the top box's (0x4701BB).
-        int template = entry.Template;
-        if (records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxTemplate) is >= 0 and var at
-            && Find(canvas, OrganizationChartRecordId.BoxTemplateSection)?.Records.OfType<BoxTemplateRecord>()
-                .FirstOrDefault(t => t.TemplateId == template) is { } used)
-        {
-            records[at] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, used.Payload.ToArray());
-        }
+        SetDefaultTemplate(canvas, entry.Template);
 
         var defaults = Layout(entry, top, groups.SubtreeGap);
         int layout = records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxLayout);
@@ -408,6 +404,17 @@ public static partial class ProgramSave
         return defaults;
     }
 
+    private static void SetDefaultTemplate(OrganizationChartSubstream canvas, int template)
+    {
+        var records = canvas.Records;
+        if (records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxTemplate) is >= 0 and var at
+            && Find(canvas, OrganizationChartRecordId.BoxTemplateSection)?.Records.OfType<BoxTemplateRecord>()
+                .FirstOrDefault(t => t.TemplateId == template) is { } used)
+        {
+            records[at] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, used.Payload.ToArray());
+        }
+    }
+
     private static Group? TopForDefaults(ChartGroups groups)
     {
         if (Top(groups) is not { Count: > 0 } top)
@@ -415,7 +422,12 @@ public static partial class ProgramSave
             return null;
         }
 
-        return (top.Flags & GroupFlags.SilentAnywhere) != 0 && Below(groups, top.Entries[0]) is { Count: > 0 } next ? next : top;
+        // A top group whose silent positions may stand anywhere gives way to the group below its first entry. Only a
+        // chart's records put a box first in such a group, with nothing below it, and then there is no group to take
+        // the defaults from.
+        if ((top.Flags & GroupFlags.SilentAnywhere) == 0)
+            return top;
+        return Below(groups, top.Entries[0]) is { Count: > 0 } next ? next : null;
     }
 
     private static void Replace(List<OrganizationChartRecord> records, OrganizationChartRecordId id, byte[] payload)

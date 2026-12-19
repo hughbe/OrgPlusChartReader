@@ -50,9 +50,7 @@ Every sample and the whole corpus match the C# layout, and so do the random tree
 
 Every edit the harness makes matches the C# library ([editing](../editing.md)). Still open:
 
-- ❓ The box tools, Clear, Cut and Paste on a box beside silent positions that may stand anywhere (`Samples/Editing/Anywhere.opx`) aren't matched. The program never makes such a group with boxes in it, and in the harness it fails on these edits with "out of memory" or "more than the maximum number of boxes (100)". The menus' commands there are matched.
-- ❓ A paste the program refuses as too large, followed by other edits: the library undoes the paste at save only when no edit but Copy or a deselecting click follows it, and otherwise throws `NotSupportedException`.
-- ❓ A style on some boxes of a group: the program splits the group round them (`0x417636`, and `0x417C0F` for assistants). The library styles whole groups only, so it never needs this.
+- ❓ The Manager tool on B03 of `Samples/Editing/Anywhere.opx`, the last entry of a group whose silent positions may stand anywhere: after the edit the program shares the new box's width of 180 with B02 and B04, while the library leaves them 67 wide, so the page's left edge (`0x0FFD`'s anchor) comes out 611 instead of 612. Both lay the saved file out the same way when it is opened again. `EditingTests` leaves the case out (`NotMatched`).
 
 ## Importing `.ORG`
 

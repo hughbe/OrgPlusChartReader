@@ -31,6 +31,31 @@ public partial class OrganizationChart
         _boxes.AddOrUpdate(written, box);
     }
 
+    // The boxes the caller may hold, one for each box record in the order the canvas has them.
+    internal List<Box?> HeldBoxes()
+    {
+        var held = new List<Box?>();
+        foreach (var (list, index) in ProgramSave.FindBoxes(Canvas()))
+            held.Add(list[index] is BoxRecord record && _boxes.TryGetValue(record, out var box) ? box : null);
+        return held;
+    }
+
+    // Puts back the records the chart had as <paramref name="before"/>, and gives each box held then its record again.
+    internal void Restore(byte[] before, List<Box?> held)
+    {
+        Records.Clear();
+        Records.AddRange(new OrganizationChart(before).Records);
+        var boxes = ProgramSave.FindBoxes(Canvas());
+        for (int i = 0; i < held.Count && i < boxes.Count; i++)
+        {
+            if (held[i] is { } box && boxes[i].List[boxes[i].Index] is BoxRecord record)
+            {
+                box.Record = record;
+                _boxes.AddOrUpdate(record, box);
+            }
+        }
+    }
+
     internal void Forget(BoxRecord record)
     {
         if (_boxes.TryGetValue(record, out var box))

@@ -1,3 +1,4 @@
+using OrgPlusChartReader.Rendering;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader;
@@ -159,6 +160,12 @@ public sealed class Box
     /// chart is laid out again and the group's boxes are left selected (docs/editing.md#group-styles).
     /// </summary>
     public void SetGroupStyle(GroupStyle style) => ChartEdit.SetGroupStyle(this, style);
+
+    /// <summary>
+    /// Sets the style of the box alone, as the Styles menu does with only this box selected: its group is split round
+    /// it, the boxes before and after it each going into a group of their own, and the box's new group takes the style.
+    /// </summary>
+    public void SetStyle(GroupStyle style) => ChartEdit.SetBoxStyle(this, style);
 
     /// <summary>Sets the thickness of the connecting lines of the box's group, as Select &gt; Group and then
     /// Lines &gt; Thickness do. <see cref="LineThickness.None"/> hides them.</summary>
@@ -344,6 +351,9 @@ public sealed class Box
     /// </summary>
     public CopiedBoxes Copy(CopyScope scope = CopyScope.Box) => ChartEdit.Copy(this, scope);
 
+    /// <summary>A click on the box with the selection tool: the box is selected alone and becomes the current box.</summary>
+    public void Select() => ChartEdit.Select(this);
+
     /// <summary>Edit &gt; Cut with the box selected alone: copies it, then takes it out as Edit &gt; Clear does.</summary>
     public CopiedBoxes Cut()
     {
@@ -355,11 +365,15 @@ public sealed class Box
     /// <summary>
     /// Edit &gt; Paste with the box selected alone: the copied boxes go last in the group below the box, or into a new
     /// group below it, with their text, look and template. Returns the new boxes, the boxes of copied branches included.
+    /// The chart is laid out with <paramref name="fonts"/>, which should be the ones it is saved with: a paste that would
+    /// make it larger than 22 by 17 inches is refused, as the program refuses it, and leaves the chart as it was.
     /// </summary>
-    public IReadOnlyList<Box> Paste(CopiedBoxes copied)
+    /// <exception cref="InvalidOperationException">The paste would make the chart too large.</exception>
+    public IReadOnlyList<Box> Paste(CopiedBoxes copied, FontCatalog fonts)
     {
         ArgumentNullException.ThrowIfNull(copied);
-        return ChartEdit.Paste(this, copied);
+        ArgumentNullException.ThrowIfNull(fonts);
+        return ChartEdit.Paste(this, copied, fonts);
     }
 
     /// <summary>

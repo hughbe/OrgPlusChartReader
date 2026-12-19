@@ -9181,3 +9181,27 @@ def test_a_group_style_clears_space_before_and_offset_24(chart):
     edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 306]])
     saved = opx.parse(chart.save())
     assert all(struct.unpack_from("<II", b.payload, 20) == (0, 0) for b in saved.find(0x0051))
+
+
+def test_a_style_on_one_box_splits_its_group(chart):
+    """docs/editing.md#group-styles: a column (306) on B04 alone, the middle of Tree00's group of five, splits the group
+    into three silent positions, with B02 and B03, B04, and B05 and B06 in groups below them."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    edits.run(chart, base, [["select", "B04"], ["command", 306]])
+    saved = opx.parse(chart.save())
+    kinds = [struct.unpack_from("<H", bytes(b.payload), 2)[0] for b in saved.find(0x0051)]
+    assert kinds.count(4) == 3  # 0x0051 offset 2: a silent position
+    assert len(kinds) == len(opx.parse(base).find(0x0051)) + 3
+
+
+def test_cut_beside_silent_positions_anywhere_is_refused(chart):
+    """docs/editing.md#evidence: Cut of B02 in Anywhere.opx, which stands beside a silent position in a group whose
+    silent positions may stand anywhere, says the group would pass 100 boxes and takes nothing out."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    edits.run(chart, base, [["select", "B02"], ["command", 202]])
+    assert any("maximum number of boxes" in m for m in chart.emu.messages)
+    assert b"B02" in chart.save()

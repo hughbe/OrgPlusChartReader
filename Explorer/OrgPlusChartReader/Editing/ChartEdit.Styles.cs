@@ -287,6 +287,36 @@ internal sealed partial class ChartEdit
         return false;
     }
 
+    /// <summary>
+    /// Sets the style of the box alone, as the Styles menu does with only the box selected: _PGGroup splits the box's
+    /// group round it (0x417636), so that the boxes before it, the box and the boxes after it each hang in a group of
+    /// their own below a silent position, and the box's group takes the style.
+    /// </summary>
+    public static void SetBoxStyle(Box box, GroupStyle style)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        if (group.Count - group.Extra == 1 || (group.Flags & GroupFlags.SilentAnywhere) != 0 || ProgramSave.EndsSilent(group.Style))
+        {
+            SetGroupStyle(box, style);
+            return;
+        }
+
+        int internalStyle = StyleCommand(style) - 300;
+        Action<ChartEdit, Group, int> change = style == GroupStyle.Assistants
+            // _PGAsst keeps the box and moves the others below it (0x417E0C).
+            ? (e, g, _) => e.ApplyAssistantStyles(g, internalStyle)
+            : (e, g, i) =>
+        {
+            e.Split(g, i, i + 1, g.Count - g.Extra);
+            if (e.Group(g.Entries[i == 0 ? 0 : 1].Below) is { } alone)
+                e.ApplyGroupStyle(alone, internalStyle);
+        };
+        edit.Log(null, group, index, change: change);
+        edit.Command(group, index, change);
+        edit.Commit();
+    }
+
     // The document's default styles (+0x1F6 and +0x1FE), which the save writes to 0x0FFD offsets 14 and 18.
     private void SetDefaultStyle(int style)
     {
@@ -354,8 +384,61 @@ internal sealed partial class ChartEdit
         }
         else
         {
-            MakeAssistants(group, style);
+            if (WhollySelected(group))
+                MakeAssistants(group, style);
+            else
+                MakeSomeAssistants(group, style);
             SetBranchStyle(group, style == 0x1F ? (group.Count < 3 ? 0x1D : 0x19) : style);
+        }
+    }
+
+    // 0x417E0C with some of the group's boxes selected: the selected boxes stay and become the assistants, and the
+    // others go into a copy of the group (0x417C0F takes each run out with 0x4294D2), which hangs below the silent
+    // position the group gets last.
+    private void MakeSomeAssistants(Group group, int style)
+    {
+        Forget(group);
+        if (Group(group.Parent) is { } parent)
+        {
+            bool parentAnywhere = (parent.Flags & GroupFlags.SilentAnywhere) != 0;
+            if (parentAnywhere)
+                parent.Flags |= JoinAnywhere;
+            if (parent.Count - 1 == group.ParentEntry && ProgramSave.EndsSilent(parent.Style))
+                parent.Flags |= JoinSilent;
+            else if (!parentAnywhere && style is 0x18 or 0x1A or 0x20)
+                parent.Entries[group.ParentEntry].Flags |= EntryFlags.ChainBelow;
+        }
+
+        var rest = group.CopyAs(NewGroupId());
+        AddGroup(rest);
+        rest.Parent = -1;
+        rest.ParentEntry = -1;
+        // Out of the copy go the selected boxes; out of the group the others and its silent positions.
+        TakeOutRuns(rest, static e => (e.Flags & EntryFlags.Silent) == 0 && (e.Kind & EntryKind.Selected) != 0);
+        group.Extra = 0;
+        TakeOutRuns(group, static e => (e.Flags & EntryFlags.Silent) != 0 || (e.Kind & EntryKind.Selected) == 0);
+        Reparent(rest, 0);
+        Insert(group, group.Count, -1, default, 0, EntryFlags.None);
+        MakeSilent(group, group.Count - 1, -1);
+        group.Extra = 1;
+        Attach(group, group.Count - 1, rest, keepBelow: false);
+    }
+
+    // 0x417C0F: each run of entries the test picks is taken out of the group (0x4294D2).
+    private void TakeOutRuns(Group group, Func<BoxEntry, bool> takeOut)
+    {
+        for (int i = 0; i < group.Count;)
+        {
+            if (!takeOut(group.Entries[i]))
+            {
+                i++;
+                continue;
+            }
+
+            int end = i + 1;
+            while (end < group.Count && takeOut(group.Entries[end]))
+                end++;
+            RemoveRun(group, i, end);
         }
     }
 

@@ -330,6 +330,8 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             chains["TypeThenSubordinate"] = [["type", "B02", ["Jowain"]], ["tool", 3004, "B01"]]
         if count >= 3 and (base, "B02") not in REACH and (base, "B03") not in REACH:
             chains["ClearTwice"] = [["select", "B02"], ["command", 211], ["select", "B03"], ["command", 211]]
+        from orgharness.generate import BORDER_COMMANDS
+
         # Edit > Copy (203) or Cut (202) of a box, its branch (Select > Branch, 1107) or its group (1106), then
         # Edit > Paste (205) on another box.
         def pick(name):
@@ -354,9 +356,18 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             out.append((f"{base}/Clipboard/CopyB02PasteNewBox", file, [pick("B02"), ["command", 203], ["tool", 3004, "B01"], ["command", 205]]))
             out.append((f"{base}/Clipboard/CutB02Only", file, [pick("B02"), ["command", 202]]))
         out.append((f"{base}/Clipboard/CopyAllPasteB01", file, [["command", 1101], ["command", 203], *onto("B01"), ["command", 205]]))
+        if base == "Tree05":
+            # A paste the program refuses as too large, then more edits on the chart as it was before the paste: a
+            # second paste, a tool on the box pasted on, typing, a box style and a smaller paste.
+            too_big = [["command", 1101], ["command", 203], *onto("B01"), ["command", 205]]
+            out.append((f"{base}/Clipboard/TooBigTwice", file, [*too_big, ["command", 205]]))
+            out.append((f"{base}/Clipboard/TooBigThenSubordinate", file, [*too_big, ["tool", 3004, "B01"]]))
+            out.append((f"{base}/Clipboard/TooBigThenType", file, [*too_big, ["type", "B02", ["Jowain"]]]))
+            out.append((f"{base}/Clipboard/TooBigThenBorder", file, [*too_big, ["command", BORDER_COMMANDS[2]]]))
+            out.append((f"{base}/Clipboard/TooBigThenCopyB02PasteB03", file,
+                        [*too_big, *onto("B02"), ["command", 203], *onto("B03"), ["command", 205]]))
         # The Boxes and Styles menus on one box: each border, shadow and border line, a fill and a border colour, and
         # each group style.
-        from orgharness.generate import BORDER_COMMANDS
 
         box = "B02" if count >= 2 and (base, "B02") not in REACH else "B01"
         commands = {f"Border{n}": c for n, c in enumerate(BORDER_COMMANDS, 1)}
@@ -373,6 +384,13 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
                 out.append((f"{base}/Style/{name}", file, [["select", box], ["command", 1106], ["command", command]]))
             else:
                 out.append((f"{base}/Style/{name}", file, [["select", box], ["command", command]]))
+        if base == "Tree00":
+            # A group style with one box selected alone, which the program splits its group round (0x417636, and
+            # 0x417C0F for assistants): the first, a middle and the last box of a group.
+            for one in ("B02", "B04", "B06"):
+                for name, command in commands.items():
+                    if name.startswith("Style"):
+                        out.append((f"{base}/StyleBox/{one}{name}", file, [["select", one], ["command", command]]))
         # A border, shadow or border line on a box in a text list or a stack, whose boxes keep no border of their own:
         # on the whole group, and on the box alone.
         for style, label in ((313, "TextList"), (314, "Stack")):
@@ -543,12 +561,6 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
     out.append(("Runs/Type/Name", "Runs.opx", [["type", "B02", ["Jowain"]]]))
     out.append(("Runs/Type/Letter", "Runs.opx", [["type", "B02", ["Q"]]]))
     out.append(("Runs/Type/NameAndTitle", "Runs.opx", [["type", "B02", ["Jowain", "Boss"]]]))
-    # Anywhere.opx puts boxes beside silent positions that may stand anywhere, a group the program never makes itself
-    # (it comes from Samples/Generated/Structure/SilentPosition.opx, whose recipe edits the records). The program
-    # runs its menus on it, but its tools, Clear, Cut and Paste there fail with messages such as "out of memory" or
-    # "more than the maximum number of boxes (100)", so only the menus' cases are kept.
-    menus = ("Style", "Text", "Lines", "Draw", "Connect", "Chart")
-    out = [c for c in out if not c[0].startswith("Anywhere/") or c[0].split("/")[1] in menus]
     # HiddenBranch.opx is Tree00.opx with B04's branch hidden (0x0051 offset 8), which the program keeps in its own
     # chart. Its cases are the group styles on B02's group, whose boxes have groups below some shown and one hidden.
     out = [c for c in out if not c[0].startswith("HiddenBranch/") or c[0].split("/")[1] == "Style"]

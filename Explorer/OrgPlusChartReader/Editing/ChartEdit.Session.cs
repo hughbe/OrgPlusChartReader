@@ -210,6 +210,29 @@ internal sealed partial class ChartEdit
             }
 
             var group = edit.Group(step.Group) ?? throw new InvalidOperationException($"The edit's group {step.Group} isn't in the chart.");
+            if (step.Paste is { Refused: true })
+            {
+                // A paste refused as too large when it was made changed nothing but the selection: the box pasted on is
+                // selected alone and current, which the save keeps when it was the last edit.
+                if (k == log.Steps.Count - 1)
+                    refused.Add((edit.BoxOf(group.Entries[step.Index])!, step, true));
+                edit.Select(group, step.Index);
+                edit._current = (group.Id, step.Index);
+                edit._selectionCount = 1;
+                edit.Commit();
+                read = edit.Renumbered();
+                (pages, _, laidOut) = edit.LayOut(read, fonts, clear: false);
+                Follow(live, edit);
+                if (live.Count > 0)
+                {
+                    var now = ChartLayout.Placed(Rendering.Chart.From(chart), fonts, read, laidOut, pages);
+                    foreach (var connector in live)
+                        RouteAfterEdit(now, pages, connector);
+                }
+
+                continue;
+            }
+
             // A paste the program refuses leaves the chart as it was, so the groups before it are kept apart.
             var readBefore = step.Paste is null ? read : read with
             {
@@ -277,11 +300,12 @@ internal sealed partial class ChartEdit
             {
                 // Laid out, the chart would be larger than 22 by 17 inches: the program says so and leaves the chart as
                 // it was before the paste, with the box pasted on selected (docs/editing.md#copy-cut-and-paste).
-                // The edits after it would have to be made again on the chart as it was.
+                // Box.Paste finds this with the fonts it is given and marks the step refused, so only a save with other
+                // fonts gets here, and only the last edit can be undone.
                 for (int later = k + 1; later < log.Steps.Count; later++)
                 {
                     if (log.Steps[later] is not ({ Copy: not null } or { Deselect: true }))
-                        throw new NotSupportedException("A paste the program refuses as too large can only be undone when no edit follows it.");
+                        throw new InvalidOperationException("A paste fitted the chart with the fonts it was made with, but not with the fonts it is saved with.");
                 }
 
                 chart.Records.Clear();
@@ -312,7 +336,7 @@ internal sealed partial class ChartEdit
         foreach (var (box, step, last) in refused)
         {
             var (group, index) = done.Locate(box);
-            where.Add(new RefusedText(group.Id, index, step.Field, step.OldText, last, step.Paste?.Before));
+            where.Add(new RefusedText(group.Id, index, step.Field, step.OldText, last, step.Paste is { Refused: false } p ? p.Before : null));
         }
 
         return (read, pages, where);

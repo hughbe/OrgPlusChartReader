@@ -1,3 +1,4 @@
+using OrgPlusChartReader.Rendering;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader;
@@ -23,7 +24,11 @@ public sealed class CopiedBoxes
 
 /// <summary>An Edit &gt; Paste in an edit log: what it pasted, and the chart's file before it, which a paste the program
 /// refuses puts back.</summary>
-internal sealed record PasteStep(CopiedBoxes Copied, byte[] Before);
+internal sealed record PasteStep(CopiedBoxes Copied, byte[] Before)
+{
+    // The program refused the paste as too large, so it changed nothing but the selection.
+    public bool Refused { get; set; }
+}
 
 /// <summary>An Edit &gt; Copy in an edit log: what it took, and where its result goes.</summary>
 internal sealed record CopyStep(CopiedBoxes Copied, CopyScope Scope, bool Cut, bool All);
@@ -62,6 +67,14 @@ internal sealed partial class ChartEdit
     {
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
+        // A box beside silent positions that may stand anywhere, which only a chart's records make, can't be copied:
+        // the program says the group would pass 100 boxes, and copies and takes out nothing.
+        if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
+        {
+            edit.SelectOnly(group, index);
+            throw new InvalidOperationException("Unable to complete this operation because it would put more than the maximum number of boxes (100) in the same group.");
+        }
+
         var copied = new CopiedBoxes(edit.CopyOf(group, index, scope, cut));
         edit.Log(null, group, index, copy: new CopyStep(copied, scope, cut, All: false));
         return copied;
@@ -220,15 +233,29 @@ internal sealed partial class ChartEdit
     }
 
     /// <summary>Edit &gt; Paste with the box selected alone.</summary>
-    public static IReadOnlyList<Box> Paste(Box box, CopiedBoxes copied)
+    public static IReadOnlyList<Box> Paste(Box box, CopiedBoxes copied, FontCatalog fonts)
     {
-        var before = box.Chart.ToBytes();
-        var edit = Begin(box.Chart);
+        var chart = box.Chart;
+        var before = chart.ToBytes();
+        var held = chart.HeldBoxes();
+        var edit = Begin(chart);
         var (group, index) = edit.Locate(box);
-        edit.Log(null, group, index, paste: new PasteStep(copied, before));
+        var step = new PasteStep(copied, before);
+        edit.Log(null, group, index, paste: step);
         var made = edit.Paste(group, index, copied.Clip);
         var written = edit.Commit();
-        return [.. made.Select(r => box.Chart.BoxFor(written[r]))];
+
+        // The program lays the chart out after the paste, and refuses one that makes it larger than 22 by 17 inches
+        // (docs/editing.md#copy-cut-and-paste): the chart goes back to how it was, and later edits are made on that.
+        var (_, _, refused) = Replay(chart.Edits!, fonts);
+        if (refused.Exists(r => ReferenceEquals(r.BeforePaste, before)))
+        {
+            step.Refused = true;
+            chart.Restore(before, held);
+            throw new InvalidOperationException("Your chart cannot exceed the MS Organization Chart size limit (22 x 17 inches).");
+        }
+
+        return [.. made.Select(r => chart.BoxFor(written[r]))];
     }
 
     // Hangs the copied boxes below the box (0x40FD93). They are made into groups of their own (0x40F279), each box

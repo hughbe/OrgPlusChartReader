@@ -132,7 +132,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x485060` | `IACleanup`: removes the manager's fields | [text](../format/text.md#the-fields) |
 | `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
 | `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
-| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
+| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group (`0x417C0F`), and hangs the copy below a silent position last | [`.ORG`](../format/org.md#assistants) |
 | `0x40C548` | takes an imported or converted chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
 | `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
 | `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
@@ -390,6 +390,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4DA77C` | sets the alignment of every field of a box's text | [editing](../editing.md#group-styles) |
 | `0x43A4CA` | `CHF_SelMsgL`: selects or deselects a group's lines; message `0x452` (Select > Group) selects them all | [editing](../editing.md#group-styles) |
 | `0x4194DC` | makes co-managers: a silent position last (group `+0x90` counts the silent positions at the end), and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
+| `0x417C0F` | takes each run of a group's entries that are selected, or that aren't, out of the group with `0x4294D2` | [editing](../editing.md#group-styles) |
 | `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
 | `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers), [paste](../editing.md#copy-cut-and-paste) |
 | `0x43ABCA` | `CHF_SelPos`: a press on a box; selects it, or for a selected box marks it for text editing or lets it move | [editing](../editing.md#selecting) |

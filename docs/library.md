@@ -256,7 +256,9 @@ chart.Save("edited.opx");
 | `SetGroupLineThickness`, `SetGroupLinePattern`, `SetGroupLineColor` | Select > Group, then a Lines menu command. |
 | `SetGroupBorder`, `SetGroupShadow`, `SetGroupBorderLine`, `SetGroupFill`, `SetGroupBorderColor` | Select > Group, then a Boxes menu command. A stack's boxes share one frame, which takes the command; a text list's boxes take no border or shadow. |
 | `Copy(scope)`, `Cut()` | Edit > Copy with the box selected alone, with its branch (Select > Branch) or with its group (Select > Group), or Edit > Cut with the box selected. Returns the `CopiedBoxes`. |
-| `Paste(copied)` | Edit > Paste with the box selected, and returns the boxes it made. A paste that would make the chart larger than 22 by 17 inches is undone when the chart is saved. |
+| `Paste(copied, fonts)` | Edit > Paste with the box selected, and returns the boxes it made. The chart is laid out with `fonts`, which should be the ones it is saved with: a paste that would make it larger than 22 by 17 inches throws `InvalidOperationException` and leaves the chart as it was. |
+| `Select()` | A click on the box: it is selected alone and becomes the current box. |
+| `SetStyle(style)` | A Styles menu command with only this box selected: its group is split round it and the box's new group takes the style, or for `GroupStyle.Assistants` the box stays and the others go below it. |
 
 | Member of `OrganizationChart` | What the program does |
 |---|---|
@@ -270,7 +272,7 @@ chart.Save("edited.opx");
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
 
-Every edit the harness makes in the program comes out byte for byte (`EditingTests`). A box tool, Clear, Cut or Paste on a box beside silent positions that may stand anywhere isn't matched: the program never makes such a group with boxes in it, and fails on those edits itself. A paste the program refuses as too large can be undone at save only when no edit but Copy or a deselecting click follows it; otherwise the save throws `NotSupportedException`.
+Every edit the harness makes in the program comes out byte for byte (`EditingTests`), except the one listed in `docs/reverse-engineering/open-questions.md`. A Copy or Cut the program refuses throws `InvalidOperationException`, as the box tools' refusals do.
 
 ## Rendering
 
