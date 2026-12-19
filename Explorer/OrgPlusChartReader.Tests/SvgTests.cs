@@ -13,8 +13,8 @@ public class SvgTests
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
         var layout = ChartLayout.Compute(chart, s_fonts);
-        var drawing = ChartDrawing.Draw(layout);
-        return (layout, drawing, XDocument.Parse(ChartSvg.ToSvg(layout, drawing, s_fonts)));
+        var drawing = layout.Draw();
+        return (layout, drawing, XDocument.Parse(drawing.ToSvg()));
     }
 
     public static IEnumerable<object[]> AllCharts() => LayoutTests.Charts();
@@ -97,9 +97,9 @@ public class SvgTests
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lots.opx"))));
         var layout = ChartLayout.Compute(chart, s_fonts);
-        var drawing = ChartDrawing.Draw(layout);
+        var drawing = layout.Draw();
         using var stream = new MemoryStream();
-        ChartSvg.Write(layout, drawing, s_fonts, stream);
-        Assert.Equal(ChartSvg.ToSvg(layout, drawing, s_fonts), System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        drawing.WriteSvg(stream);
+        Assert.Equal(drawing.ToSvg(), System.Text.Encoding.UTF8.GetString(stream.ToArray()));
     }
 }

@@ -15,7 +15,7 @@ public class RasterTests
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path))));
         var layout = ChartLayout.Compute(chart, s_fonts);
-        return (chart, layout, ChartDrawing.Draw(layout));
+        return (chart, layout, layout.Draw());
     }
 
     private const uint White = 0xFFFFFFFF, Black = 0xFF000000;
@@ -26,7 +26,7 @@ public class RasterTests
         // At 144 dpi a view unit is a pixel. The box's 2-wide border runs along its outline's top (y = t): the pen
         // paints the rows whose centres are within 1 of it, counting its top edge and not its bottom, so t - 1 and t.
         var (_, layout, drawing) = Load("Layout/OneBox.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var box = layout.Boxes[0];
         int x = (box.OutlineLeft + box.OutlineRight) / 2, t = box.OutlineTop;
         Assert.Equal(new[] { White, Black, Black, White },
@@ -39,7 +39,7 @@ public class RasterTests
         // A drop shadow is a filled rectangle, drawn before the box, which shows its left and bottom edges here (it
         // is 4 left and 4 down): its left edge is painted, and its bottom edge left out.
         var (_, layout, drawing) = Load("Generated/Shadow/Shadow2.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var shadow = drawing.Primitives.First(p => p.Kind == PrimitiveKind.FillRectangle && p.Colour == 0);
         int y = shadow.Y2 - 2, x = shadow.X1 + 2;
         Assert.Equal(new[] { White, Black }, new[] { raster[shadow.X1 - 1, y], raster[shadow.X1, y] });
@@ -52,7 +52,7 @@ public class RasterTests
         // PasteStretched's 64 x 32 bitmap is drawn over 100 x 72 view units, a pixel each at 144 dpi: each pixel takes
         // the source pixel under its centre, and the right and bottom edges are left out, as a fill's are.
         var (_, layout, drawing) = Load("Generated/Picture/PasteStretched.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var p = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Image);
         var image = drawing.Images[p.Item];
         var rgb = image.ToRgb();
@@ -68,7 +68,7 @@ public class RasterTests
     public void APicturesFrame_IsDrawnInsideItsEdgesOverThePicture()
     {
         var (_, layout, drawing) = Load("Generated/Picture/BoxDibCentred.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var frame = drawing.Primitives.Single(p => p.Kind == PrimitiveKind.Rectangle);
         int y = (frame.Y1 + frame.Y2) / 2;
         Assert.Equal(new[] { White, Black }, new[] { raster[frame.X1 - 1, y], raster[frame.X1, y] });
@@ -80,7 +80,7 @@ public class RasterTests
     public void AHairline_IsOnePixelWide()
     {
         var (_, layout, drawing) = Load("Generated/Border/Border7.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var top = drawing.Primitives.First(p => p.Kind == PrimitiveKind.Line && p.Width == 1 && p.Y1 == p.Y2);
         int x = (top.X1 + top.X2) / 2;
         Assert.Equal(new[] { White, Black, White }, new[] { raster[x, top.Y1 - 1], raster[x, top.Y1], raster[x, top.Y1 + 1] });
@@ -90,7 +90,7 @@ public class RasterTests
     public void Text_IsDrawnInItsColourWithinItsAdvance()
     {
         var (_, layout, drawing) = Load("Layout/OneBox.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 144);
+        var raster = drawing.Rasterize(144);
         var text = drawing.Texts.First(t => t.Box == 0 && t.Text.Length > 0);
         var size = s_fonts.GetFace(text.Face, text.Bold, text.Italic).AtHeight(text.Height);
         int width = size.TextWidth(text.Text), painted = 0;
@@ -111,7 +111,7 @@ public class RasterTests
     public void ThePng_HoldsThePixels()
     {
         var (_, layout, drawing) = Load("Layout/OneBox.opx");
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 24);
+        var raster = drawing.Rasterize(24);
         byte[] png = raster.ToPng();
         Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, png.Take(4).ToArray());
         int width = png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19];
@@ -142,7 +142,7 @@ public class RasterTests
     public void EveryChart_Draws(string path)
     {
         var (_, layout, drawing) = Load(path);
-        var raster = ChartRaster.Render(layout, drawing, s_fonts, 24);
+        var raster = drawing.Rasterize(24);
         Assert.Equal(layout.PagesAcross * layout.PageWidth / 6, raster.Width);
         Assert.Contains(raster.Pixels.ToArray(), p => p != White);
     }

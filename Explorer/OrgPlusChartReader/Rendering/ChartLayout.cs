@@ -147,6 +147,20 @@ public sealed partial class ChartLayout
     /// <summary>The chart laid out.</summary>
     public Chart Chart => _chart;
 
+    /// <summary>The fonts the text was measured with, which drawing it uses too.</summary>
+    public FontCatalog Fonts => _fonts;
+
+    /// <summary>Draws the whole chart, every page of it, as the program prints it (docs/rendering/drawing.md).</summary>
+    /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
+    public ChartDrawing Draw() => ChartDrawing.Draw(this, new Bounds(0, 0, PagesAcross * PageWidth, PagesDown * PageHeight));
+
+    /// <summary>
+    /// Draws what the program draws into <paramref name="area"/>, in page view units, as it does for each printed
+    /// page.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
+    public ChartDrawing Draw(in Bounds area) => ChartDrawing.Draw(this, area);
+
     /// <summary>The chart's groups as the program reads them.</summary>
     public ChartGroups Read { get; }
 
@@ -214,6 +228,11 @@ public sealed partial class ChartLayout
     /// entries, texts and placements, where they are the sizes this layout needs. Laying out the same chart again
     /// then allocates little. <paramref name="reuse"/> is no longer valid afterwards (<see cref="IsReused"/>).</param>
     /// <exception cref="InvalidOperationException"><paramref name="reuse"/> was reused already.</exception>
+    public static ChartLayout Compute(OrganizationChart file, FontCatalog fonts, int pageWidth = LetterPageWidth,
+        int pageHeight = LetterPageHeight, DateTime? today = null, ChartLayout? reuse = null) =>
+        Compute(Chart.From(file), fonts, pageWidth, pageHeight, today, reuse);
+
+    /// <inheritdoc cref="Compute(OrganizationChart, FontCatalog, int, int, DateTime?, ChartLayout?)"/>
     public static ChartLayout Compute(Chart chart, FontCatalog fonts, int pageWidth = LetterPageWidth,
         int pageHeight = LetterPageHeight, DateTime? today = null, ChartLayout? reuse = null)
     {

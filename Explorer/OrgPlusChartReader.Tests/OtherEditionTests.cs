@@ -86,7 +86,7 @@ public class OtherEditionTests
     /// </summary>
     private static byte[] Paginated(byte[] edited, byte[] converted)
     {
-        var layout = ChartLayout.Compute(Chart.From(new OrganizationChart(edited)), s_fonts);
+        var layout = ChartLayout.Compute(new OrganizationChart(edited), s_fonts);
         var pages = layout.Pages;
         converted = (byte[])converted.Clone();
         int shape = 0;

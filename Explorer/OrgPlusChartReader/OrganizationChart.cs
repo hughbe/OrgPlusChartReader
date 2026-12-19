@@ -53,6 +53,44 @@ public class OrganizationChart
     {
     }
 
+    /// <summary>
+    /// Opens the chart in a file of any kind the library reads: an <c>.opx</c> or <c>.ops</c> chart, an Org Plus
+    /// <c>.ORG</c> chart (imported as the program imports it, docs/format/org.md#importing), or a Word, Excel or
+    /// PowerPoint document or OLE storage holding a chart (its first, docs/format/embedding.md). Use
+    /// <see cref="Embedding.EmbeddedChart.Find"/> to choose among a document's charts.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file holds no chart the library reads, or a malformed one.</exception>
+    public static OrganizationChart Open(string path) => Open(File.ReadAllBytes(path), owned: true);
+
+    /// <summary>Opens a chart held in <paramref name="data"/>, of any kind <see cref="Open(string)"/> reads.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="InvalidDataException">The data holds no chart the library reads, or a malformed one.</exception>
+    public static OrganizationChart Open(byte[] data) => Open(data, owned: false);
+
+    private static OrganizationChart Open(byte[] data, bool owned)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.AsSpan().StartsWith("UOCF"u8))
+        {
+            return new OrganizationChart(data, owned);
+        }
+
+        if (OrgPlusChart.IsOrgPlusChart(data))
+        {
+            return OrgPlusImport.ToChart(new OrgPlusChart(data));
+        }
+
+        foreach (var embedded in Embedding.EmbeddedChart.Find(data))
+        {
+            if (embedded.IsOpx)
+            {
+                return embedded.Open();
+            }
+        }
+
+        throw new InvalidDataException("The data holds no organization chart.");
+    }
+
     // The records are views of one array: the file itself when the chart made it, else a copy, so that changing a
     // record never changes the caller's array.
     private OrganizationChart(byte[] data, bool owned)
@@ -214,6 +252,9 @@ public class OrganizationChart
 
     /// <summary>Writes the chart as <see cref="ToBytes"/> does to <paramref name="stream"/>.</summary>
     public void Save(Stream stream) => stream.Write(ToBytes());
+
+    /// <summary>Writes the chart as <see cref="ToBytes"/> does to the file at <paramref name="path"/>, replacing it.</summary>
+    public void Save(string path) => File.WriteAllBytes(path, ToBytes());
 
     private static void Write(OpxWriter writer, List<OrganizationChartRecord> records)
     {

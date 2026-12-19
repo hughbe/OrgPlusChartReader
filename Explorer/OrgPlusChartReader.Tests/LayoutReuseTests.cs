@@ -63,7 +63,7 @@ public class LayoutReuseTests
         _ = ChartLayout.Compute(chart, s_fonts, reuse: first);
         Assert.True(first.IsReused);
         Assert.Throws<InvalidOperationException>(() => ChartLayout.Compute(chart, s_fonts, reuse: first));
-        Assert.Throws<InvalidOperationException>(() => ChartDrawing.Draw(first));
+        Assert.Throws<InvalidOperationException>(() => first.Draw());
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public class LayoutReuseTests
         Assert.Equal(fresh.Result, reused.Result);
         Assert.Equal(fresh.Boxes, reused.Boxes);
         Assert.Equal(fresh.Texts, reused.Texts);
-        var a = ChartDrawing.Draw(fresh);
-        var b = ChartDrawing.Draw(reused);
+        var a = fresh.Draw();
+        var b = reused.Draw();
         Assert.Equal(a.Primitives.Select(Describe), b.Primitives.Select(Describe));
         Assert.Equal(a.Texts, b.Texts);
     }

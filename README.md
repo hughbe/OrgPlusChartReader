@@ -35,20 +35,16 @@ Start at [docs](docs/README.md).
 using OrgPlusChartReader;
 using OrgPlusChartReader.Rendering;
 
-using var stream = File.OpenRead("chart.opx");
-var chart = new OrganizationChart(stream);
+var chart = OrganizationChart.Open("chart.opx");   // or an .ORG file, or a document with a chart in it
 
 foreach (var record in chart.Records)
 {
     Console.WriteLine(record.Id);
 }
 
-var model   = Chart.From(chart);
-var fonts   = FontCatalog.Mac();
-var layout  = ChartLayout.Compute(model, fonts);
-var drawing = ChartDrawing.Draw(layout);
-File.WriteAllBytes("chart.png", ChartRaster.Render(layout, drawing, fonts, dpi: 96).ToPng());
-File.WriteAllText("chart.svg", ChartSvg.ToSvg(layout, drawing, fonts));
+var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+File.WriteAllBytes("chart.png", drawing.ToPng(dpi: 96));
+File.WriteAllText("chart.svg", drawing.ToSvg());
 ```
 
 [The library](docs/library.md) has the rest.

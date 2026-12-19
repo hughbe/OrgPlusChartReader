@@ -200,7 +200,7 @@ public sealed class FontCatalog
     internal static byte[][] InstalledFamilyNames { get; } = Array.ConvertAll(s_families, f => Encoding.GetBytes(f.Name));
 
     /// <summary>The character set of an installed family (<c>LOGFONT.lfCharSet</c>): 2 for the symbol font, else 0.</summary>
-    public static int CharacterSet(int family) => s_families[family].Name == "Wingdings" ? 2 : 0;
+    internal static int CharacterSet(int family) => s_families[family].Name == "Wingdings" ? 2 : 0;
 
 
     /// <summary>Whether a family is offered.</summary>

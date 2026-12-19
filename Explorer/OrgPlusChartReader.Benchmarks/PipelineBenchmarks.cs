@@ -78,7 +78,7 @@ public class PipelineBenchmarks
         var layouts = _input.Layouts;
         for (int i = 0; i < charts.Length; i++)
         {
-            last = ChartDrawing.Draw(layouts[i]);
+            last = layouts[i].Draw();
         }
 
         return last;
@@ -108,7 +108,7 @@ public class RasterBenchmarks
         ChartRaster? last = null;
         for (int i = 0; i < _input.Drawings.Length; i++)
         {
-            last = ChartRaster.Render(_input.Layouts[i], _input.Drawings[i], Benchmarks.Inputs.Fonts);
+            last = _input.Drawings[i].Rasterize();
         }
 
         return last;
@@ -131,7 +131,7 @@ public class PngBenchmarks
     public void Setup()
     {
         var input = Prepared.For(Input, Prepared.Step.Drawing);
-        _rasters = input.Drawings.Select((d, i) => ChartRaster.Render(input.Layouts[i], d, Benchmarks.Inputs.Fonts)).ToArray();
+        _rasters = input.Drawings.Select((d, i) => d.Rasterize()).ToArray();
     }
 
     [Benchmark]
@@ -169,7 +169,7 @@ public class SvgBenchmarks
     {
         for (int i = 0; i < _input.Drawings.Length; i++)
         {
-            ChartSvg.Write(_input.Layouts[i], _input.Drawings[i], Benchmarks.Inputs.Fonts, Stream.Null);
+            _input.Drawings[i].WriteSvg(Stream.Null);
         }
     }
 }

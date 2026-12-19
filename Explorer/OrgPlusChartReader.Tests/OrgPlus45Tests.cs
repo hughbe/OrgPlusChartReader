@@ -391,11 +391,11 @@ public class OrgPlus45Tests
         byte[] original = System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "CoManagers.opx"));
         byte[] stripped = WithoutCanvasRecords(original, 0x0053, 0x0054, 0x0056, 0x0092, 0x0093);
         var fonts = FontCatalog.Mac();
-        var expected = ChartLayout.Compute(Chart.From(new OrganizationChart(original)), fonts);
-        var actual = ChartLayout.Compute(Chart.From(new OrganizationChart(stripped)), fonts);
+        var expected = ChartLayout.Compute(new OrganizationChart(original), fonts);
+        var actual = ChartLayout.Compute(new OrganizationChart(stripped), fonts);
         Assert.Equal(expected.Boxes.Select(b => (b.OutlineLeft, b.OutlineTop, b.OutlineRight, b.OutlineBottom)),
             actual.Boxes.Select(b => (b.OutlineLeft, b.OutlineTop, b.OutlineRight, b.OutlineBottom)));
-        static int Lines(ChartLayout layout) => ChartDrawing.Draw(layout).Primitives.Count(p => p.Kind == PrimitiveKind.Line);
+        static int Lines(ChartLayout layout) => layout.Draw().Primitives.Count(p => p.Kind == PrimitiveKind.Line);
         Assert.Equal(Lines(expected), Lines(actual));
     }
 

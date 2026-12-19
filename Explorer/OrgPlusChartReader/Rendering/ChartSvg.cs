@@ -5,7 +5,7 @@ using System.Text;
 namespace OrgPlusChartReader.Rendering;
 
 /// <summary>
-/// Writes a chart's primitives (<see cref="ChartDrawing"/>) as an SVG document, in page view units (1/144 inch), so
+/// Writes a chart's primitives (<see cref="ChartDrawing.WriteSvg"/>) as an SVG document, in page view units (1/144 inch), so
 /// the picture keeps its size when printed and scales without losing detail (docs/library.md#svg).
 /// <list type="bullet">
 /// <item>Shapes, lines and clips are the primitives' own geometry. Lines have GDI's round ends.</item>
@@ -16,25 +16,20 @@ namespace OrgPlusChartReader.Rendering;
 /// <c>StretchDIBits</c> draws them.</item>
 /// </list>
 /// </summary>
-public static class ChartSvg
+internal static class ChartSvg
 {
-    /// <summary>Writes the whole chart, every page across, as SVG to <paramref name="output"/>, in UTF-8.</summary>
-    public static void Write(ChartLayout layout, ChartDrawing drawing, FontCatalog fonts, Stream output)
+    public static void Write(ChartDrawing drawing, Stream output)
     {
-        ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(drawing);
-        ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(output);
-
+        var layout = drawing.Layout;
         using var writer = new Utf8Writer(output);
-        new Document(writer, fonts, layout.PagesAcross * layout.PageWidth, layout.PageHeight).Write(drawing);
+        new Document(writer, layout.Fonts, layout.PagesAcross * layout.PageWidth, layout.PageHeight).Write(drawing);
     }
 
-    /// <summary>The whole chart as an SVG document.</summary>
-    public static string ToSvg(ChartLayout layout, ChartDrawing drawing, FontCatalog fonts)
+    public static string ToSvg(ChartDrawing drawing)
     {
         using var stream = new MemoryStream();
-        Write(layout, drawing, fonts, stream);
+        Write(drawing, stream);
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 

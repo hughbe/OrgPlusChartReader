@@ -168,6 +168,10 @@ public sealed partial class ChartDrawing
         Body,
     }
 
+    /// <summary>The layout drawn.</summary>
+    public ChartLayout Layout => _layout;
+
+    /// <summary>The primitives, in the order the program draws them.</summary>
     public IReadOnlyList<Primitive> Primitives => _drawn;
 
     /// <summary>The strings the text primitives draw, by <see cref="Primitive.Item"/>.</summary>
@@ -178,6 +182,24 @@ public sealed partial class ChartDrawing
 
     private List<DrawnImage>? _images;
 
+    /// <summary>
+    /// Paints the drawing at <paramref name="dpi"/> pixels per inch by GDI's rules (docs/rendering/rasterising.md):
+    /// every page across, as wide as <see cref="ChartLayout.PagesAcross"/> pages and as tall as one.
+    /// </summary>
+    public ChartRaster Rasterize(double dpi = 96) => ChartRaster.Render(this, dpi);
+
+    /// <summary>Paints the drawing as <see cref="Rasterize"/> does and encodes it as a PNG.</summary>
+    public byte[] ToPng(double dpi = 96) => Rasterize(dpi).ToPng();
+
+    /// <summary>
+    /// Writes the drawing to <paramref name="output"/> as an SVG document in UTF-8, in view units, with text that
+    /// can be selected (docs/library.md#svg).
+    /// </summary>
+    public void WriteSvg(Stream output) => ChartSvg.Write(this, output);
+
+    /// <summary>The drawing as an SVG document, as <see cref="WriteSvg"/> writes it.</summary>
+    public string ToSvg() => ChartSvg.ToSvg(this);
+
     private ChartDrawing(Chart chart, ChartLayout layout)
     {
         _chart = chart;
@@ -187,10 +209,6 @@ public sealed partial class ChartDrawing
         t_gathered = null; // a drawing started while this one runs gets its own
     }
 
-    /// <summary>Draws the whole chart, every page of it.</summary>
-    public static ChartDrawing Draw(ChartLayout layout) =>
-        Draw(layout, new Bounds(0, 0, layout.PagesAcross * layout.PageWidth, layout.PagesDown * layout.PageHeight));
-
     /// <summary>
     /// Draws a chart as the program prints it over <paramref name="area"/>, in page view units, by the page painter's
     /// passes (<c>0x4AB1FA</c>): the title; the chart frame's shadow; each drawing shape's and connector's shadow; the
@@ -198,7 +216,7 @@ public sealed partial class ChartDrawing
     /// Picture shapes (types 6 and 8) are drawn in a pass of their own after the title, before everything else
     /// (docs/rendering/shapes.md#pictures).
     /// </summary>
-    public static ChartDrawing Draw(ChartLayout layout, in Bounds area)
+    internal static ChartDrawing Draw(ChartLayout layout, in Bounds area)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (layout.IsReused)
