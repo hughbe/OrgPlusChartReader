@@ -383,7 +383,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4C1620` | builds the menus' pictures at startup; disables Styles commands 307, 310, 311, 317, 320, 321 and 331 | [editing](../editing.md#group-styles) |
 | `0x41CA83` | refuses a style under 23 or co-managers for an assistant (message `0x1C`) | [editing](../editing.md#group-styles) |
 | `0x401000` | the Styles menu's walk: a group's callback runs after the groups below it, and sums their counts of selected boxes and lines into `+0x44` and `+0x48` | [editing](../editing.md#group-styles) |
-| `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`) | [editing](../editing.md#group-styles) |
+| `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`); returns at once for a group below such a silent position, and never styles the group with them | [editing](../editing.md#group-styles) |
+| `0x4173B8` | gathers the selected boxes of the groups below a group's silent positions into one group, below one silent position | [editing](../editing.md#group-styles) |
 | `0x40578C` | `_PGAsst`: the assistants' styles (325, 331); makes a group of assistants with `0x417E0C` | [editing](../editing.md#group-styles) |
 | `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above | [editing](../editing.md#group-styles) |
 | `0x4DA77C` | sets the alignment of every field of a box's text | [editing](../editing.md#group-styles) |

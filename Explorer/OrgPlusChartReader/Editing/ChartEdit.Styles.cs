@@ -223,7 +223,20 @@ internal sealed partial class ChartEdit
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
         if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
-            throw new NotSupportedException("A group style on a group whose silent positions may stand anywhere isn't ported yet.");
+        {
+            // _PGGroup styles only the groups below the silent positions of a group whose silent positions may stand
+            // anywhere, never the group itself, so a box beside them keeps its style. Co-managers refuse such a group
+            // (0x4194DC) and become the default style for new groups instead.
+            Action<ChartEdit, Group, int> nothing = style == GroupStyle.CoManagers
+                ? (e, _, _) => e.SetDefaultStyle(command - 300)
+                : (_, _, _) => { };
+            edit.Log(null, group, index, change: nothing, whole: true);
+            edit.Command(group, index, nothing, whole: true);
+            edit.Commit();
+            if (style == GroupStyle.CoManagers)
+                throw new InvalidOperationException("Co-managers must have the same manager and be adjacent within their own group.");
+            return;
+        }
 
         // The Styles menu refuses a group style for an assistant (0x41CA83), and then makes it the default style for
         // new groups instead, as it does whenever it styles nothing (0x41B63B).

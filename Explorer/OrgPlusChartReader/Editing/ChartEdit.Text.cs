@@ -115,6 +115,10 @@ internal sealed partial class ChartEdit
     // canvas defaults as the file has them; the save writes every text again against its own.
     private void ChangeText(Group group, int index, uint? alignment, RunChange? change)
     {
+        // The Text menu doesn't reach a box that stands beside silent positions that may stand anywhere, a group the
+        // program itself never makes with boxes in it (docs/editing.md#group-styles).
+        if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
+            return;
         if (BoxOf(group.Entries[index]) is not { } box || box.Texts() is not { } texts)
             return;
         var canvas = Find(Chart.Records, OrganizationChartRecordId.CanvasSection);

@@ -9144,3 +9144,17 @@ def test_a_paste_past_the_size_limit_changes_nothing(chart):
     before = chart.save()
     edits.run(chart, base, picked + [["command", 205]])
     assert chart.save() == before
+
+
+def test_a_group_style_leaves_boxes_beside_silent_positions_anywhere(chart):
+    """docs/editing.md#group-styles: B02 of Anywhere.opx stands beside a silent position in a group whose silent
+    positions may stand anywhere. _PGGroup never styles that group, so Select > Group and Styles > 23 save what
+    Select > Group alone saves."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    picked = [["select", "B02"], ["command", 1106]]
+    edits.run(chart, base, picked)
+    before = chart.save()
+    edits.run(chart, base, picked + [["command", 306]])
+    assert chart.save() == before

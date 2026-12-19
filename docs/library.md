@@ -270,7 +270,7 @@ chart.Save("edited.opx");
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
 
-Every edit the harness makes in the program comes out byte for byte (`EditingTests`). One path isn't ported: a group style on a box that is itself in a group whose silent positions may stand anywhere, which no tool or sample makes. It throws `NotSupportedException`.
+Every edit the harness makes in the program comes out byte for byte (`EditingTests`). A box tool, Clear, Cut or Paste on a box beside silent positions that may stand anywhere isn't matched: the program never makes such a group with boxes in it, and fails on those edits itself. A paste the program refuses as too large can be undone at save only when no edit but Copy or a deselecting click follows it; otherwise the save throws `NotSupportedException`.
 
 ## Rendering
 
