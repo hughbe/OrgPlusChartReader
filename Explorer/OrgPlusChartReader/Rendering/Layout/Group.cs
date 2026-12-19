@@ -402,7 +402,7 @@ public sealed class Group
         return array;
     }
 
-    public int Id { get; }
+    public int Id { get; internal set; }
 
     public GroupFlags Flags;
 

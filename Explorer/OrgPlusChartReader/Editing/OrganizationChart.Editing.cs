@@ -1,0 +1,88 @@
+using System.Runtime.CompilerServices;
+
+namespace OrgPlusChartReader;
+
+public partial class OrganizationChart
+{
+    // Each box once asked for, by its box record (0x0051), so that a box stays the same object through every edit.
+    private readonly ConditionalWeakTable<BoxRecord, Box> _boxes = [];
+
+    // An edit set the current box (Edit > Clear leaves the place of the box it took out), so the save writes it as
+    // it is, not as the open reads it (ProgramSave.SetGlobalInfo).
+    internal bool CurrentBoxIsSet { get; set; }
+
+    // The edits made through the chart's boxes, which the save plays again to lay the chart out as the program would
+    // hold it (ChartEdit.Replay).
+    internal EditLog? Edits { get; set; }
+
+    internal Box BoxFor(BoxRecord record) => _boxes.GetValue(record, r => new Box(this, r));
+
+    // An edit wrote a box's record again: the box now has the new one.
+    internal void MoveBox(BoxRecord old, BoxRecord written)
+    {
+        if (ReferenceEquals(old, written) || !_boxes.TryGetValue(old, out var box))
+            return;
+        _boxes.Remove(old);
+        box.Record = written;
+        _boxes.AddOrUpdate(written, box);
+    }
+
+    internal void Forget(BoxRecord record)
+    {
+        if (_boxes.TryGetValue(record, out var box))
+        {
+            box.Record = null;
+            _boxes.Remove(record);
+        }
+    }
+
+    /// <summary>
+    /// The chart's top box: the first box of its top group, or null when the chart has none. Changing the chart
+    /// through its boxes keeps its records as the program would hold them (docs/editing.md).
+    /// </summary>
+    public Box? TopBox
+    {
+        get
+        {
+            var edit = ChartEdit.Begin(this);
+            if (edit.Group(edit.RootId) is not { } top)
+                return null;
+            foreach (ref readonly var entry in top.Entries.AsSpan())
+            {
+                if (edit.BoxOf(entry) is { } box)
+                    return box;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Every box of the chart, a group's boxes in order and then the groups below them, as the file holds
+    /// them. Silent positions aren't boxes.</summary>
+    public IReadOnlyList<Box> Boxes
+    {
+        get
+        {
+            var edit = ChartEdit.Begin(this);
+            var boxes = new List<Box>();
+            if (edit.Group(edit.RootId) is { } top)
+                Walk(edit, top, boxes);
+            return boxes;
+
+            static void Walk(ChartEdit edit, Rendering.Layout.Group group, List<Box> boxes)
+            {
+                foreach (ref readonly var entry in group.Entries.AsSpan())
+                {
+                    if (edit.BoxOf(entry) is { } box)
+                        boxes.Add(box);
+                }
+
+                foreach (ref readonly var entry in group.Entries.AsSpan())
+                {
+                    if (edit.Group(entry.Below) is { } below)
+                        Walk(edit, below, boxes);
+                }
+            }
+        }
+    }
+}

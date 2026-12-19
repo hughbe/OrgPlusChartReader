@@ -1,0 +1,257 @@
+"""Record what the program saves after editing a chart through its tools and menus, as test data for the C# editing API.
+
+    python -m orgharness.edits OUT.json.gz [--only PREFIX] [--jobs N]
+
+The charts are the bases in Samples/Editing, whose boxes are named B01, B02 and so on in the order the file holds them
+(OrganizationChart.Boxes). Each case opens a base, runs its steps, puts the view back to Size to Window, the samples'
+view, and saves. A step names a box by its name: the program's chart window is painted at actual size and the box is
+the one its name is drawn in. The SHA-256 of the saved file is recorded with what the program refused or said. The C#
+EditingTests make the same edits through the API, apply ProgramSave.Apply and compare (docs/editing.md).
+
+Steps:
+  ["tool", ID, BOX]        the box tool ID (3004 Subordinate, 3005 and 3006 Co-worker left and right, 3007 Manager,
+                            3008 Assistant) on the box
+  ["select", BOX]          the selection tool on the box
+  ["select", BOX, FROM, KEYS]  the selection tool on the box FROM, then the arrow keys KEYS (virtual-key codes) to
+                            reach BOX: clicking a co-manager, or a box below an assistant's silent position, selects
+                            nothing in the emulated program
+  ["command", ID]          a menu command, on what is selected
+  ["drag", BOX, ONTO, WHERE]  the selection tool drags the box onto the box ONTO, as a co-worker on its "left" or
+                            "right"
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import sys
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from .app import OrgChart
+from .ui import UI, CommandDisabled
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASES = os.path.join(ROOT, "Samples", "Editing")
+# The boxes a click doesn't select, and how the keyboard reaches them.
+REACH = {("AssistantAndSubordinate", "B03"): ("B01", [0x28, 0x28]),
+         ("CoManagers", "B02"): ("B01", [0x28]),
+         ("CoManagers", "B03"): ("B01", [0x28, 0x27])}
+TOOLS = {3004: "Subordinate", 3005: "CoWorkerLeft", 3006: "CoWorkerRight", 3007: "Manager", 3008: "Assistant"}
+
+_chart: Optional[OrgChart] = None
+
+
+def _windows(ui: UI) -> List[int]:
+    """The chart window and the windows that hold it, outermost first."""
+    from windowsharness import user32
+
+    known = user32.windows(ui.emu)
+    chain, h = [], ui.chart_window
+    while h in known:
+        chain.append(h)
+        h = getattr(known[h], "parent", 0)
+    return chain[::-1]
+
+
+def enlarge(ui: UI) -> List[tuple]:
+    """Make the program's windows large enough that a chart at actual size is painted whole: the painter draws only
+    the boxes in its window. Returns the windows' rectangles, for shrink()."""
+    from windowsharness import user32
+
+    known = user32.windows(ui.emu)
+    saved = [(h, list(known[h].rect)) for h in _windows(ui)]
+    for h, _ in saved:
+        user32.MoveWindow(ui.emu, h, 0, 0, 5000, 4000, 1)
+    return saved
+
+
+def shrink(ui: UI, saved: List[tuple]) -> None:
+    from windowsharness import user32
+
+    for h, (l, t, r, b) in saved:
+        user32.MoveWindow(ui.emu, h, l, t, r - l, b - t, 1)
+
+
+def box_point(ui: UI, name: str, where: str = "middle") -> Optional[Tuple[int, int]]:
+    """Where to click the box named `name`, in the chart window's client coordinates at actual size: the middle of
+    the box drawn round its name, or a point just inside its left or right edge. None when the name isn't drawn.
+    Call enlarge() first."""
+    from windowsharness import user32
+    from windowsharness.gdi32 import to_device
+
+    ui.actual_size()
+    for message in (0x0114, 0x0115):  # WM_HSCROLL, WM_VSCROLL: SB_TOP, SB_ENDSCROLL
+        user32.send(ui.emu, ui.chart_window, message, 6, 0)
+        user32.send(ui.emu, ui.chart_window, message, 8, 0)
+    start = len(ui.emu.gdi_log)
+    ui.chart.paint()
+    wanted = name.encode()
+    boxes, text = [], None
+    for kind, hdc, args, transform in ui.emu.gdi_log[start:]:
+        if kind == "Polygon" and len(args[0]) == 5:
+            xs, ys = zip(*(to_device(transform, x, y) for x, y in args[0]))
+            boxes.append((min(xs), min(ys), max(xs), max(ys)))
+        elif kind == "Text" and args[1] == wanted and text is None:
+            text = to_device(transform, *args[0])
+    if text is None:
+        return None
+    # The centre of the smallest box drawn round the name's start.
+    x, y = text[0] + 1, text[1] + 1
+    around = [b for b in boxes if b[0] <= x <= b[2] and b[1] <= y <= b[3]]
+    if not around:
+        return x + 1, y + 2
+    l, t, r, b = min(around, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+    if where == "rect":
+        return l, t, r, b
+    return (l + r) // 2, (t + b) // 2
+
+
+def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
+    from windowsharness import user32
+
+    chart.open(base)
+    ui = UI(chart)
+    said = len(chart.emu.messages)
+    refused = []
+    rects = enlarge(ui)
+    for step in steps:
+        kind = step[0]
+        if kind in ("tool", "select"):
+            tool, name = (step[1], step[2]) if kind == "tool" else (3001, step[2] if len(step) > 2 else step[1])
+            point = box_point(ui, name)
+            if point is None:
+                return {"missing": name}
+            ui.tool(tool)
+            ui.click(ui.chart_window, *point)
+            for key in step[3] if kind == "select" and len(step) > 3 else ():
+                user32.send(ui.emu, ui.chart_window, 0x0100, key, 1)  # WM_KEYDOWN
+                user32.send(ui.emu, ui.chart_window, 0x0101, key, 1)  # WM_KEYUP
+        elif kind == "drag":
+            # Where the button is let go on the other box (0x43B844): the top two thirds of its left or right half make
+            # a co-worker on that side. ❓ The bottom third should make a subordinate, but no drop found yet does.
+            box, onto = box_point(ui, step[1], "rect"), box_point(ui, step[2], "rect")
+            if box is None or onto is None:
+                return {"missing": step[1] if box is None else step[2]}
+            l, t, r, b = onto
+            end = {"left": (l + 3, t + 3), "right": (r - 3, t + 3)}[step[3]]
+            ui.tool(3001)
+            ui.drag(ui.chart_window, ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), end)
+        elif kind == "command":
+            try:
+                ui.command(step[1])
+            except CommandDisabled as exc:
+                refused.append(str(exc))
+        else:
+            raise ValueError(f"unknown step {step!r}")
+    shrink(ui, rects)
+    ui.restore_view()
+    saved = chart.save()
+    result = {"sha256": hashlib.sha256(saved).hexdigest() if saved else None, "saved": saved}
+    if refused:
+        result["refused"] = refused
+    if len(chart.emu.messages) > said:
+        result["messages"] = [str(m) for m in chart.emu.messages[said:]]
+    return result
+
+
+def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
+    """(key, base, steps) for every case: each box tool on each box of each base, Edit > Clear on each box, and a few
+    edits one after another."""
+    out = []
+    for file in sorted(os.listdir(BASES)):
+        if not file.endswith(".opx") or " " in file:
+            continue
+        base = os.path.splitext(file)[0]
+        with open(os.path.join(BASES, file), "rb") as f:
+            count = _box_count(f.read())
+        for n in range(1, count + 1):
+            box = f"B{n:02}"
+            for tool, name in TOOLS.items():
+                out.append((f"{base}/{box}/{name}", file, [["tool", tool, box]]))
+            select = ["select", box, *REACH[(base, box)]] if (base, box) in REACH else ["select", box]
+            out.append((f"{base}/{box}/Delete", file, [select, ["command", 211]]))
+        # Edits one after another, which the program makes on the chart as it laid it out after the edit before: a tool
+        # leaves its new box selected, so Clear then takes that out.
+        chains = {
+            "SubordinateThenClear": [["tool", 3004, "B01"], ["command", 211]],
+            "CoWorkerThenClear": [["tool", 3006, "B01"], ["command", 211]],
+            "SubordinateThenAssistant": [["tool", 3004, "B01"], ["tool", 3008, "B01"]],
+            "ManagerThenSubordinate": [["tool", 3007, "B01"], ["tool", 3004, "B01"]],
+        }
+        if count >= 2 and (base, "B02") not in REACH:
+            chains["ClearThenSubordinate"] = [["select", "B02"], ["command", 211], ["tool", 3004, "B01"]]
+        if count >= 3 and (base, "B02") not in REACH and (base, "B03") not in REACH:
+            chains["ClearTwice"] = [["select", "B02"], ["command", 211], ["select", "B03"], ["command", 211]]
+        for name, steps in chains.items():
+            out.append((f"{base}/Chain/{name}", file, steps))
+    return [c for c in out if only is None or c[0].startswith(only)]
+
+
+def _box_count(data: bytes) -> int:
+    """How many boxes the base names: the highest Bnn in its texts."""
+    import re
+
+    return max((int(m) for m in re.findall(rb"\x00?B(\d\d)\x00", data)), default=0)
+
+
+def _work(item: Tuple[str, str, list]) -> Tuple[str, dict]:
+    global _chart
+    if _chart is None:
+        _chart = OrgChart()
+    key, file, steps = item
+    with open(os.path.join(BASES, file), "rb") as f:
+        base = f.read()
+    try:
+        return key, run(_chart, base, steps)
+    except Exception as e:  # noqa: BLE001 - recorded, so the C# test can skip it
+        _chart = OrgChart()
+        return key, {"error": f"{type(e).__name__}: {e}"}
+
+
+def main(argv: Sequence[str] = None) -> int:
+    ap = argparse.ArgumentParser(prog="orgharness.edits", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out")
+    ap.add_argument("--only", help="only the cases whose key starts with this")
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--write", help="also write each saved file to this folder, named by its case")
+    args = ap.parse_args(argv)
+
+    def keep(key: str, value: dict) -> dict:
+        saved = value.pop("saved", None)
+        if args.write and saved:
+            os.makedirs(args.write, exist_ok=True)
+            with open(os.path.join(args.write, key.replace("/", "_") + ".opx"), "wb") as f:
+                f.write(saved)
+        return value
+
+    items = cases(args.only)
+    steps = {key: s for key, _, s in items}
+    result: Dict[str, dict] = {}
+    step = max(1, len(items) // 20)
+    if args.jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor
+
+        with ProcessPoolExecutor(args.jobs) as pool:
+            for n, (key, value) in enumerate(pool.map(_work, items, chunksize=4), 1):
+                result[key] = {"steps": steps[key], "base": key.split("/")[0], **keep(key, value)}
+                if n % step == 0:
+                    print(f"{n}/{len(items)}", flush=True)
+    else:
+        for n, item in enumerate(items, 1):
+            key, value = _work(item)
+            result[key] = {"steps": item[2], "base": key.split("/")[0], **keep(key, value)}
+            if n % step == 0:
+                print(f"{n}/{len(items)}", flush=True)
+
+    with gzip.open(args.out, "wt") as f:
+        json.dump(dict(sorted(result.items())), f, indent=0)
+    print(f"{len(result)} cases written to {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
