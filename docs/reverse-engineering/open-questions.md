@@ -53,8 +53,6 @@ Every edit the harness makes matches the C# library ([editing](../editing.md)). 
 - ❓ The box tools, Clear, Cut and Paste on a box beside silent positions that may stand anywhere (`Samples/Editing/Anywhere.opx`) aren't matched. The program never makes such a group with boxes in it, and in the harness it fails on these edits with "out of memory" or "more than the maximum number of boxes (100)". The menus' commands there are matched.
 - ❓ A paste the program refuses as too large, followed by other edits: the library undoes the paste at save only when no edit but Copy or a deselecting click follows it, and otherwise throws `NotSupportedException`.
 - ❓ A style on some boxes of a group: the program splits the group round them (`0x417636`, and `0x417C0F` for assistants). The library styles whole groups only, so it never needs this.
-- ❓ When co-managers' groups below are some shown and some hidden, `0x4194DC` refuses (error `0x6E`) after taking some of them off their boxes. The library refuses before changing anything.
-- ❓ `0x417636` clears an entry's `+0x90` and `_PGSetBranchID` reads `+0x58` and `+0x5C`; what those fields are isn't known.
 
 ## Importing `.ORG`
 

@@ -386,10 +386,10 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`); returns at once for a group below such a silent position, and never styles the group with them | [editing](../editing.md#group-styles) |
 | `0x4173B8` | gathers the selected boxes of the groups below a group's silent positions into one group, below one silent position | [editing](../editing.md#group-styles) |
 | `0x40578C` | `_PGAsst`: the assistants' styles (325, 331); makes a group of assistants with `0x417E0C` | [editing](../editing.md#group-styles) |
-| `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above | [editing](../editing.md#group-styles) |
+| `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above, and clears each entry's `+0x58` and `+0x5C`; refuses co-managers (`0x6E`) when a box's branch is hidden | [editing](../editing.md#group-styles) |
 | `0x4DA77C` | sets the alignment of every field of a box's text | [editing](../editing.md#group-styles) |
 | `0x43A4CA` | `CHF_SelMsgL`: selects or deselects a group's lines; message `0x452` (Select > Group) selects them all | [editing](../editing.md#group-styles) |
-| `0x4194DC` | makes co-managers: a silent position last, and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
+| `0x4194DC` | makes co-managers: a silent position last (group `+0x90` counts the silent positions at the end), and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
 | `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
 | `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers), [paste](../editing.md#copy-cut-and-paste) |
 | `0x43ABCA` | `CHF_SelPos`: a press on a box; selects it, or for a selected box marks it for text editing or lets it move | [editing](../editing.md#selecting) |

@@ -87,6 +87,7 @@ The Styles menu styles each group whose boxes are selected. Its commands are 300
 A group style:
 
 - sets the group's style, clears its stem offset and its parent placement, and for styles 23, 25 and 29 its gap above the line, or for 24, 26 and 32 its stem above the row;
+- clears each box's space before it and the value at `0x0051` offset 24;
 - for a text list (13) aligns every field of every box left, and for style 18 right;
 - keeps the stack gap only for styles 4, 9, 13, 14, 18, 19, 28 and 33;
 - gives the group's lines after the first the first line's settings;
@@ -109,7 +110,7 @@ Styles > Co-managers (334) gives the group a silent position last if it has none
 - each later group hangs below a silent position of its own, and a group that already has silent positions anywhere gives the gathered group its entries;
 - groups of assistants merge instead.
 
-The groups below must all be shown or all hidden; otherwise the program refuses.
+When any box of the group has its branch hidden, the program refuses with "You cannot perform this operation on a hidden branch" and leaves the group as it was. It doesn't set the default style for new groups, but the group's last selected box becomes the current box. Making co-managers has its own refusal for groups below that are some shown and some hidden, but this refusal comes first, so it is never reached.
 
 ## Selecting
 
@@ -242,6 +243,8 @@ Everything here is about the 1995 build. Org Plus has its own editing commands, 
 - The Styles menu's items: `0x4C1620` turns each into an owner-drawn picture with `ModifyMenuA`, and a fixed list in it adds `MF_DISABLED` for the items at positions 0, 3, 4, 5, 8, 9 and 10. No code enables them again.
 - The Styles menu: `0x41B63B`, which walks the groups with `0x401000`. The walk visits a group after the groups below it and calls `_PGGroup` (`0x401D24`) or, for 325 and 331, `_PGAsst` (`0x40578C`). Both style a group with `_PGSetBranchID` (`0x405C9F`). `0x41CA83` refuses styles for assistants (message `0x1C`), and `0x41C995` sets the default. Select > Group is `CHF_SelMsgL` (`0x43A4CA`) with message `0x452`. Text alignment: `0x4DA77C`.
 - The assistants' style: `0x417E0C` adds the silent position with `0x426DD1`, passing a rectangle on its stack that it never sets. In the harness the size saved is a heap address subtracted from a stack address, for example 63316 by 1060 in `Tree00/Style/Style28`. The harness records these sizes (`silent_sizes` in its cases), and the test puts them in place of the 0 the library saves before comparing.
+- A hidden branch: `_PGSetBranchID` (`0x405C9F`) returns error `0x6E` for co-managers when any entry has flag `0x10` (its branch hidden), after clearing each entry's `+0x58` and `+0x5C` and before it calls `0x4194DC`. `0x4194DC` returns the same error for groups below that are some shown and some hidden, which therefore never happens. `Samples/Editing/HiddenBranch.opx` is `Tree00.opx` with B04's branch hidden (`0x0051` offset 8), made by the program: Select > Group on B02 and Styles > Co-managers shows the message and saves the group unchanged, with `0x0FFD`'s default style unchanged and the current box at group 1, place 4 (B06). The other group styles on it style the group as usual.
+- What a group style clears: `_PGSetBranchID` sets each entry's `+0x58` (the space before it, `0x0051` offset 20) and `+0x5C` (`0x0051` offset 24) to 0, and nothing in the program reads `+0x5C`. `Samples/Editing/Spaced.opx` is `Tree00.opx` with 40 before B04 and values at offset 24 of B04 and B05, made by the program: a group style on B02's group saves 0 in all three.
 - Co-managers: `0x4194DC` gathers the groups with `0x419774`, which splits a group with `0x417636`, adds a silent position with a group below it with `0x4289B6`, and merges groups of assistants with `0x4191F5`.
 - Box styles: the commands go through `0x406917`, which calls `_PGSetBorder` (`0x40179D`), `_PGSetShadow` (`0x40142C`), `_PGSetBorderPat` (`0x4050AB`), `_PGSetBColor` (`0x402B45`) or `_PGSetBorderColor` (`0x405523`) on each group. All but `_PGSetBColor` switch on the group's internal style (`+0x34`): internal 4, 9, 14 and 33 set entry 0 and stop at the first selected entry, and internal 13, 18, 19 and 28 return at once. Each other entry is set with `0x43ED30`, which takes the widths, the pen and whether the box is borderless, changes the size (`+0x38`, `+0x3C`) by the change in `0x43833A`'s room, and makes pen 1500 into 1502 when it clears the borderless flag (`+0x2C` `0x2000`). After the walk `0x406917` calls `0x41A98D`, which starts the status bar's progress meter (string 1003, three steps a group) and measures nothing. In `AssistantAndSubordinate`, Border Style None and then Shadow 3 on B02 take its size from 71 by 53 to 67 by 49 and then 75 by 57, with widths (2, 0, 0) throughout. The cases `*/Style/TextList*`, `*/Style/Stack*` and `*/Style/NoBorderThen*` check the rest.
 - Typing over a field: in `Runs.opx`, B02's name has styles from characters 4, 8 and 9; typing `Jowain` or `Q` over it saves only the styles at character 0 (`Runs/Type/*`).

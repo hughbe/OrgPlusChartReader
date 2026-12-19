@@ -549,6 +549,12 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
     # "more than the maximum number of boxes (100)", so only the menus' cases are kept.
     menus = ("Style", "Text", "Lines", "Draw", "Connect", "Chart")
     out = [c for c in out if not c[0].startswith("Anywhere/") or c[0].split("/")[1] in menus]
+    # HiddenBranch.opx is Tree00.opx with B04's branch hidden (0x0051 offset 8), which the program keeps in its own
+    # chart. Its cases are the group styles on B02's group, whose boxes have groups below some shown and one hidden.
+    out = [c for c in out if not c[0].startswith("HiddenBranch/") or c[0].split("/")[1] == "Style"]
+    # Spaced.opx is Tree00.opx with space before B04 and values at 0x0051 offset 24 of B04 and B05, which a group
+    # style clears (_PGSetBranchID).
+    out = [c for c in out if not c[0].startswith("Spaced/") or c[0].split("/")[1] == "Style"]
     return [c for c in out if only is None or fnmatch.fnmatchcase(c[0], only + "*")]
 
 

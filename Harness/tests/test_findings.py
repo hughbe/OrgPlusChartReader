@@ -9158,3 +9158,26 @@ def test_a_group_style_leaves_boxes_beside_silent_positions_anywhere(chart):
     before = chart.save()
     edits.run(chart, base, picked + [["command", 306]])
     assert chart.save() == before
+
+
+def test_co_managers_refuse_a_group_with_a_hidden_branch(chart):
+    """docs/editing.md#co-managers: _PGSetBranchID refuses co-managers when a box of the group has its branch hidden,
+    and the group is saved as it was."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "HiddenBranch.opx"))
+    edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 334]])
+    assert any("hidden branch" in m for m in chart.emu.messages)
+    saved = opx.parse(chart.save())
+    assert [bytes(g.payload) for g in saved.find(0x0002)] == [bytes(g.payload) for g in opx.parse(base).find(0x0002)]
+
+
+def test_a_group_style_clears_space_before_and_offset_24(chart):
+    """docs/editing.md#group-styles: _PGSetBranchID clears each box's 0x0051 offsets 20 and 24."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Spaced.opx"))
+    assert any(struct.unpack_from("<II", b.payload, 20) != (0, 0) for b in opx.parse(base).find(0x0051))
+    edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 306]])
+    saved = opx.parse(chart.save())
+    assert all(struct.unpack_from("<II", b.payload, 20) == (0, 0) for b in saved.find(0x0051))

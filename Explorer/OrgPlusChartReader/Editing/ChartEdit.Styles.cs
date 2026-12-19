@@ -238,6 +238,28 @@ internal sealed partial class ChartEdit
             return;
         }
 
+        // _PGSetBranchID refuses co-managers (error 0x6E, "You cannot perform this operation on a hidden branch") when
+        // any box of the group has its branch hidden, before 0x4194DC gathers the groups below. The group is left as it
+        // was and the default style isn't set, but the group's last selected box becomes the current box.
+        if (style == GroupStyle.CoManagers && group.Style != 34 && HasHiddenBranch(group))
+        {
+            Action<ChartEdit, Group, int> refused = (e, g, _) =>
+            {
+                for (int i = g.Count - 1; i >= 0; i--)
+                {
+                    if ((g.Entries[i].Kind & EntryKind.Selected) != 0)
+                    {
+                        e._current = (g.Id, i);
+                        break;
+                    }
+                }
+            };
+            edit.Log(null, group, index, change: refused, whole: true);
+            edit.Command(group, index, refused, whole: true);
+            edit.Commit();
+            throw new InvalidOperationException("You cannot perform this operation on a hidden branch.");
+        }
+
         // The Styles menu refuses a group style for an assistant (0x41CA83), and then makes it the default style for
         // new groups instead, as it does whenever it styles nothing (0x41B63B).
         // The assistants' style is set by _PGAsst instead (command 325).
@@ -253,6 +275,16 @@ internal sealed partial class ChartEdit
         edit.Commit();
         if (assistants)
             throw new InvalidOperationException("You cannot change the style of an assistant position.");
+    }
+
+    private static bool HasHiddenBranch(Group group)
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if ((group.Entries[i].Flags & EntryFlags.GroupsHidden) != 0)
+                return true;
+        }
+        return false;
     }
 
     // The document's default styles (+0x1F6 and +0x1FE), which the save writes to 0x0FFD offsets 14 and 18.
@@ -377,11 +409,8 @@ internal sealed partial class ChartEdit
         int old = group.Style;
         if (old == style && group.ParentOver == 0)
             return;
-        bool hidden = false;
-        for (int i = 0; i < group.Count; i++)
-            hidden |= (group.Entries[i].Flags & EntryFlags.GroupsHidden) != 0;
-        if (style == 34 && hidden)
-            throw new InvalidOperationException("Co-managers can't have their groups below hidden.");
+        if (style == 34 && HasHiddenBranch(group))
+            throw new InvalidOperationException("You cannot perform this operation on a hidden branch.");
 
         group.Style = style;
         group.StemOffset = 0;
@@ -398,6 +427,10 @@ internal sealed partial class ChartEdit
 
         for (int i = 0; i < group.Count; i++)
         {
+            // Each box's space before it and the value at 0x0051 offset 24 (+0x58 and +0x5C) are cleared.
+            group.Entries[i].GapBefore = 0;
+            if (RecordOf(group.Entries[i]) is { Payload.Length: >= 28 } record)
+                record.Payload.Span.Slice(24, 4).Clear();
             if (style is 13 or 18)
             {
                 group.Entries[i].Kind |= EntryKind.Unsized;
