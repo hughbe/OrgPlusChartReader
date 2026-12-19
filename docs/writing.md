@@ -2,7 +2,7 @@
 
 What a writer has to get right for Microsoft Organization Chart to open its file and leave it unchanged.
 
-This page gathers the rules a writer needs, which are otherwise spread across the format pages. The C# library writes a chart's records back as they are ([writing a file](library.md#writing-a-file)): it keeps a file it read byte for byte, but it doesn't check these rules for records that were changed or added. The Python harness also writes files (`orgharness.trees` builds a chart record by record, and `orgharness.mutate` edits one).
+This page gathers the rules a writer needs, which are otherwise spread across the format pages, and what the program changes when it saves a chart it opened. The C# library writes a chart's records back as they are ([writing a file](library.md#writing-a-file)): it keeps a file it read byte for byte, but it doesn't check these rules for records that were changed or added. `ProgramSave.Apply` makes the changes the program makes. The Python harness also writes files (`orgharness.trees` builds a chart record by record, and `orgharness.mutate` edits one).
 
 The test of a writer is the program itself: open the file in the 1995 build in the harness, save it, and compare. A file the program opens and saves back byte for byte is one it fully accepts.
 
@@ -75,6 +75,35 @@ Features Microsoft's edition has no command for (rounded boxes, arrowheads, anch
 - Keep a field's text and its style runs under 29 000 bytes.
 - Every box, title part and text box needs its own alignment property, because the canvas default's value [isn't a real alignment](format/records/0x0061-text-style.md#the-alignment-default).
 - The chart's name format goes in the canvas default text style; every other style section carries property `0x08` as 0 ([name formats](format/name-formats.md#where-the-format-is-kept)).
+
+## What the program changes
+
+When the 1995 build opens a chart and saves it, it writes the chart as it holds it, not as it read it. These are the differences, in the order of the file. A chart that already has them comes back unchanged.
+
+- **The container.** No slack bytes before the footer. The [banner](format/records/0x0d0a-banner.md) is the program's own. Records no section reader takes are dropped ([what each section reader handles](format/records/README.md#what-each-section-reader-handles)).
+- **A chart from another edition** is converted ([opening a chart from another edition](format/versions.md#opening-a-chart-from-another-edition)).
+- **Field definitions** are written as they were read ([reading](format/records/0x0010-0x0012-field-definitions.md#reading)): an unknown kind becomes Text, and a chart with no Name field gets one.
+- **[`0x0FFD`](format/records/0x0ffd-global-info.md)** has version 4 and the two export flags set. The current box is the last selected box in a walk down from the top group, and offset 24 counts the selected boxes. At Size to Window the [magnification](format/records/0x0ffd-global-info.md#magnification) is what fits the pages in the program's window.
+- **Fonts** are the installed fonts the program matched them to, each a `0x009C` then a `0x0025` ([fonts](format/records/0x0025-0x009c-fonts.md)).
+- **Templates.** Each box gets the template of the fields it fills, which the save adds when the chart has none by that number. Every template is written again from its compiled lines, which drops what the compiler ignored ([saving](format/records/0x0023-box-template.md#saving)).
+- **Box numbers** are given again in the order the groups are written, and every record that names a box uses the new number ([numbering](format/records/0x0050-box-index.md#numbering)).
+- **Box types** follow the group: a box the open made a silent position is saved as one, without its text ([box type](format/records/0x0051-box.md#box-type)).
+- **The canvas defaults** come from the top box and its group, and each box's `0x0054`, each group's `0x0093` and each segment's `0x0056` is written only where it differs from them ([defaults](format/structure.md#defaults)).
+- **The page setup** has the centring, margins, edge allowance and anchor as the open's pagination left them, and the orientation and paper of the printer settings ([`0x0022`](format/records/0x0022-page-setup.md)). The printer settings are always written; with no printer installed they are the program's own ([`0x0089`](format/records/0x0089-dev-mode.md#with-no-printer)). `0x009B` follows them, 1 page by 1 when the chart had none.
+- **Canvas records** a new chart has are added where they are missing: `0x0098`, `0x0095` and `0x0096`.
+- **Drawing objects.** Shapes are where the open left them, text boxes sized to their text and every shape kept on the page, so an edge stored below 0 comes back as a large number ([where a shape starts](rendering/shapes.md#where-a-shape-starts)). Rectangles, text boxes and pictures get their borders and shadows as the open made them ([borders](rendering/shapes.md#borders)), and a picture's `0x0080` sizes come from its rectangle ([pictures](rendering/shapes.md#pictures)). A drawn line's `0x0056` and shadow are written only where they differ from the canvas default line. An anchor holds the offsets the shape is drawn at ([`0x0097`](format/records/0x0097-anchor.md#saving)). Only the last shape, or with none the last connector, is selected ([`0x0088`](format/records/0x0088-selected.md)).
+- **Bytes the open doesn't read** are written as 0: a line's and a border's colour `HH` word, and the 44 bytes the open adds to a bitmap's header ([bitmaps](format/records/0x0081-0x0082-bitmap.md)).
+- **Bytes the save doesn't set** come from the [record buffer](#the-record-buffer).
+
+## The record buffer
+
+The save builds most records in one shared buffer (`0x531628`) and writes the bytes the record's length covers. A byte the save doesn't set keeps what the record before it in the buffer left there. Three records have such bytes:
+
+- the password record [`0x0001`](format/records/0x0001-password.md) after its flag (offsets 4–143), which is the first record written and so holds what the save of the chart before it left;
+- [`0x0FFD`](format/records/0x0ffd-global-info.md) offsets 26–29;
+- a box's selection marker [`0x0088`](format/records/0x0088-selected.md), whose two bytes are the first two of the box record before it.
+
+The records that use the buffer are `0x0001`–`0x0003`, `0x0022`, `0x0023`, `0x0025`, `0x0041`, `0x0042`, `0x0051`, `0x0055`, `0x0056`, `0x0060`, `0x0080`–`0x0085`, `0x0090`, `0x0093`, `0x0094`, `0x0097`, `0x009B`, `0x0D0A` and `0x0FFD`, and `0x0088` in a box. The other records are written from their own values.
 
 ## What needn't be right
 

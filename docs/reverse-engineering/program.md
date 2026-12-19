@@ -34,6 +34,21 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x469CDD` | writes preserved objects (class `0x6F`) as `0x1000 + n`, stopping at the first *n* ≥ 1000 | [preserved](../format/records/0x1000-preserved.md) |
 | `0x46D162` | writes a `0x0056` from a line segment: flag `0x400` dotted, `0x1000` dashed, `0x800` no line, else solid | [`0x0056`](../format/records/0x0056-line.md) |
 | `0x46B95B` | the group writer's loop over its line segments (count `+0x9C`, offset `+0xA0`, 20 bytes each), writing those `0x46F6D2` finds differ from the default | [`.ORG`](../format/org.md#assistants) |
+| `0x46FC48` | before writing the groups, counts the boxes the save numbers into `0x53166C`, numbering them with `0x46FD2F` | [`0x0050`](../format/records/0x0050-box-index.md#numbering) |
+| `0x46FD2F` | numbers a group's positions, silent ones included, then its child groups in the order of the positions they hang from | [`0x0050`](../format/records/0x0050-box-index.md#numbering) |
+| `0x46F7CF`, `0x46F9CA` | build the save's field tables; the second lists the defined fields in order of number at `0x52DC20` (count `0x52C348`) | [`0x0023`](../format/records/0x0023-box-template.md#saving) |
+| `0x4694A2` | a field's place in the `0x46F9CA` table, or -1 | [`0x0023`](../format/records/0x0023-box-template.md#saving) |
+| `0x46EB64` | writes a template from its compiled lines: markers, fields with `09`, `02` and `03`, `06` and one `00` | [`0x0023`](../format/records/0x0023-box-template.md#saving) |
+| `0x49BC3A` | gives each box the template of the fields it fills, adding the templates the chart lacks | [`0x0023`](../format/records/0x0023-box-template.md#saving) |
+| `0x46B5CF` | the group writer: `0x0041`, `0x0042`, `0x0093` where it differs, the boxes, the lines, then the groups below; leaves out a co-manager group's last position | [`0x0050`](../format/records/0x0050-box-index.md#numbering) |
+| `0x46D40F` | the box writer: `0x0050`, `0x0051`, `0x0087`, `0x0088`, `0x009A`, the border, shadow and layout, then the texts unless the box is silent | [`0x0051`](../format/records/0x0051-box.md) |
+| `0x46D863`, `0x46DAD9` | write a box's texts and their styles; the second starts a hidden box's first text style with `0x29` in a group of file style 6 | [`0x0061`](../format/records/0x0061-text-style.md#date-codes) |
+| `0x46AC46` | writes a `0x0053` from a box entry: the style from `+0x7C`, the edges from the shadow type and rooms, the line style from `+0x94` | [`0x0053`](../format/records/0x0053-border.md) |
+| `0x46AF29`, `0x46B191` | write a box's `0x0092`, and its `0x0054` when it differs from the default | [`0x0092`](../format/records/0x0092-shadow.md), [`0x0054`](../format/records/0x0054-box-layout.md) |
+| `0x46C36C` | the shape writer: shapes from the last drawn to the first, skipping type 7 | [`0x0083`](../format/records/0x0083-shape.md) |
+| `0x46B07D`, `0x46B147` | write a shape's border, through a box entry of kind 0 and `0x46AC46`, and its shadow | [shapes](../rendering/shapes.md#borders) |
+| `0x46C147`, `0x46C167`, `0x46C217` | for a drawn line, whether its shadow differs from the default at `0x52DD40`, and its arrowheads; a shape's anchor | [`0x0083`](../format/records/0x0083-shape.md) |
+| `0x46E4C8` | writes a picture's data and its `0x0080`, sized from the shape's grown rectangle + 12 | [shapes](../rendering/shapes.md#pictures) |
 | `0x4C0880` | the checksum routine | [container](../format/container.md#footer) |
 | `0x51C8B1` | the embedding save: writes the `ORGPLUS.4` block into a `CONTENTS` stream | [`0x0091`](../format/records/0x0091-embedded-size.md), [embedded charts](../format/embedding.md) |
 | `0x51C6D4` | reads an embedded chart from a stream: drops 4 bytes for an OLE 1 object, then a length of at least 12 and the chart | [embedded charts](../format/embedding.md) |
@@ -45,6 +60,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 
 | Address | Routine | Page |
 |---|---|---|
+| `0x4920FD` | reads a shape's `0x0083`: converts each edge with `0x495134` and puts the edges in order | [shapes](../rendering/shapes.md#where-a-shape-starts) |
+| `0x4972CB`, `0x4973FD` | a shape handler's commands 10 and 9: read its border and shadow with the box routines `0x496232` and `0x49607A` | [shapes](../rendering/shapes.md#borders) |
 | `0x48B920` | the OPX loader | |
 | `0x48C2BD` | the header check | [versions](../format/records/0x0002-0x0003-version.md) |
 | `0x4974E2` | the checksum check | [container](../format/container.md#footer) |
@@ -152,6 +169,9 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 
 | Address | Routine | Page |
 |---|---|---|
+| `0x44C91D` | sizes a text box to its text in a text control, its growth limited by the page or by 32,700 | [shapes](../rendering/shapes.md#size) |
+| `0x44D702` | the inset of a rounded or octagonal text box: the inside's smaller side × the shape ratio × 0.3 or 0.5, or the form for a grown box | [shapes](../rendering/shapes.md#size) |
+| `0x447AB0` | half a rectangle's width and height, which `0x4D4060` uses to move an anchored shape's offsets | [shapes](../rendering/shapes.md#kept-on-the-page) |
 | `0x43F494` | the sizing driver: makes a text control 32,000 wide (`0x43F7F3`), walks the groups, works shrunk levels out again, then measures the boxes of changed levels again, twice. Ported as `GroupLayout.Size` | [box size](../rendering/box-size.md#how-the-program-sizes-boxes) |
 | `0x440070` | in the sizing driver: walks a group and the groups below it, measuring the boxes marked (entry `+0x2C` bit 2) or every box, going into the groups below marked (bit 8), and no deeper than a given level | box size |
 | `0x440DAD` | the box measure; a measured text that isn't stored leaves the field its old text ([a measure too large to keep](../rendering/box-size.md#how-the-program-sizes-boxes)). Ported as `GroupLayout.MeasureBox` | box size |

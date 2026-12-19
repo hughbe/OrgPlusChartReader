@@ -2079,7 +2079,7 @@ public class GeneratedSampleTests
     [Fact]
     public void OrgAmountLevels_LeaveAmountsOutOfTheTopBoxAndTheLowestLevel()
     {
-        // docs/format/org.md#amounts. The conversion keeps the fields in the order it picked them: the top box's first,
+        // docs/format/org.md#the-header-items. The conversion keeps the fields in the order it picked them: the top box's first,
         // so amount 1 comes before amount 0 in the middle box.
         var org = Org("AmountLevels");
         Assert.Equal(OrgPlusAmountLevel.TopBox, org.GetAmountHiddenAt(0));

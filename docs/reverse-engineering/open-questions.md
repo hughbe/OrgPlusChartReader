@@ -55,5 +55,4 @@ The C# importer matches the 1995 build on every generated sample and on all 390 
 From its own list of next steps:
 
 1. control flow into callees, and floating point, in the taint trace;
-2. CI for the harness tests;
-3. a writer in C#, checked by having the program open what it writes and save it back unchanged.
+2. CI for the harness tests.

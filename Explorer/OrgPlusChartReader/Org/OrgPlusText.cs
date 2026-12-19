@@ -96,7 +96,7 @@ public sealed class OrgPlusText
                 break;
             }
 
-            // docs/format/text.md#records: a quote toggles quoting in a comma file; a field ends at the separator outside
+            // docs/format/text.md#layout: a quote toggles quoting in a comma file; a field ends at the separator outside
             // quotes. The fields' bytes count against the record's 3000, one more at each field's end; when a byte of
             // text makes 3000 its field is lost, and when a field's end does, the fields after it.
             bool read = different < 0;

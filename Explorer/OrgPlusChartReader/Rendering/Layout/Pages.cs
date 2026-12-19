@@ -42,7 +42,8 @@ public sealed class Pages
     /// document's <c>+0x2A</c> flag 4, <c>+0x3A</c> and <c>+0x26E</c>).</summary>
     public bool Fit;
 
-    public int FitAcross, FitDown;
+    /// <remarks>A new chart's are 1 by 1, which a chart without <c>0x009B</c> keeps.</remarks>
+    public int FitAcross = 1, FitDown = 1;
 
     /// <summary>The scale the chart is printed at to fit its pages, in thousandths, or 0 at its own size
     /// (<c>0x009B</c> offset 4, <c>+0x1F2</c>).</summary>

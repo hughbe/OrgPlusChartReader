@@ -190,6 +190,12 @@ scene.boxes                                                        # outlines: (
 .venv/bin/python -m orgharness.goldens ../Explorer/OrgPlusChartReader.Tests/Data/layouts.json --missing
 ```
 
+`saves` opens and saves every sample in the program and records the SHA-256 of each saved file, or null for a chart the program refuses, into the C# tests' `Data/saves.json.gz`, which `ProgramSaveTests` compare `ProgramSave.Apply` against. `--corpus LIST` adds the corpus charts listed (paths relative to `.cache/corpus`):
+
+```bash
+.venv/bin/python -m orgharness.saves ../Explorer/OrgPlusChartReader.Tests/Data/saves.json.gz --corpus ../Explorer/OrgPlusChartReader.Tests/Data/saves-corpus.txt --jobs 6
+```
+
 ## The layout code
 
 `orgharness.layout` works on the program's layout routines themselves: the 69 routines reached from the group layout, the row routine and the column routine, about 16,000 instructions.

@@ -31,7 +31,7 @@ The stored box size doesn't change the shape's size. It lets the program tell ho
 
 ## Saving
 
-The program writes the offsets the shape was drawn at and the box's size now, not the values it read. `Samples/Generated/Draw/AnchoredLine` was added with an x offset of −251 against a width of 140, and was saved with −260 and 158.
+The program writes the offsets the shape was drawn at and the box's size now, not the values it read: the centre of the shape with its shadow's room, after it was [kept on the page](../../rendering/shapes.md#kept-on-the-page), less the centre of the box. `Samples/Generated/Draw/AnchoredLine` was added with an x offset of −251 against a width of 140, and was saved with −260 and 158.
 
 ## Reading
 

@@ -479,7 +479,7 @@ public static class OrgPlusImport
             return marked;
         }
 
-        // docs/format/org.md#amounts: the program formats the amount's text as text, not as a number. It copies every
+        // docs/format/org.md#the-header-items: the program formats the amount's text as text, not as a number. It copies every
         // character but the point (so a sign or a letter stays where it is), rounds by adding one to the last digit kept
         // without carrying, and empties an amount the chart doesn't show if it has no character but spaces and zeros.
         private string FormatAmount(string text, int amount, bool shown)

@@ -57,6 +57,9 @@ The file holds the shape's own geometry. In memory the program's rectangle is la
 | lines (3, 4) | the allowance for arrowheads and the line's shadow |
 | text boxes and pictures (2, 6) | the border widths and shadow edges |
 | rectangles (1) | nothing |
+| data pictures (8) | nothing, though the open grew it as it grows a type 6 picture, so it is saved larger each time ([pictures](../../rendering/shapes.md#pictures)) |
+
+The writer goes through the shapes from the last drawn to the first. For each it writes `0x0083`; for types 1, 2, 6 and 8 the border and shadow ([borders](../../rendering/shapes.md#borders)), the fill and, for a text box, its text, or a picture's data; for a line, `0x0056` and its shadow only where they differ from the canvas default line, then its arrowheads; then the anchor, and `0x0088` when the shape is selected.
 
 How each type is drawn from its rectangle is in [drawing shapes](../../rendering/shapes.md).
 
@@ -79,6 +82,8 @@ No message is shown for the refusal. In the harness the open then fails on a bad
 Drawing a free line with the mouse makes it at least 10 each way too.
 
 ## Evidence
+
+- The shape writer is `0x46C36C`. It skips type 7, subtracts the border widths and room for types 2 and 6, adjusts lines for their arrowheads, and sets offset 20 to the free-line flag for type 5 and the picture's class flag for type 8, 0 otherwise. Lines go through `0x46D162` when `0x46F6D2` finds them different from the default, their shadows when `0x46C147` does, and arrowheads through `0x46C167`; the anchor through `0x46C217`.
 
 - The loader's check is at `0x44803B`; the mouse's at `0x448F0C`.
 - Measured at 9 and 10: `Samples/Generated/Draw/LineThin` and `LineShallow`, and `Harness/tests/test_findings.py`.

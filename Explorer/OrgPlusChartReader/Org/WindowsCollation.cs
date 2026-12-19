@@ -3,7 +3,7 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// Comparing strings in code page 1252 as Windows NT does (CompareStringA, and lstrcmpA and lstrcmpiA, which call it):
 /// by sort keys built from each character's weights in Microsoft's "Windows NT 4.0 through Windows Server 2003 Sorting
-/// Weight Table", with word sort (docs/format/text.md#names). ../WindowsHarness/windowsharness/collation.py is the same comparison.
+/// Weight Table", with word sort (docs/format/text.md#with-names). ../WindowsHarness/windowsharness/collation.py is the same comparison.
 /// </summary>
 public static class WindowsCollation
 {

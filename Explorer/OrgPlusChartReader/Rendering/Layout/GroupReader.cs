@@ -283,7 +283,7 @@ public static partial class GroupReader
         private void ReadGroups(IReadOnlyList<OrganizationChartRecord> records)
         {
             Group? main = null, assistants = null;
-            int mainPlaced = 0, assistantsPlaced = 0, order = 0;
+            int mainPlaced = 0, assistantsPlaced = 0, order = 0, boxRecords = 0;
             bool inAssistants = false, boxSinceGroup = true;
 
             // The group the last box went into, and how many boxes it has had.
@@ -345,6 +345,7 @@ public static partial class GroupReader
                                 ReadBox(assistants!, assistantsPlaced++, box, order);
                             else
                                 ReadBox(main!, mainPlaced++, box, order);
+                            Last().Record = boxRecords++;
                             break;
                         case BorderRecord border:
                             ApplyBorder(ref Last(), border);
@@ -469,6 +470,7 @@ public static partial class GroupReader
                 entry.LevelBelow = record.AllowsSilentPositionAnywhere ? -1 : 0;
                 entry.Below = -1;
                 entry.Box = -1;
+                entry.Record = -1;
                 entry.Kind = EntryKind.Unsized;
                 entry.StoredWidth = Units(Canvas.Layout?.BoxWidth ?? 0);
                 entry.StoredHeight = Units(Canvas.Layout?.BoxHeight ?? 0);
@@ -819,17 +821,7 @@ public static partial class GroupReader
                 _ => (2, 0, 0),
             };
             Set(ref entry.Kind, EntryKind.Borderless, (int)(border?.Style ?? 0) == 0);
-            var (type, x, y) = (border?.ShadowEdges ?? 0) switch
-            {
-                1 or 0x5B => (2, -4, 4),
-                2 or 0x5C => (1, -4, 4),
-                0x29 => (3, 4, -4),
-                0x51 => (3, 4, 4),
-                0x65 => (2, 4, 4),
-                0x66 => (1, 4, 4),
-                0x6F => (4, 4, 4),
-                _ => (0, 0, 0),
-            };
+            var (type, x, y) = SummaryShadow(border);
             (entry.ShadowType, entry.ShadowColour, entry.ShadowHighlight, entry.ShadowX, entry.ShadowY) =
                 (type, Foreground, Background, x, y);
             entry.Shadow = ShadowRoom(type, x, y);
@@ -838,14 +830,59 @@ public static partial class GroupReader
         }
 
         /// <summary>A box's shadow (<c>0x0092</c>, <c>0x49607A</c>): its type, at most 9, and offsets.</summary>
-        private void ApplyShadow(ref BoxEntry entry, ShadowRecord? shadow)
+        private void ApplyShadow(ref BoxEntry entry, ShadowRecord? shadow) => ApplyShadow(ref entry, shadow, Canvas.ViewUnits);
+
+        private static void ApplyShadow(ref BoxEntry entry, ShadowRecord? shadow, int viewUnits)
         {
             entry.ShadowType = Math.Min((int)(shadow?.Type ?? 0), 9);
             entry.ShadowColour = shadow is null ? 0 : ColourRef(shadow.Color);
             entry.ShadowHighlight = shadow is null ? 0 : ColourRef(shadow.HighlightColor);
-            entry.ShadowX = SignedUnits(shadow?.OffsetX ?? 0);
-            entry.ShadowY = SignedUnits(shadow?.OffsetY ?? 0);
+            entry.ShadowX = (shadow?.OffsetX ?? 0) * 144 / viewUnits;
+            entry.ShadowY = (shadow?.OffsetY ?? 0) * 144 / viewUnits;
             entry.Shadow = ShadowRoom(entry.ShadowType, entry.ShadowX, entry.ShadowY);
+        }
+
+        /// <summary>The shadow a border record's summary of one gives (<c>0x496232</c>): its type and offsets.</summary>
+        internal static (int Type, int X, int Y) SummaryShadow(BorderRecord? border) => (border?.ShadowEdges ?? 0) switch
+        {
+            1 or 0x5B => (2, -4, 4),
+            2 or 0x5C => (1, -4, 4),
+            0x29 => (3, 4, -4),
+            0x51 => (3, 4, 4),
+            0x65 => (2, 4, 4),
+            0x66 => (1, 4, 4),
+            0x6F => (4, 4, 4),
+            _ => (0, 0, 0),
+        };
+
+        /// <summary>
+        /// A drawing shape's border and shadow, which the open reads as a box's (<c>0x4972CB</c>, <c>0x49607A</c>). A
+        /// rectangle with no border style gets a hairline; a text box or picture with none gets the default single
+        /// border once a shadow with a type is set, by the border's summary or a shadow record, even if a later
+        /// record sets none (docs/rendering/shapes.md#borders).
+        /// </summary>
+        internal static BoxEntry ShapeFrame(ShapeRecord.ShapeType type, BorderRecord? border, ShadowRecord? shadow, int viewUnits)
+        {
+            var entry = default(BoxEntry);
+            ApplyBorder(ref entry, border);
+            entry.Kind = default;
+            bool shadowed = SummaryShadow(border).Type != 0;
+            if (shadow is not null)
+            {
+                ApplyShadow(ref entry, shadow, viewUnits);
+                shadowed |= entry.ShadowType != 0;
+            }
+
+            if (entry.BorderStyle == 0x5DC && type == ShapeRecord.ShapeType.Rectangle)
+            {
+                (entry.BorderStyle, entry.BorderOuter) = (0x5DD, 1);
+            }
+            else if (entry.BorderStyle == 0x5DC && shadowed)
+            {
+                (entry.BorderStyle, entry.BorderOuter) = (0x5DE, 2);
+            }
+
+            return entry;
         }
 
         /// <summary>The room a shadow takes beside its box (<c>0x425F90</c>).</summary>
@@ -898,6 +935,10 @@ public static partial class GroupReader
         4 => 0x1000u,
         _ => 0u,
     };
+
+    /// <summary>A drawing shape's border and shadow as the open reads them, the way it reads a box's.</summary>
+    internal static BoxEntry ShapeFrame(ShapeRecord.ShapeType type, BorderRecord? border, ShadowRecord? shadow, int viewUnits) =>
+        Reader.ShapeFrame(type, border, shadow, viewUnits);
 
     /// <summary>The internal layout style for a file's style number (<c>0x496F65</c>); 0 for a number it doesn't
     /// know.</summary>

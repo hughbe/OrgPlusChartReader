@@ -2,7 +2,7 @@ namespace OrgPlusChartReader.Tests;
 
 /// <summary>
 /// WindowsCollation against Windows: the CompareStringA cases Wine's tests check on Windows (dlls/kernel32/tests/locale.c),
-/// and names as lstrcmpiA compares them (docs/format/text.md#names).
+/// and names as lstrcmpiA compares them (docs/format/text.md#with-names).
 /// </summary>
 public class WindowsCollationTests
 {

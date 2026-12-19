@@ -214,7 +214,15 @@ File.WriteAllBytes("arial.opx", chart.ToBytes());
 
 A chart read and written without changes comes back byte for byte: every sample and every chart in the corpus does. Records and sections can be added to, removed from or moved between the `Records` lists; `OrganizationChartRecord.Create` makes a record from an id and a payload, and `new OrganizationChartSubstream(id)` an empty section.
 
-The writer writes what the records hold. It doesn't yet make the changes the program makes when it opens and saves a chart, such as setting the current box from the selection, so a chart the program saves after opening it can differ from the one written. [Writing](writing.md) has the rules a file must follow for the program to open it.
+The writer writes what the records hold. `ProgramSave.Apply(chart, fonts)` first makes the changes the 1995 build makes when it opens a chart and saves it ([what the program changes](writing.md#what-the-program-changes)), so that `ToBytes()` then gives the file the program would save:
+
+```csharp
+var chart = new OrganizationChart(File.ReadAllBytes("chart.opx"));
+ProgramSave.Apply(chart, FontCatalog.Mac());
+File.WriteAllBytes("saved.opx", chart.ToBytes());
+```
+
+It lays the chart out with the fonts given, because the save writes where the open's layout and pagination put things. Two optional arguments give the size of the program's chart window in view units at Actual Size (800 by 600, the harness's), which a chart at Size to Window is saved fitted to. It throws `InvalidDataException` for a chart the program refuses. Every sample the program opens comes out as the program saves it, byte for byte (`ProgramSaveTests`). [Writing](writing.md) has the rules a file must follow for the program to open it.
 
 ## Rendering
 

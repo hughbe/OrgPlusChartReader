@@ -4,23 +4,40 @@ The lines, rectangles, text boxes and pictures the user drew ([`0x0083` Shape](.
 
 Throughout, *o* is the shape's border's outer width and *o*′ = *o* − ⌊*o*/2⌋.
 
+## Where a shape starts
+
+The reader converts each of a shape's four stored edges as it converts any measurement: times 144, divided by the [view units](../format/records/0x0021-view-units.md), both as unsigned 32-bit numbers. An edge stored below 0 therefore becomes a large number: with view units of 144, −150 becomes 29,826,011. It then puts the edges in order, swapping the left and right, or the top and bottom, when the second is the smaller.
+
+Then, in order, a text box is [sized to its text](#size), an anchored shape is [placed by its box](#anchored-shapes), and every shape is [kept on the page](#kept-on-the-page).
+
 ## Rectangles
 
 The border is drawn **inside** the stored edges: ⌊*o*/2⌋ in on the left and top, *o*′ on the right and bottom.
 
 So a 1 point rectangle stored 190..490 has its border lines at 191 and 489.
 
-A rectangle with border style 0 still gets a hairline.
+A rectangle with border style 0 still gets a hairline ([borders](#borders)).
+
+## Borders
+
+Rectangles, text boxes and pictures read their [`0x0053`](../format/records/0x0053-border.md) and [`0x0092`](../format/records/0x0092-shadow.md) as a box does, with the default border when they have none. Two things then differ from a box:
+
+- A **rectangle** with border style 0 gets a hairline.
+- A **text box or picture** with border style 0 gets the default single border, 2 wide, once it has a shadow of any type: from the border record's [summary](../format/records/0x0053-border.md#shadow-summary) or from a shadow record. A shadow record of type None read after that removes the shadow but leaves the border.
+
+When it saves, the program writes each of these shapes' border and shadow records from what it made of them, so a shape saved with style 0 and a shadow comes back with the single border.
 
 ## Text boxes
 
 ### Size
 
-| | |
-|---|---|
-| one that **doesn't wrap** (text-style property `0x06` clear) | is sized to its text: its right is its left + its widest line + 8 |
-| one that **wraps** | keeps its stored width, and breaks its lines between words, or within a word too long for the width |
-| either | grows down to its top + 8 + its lines |
+The open sizes a text box to its text:
+
+1. The text goes in the stored rectangle less 4 on each side. A [rounded or octagonal](../format/records/0x0053-border.md) border takes a further inset on every side: the smaller side of what is left, times the border's shape ratio, times 0.3 for a rounded border or 0.5 for an octagon, truncated.
+2. A box that **wraps** breaks its lines between words, or within a word too long for that width. One that **doesn't wrap** (text-style property `0x06` clear) keeps its lines whole.
+3. The box grows down by what its lines need beyond that height, each line its font's cell + 2. A box that doesn't wrap also grows right by what its widest line needs beyond that width. It never shrinks.
+4. Each growth is at most the room left to the page's far edge less the box's border, shadow room and 6. When the box already reaches past that edge, the growth is instead 32,700 less its far edge, which is less than 0 when the box reaches beyond 32,700, so it moves that edge back. This happens to a box whose edges were stored below 0 ([where a shape starts](#where-a-shape-starts)).
+5. With a rounded or octagonal border the inset is worked out again from the grown inside, as its smaller side × *k* ÷ (1 − 2*k*), where *k* is the ratio times 0.3 or 0.5, truncated. The box grows by the difference on every side.
 
 ### Outline
 
@@ -28,11 +45,11 @@ The outline is **outside** the rectangle: *o*′ outside its left and top, and �
 
 ### With no border
 
-A text box with border style 0 has no border, **unless it has a shadow**: a shadow, a shadow record, or the border record's [summary](../format/records/0x0053-border.md#shadow-summary) of one. Then it gets a 2-wide border, and its shadow is drawn with it.
+A text box with border style 0 has no border unless it has a shadow ([borders](#borders)).
 
 ### Text
 
-The text starts 4 in and 4 down. Each line is its font's cell + 2 high, and is aligned in the width less 8.
+The text starts 4 in and 4 down, more by the inset of a rounded or octagonal border. Each line is its font's cell + 2 high, and is aligned in the width between the insets.
 
 ## Lines
 
@@ -64,11 +81,13 @@ Types 6 and 8 print only their picture. Picture shapes are drawn in a pass of th
 
 On screen a rounded or octagonal picture shape is clipped to its outline. Into a metafile nothing clips it.
 
+The open grows a picture shape's rectangle, and a text box's, by its border's three widths and its shadow's room on each side, the room of the border record's summary included. When it saves, the program takes that growth off a text box and a type 6 picture again, but not a type 8 picture, whose stored rectangle therefore grows each time the chart is opened and saved. The program writes the picture's [`0x0080`](../format/records/0x0080-picture-size.md) sizes as the grown rectangle's width and height + 12, whatever the file held.
+
 How pictures are stored is in [Pictures](../format/pictures.md).
 
 ## Kept on the page
 
-A shape is **moved, not resized**, to stay 6 inside the margins of the pages: from the left and top margins to the [span](page.md#how-the-pages-are-settled) less the right and bottom margins. With no margins, a shape stored at any left from 0 to 6 is drawn at 6, and one stored at 2000 is pulled back until its right is 6 from the page's right. With a left margin of 144, one stored at 100 is drawn at 150.
+A shape is **moved** to stay 6 inside the margins of the pages: from the left and top margins to the [span](page.md#how-the-pages-are-settled) less the right and bottom margins. It is moved in from the left if it starts left of that, else from the right; and from the top, else from the bottom. An edge still outside after the move, on a shape larger than the pages, is then moved in alone, which makes the shape smaller. With no margins, a shape stored at any left from 0 to 6 is drawn at 6, and one stored at 2000 is pulled back until its right is 6 from the page's right. With a left margin of 144, one stored at 100 is drawn at 150.
 
 The program saves a shape where it was kept. [Converting](../format/versions.md#opening-a-chart-from-another-edition) a chart from another edition keeps its shapes twice: as it opens, inside the pages it was settled on, and again inside the converted chart's pages.
 
@@ -83,14 +102,15 @@ What counts is the shape with whatever it reaches beyond its rectangle:
 
 ### Stored off the page
 
-No menu makes a shape with an edge below 0, but a file can hold one.
+No menu makes a shape with an edge below 0, but a file can hold one. The reader takes such an edge as a large number ([where a shape starts](#where-a-shape-starts)), and keeping the shape on the page then gives:
 
 | Stored | Drawn |
 |---|---|
 | wholly above or left of the page (its bottom or right below 0) | on the far side, 6 short of it |
 | a line or rectangle partly above or left of the page | **stretched** from 6 in to 6 short of the far side. A rectangle with its top at −1 runs the page's height. |
 | a text box partly off | moved like any other |
-| a text box sized wholly off (its bottom or right at 0 or less) | not drawn at all |
+| a text box wholly above or left of the page | its far edge first taken to 32,700 less 6 by [its sizing](#size), then moved up or left to 6 short of the page's far side; its near edge stays where that move puts it |
+| a text box sized wholly off (its bottom or right at 0 or less, as stored) | not drawn at all |
 
 ## Anchored shapes
 
@@ -110,6 +130,10 @@ So a 300-wide rectangle anchored 221 left of a box stored as 140 wide, now 158, 
 - **Pens:** every thickness from 0 to 14.
 - **Lines under 10:** the loader's rule is at `0x44803B` and the mouse's at `0x448F0C`. Found by 15 of 400 random lines that missed by this, and measured on lines 1 to 9 thick or wide (`Generated/Draw/LineThin`, `LineShallow`).
 - **Arrowheads:** pens 1 to 12 on horizontal lines, 34 sloped lines and 400 random ones.
-- **Inside the margins:** `0x4D4060`, which the title layout (`0x4D3558`) calls, keeps each shape inside the document's margins `+0x7A` and `+0x7E` and its span `+0x56` and `+0x5A` less `+0x82` and `+0x86`. Measured on 160 charts with margins from 0 to 400 and shapes near each edge, and 40 more on two pages with edge allowances of 0, 14 and 36 (`test_shapes_are_kept_6_inside_the_margins`). OrgPlus 4's `Acme Computers.opx` has a rectangle at 1488 to 1494 down; converted, the program saves it at 1479, 6 inside the bottom margin of 99 on a span of 1584 less its room. `Edition/FitToPagesShape` is moved 925 left as the chart opens fitted, then 11 up after the conversion.
+- **Where a shape starts:** the shape reader `0x4920FD` converts each edge with `0x495134` (`value × 144` as an unsigned 32-bit number, divided unsigned by the view units at `0x531888`), then calls `SetRect` and swaps edges out of order.
+- **Borders:** shapes read their border and shadow through their handlers' commands 10 and 9 (`0x4972CB` → `0x496232` and `0x4973FD` → `0x49607A`), the box routines. The shape writer `0x46C36C` writes types 1, 2, 6 and 8 with `0x46B07D`, which builds a box entry of kind 0 and writes it with the box border writer `0x46AC46`, and `0x46B147`. Measured with every summary and shadow type on a rectangle, a text box and both picture types, with and without a later None record (`test_a_text_box_with_no_border_gets_the_single_one_with_a_shadow_that_a_none_record_leaves`, `ProgramSaveTests`).
+- **Text box size:** `0x44C91D` sizes a text box after the shapes are read. Its text control's width is the inside less the inset from `0x44D702` (the inside's smaller side × the ratio at `+0x88` × 0.3 for shape 1 or 0.5 for shape 2, from the doubles at `0x530060` and `0x530058`); with the shape's growth applied it calls `0x44D702` again with the second form (× ÷ (1 − 2 × that), the doubles at `0x530070` and `0x530078`) and inflates the rectangles by the change. The room each way is the page's edge (`+0x56 − +0x82`, `+0x5A − +0x86`) less the shape's edge at `+0x24` or `+0x28`, or `0x7FBC` (32,700) less that edge when negative. `test_a_text_box_stored_above_the_page_is_read_far_below_it_and_clipped_to_the_page` reruns a box stored with a top of −150 and a bottom of −109.
+- **Pictures on save:** `0x46C36C` subtracts the three border widths and the room from each side for types 2 and 6 only; `0x46E4C8` writes the `0x0080` width as the shape's `+0x10 − +0x08`, the grown rectangle + 12.
+- **Inside the margins:** `0x4D4060`, which the title layout (`0x4D3558`) calls, keeps each shape inside the document's margins `+0x7A` and `+0x7E` and its span `+0x56` and `+0x5A` less `+0x82` and `+0x86`, shifting its three rectangles and its anchor's offsets, then moving in any edge still outside. A shape stored above the page with its top at 29,826,011 after reading and its bottom at 32,694 after sizing (corpus `sweeps/cr_neg_Text_t-150`) was moved up by 31,116 and saved with a top of 29,794,895. Measured on 160 charts with margins from 0 to 400 and shapes near each edge, and 40 more on two pages with edge allowances of 0, 14 and 36 (`test_shapes_are_kept_6_inside_the_margins`). OrgPlus 4's `Acme Computers.opx` has a rectangle at 1488 to 1494 down; converted, the program saves it at 1479, 6 inside the bottom margin of 99 on a span of 1584 less its room. `Edition/FitToPagesShape` is moved 925 left as the chart opens fitted, then 11 up after the conversion.
 - **Kept on the page:** every shadow type moved a text box at the corner by just its room. Arrowed lines at the top and the bottom of the page. Text boxes with borders of 1, 2, 4, 6 and 8 at all four edges. Stored off the page: rectangles, straight, diagonal and arrowed lines and a text box, with tops from −1 to −300 and lefts from −10 to −301.
 - **Anchored shapes:** rectangles, straight and diagonal lines, lines with arrowheads, and text boxes with and without shadows (every shadow type moves an anchored text box by just its room), against boxes with no border, a hairline, 2, 6, a double and a thick double, with offsets up to 500 each way and stored sizes from 0 to 300 (`Generated/Draw/AnchoredRectangle`, `AnchoredLine`).

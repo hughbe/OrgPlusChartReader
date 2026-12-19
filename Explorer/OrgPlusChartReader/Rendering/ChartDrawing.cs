@@ -138,7 +138,7 @@ public readonly struct Primitive
 
 /// <summary>
 /// A laid-out chart as the list of primitives the program draws, in the order it draws them when it prints
-/// (docs/rendering/drawing.md#the-passes): the title, the shadows of the drawing shapes and connectors, the groups'
+/// (docs/rendering/drawing.md#order): the title, the shadows of the drawing shapes and connectors, the groups'
 /// shadows, the shapes and connectors, then the groups' lines and boxes.
 /// </summary>
 public sealed partial class ChartDrawing
@@ -758,7 +758,7 @@ public sealed partial class ChartDrawing
     /// A rectangle's outline as the box painter draws it: top, right, bottom, then left. A double border's lines share
     /// one <paramref name="unit"/> of pattern; its outer line, the inner line <paramref name="inset"/> inside it, draws each
     /// patterned side's first <paramref name="inset"/> as a line of its own, so its pattern starts level with the inner
-    /// line's (docs/rendering/drawing.md#double-borders).
+    /// line's (docs/rendering/drawing.md#border).
     /// </summary>
     private void Loop(int box, int l, int t, int r, int b, int width, int colour, LineStyle style,
         int unit = 0, int inset = 0)
@@ -853,7 +853,7 @@ public sealed partial class ChartDrawing
         int c = points[1] - t;
         unit = PatternUnit(unit > 0 ? unit : width);
         // A double border's outer line runs its pattern level with the inner line's, back to its own corners
-        // (docs/rendering/drawing.md#double-borders).
+        // (docs/rendering/drawing.md#border).
         int from = offset != NoOffset ? c + offset + unit
             : inset > 0 ? inset + Corner(r - l - 2 * inset, b - t - 2 * inset, ratio) + unit : c + unit;
         if (from != c + unit)

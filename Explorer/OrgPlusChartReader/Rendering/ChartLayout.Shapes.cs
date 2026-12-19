@@ -4,11 +4,10 @@ public sealed partial class ChartLayout
 {
 
     /// <summary>
-    /// Places the drawing shapes (docs/rendering/shapes.md) and the text boxes' lines. A shape is moved to stay 6 inside the
-    /// page. A text box that doesn't wrap is sized to its text: as wide as its widest line + 4 each side. One that
-    /// wraps keeps its stored width; either grows down to fit its lines + 4 above and below, and its lines are broken between words to fit inside the insets, or within a word
-    /// that doesn't fit on its own. Its lines start 4 in and 4 down, each its font's cell + 2 high, aligned in the
-    /// width between the insets.
+    /// Places the drawing shapes (docs/rendering/shapes.md) and the text boxes' lines, in the order the open does. The
+    /// reader converts each stored edge as a measurement (<c>0x495134</c>), unsigned, so an edge stored below 0 lands far
+    /// past the page, and puts the edges in order (<c>0x4920FD</c>). A text box is then sized to its text
+    /// (<c>0x44C91D</c>), an anchored shape placed by its box, and every shape kept on the page (<c>0x4D4060</c>).
     /// </summary>
     private void PlaceShapes(List<TextPlacement> texts, (int X, int Y)[]? opened)
     {
@@ -20,11 +19,24 @@ public sealed partial class ChartLayout
         Shapes = new BoxPlacement[_chart.Shapes.Length];
         HiddenShapes = new bool[_chart.Shapes.Length];
         ShapeMoves = new (int, int)[_chart.Shapes.Length];
+        Anchors = new (int, int, int, int)[_chart.Shapes.Length];
+        int viewUnits = ViewUnits();
         for (int s = 0; s < _chart.Shapes.Length; s++)
         {
             var shape = _chart.Shapes[s];
             var r = shape.Record;
-            int left = (int)r.Left, top = (int)r.Top, right = (int)r.Right, bottom = (int)r.Bottom;
+            int left = Measure(r.Left, viewUnits), top = Measure(r.Top, viewUnits);
+            int right = Measure(r.Right, viewUnits), bottom = Measure(r.Bottom, viewUnits);
+            if (right < left)
+            {
+                (left, right) = (right, left);
+            }
+
+            if (bottom < top)
+            {
+                (top, bottom) = (bottom, top);
+            }
+
             if (shape.Type == ShapeRecord.ShapeType.FreeLine)
             {
                 // The loader (0x44803B) gives a diagonal line at least 10 each way, from its top left.
@@ -32,50 +44,23 @@ public sealed partial class ChartLayout
                 bottom = Math.Max(bottom, top + MinimumShapeSize);
             }
 
-            int storedLeft = left, storedTop = top;
+            int readLeft = left, readTop = top;
             var room = PageRoom(shape);
-            if (shape.Anchor == null)
+            if (shape.Anchor == null && opened is { } moves && s < moves.Length)
             {
                 // A chart from another edition's shapes start where the open kept them before the conversion.
-                if (opened is { } moves && s < moves.Length)
-                {
-                    (left, top, right, bottom) = (left + moves[s].X, top + moves[s].Y, right + moves[s].X, bottom + moves[s].Y);
-                }
-
-                KeepOnPage(room, ref left, ref top, ref right, ref bottom, stored: opened == null,
-                    stretches: shape.Type != ShapeRecord.ShapeType.Text);
-                ShapeMoves[s] = (left - storedLeft, top - storedTop);
+                (left, top, right, bottom) = (left + moves[s].X, top + moves[s].Y, right + moves[s].X, bottom + moves[s].Y);
             }
 
             var lines = new List<string>();
             var size = FontFor(shape.TextStyle);
+            int inset = 0;
             if (shape.Type == ShapeRecord.ShapeType.Text)
             {
-                int widest = 0;
-                foreach (string raw in shape.Text.Split('\r'))
-                {
-                    string line = raw.TrimEnd('\n');
-                    if (shape.TextStyle.Wrap)
-                    {
-                        Wrap(line, right - left - 2 * ShapeInset, size, lines);
-                    }
-                    else
-                    {
-                        lines.Add(line);
-                        widest = Math.Max(widest, size.TextWidth(line));
-                    }
-                }
-
-                if (!shape.TextStyle.Wrap)
-                {
-                    right = left + widest + 2 * ShapeInset;
-                }
-
-                // It grows down to fit its lines.
-                bottom = Math.Max(bottom, top + 2 * ShapeInset + lines.Count * (size.Height + 2));
+                inset = SizeText(shape, size, room, lines, ref left, ref top, ref right, ref bottom);
 
                 // A text box sized wholly above or left of the page, as stored, isn't drawn at all (docs/rendering/shapes.md).
-                if (storedLeft + right - left <= 0 || storedTop + bottom - top <= 0)
+                if ((int)r.Left + right - left <= 0 || (int)r.Top + bottom - top <= 0)
                 {
                     HiddenShapes[s] = true;
                     lines.Clear();
@@ -84,9 +69,19 @@ public sealed partial class ChartLayout
 
             if (shape.Anchor is { } anchor)
             {
-                Anchor(shape.AnchorBox, anchor, shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
-                    ? shape.Shadow : null, ref left, ref top, ref right, ref bottom);
+                var shadow = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text ? shape.Shadow : null;
+                var (centreX, centreY, width, height) = Anchor(shape.AnchorBox, anchor, shadow, ref left, ref top, ref right, ref bottom);
                 KeepOnPage(room, ref left, ref top, ref right, ref bottom);
+                // The open keeps the offsets the shape is drawn at, once on the page, and the box's size now, which
+                // the save writes (docs/format/records/0x0097-anchor.md#saving).
+                var (rl, rt, rr, rb) = ShadowRoom(shadow);
+                Anchors[s] = (left - rl + (right - left + rl + rr) / 2 - centreX, top - rt + (bottom - top + rt + rb) / 2 - centreY,
+                    width, height);
+            }
+            else
+            {
+                KeepOnPage(room, ref left, ref top, ref right, ref bottom);
+                ShapeMoves[s] = (left - readLeft, top - readTop);
             }
 
             var border = shape.Border ?? _chart.DefaultBorder;
@@ -97,19 +92,96 @@ public sealed partial class ChartLayout
                 ? new BoxPlacement(left, top, right, bottom, left + outer / 2, top + outer / 2, right - larger, bottom - larger)
                 : new BoxPlacement(left, top, right, bottom, left - larger, top - larger, right + outer / 2, bottom + outer / 2);
 
-            int y = top + ShapeInset;
-            int space = right - left - 2 * ShapeInset;
+            int y = top + ShapeInset + inset;
+            int space = right - left - 2 * (ShapeInset + inset);
             foreach (string text in lines)
             {
                 if (text.Length > 0)
                 {
-                    int x = left + ShapeInset + Align(shape.TextStyle.Alignment, space, size.TextWidth(text));
+                    int x = left + ShapeInset + inset + Align(shape.TextStyle.Alignment, space, size.TextWidth(text));
                     texts.Add(Text(-1, x, y + size.Ascent, text, shape.TextStyle, shape: s));
                 }
 
                 y += size.Height + 2;
             }
         }
+    }
+
+    /// <summary>The chart's view units (<c>0x0021</c>), which the reader divides a shape's edges by; 144 without one.</summary>
+    private int ViewUnits()
+    {
+        foreach (var record in _chart.File.EnumerateRecords())
+        {
+            if (record is ViewUnitsRecord units && units.BaseUnits * units.Scale / 100 is > 0 and var value)
+            {
+                return value;
+            }
+        }
+
+        return 144;
+    }
+
+    /// <summary>
+    /// A stored edge as the reader converts a measurement (<c>0x495134</c>): times 144 and divided by the view units,
+    /// both unsigned in 32 bits, so an edge stored below 0 becomes a large positive number.
+    /// </summary>
+    private static int Measure(uint value, int viewUnits) => (int)(unchecked(value * 144u) / (uint)viewUnits);
+
+    /// <summary>
+    /// Sizes a text box to its text as the open does (<c>0x44C91D</c>). Its text goes inside its stored rectangle less
+    /// 4 each side, and less an inset for a rounded or octagonal border (<c>0x44D702</c>): the inside's smaller side
+    /// times the shape's ratio times 0.3 for a rounded border or 0.5 for an octagon, truncated. Its lines are broken to
+    /// that width if it wraps. It grows down by what its lines need beyond that height, and, if it doesn't wrap, right
+    /// by what its widest line needs, never shrinking. Each growth is at most the room left to the page's far edge less
+    /// the box's border, shadow and 6; when the box already reaches past that edge, at most 32700 less its far edge,
+    /// which may shrink it. With a rounded or octagonal border, the inset is then worked out again from the grown inside,
+    /// as the smaller side times k ÷ (1 − 2k), and the box grows by the change on every side. Returns the inset.
+    /// </summary>
+    private int SizeText(ChartShape shape, FontSize size, (int Left, int Top, int Right, int Bottom) room, List<string> lines,
+        ref int left, ref int top, ref int right, ref int bottom)
+    {
+        var frame = Layout.GroupReader.ShapeFrame(shape.Type, shape.Border ?? _chart.DefaultBorder, shape.Shadow, 144);
+        double k = frame.Shape switch { 1 => frame.ShapeRatio * 0.3, 2 => frame.ShapeRatio * 0.5, _ => 0 };
+        int innerWidth = right - left - 2 * ShapeInset, innerHeight = bottom - top - 2 * ShapeInset;
+        int inset = (int)(Math.Min(innerWidth, innerHeight) * k);
+        innerWidth -= 2 * inset;
+        innerHeight -= 2 * inset;
+
+        int widest = 0;
+        foreach (string raw in shape.Text.Split('\r'))
+        {
+            string line = raw.TrimEnd('\n');
+            if (shape.TextStyle.Wrap)
+            {
+                Wrap(line, innerWidth, size, lines);
+            }
+            else
+            {
+                lines.Add(line);
+                widest = Math.Max(widest, size.TextWidth(line));
+            }
+        }
+
+        int pageRight = Pages.SpanWidth - Pages.MarginRight, pageBottom = Pages.SpanHeight - Pages.MarginBottom;
+        int down = Math.Max(0, lines.Count * (size.Height + 2) - innerHeight);
+        bottom += Math.Min(down, Room(pageBottom, bottom + room.Bottom + ShapeEdge));
+        if (!shape.TextStyle.Wrap)
+        {
+            int across = Math.Max(0, widest - innerWidth);
+            right += Math.Min(across, Room(pageRight, right + room.Right + ShapeEdge));
+        }
+
+        if (k != 0)
+        {
+            int smaller = Math.Min(right - left - 2 * ShapeInset - 2 * inset, bottom - top - 2 * ShapeInset - 2 * inset);
+            int again = (int)(smaller * k / (1 - 2 * k));
+            (left, top, right, bottom) = (left - (again - inset), top - (again - inset), right + (again - inset), bottom + (again - inset));
+            inset = again;
+        }
+
+        return inset;
+
+        static int Room(int edge, int reach) => edge - reach is >= 0 and var room ? room : 32700 - reach;
     }
 
     /// <summary>
@@ -120,10 +192,21 @@ public sealed partial class ChartLayout
     internal static int ShapeOuter(ChartShape shape, BorderRecord border) => shape.Type switch
     {
         ShapeRecord.ShapeType.Rectangle => Math.Max(1, BorderWidths(border.Style).Outer),
-        ShapeRecord.ShapeType.Text => BorderWidths(border.Style).Outer is 0 && (shape.Shadow != null || border.ShadowEdges != 0)
-            ? 2 : BorderWidths(border.Style).Outer,
+        ShapeRecord.ShapeType.Text => Layout.GroupReader.ShapeFrame(shape.Type, border, shape.Shadow, 144).BorderOuter,
         _ => 0,
     };
+
+    /// <summary>
+    /// What the open grows a text box's or picture's rectangle by on each side (<c>0x4972CB</c>): its border's three
+    /// widths and its shadow's room, from a shadow record or the border's summary of one, read as a box's
+    /// (docs/rendering/shapes.md#kept-on-the-page).
+    /// </summary>
+    internal static (int Left, int Top, int Right, int Bottom) Frame(ChartShape shape, BorderRecord defaultBorder)
+    {
+        var frame = Layout.GroupReader.ShapeFrame(shape.Type, shape.Border ?? defaultBorder, shape.Shadow, 144);
+        int w = frame.BorderOuter + frame.BorderGap + frame.BorderInner;
+        return (w + frame.Shadow.Left, w + frame.Shadow.Top, w + frame.Shadow.Right, w + frame.Shadow.Bottom);
+    }
 
     /// <summary>
     /// What a shape reaches beyond its stored rectangle when it is kept on the page: a rectangle's or text box's
@@ -137,12 +220,11 @@ public sealed partial class ChartLayout
             case ShapeRecord.ShapeType.Rectangle:
                 return ShadowRoom(shape.Shadow);
             case ShapeRecord.ShapeType.Text:
-            {
-                // A text box's border is drawn outside it, and is kept on the page whole: its outer width each side.
-                var (l, t, r, b) = ShadowRoom(shape.Shadow);
-                int o = ShapeOuter(shape, shape.Border ?? _chart.DefaultBorder);
-                return (l + o, t + o, r + o, b + o);
-            }
+            case ShapeRecord.ShapeType.BitmapPicture:
+            case ShapeRecord.ShapeType.DataPicture:
+                // The open grows a text box's or picture's rectangle by its border and shadow, and keeps that on the
+                // page (docs/rendering/shapes.md#kept-on-the-page).
+                return Frame(shape, _chart.DefaultBorder);
 
             case ShapeRecord.ShapeType.HorizontalLine:
             case ShapeRecord.ShapeType.VerticalLine:
@@ -168,53 +250,23 @@ public sealed partial class ChartLayout
     }
 
     /// <summary>
-    /// A shape is moved, not resized, to stay 6 inside the margins of the pages (<c>0x4D4060</c>) with what it reaches
-    /// beyond its rectangle. As stored (not anchored), one wholly above or left of the page (its bottom or right below
-    /// 0) goes to the far side instead, its far edge 6 short of it; and a line or rectangle partly above or left of it
-    /// (an edge below 0) is stretched from 6 in to 6 short of the far side, where a text box is moved
-    /// (docs/rendering/shapes.md).
+    /// Keeps a shape 6 inside the margins of the pages with what it reaches beyond its rectangle (<c>0x4D4060</c>): it
+    /// is moved in from the left or else the right, and from the top or else the bottom; then any edge still outside,
+    /// on a shape bigger than the page, is moved in alone (docs/rendering/shapes.md#kept-on-the-page).
     /// </summary>
     private void KeepOnPage((int Left, int Top, int Right, int Bottom) room, ref int left, ref int top, ref int right,
-        ref int bottom, bool stored = false, bool stretches = false)
+        ref int bottom)
     {
-        int pageLeft = Pages.MarginLeft + ShapeEdge, pageTop = Pages.MarginTop + ShapeEdge;
-        int pageRight = Pages.SpanWidth - Pages.MarginRight - ShapeEdge, pageBottom = Pages.SpanHeight - Pages.MarginBottom - ShapeEdge;
-        if (stored && stretches && left < 0 && right >= 0)
-        {
-            (left, right) = (pageLeft + room.Left, pageRight - room.Right);
-        }
-
-        if (stored && stretches && top < 0 && bottom >= 0)
-        {
-            (top, bottom) = (pageTop + room.Top, pageBottom - room.Bottom);
-        }
-
-        if (stored && right < 0)
-        {
-            (left, right) = (pageRight - room.Right - (right - left), pageRight - room.Right);
-        }
-
-        if (stored && bottom < 0)
-        {
-            (top, bottom) = (pageBottom - room.Bottom - (bottom - top), pageBottom - room.Bottom);
-        }
-
-        int dx = Math.Max(0, pageLeft + room.Left - left);
-        int dy = Math.Max(0, pageTop + room.Top - top);
-        if (right + room.Right + dx > pageRight)
-        {
-            dx = pageRight - room.Right - right;
-        }
-
-        if (bottom + room.Bottom + dy > pageBottom)
-        {
-            dy = pageBottom - room.Bottom - bottom;
-        }
-
-        left += dx;
-        right += dx;
-        top += dy;
-        bottom += dy;
+        int pageLeft = Pages.MarginLeft + ShapeEdge + room.Left, pageTop = Pages.MarginTop + ShapeEdge + room.Top;
+        int pageRight = Pages.SpanWidth - Pages.MarginRight - ShapeEdge - room.Right;
+        int pageBottom = Pages.SpanHeight - Pages.MarginBottom - ShapeEdge - room.Bottom;
+        int dx = left < pageLeft ? pageLeft - left : right > pageRight ? pageRight - right : 0;
+        int dy = top < pageTop ? pageTop - top : bottom > pageBottom ? pageBottom - bottom : 0;
+        (left, right, top, bottom) = (left + dx, right + dx, top + dy, bottom + dy);
+        left = Math.Max(left, pageLeft);
+        top = Math.Max(top, pageTop);
+        right = Math.Min(right, pageRight);
+        bottom = Math.Min(bottom, pageBottom);
     }
 
     /// <summary>
@@ -225,19 +277,22 @@ public sealed partial class ChartLayout
     /// shape keeps its distance from the box's edge. The box's size here is its outline's plus its border's outer
     /// width. Then it is kept on the page.
     /// </summary>
-    private void Anchor(int box, AnchorRecord anchor, ShadowRecord? shadow, ref int left, ref int top, ref int right,
-        ref int bottom)
+    private (int CentreX, int CentreY, int Width, int Height) Anchor(int box, AnchorRecord anchor, ShadowRecord? shadow, ref int left,
+        ref int top, ref int right, ref int bottom)
     {
         var p = Boxes[box];
         var (rl, rt, rr, rb) = ShadowRoom(shadow);
-        int x = rl + Along((p.Left + p.Right) / 2, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth,
-            p.OutlineRight - p.OutlineLeft + Outer(box));
+        int width = p.OutlineRight - p.OutlineLeft + Outer(box);
+        int centreX = (p.Left + p.Right) / 2;
+        int x = rl + Along(centreX, anchor.OffsetX, right - left + rl + rr, anchor.BoxWidth, width);
         // Down, the box counts its lines outside its frame (docs/rendering/text.md#lines-outside-the-markers).
         int above = _aboveFrame[box], below = _belowFrame[box];
-        int y = rt + Along((p.Top - above + p.Bottom + below) / 2, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight,
-            p.OutlineBottom - p.OutlineTop + Outer(box) + above + below);
+        int height = p.OutlineBottom - p.OutlineTop + Outer(box) + above + below;
+        int centreY = (p.Top - above + p.Bottom + below) / 2;
+        int y = rt + Along(centreY, anchor.OffsetY, bottom - top + rt + rb, anchor.BoxHeight, height);
         (right, bottom) = (x + right - left, y + bottom - top);
         (left, top) = (x, y);
+        return (centreX, centreY, width, height);
 
         static int Along(int centre, int offset, int size, int then, int now)
         {
