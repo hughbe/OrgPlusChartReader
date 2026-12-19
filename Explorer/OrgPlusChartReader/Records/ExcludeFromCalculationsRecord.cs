@@ -5,14 +5,13 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class ExcludeFromCalculationsRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>Whether the box is excluded (always true as written).</summary>
-    public bool Excluded { get; set; }
+    public bool Excluded { get => ReadUInt16(2) != 0; set { if (value != Excluded) WriteUInt16(2, value ? (ushort)1 : (ushort)0); } }
 
-    internal ExcludeFromCalculationsRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ExcludeFromCalculationsRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Excluded = ReadUInt16(2) != 0;
+        Require(4);
     }
 }

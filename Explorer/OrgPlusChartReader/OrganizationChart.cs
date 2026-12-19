@@ -10,21 +10,23 @@ public class OrganizationChart
     private const int FooterLength = 2 + 2 + 10; // ID + length + payload.
 
     /// <summary>
-    /// The top-level records and sections of the file, in order. The last item is the footer.
+    /// The top-level records and sections of the file, in order. The last item is the footer as it was read. Change
+    /// the list, its sections' lists and their records' properties to change what <see cref="ToBytes"/> writes.
     /// </summary>
-    public IReadOnlyList<OrganizationChartRecord> Records { get; }
+    public List<OrganizationChartRecord> Records { get; }
 
     /// <summary>
-    /// The footer record at the end of the file.
+    /// The footer record at the end of the file, as it was read. <see cref="ToBytes"/> writes a new one.
     /// </summary>
     public FooterRecord Footer { get; }
 
     /// <summary>
     /// Bytes between the end of the root section and the footer that are not part of the chart.
     /// Charts that have been saved over a longer earlier version can contain stale data here.
-    /// This is empty for most files.
+    /// This is empty for most files. <see cref="ToBytes"/> writes them back; set it empty to leave them out, as the
+    /// program's save does.
     /// </summary>
-    public byte[] SlackBytes { get; }
+    public byte[] SlackBytes { get; set; }
 
     /// <summary>
     /// Whether both checksums in the footer match the contents of the file.
@@ -38,7 +40,7 @@ public class OrganizationChart
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
     /// <exception cref="InvalidDataException">The data is not a well-formed organization chart.</exception>
-    public OrganizationChart(Stream stream) : this(ReadAll(stream))
+    public OrganizationChart(Stream stream) : this(ReadAll(stream), owned: true)
     {
     }
 
@@ -47,11 +49,18 @@ public class OrganizationChart
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
     /// <exception cref="InvalidDataException">The data is not a well-formed organization chart.</exception>
-    public OrganizationChart(byte[] data)
+    public OrganizationChart(byte[] data) : this(data, owned: false)
     {
-        if (data == null)
+    }
+
+    // The records are views of one array: the file itself when the chart made it, else a copy, so that changing a
+    // record never changes the caller's array.
+    private OrganizationChart(byte[] data, bool owned)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (!owned)
         {
-            throw new ArgumentNullException(nameof(data));
+            data = data.AsSpan().ToArray();
         }
 
         // The header is 4 bytes: "UOCF"
@@ -107,9 +116,8 @@ public class OrganizationChart
                         $"Record 0x{rawId:X4} at offset {recordOffset} declares {length} byte(s) but only {data.Length - position} remain.");
                 }
 
-                var recordData = new byte[(int)length];
-                Buffer.BlockCopy(data, position, recordData, 0, recordData.Length);
-                position += recordData.Length;
+                var recordData = new ArraySegment<byte>(data, position, (int)length);
+                position += (int)length;
 
                 AddRecord(records, substreamStack, OrganizationChartRecord.Create(id, recordData));
             }
@@ -136,9 +144,7 @@ public class OrganizationChart
             throw new InvalidDataException("The file does not end with a footer record: the file is truncated.");
         }
 
-        var footerData = new byte[FooterLength - 4];
-        Buffer.BlockCopy(data, footerOffset + 4, footerData, 0, footerData.Length);
-        Footer = new FooterRecord(OrganizationChartRecordId.Footer, footerData);
+        Footer = new FooterRecord(OrganizationChartRecordId.Footer, new ArraySegment<byte>(data, footerOffset + 4, FooterLength - 4));
 
         // The footer records the length of the file up to (not including) the footer.
         if (Footer.FileSize != footerOffset)
@@ -157,17 +163,64 @@ public class OrganizationChart
             && BitConverter.ToUInt16(data, position) == (ushort)OrganizationChartRecordId.WriterNote
             && BitConverter.ToUInt16(data, position + 2) == footerOffset - position - 4)
         {
-            var note = new byte[footerOffset - position - 4];
-            Buffer.BlockCopy(data, position + 4, note, 0, note.Length);
+            var note = new ArraySegment<byte>(data, position + 4, footerOffset - position - 4);
             records.Add(OrganizationChartRecord.Create(OrganizationChartRecordId.WriterNote, note));
             position = footerOffset;
         }
 
-        SlackBytes = new byte[footerOffset - position];
-        Buffer.BlockCopy(data, position, SlackBytes, 0, SlackBytes.Length);
+        SlackBytes = data.AsSpan(position, footerOffset - position).ToArray();
 
         records.Add(Footer);
         Records = records;
+    }
+
+    /// <summary>
+    /// Writes the chart as a file: the signature, its records and sections as they are now, its slack bytes, and a
+    /// footer with both checksums worked out again (docs/format/container.md). A chart read and not changed is
+    /// written back as the file it was read from.
+    /// </summary>
+    public byte[] ToBytes()
+    {
+        var writer = new OpxWriter(Size(Records) + SlackBytes.Length + 4);
+        Write(writer, Records);
+        writer.Bytes(SlackBytes);
+        return writer.Finish();
+    }
+
+    /// <summary>Writes the chart as <see cref="ToBytes"/> does to <paramref name="stream"/>.</summary>
+    public void Save(Stream stream) => stream.Write(ToBytes());
+
+    private static void Write(OpxWriter writer, List<OrganizationChartRecord> records)
+    {
+        foreach (var record in records.AsSpan())
+        {
+            switch (record)
+            {
+                case FooterRecord:
+                    break;
+                case OrganizationChartSubstream section:
+                    writer.Begin(section.Id);
+                    Write(writer, section.Records);
+                    writer.End(section.Id);
+                    break;
+                default:
+                    writer.Record(record.Id, record.Payload.Span);
+                    break;
+            }
+        }
+    }
+
+    // How many bytes the records take, so the writer's buffer needn't grow.
+    private static int Size(List<OrganizationChartRecord> records)
+    {
+        int size = 0;
+        foreach (var record in records.AsSpan())
+        {
+            size += record is OrganizationChartSubstream section ? 4 + Size(section.Records)
+                : record.RecordSize + (record.RecordSize >= 0xFFFF ? 8 : 4);
+        }
+
+        return size;
     }
 
     private static void AddRecord(

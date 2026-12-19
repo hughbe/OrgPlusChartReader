@@ -134,11 +134,11 @@ public class OrgImportTests
                     box = true;
                     break;
                 case OrganizationChartRecordId.Text when box && groups.Count > 0:
-                    groups[^1].Names.Add(Encoding.ASCII.GetString(record.Bytes, 0, record.Bytes.Length - 1));
+                    groups[^1].Names.Add(Encoding.ASCII.GetString(record.Payload.ToArray(), 0, record.Payload.ToArray().Length - 1));
                     box = false;
                     break;
-                case OrganizationChartRecordId.Line when groups.Count > 0 && BitConverter.ToUInt16(record.Bytes, 6) > 0:
-                    groups[^1].Lines.Add($"{BitConverter.ToUInt16(record.Bytes, 6)}={BitConverter.ToUInt16(record.Bytes, 2)}");
+                case OrganizationChartRecordId.Line when groups.Count > 0 && BitConverter.ToUInt16(record.Payload.ToArray(), 6) > 0:
+                    groups[^1].Lines.Add($"{BitConverter.ToUInt16(record.Payload.ToArray(), 6)}={BitConverter.ToUInt16(record.Payload.ToArray(), 2)}");
                     break;
             }
         }
@@ -242,7 +242,7 @@ public class OrgImportTests
             _ => OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = $"{i}", [2] = $"{i - 1}" }, new[] { $"N{i}" }),
         });
         var styles = Walk(Import(records).Records).Where(r => r.Id == OrganizationChartRecordId.GroupLayout)
-            .Select(r => BitConverter.ToUInt16(r.Bytes, 12));
+            .Select(r => BitConverter.ToUInt16(r.Payload.ToArray(), 12));
         Assert.Equal(expected, styles);
     }
 
@@ -316,7 +316,7 @@ public class OrgImportTests
         records.Add(OrgPlusChartTests.Record(new Dictionary<int, string> { [1] = "9", [2] = "3" }, new[] { "O" }));
         var items = lowest.Length > 0 ? new Dictionary<int, string> { [0x0F] = lowest } : null;
         var styles = Walk(Import(records, items).Records).Where(r => r.Id == OrganizationChartRecordId.GroupLayout)
-            .Select(r => BitConverter.ToUInt16(r.Bytes, 12));
+            .Select(r => BitConverter.ToUInt16(r.Payload.ToArray(), 12));
         Assert.Equal(expected, styles);
     }
 
@@ -332,7 +332,7 @@ public class OrgImportTests
             [1] = (i + 1).ToString(), [2] = i == 0 ? "0" : "1", [7] = style.ToString(), [8] = style == 0 ? "0" : "1",
         }, new[] { "B" + i }));
         var borders = Walk(Import(records, new Dictionary<int, string> { [0x22] = chartStyle }).Records)
-            .Where(r => r.Id == OrganizationChartRecordId.Border).Select(r => (int)BitConverter.ToUInt16(r.Bytes, 8)).ToList();
+            .Where(r => r.Id == OrganizationChartRecordId.Border).Select(r => (int)BitConverter.ToUInt16(r.Payload.ToArray(), 8)).ToList();
         Assert.Equal(lines, borders.Skip(borders.Count - lines.Length));
     }
 
@@ -347,11 +347,11 @@ public class OrgImportTests
         {
             if (record.Id == OrganizationChartRecordId.Text)
             {
-                text = Encoding.ASCII.GetString(record.Bytes, 0, record.Bytes.Length - 1);
+                text = Encoding.ASCII.GetString(record.Payload.ToArray(), 0, record.Payload.ToArray().Length - 1);
             }
-            else if (record.Id == OrganizationChartRecordId.TextStyle && BitConverter.ToUInt16(record.Bytes, 0) == 7 && text != null)
+            else if (record.Id == OrganizationChartRecordId.TextStyle && BitConverter.ToUInt16(record.Payload.ToArray(), 0) == 7 && text != null)
             {
-                alignment[text] = BitConverter.ToUInt16(record.Bytes, 2);
+                alignment[text] = BitConverter.ToUInt16(record.Payload.ToArray(), 2);
             }
         }
 
@@ -435,7 +435,7 @@ public class OrgImportTests
 
     private static byte[] Masked(OrganizationChartRecord record, int index, IReadOnlyList<OrganizationChartRecord> siblings)
     {
-        var bytes = (byte[])record.Bytes.Clone();
+        var bytes = (byte[])record.Payload.ToArray().Clone();
         void Clear(int from, int count)
         {
             for (int i = from; i < Math.Min(bytes.Length, from + count); i++)
@@ -467,7 +467,7 @@ public class OrgImportTests
 
     private static string Describe(OrganizationChartRecord? record) => record == null
         ? "nothing"
-        : record is OrganizationChartSubstream ? $"section {(int)record.Id:X4}" : $"{(int)record.Id:X4} {Hex(record.Bytes)}";
+        : record is OrganizationChartSubstream ? $"section {(int)record.Id:X4}" : $"{(int)record.Id:X4} {Hex(record.Payload.ToArray())}";
 
     private static string Hex(byte[] bytes)
     {

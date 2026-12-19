@@ -1663,7 +1663,7 @@ public class GeneratedSampleTests
         Assert.Empty(records.OfType<PictureDataRecord>());
         var header = records.OfType<BitmapHeaderRecord>().Single();
         Assert.Equal((64, 32, colours), ((int)header.PixelWidth, (int)header.PixelHeight, (int)header.ColorCount));
-        Assert.Equal(bitsPerPixel, BitConverter.ToUInt16(header.BitmapStart, 14));
+        Assert.Equal(bitsPerPixel, BitConverter.ToUInt16(header.BitmapStart.Span[14..]));
         var size = records.OfType<PictureSizeRecord>().Last();
         Assert.Equal((200u, 100u), (size.Width, size.Height));
 

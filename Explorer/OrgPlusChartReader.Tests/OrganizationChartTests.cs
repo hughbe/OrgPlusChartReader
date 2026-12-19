@@ -65,7 +65,7 @@ public class OrganizationChartTests
         foreach (var record in Flatten(chart.Records))
         {
             Assert.True(Enum.IsDefined(typeof(OrganizationChartRecordId), record.Id) || record is OrganizationChartSubstream, $"{record.Id}");
-            Assert.Equal(record.Bytes.Length, record.RecordSize);
+            Assert.Equal(record.Payload.ToArray().Length, record.RecordSize);
         }
     }
 
@@ -449,8 +449,8 @@ public class OrganizationChartTests
         foreach (var order in orders)
         {
             Assert.False(order.Is32Bit);
-            Assert.Equal(1864, order.Bytes.Length);
-            Assert.All(order.Bytes[2..1862], b => Assert.Equal(0xFF, b));
+            Assert.Equal(1864, order.Payload.ToArray().Length);
+            Assert.All(order.Payload.ToArray()[2..1862], b => Assert.Equal(0xFF, b));
             Assert.False(order.HasOrder);
             Assert.Empty(order.Order);
             Assert.Equal(CalculationOrderRecord.FieldCount, order.Dependants.Count);
@@ -889,7 +889,7 @@ public class OrganizationChartTests
             (int)header.PixelWidth, (int)header.RowsPerChunk, (int)header.ColorCount, header.PixelDataSize));
         Assert.Equal(new[] { Color.FromArgb(0x10, 0x20, 0x30).ToArgb(), Color.White.ToArgb() }, header.Palette.Select(x => x.ToArgb()));
         Assert.Equal(62, header.BitmapStart.Length);
-        Assert.Equal(40, header.BitmapStart[0]);
+        Assert.Equal(40, header.BitmapStart.Span[0]);
     }
 
     [Fact]

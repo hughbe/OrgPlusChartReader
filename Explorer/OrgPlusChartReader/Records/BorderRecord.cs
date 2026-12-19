@@ -8,57 +8,37 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class BorderRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public BorderStyle Style { get; set; }
+    public BorderStyle Style { get => (BorderStyle)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
 
     /// <summary>
     /// The box's shape. Microsoft Organization Chart has no command for it, but lays out and draws any shape it reads
     /// (docs/rendering/box-size.md and docs/rendering/drawing.md).
     /// </summary>
-    public BoxShape Shape { get; set; }
+    public BoxShape Shape { get => (BoxShape)ReadUInt16(4); set => WriteUInt16(4, (ushort)value); }
 
     /// <summary>
     /// A summary of the shadow record that follows, which replaces it when the program reads the file.
     /// Which edges have a shadow, as a sum: a base of 1 or 2 from the shadow type, plus 10 for the left
     /// edge, 20 for the right, 40 for the top and 80 for the bottom. 0 means no shadow.
     /// </summary>
-    public ushort ShadowEdges { get; set; }
+    public ushort ShadowEdges { get => ReadUInt16(6); set => WriteUInt16(6, value); }
 
-    public LineStyle LineStyle { get; set; }
+    public LineStyle LineStyle { get => (LineStyle)ReadUInt16(8); set => WriteUInt16(8, (ushort)value); }
 
-    public Color Color { get; set; }
+    public Color Color { get => ReadColor(10); set => WriteColor(10, value); }
 
     /// <summary>
     /// The high byte of the program's internal colour value. 0xFF means the default colour.
     /// The program ignores it when reading.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ColorHighByte { get; set; }
+    public ushort ColorHighByte { get => ReadUInt16(14); set => WriteUInt16(14, value); }
 
-    internal BorderRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BorderRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        Style = (BorderStyle)ReadUInt16(offset);
-        offset += 2;
-
-        Shape = (BoxShape)ReadUInt16(offset);
-        offset += 2;
-
-        ShadowEdges = ReadUInt16(offset);
-        offset += 2;
-
-        LineStyle = (LineStyle)ReadUInt16(offset);
-        offset += 2;
-
-        Color = ReadColor(offset);
-        offset += 4;
-
-        ColorHighByte = ReadUInt16(offset);
+        Require(16);
     }
 
     /// <summary>

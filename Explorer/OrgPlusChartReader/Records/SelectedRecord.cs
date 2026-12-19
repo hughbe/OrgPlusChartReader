@@ -11,10 +11,10 @@ public class SelectedRecord : OrganizationChartRecord
     /// In a boxes section the value is leftover data (0x24, the size field of the box record written before it).
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Value { get; set; }
+    public ushort Value { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    internal SelectedRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal SelectedRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Value = ReadUInt16(0);
+        Require(2);
     }
 }

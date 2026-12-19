@@ -2,10 +2,10 @@
 
 public class BoxTextPartCountRecord : OrganizationChartRecord
 {
-    public ushort Count { get; set; }
+    public ushort Count { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    internal BoxTextPartCountRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTextPartCountRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Count = ReadUInt16(0);
+        Require(2);
     }
 }

@@ -6,14 +6,13 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class RecalculationRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>True when the stored value is 0: every formula is recalculated after each edit.</summary>
-    public bool Automatic { get; set; }
+    public bool Automatic { get => ReadUInt16(2) == 0; set { if (value != Automatic) WriteUInt16(2, value ? (ushort)0 : (ushort)1); } }
 
-    internal RecalculationRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal RecalculationRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Automatic = ReadUInt16(2) == 0;
+        Require(4);
     }
 }

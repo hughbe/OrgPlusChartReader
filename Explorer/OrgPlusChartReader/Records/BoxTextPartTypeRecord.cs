@@ -5,11 +5,11 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class BoxTextPartTypeRecord : OrganizationChartRecord
 {
-    public BoxTextPartType Type { get; set; }
+    public BoxTextPartType Type { get => (BoxTextPartType)ReadUInt16(0); set => WriteUInt16(0, (ushort)value); }
 
-    internal BoxTextPartTypeRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTextPartTypeRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Type = (BoxTextPartType)ReadUInt16(0);
+        Require(2);
     }
 
     public enum BoxTextPartType : ushort

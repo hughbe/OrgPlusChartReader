@@ -7,10 +7,10 @@ namespace OrgPlusChartReader;
 public class StartGroupStyleRecord : OrganizationChartRecord
 {
     /// <summary>The style, as a file style code (the same codes as <see cref="GroupLayoutRecord"/>).</summary>
-    public ushort Style { get; set; }
+    public ushort Style { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    internal StartGroupStyleRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal StartGroupStyleRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Style = ReadUInt16(0);
+        Require(2);
     }
 }

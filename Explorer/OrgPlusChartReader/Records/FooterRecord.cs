@@ -8,40 +8,29 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class FooterRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>
     /// The sum of every byte before the footer, modulo 2^16.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ByteSum { get; set; }
+    public ushort ByteSum { get => ReadUInt16(2); set => WriteUInt16(2, value); }
 
     /// <summary>
     /// The rotate-and-XOR checksum of every byte before the footer. See <see cref="ComputeChecksums"/>.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort RotateXorChecksum { get; set; }
+    public ushort RotateXorChecksum { get => ReadUInt16(4); set => WriteUInt16(4, value); }
 
     /// <summary>
     /// The offset of the footer, which is the length of the file minus 14.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public uint FileSize { get; set; }
+    public uint FileSize { get => ReadUInt32(6); set => WriteUInt32(6, value); }
 
-    internal FooterRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal FooterRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        ByteSum = ReadUInt16(offset);
-        offset += 2;
-
-        RotateXorChecksum = ReadUInt16(offset);
-        offset += 2;
-
-        FileSize = ReadUInt32(offset);
+        Require(10);
     }
 
     /// <summary>

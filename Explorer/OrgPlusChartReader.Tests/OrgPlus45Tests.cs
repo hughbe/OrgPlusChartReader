@@ -202,7 +202,7 @@ public class OrgPlus45Tests
         var chart = new OrganizationChart(File(Section(0x4001, Record(0x2000, new byte[] { 1, 2, 3, 4 }), Record(0x23E7, new byte[1]))));
         var records = Flatten(chart.Records).Where(r => r.Id is OrganizationChartRecordId.CalculationOrder32 or (OrganizationChartRecordId)0x23E7).ToList();
         Assert.Equal(2, records.Count);
-        Assert.Equal(new byte[] { 1, 2, 3, 4 }, records[0].Bytes);
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, records[0].Payload.ToArray());
     }
 
     [Fact]
@@ -455,14 +455,14 @@ public class OrgPlus45Tests
             var records = Flatten(chart.Records).ToList();
             Assert.Equal(VersionBRecord.WriterId.OrgPlusForWindows, records.OfType<VersionBRecord>().Single().Writer);
             Assert.Equal(4, records.OfType<GlobalInfoRecord>().Single().Version);
-            Assert.Contains("HumanConcepts", Encoding.ASCII.GetString(records.Single(r => r.Id == OrganizationChartRecordId.Copyright).Bytes));
+            Assert.Contains("HumanConcepts", Encoding.ASCII.GetString(records.Single(r => r.Id == OrganizationChartRecordId.Copyright).Payload.ToArray()));
             Assert.DoesNotContain(records, r => r.Id is OrganizationChartRecordId.EmbeddedDocumentSection or OrganizationChartRecordId.DocumentHeader);
 
             // Every background reads to its end, and every key refers to one of them.
             var backgrounds = records.OfType<OrganizationChartSubstream>()
                 .Where(s => s.Id == OrganizationChartRecordId.BackgroundSection)
                 .Select(s => (Length: s.Records.OfType<BackgroundLengthRecord>().Single().Length,
-                    Data: s.Records.OfType<BackgroundDataRecord>().SelectMany(c => c.Data).ToArray()))
+                    Data: s.Records.OfType<BackgroundDataRecord>().SelectMany(c => c.Data.ToArray()).ToArray()))
                 .ToList();
             Assert.All(backgrounds, b => Assert.Equal(b.Length, (uint)b.Data.Length));
             var keys = backgrounds.Select(b => Background.Read(b.Data).Key).ToHashSet();
@@ -507,13 +507,13 @@ public class OrgPlus45Tests
             var note = records.OfType<WriterNoteRecord>().SingleOrDefault();
             // The early documents, "ov5", have no header of their own; files from the earliest builds also have a
             // 24-byte 0x0004 and no note.
-            Assert.Equal(note == null, header.Bytes.Length == 24);
+            Assert.Equal(note == null, header.Payload.ToArray().Length == 24);
             // Compressed, with a preview; a template's type only in a template; five strings in a long record
             // (docs/format/records/0x0004-document-header.md).
             Assert.Equal(DocumentFlags.Compressed | DocumentFlags.HasPreview, header.Flags);
             Assert.Equal(0x000101F2u, header.Unknown8);
             Assert.True(header.Kind == OrgPlus5DocumentKind.Template || header.TemplateType == TemplateType.Chart, path);
-            Assert.Equal(header.Bytes.Length > 48 ? 5 : 0, header.Strings.Length);
+            Assert.Equal(header.Payload.ToArray().Length > 48 ? 5 : 0, header.Strings.Length);
             if (document.Signature == "ovx")
             {
                 Assert.Equal(header.Kind, document.Header!.Kind);

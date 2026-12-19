@@ -7,23 +7,21 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class ArrowRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>Which end of the line the arrowhead is on.</summary>
-    public ArrowEnd End { get; set; }
+    public ArrowEnd End { get => (ArrowEnd)ReadUInt16(8); set => WriteUInt16(8, (ushort)value); }
 
     /// <summary>
     /// The item the line belongs to, as in <see cref="LineRecord.ItemIndex"/>. In a group's lines section it names a
     /// segment of the connecting lines: 0 is the stem below the parent, 1, 2, 3... the drops to each child in order.
     /// </summary>
-    public ushort ItemIndex { get; set; }
+    public ushort ItemIndex { get => ReadUInt16(12); set => WriteUInt16(12, value); }
 
-    internal ArrowRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ArrowRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
         // Offsets 2-7 and 10-11 are always 0 and ignored on read.
-        End = (ArrowEnd)ReadUInt16(8);
-        ItemIndex = ReadUInt16(12);
+        Require(14);
     }
 
     public enum ArrowEnd : ushort

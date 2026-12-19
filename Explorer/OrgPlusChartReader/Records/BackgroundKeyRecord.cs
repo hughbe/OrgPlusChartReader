@@ -9,10 +9,10 @@ namespace OrgPlusChartReader;
 public class BackgroundKeyRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public uint Key { get; set; }
+    public uint Key { get => ReadUInt32(0); set => WriteUInt32(0, value); }
 
-    internal BackgroundKeyRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BackgroundKeyRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Key = ReadUInt32(0);
+        Require(4);
     }
 }

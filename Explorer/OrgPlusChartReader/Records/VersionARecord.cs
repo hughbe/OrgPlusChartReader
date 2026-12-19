@@ -9,23 +9,19 @@ namespace OrgPlusChartReader;
 public class VersionARecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public ushort Version { get; set; }
+    public ushort Version { get => ReadUInt16(2); set => WriteUInt16(2, value); }
 
-    public byte Day { get; set; }
+    public byte Day { get => ReadByte(4); set => WriteByte(4, value); }
 
-    public byte Month { get; set; }
+    public byte Month { get => ReadByte(5); set => WriteByte(5, value); }
 
     /// <summary>The year, as two digits (92).</summary>
-    public ushort Year { get; set; }
+    public ushort Year { get => ReadUInt16(6); set => WriteUInt16(6, value); }
 
-    internal VersionARecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal VersionARecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Version = ReadUInt16(2);
-        Day = ReadByte(4);
-        Month = ReadByte(5);
-        Year = ReadUInt16(6);
+        Require(8);
     }
 }

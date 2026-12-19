@@ -6,13 +6,12 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class WriterNoteRecord : OrganizationChartRecord
 {
-    public string Text { get; set; }
+    public string Text { get => ReadNullTerminatedString(0, out _); set => WriteNullTerminatedString(0, value); }
 
     /// <summary>Whether the document in the file is encrypted (" Protected."), which this reader can't undo.</summary>
     public bool IsProtected => Text.Contains(" Protected.");
 
-    internal WriterNoteRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal WriterNoteRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Text = ReadNullTerminatedString(0, out _);
     }
 }

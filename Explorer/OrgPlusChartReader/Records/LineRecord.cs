@@ -9,48 +9,31 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class LineRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public LineStyle Style { get; set; }
+    public LineStyle Style { get => (LineStyle)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
 
     /// <summary>
     /// The pen width: 1 for a hairline, otherwise twice the thickness chosen in the UI (2, 4, … 12).
     /// </summary>
-    public ushort Thickness { get; set; }
+    public ushort Thickness { get => ReadUInt16(4); set => WriteUInt16(4, value); }
 
     /// <summary>
     /// In a group's lines section, the zero-based number of the connecting-line segment this line styles
     /// (see <see cref="GroupLayoutRecord.LineSegmentCount"/>); elsewhere it is 0.
     /// </summary>
-    public ushort ItemIndex { get; set; }
+    public ushort ItemIndex { get => ReadUInt16(6); set => WriteUInt16(6, value); }
 
-    public Color Color { get; set; }
+    public Color Color { get => ReadColor(8); set => WriteColor(8, value); }
 
     /// <summary>
     /// The high byte of the program's internal colour value. 0xFF means the default colour.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ColorHighByte { get; set; }
+    public ushort ColorHighByte { get => ReadUInt16(12); set => WriteUInt16(12, value); }
 
-    internal LineRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal LineRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        Style = (LineStyle)ReadUInt16(offset);
-        offset += 2;
-
-        Thickness = ReadUInt16(offset);
-        offset += 2;
-
-        ItemIndex = ReadUInt16(offset);
-        offset += 2;
-
-        Color = ReadColor(offset);
-        offset += 4;
-
-        ColorHighByte = ReadUInt16(offset);
+        Require(14);
     }
 }

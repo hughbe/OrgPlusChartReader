@@ -12,24 +12,55 @@ public class BoxTemplateRecord : OrganizationChartRecord
     /// The template id, which is a bitmask of the fields shown (bit n is field n). Template 0 lists every field.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort TemplateId { get; set; }
+    public ushort TemplateId { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>
     /// Four inner margins of the label setup (8 in charts, 4 in style files).
     /// </summary>
-    public IReadOnlyList<ushort> Margins { get; set; }
+    public IReadOnlyList<ushort> Margins => [ReadUInt16(2), ReadUInt16(4), ReadUInt16(6), ReadUInt16(8)];
+
+    /// <summary>Sets inner margin <paramref name="index"/> (0 to 3).</summary>
+    public void SetMargin(int index, ushort value) =>
+        WriteUInt16(2 + 2 * ((uint)index < 4 ? index : throw new ArgumentOutOfRangeException(nameof(index))), value);
 
     /// <summary>
     /// The layout program, in order, ending before the <see cref="Opcode.End"/> instruction or at the record's end. A
     /// program with no <see cref="Opcode.End"/> is accepted: the program compiles on past the record into what its
     /// record buffer holds (docs/format/records/0x0023-box-template.md#compiling).
     /// </summary>
-    public IReadOnlyList<Instruction> Instructions { get; set; }
+    public IReadOnlyList<Instruction> Instructions => Parse(out _);
 
     /// <summary>
     /// Bytes after an opcode this reader does not know, if any. Parsing stops at an unknown opcode.
     /// </summary>
-    public byte[] UnparsedBytes { get; set; }
+    public byte[] UnparsedBytes
+    {
+        get
+        {
+            Parse(out int unparsed);
+            return PayloadSpan[unparsed..].ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Replaces the layout program with <paramref name="instructions"/> and an <see cref="Opcode.End"/>, dropping
+    /// whatever followed the old one.
+    /// </summary>
+    public void SetInstructions(IEnumerable<Instruction> instructions)
+    {
+        var program = new List<byte>();
+        foreach (var instruction in instructions)
+        {
+            program.Add((byte)instruction.Opcode);
+            if (instruction.Opcode is Opcode.Field or Opcode.VerticalLine or Opcode.HorizontalLine)
+            {
+                program.Add(instruction.Operand);
+            }
+        }
+
+        program.Add((byte)Opcode.End);
+        Splice(10, RecordSize - 10, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(program));
+    }
 
     /// <summary>
     /// The field indexes placed by the program, in order.
@@ -37,43 +68,37 @@ public class BoxTemplateRecord : OrganizationChartRecord
     public IEnumerable<byte> FieldIndices =>
         Instructions.Where(x => x.Opcode == Opcode.Field).Select(x => x.Operand);
 
-    internal BoxTemplateRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTemplateRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        TemplateId = ReadUInt16(0);
+        Require(10);
+    }
 
-        var margins = new ushort[4];
-        for (int i = 0; i < margins.Length; i++)
-        {
-            margins[i] = ReadUInt16(2 + i * 2);
-        }
-
-        Margins = margins;
-
+    // The program's instructions, and where the bytes no instruction takes start: the record's end, or the
+    // operand-less last byte or unknown opcode parsing stopped at.
+    private List<Instruction> Parse(out int unparsed)
+    {
         var instructions = new List<Instruction>();
+        var bytes = PayloadSpan;
         int offset = 10;
-        UnparsedBytes = Array.Empty<byte>();
-        while (offset < Bytes.Length)
+        while (offset < bytes.Length)
         {
-            var opcode = (Opcode)ReadByte(offset);
+            var opcode = (Opcode)bytes[offset];
             offset++;
-            if (opcode == Opcode.End)
-            {
-                break;
-            }
-
             switch (opcode)
             {
+                case Opcode.End:
+                    unparsed = bytes.Length;
+                    return instructions;
                 case Opcode.Field:
                 case Opcode.VerticalLine:
                 case Opcode.HorizontalLine:
-                    if (offset == Bytes.Length)
+                    if (offset == bytes.Length)
                     {
-                        UnparsedBytes = [(byte)opcode];
-                        Instructions = instructions;
-                        return;
+                        unparsed = offset - 1;
+                        return instructions;
                     }
 
-                    instructions.Add(new Instruction(opcode, ReadByte(offset)));
+                    instructions.Add(new Instruction(opcode, bytes[offset]));
                     offset++;
                     break;
                 case Opcode.MarkerA:
@@ -85,13 +110,13 @@ public class BoxTemplateRecord : OrganizationChartRecord
                     instructions.Add(new Instruction(opcode, 0));
                     break;
                 default:
-                    UnparsedBytes = Bytes.Skip(offset - 1).ToArray();
-                    Instructions = instructions;
-                    return;
+                    unparsed = offset - 1;
+                    return instructions;
             }
         }
 
-        Instructions = instructions;
+        unparsed = bytes.Length;
+        return instructions;
     }
 
     public enum Opcode : byte

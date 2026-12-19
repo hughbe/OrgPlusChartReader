@@ -13,6 +13,27 @@ namespace OrgPlusChartReader.Tests;
 public class CorpusTests
 {
     [Fact]
+    public void Corpus_IsWrittenBackAsItWasRead()
+    {
+        string? folder = Environment.GetEnvironmentVariable("ORGPLUS_CORPUS");
+        if (string.IsNullOrEmpty(folder))
+        {
+            return;
+        }
+
+        var differ = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.ForEach(Directory.EnumerateFiles(folder, "*.opx", SearchOption.AllDirectories), path =>
+        {
+            var data = File.ReadAllBytes(path);
+            if (!data.AsSpan().SequenceEqual(new OrganizationChart(data).ToBytes()))
+            {
+                differ.Add(path);
+            }
+        });
+        Assert.True(differ.IsEmpty, $"{differ.Count} charts were written back differently, such as {differ.FirstOrDefault()}");
+    }
+
+    [Fact]
     public void Corpus_MatchesTheProgram()
     {
         string? folder = Environment.GetEnvironmentVariable("ORGPLUS_CORPUS");

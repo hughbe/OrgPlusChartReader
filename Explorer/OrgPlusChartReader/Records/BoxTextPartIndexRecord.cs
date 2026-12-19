@@ -2,11 +2,11 @@
 
 public class BoxTextPartIndexRecord : OrganizationChartRecord
 {
-    public BoxTextPartIndex Index { get; set; }
+    public BoxTextPartIndex Index { get => (BoxTextPartIndex)ReadUInt16(0); set => WriteUInt16(0, (ushort)value); }
 
-    internal BoxTextPartIndexRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTextPartIndexRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Index = (BoxTextPartIndex)ReadUInt16(0);
+        Require(2);
     }
 
     public enum BoxTextPartIndex : ushort

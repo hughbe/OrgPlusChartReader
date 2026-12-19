@@ -5,11 +5,10 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class NumericValueRecord : OrganizationChartRecord
 {
-    public double Value { get; set; }
+    public double Value { get => ReadDouble(0); set => WriteDouble(0, value); }
 
-    internal NumericValueRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal NumericValueRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        ReadUInt32(4); // Ensures all 8 bytes are present.
-        Value = BitConverter.ToDouble(Bytes, 0);
+        Require(8);
     }
 }

@@ -6,24 +6,22 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class ViewUnitsRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>The base number of units per inch (144).</summary>
-    public ushort BaseUnits { get; set; }
+    public ushort BaseUnits { get => ReadUInt16(4); set => WriteUInt16(4, value); }
 
     /// <summary>A percentage scale applied to <see cref="BaseUnits"/> (100).</summary>
-    public ushort Scale { get; set; }
+    public ushort Scale { get => ReadUInt16(6); set => WriteUInt16(6, value); }
 
     /// <summary>
     /// Units per inch: BaseUnits × Scale / 100. The program rejects a file where this is 0.
     /// </summary>
     public int UnitsPerInch => BaseUnits * Scale / 100;
 
-    internal ViewUnitsRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ViewUnitsRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
         // Offset 2 is unused: never read, and always written as 0.
-        BaseUnits = ReadUInt16(4);
-        Scale = ReadUInt16(6);
+        Require(8);
     }
 }

@@ -9,31 +9,26 @@ namespace OrgPlusChartReader;
 public class VersionBRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
     /// <summary>
     /// Which program wrote the file. Microsoft Organization Chart writes 4, Org Plus for Windows 3.0 writes 2. Any
     /// value but 4 makes Microsoft's program treat the chart as one from another Org Plus edition and convert it.
     /// </summary>
-    public WriterId Writer { get; set; }
+    public WriterId Writer { get => (WriterId)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
 
-    public ushort Version { get; set; }
+    public ushort Version { get => ReadUInt16(4); set => WriteUInt16(4, value); }
 
-    public byte Day { get; set; }
+    public byte Day { get => ReadByte(6); set => WriteByte(6, value); }
 
-    public byte Month { get; set; }
+    public byte Month { get => ReadByte(7); set => WriteByte(7, value); }
 
     /// <summary>The year, as two digits (92).</summary>
-    public ushort Year { get; set; }
+    public ushort Year { get => ReadUInt16(8); set => WriteUInt16(8, value); }
 
-    internal VersionBRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal VersionBRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Writer = (WriterId)ReadUInt16(2);
-        Version = ReadUInt16(4);
-        Day = ReadByte(6);
-        Month = ReadByte(7);
-        Year = ReadUInt16(8);
+        Require(10);
     }
 
     public enum WriterId : ushort

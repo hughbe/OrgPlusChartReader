@@ -10,35 +10,41 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class TextStyleRecord : OrganizationChartRecord
 {
-    public TextStyleProperty Property { get; set; }
+    public TextStyleProperty Property { get => (TextStyleProperty)ReadUInt16(0); set => WriteUInt16(0, (ushort)value); }
 
     /// <summary>
     /// The value. Its meaning depends on <see cref="Property"/>.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public uint Value { get; set; }
+    public uint Value { get => ReadUInt32(2); set => WriteUInt32(2, value); }
 
     /// <summary>
     /// For per-run properties, the zero-based character position where the run starts. 0 for paragraph properties.
     /// </summary>
-    public ushort CharacterPosition { get; set; }
+    public ushort CharacterPosition { get => ReadUInt16(6); set => WriteUInt16(6, value); }
 
     /// <summary>
     /// The colour, for <see cref="TextStyleProperty.TextColor"/>, <see cref="TextStyleProperty.TextShadowColor"/>
     /// and <see cref="TextStyleProperty.TextShadowSecondaryColor"/>. Unlike shape colours, text colours are
     /// stored in the order red, green, blue.
     /// </summary>
-    public Color? Color { get; set; }
-
-    internal TextStyleRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    public Color? Color
     {
-        Property = (TextStyleProperty)ReadUInt16(0);
-        Value = ReadUInt32(2);
-        CharacterPosition = ReadUInt16(6);
-        if (Property is TextStyleProperty.TextColor or TextStyleProperty.TextShadowColor or TextStyleProperty.TextShadowSecondaryColor)
+        get => IsColor ? ReadRgbColor(2) : null;
+        set
         {
-            Color = ReadRgbColor(2);
+            if (value is { } color)
+            {
+                WriteRgbColor(2, color);
+            }
         }
+    }
+
+    private bool IsColor => Property is TextStyleProperty.TextColor or TextStyleProperty.TextShadowColor or TextStyleProperty.TextShadowSecondaryColor;
+
+    internal TextStyleRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
+    {
+        Require(8);
     }
 
     /// <summary>

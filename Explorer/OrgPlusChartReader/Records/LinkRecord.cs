@@ -6,10 +6,9 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class LinkRecord : OrganizationChartRecord
 {
-    public string Value { get; set; }
+    public string Value { get => ReadNullTerminatedString(0, out _); set => WriteNullTerminatedString(0, value); }
 
-    internal LinkRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal LinkRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Value = ReadNullTerminatedString(0, out _);
     }
 }

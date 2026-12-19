@@ -83,7 +83,7 @@ public class OrgPlus5Document
             return null;
         }
 
-        var data = section.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(chunk => chunk.Data).ToArray();
+        var data = section.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(chunk => chunk.Data.ToArray()).ToArray();
         return new OrgPlus5Document(data);
     }
 

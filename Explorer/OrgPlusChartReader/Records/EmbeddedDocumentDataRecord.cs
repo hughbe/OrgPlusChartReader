@@ -6,10 +6,9 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class EmbeddedDocumentDataRecord : OrganizationChartRecord
 {
-    public byte[] Data { get; set; }
+    public Memory<byte> Data { get => Payload; set => SetPayload(value.Span); }
 
-    internal EmbeddedDocumentDataRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal EmbeddedDocumentDataRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Data = bytes;
     }
 }

@@ -256,7 +256,7 @@ public static partial class GroupReader
                 {
                     // A shape's picture, read by the same routine as a picture field's (0x4911BF).
                     CheckPicture(records, r);
-                    r += Math.Max((int)(short)U16(record.Bytes, 4), 1) - 1;
+                    r += Math.Max((int)(short)U16(record.Payload.Span, 4), 1) - 1;
                 }
                 else if (record is AnchorRecord anchor)
                 {

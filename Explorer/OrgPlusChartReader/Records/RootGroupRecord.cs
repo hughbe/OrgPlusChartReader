@@ -6,10 +6,10 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class RootGroupRecord : OrganizationChartRecord
 {
-    public short GroupId { get; set; }
+    public short GroupId { get => ReadInt16(0); set => WriteInt16(0, value); }
 
-    internal RootGroupRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal RootGroupRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        GroupId = ReadInt16(0);
+        Require(2);
     }
 }

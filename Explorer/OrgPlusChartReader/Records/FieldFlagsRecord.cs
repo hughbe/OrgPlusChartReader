@@ -6,14 +6,13 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class FieldFlagsRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public FieldFlags Flags { get; set; }
+    public FieldFlags Flags { get => (FieldFlags)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
 
-    internal FieldFlagsRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal FieldFlagsRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Flags = (FieldFlags)ReadUInt16(2);
+        Require(4);
     }
 
     [Flags]

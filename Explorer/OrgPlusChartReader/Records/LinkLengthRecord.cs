@@ -6,10 +6,10 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class LinkLengthRecord : OrganizationChartRecord
 {
-    public uint Length { get; set; }
+    public uint Length { get => ReadUInt32(0); set => WriteUInt32(0, value); }
 
-    internal LinkLengthRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal LinkLengthRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Length = ReadUInt32(0);
+        Require(4);
     }
 }

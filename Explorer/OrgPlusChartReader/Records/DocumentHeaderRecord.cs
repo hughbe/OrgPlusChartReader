@@ -15,76 +15,87 @@ public class DocumentHeaderRecord : OrganizationChartRecord
     /// What the file holds: whether its document is compressed, protected, and has a preview picture. 0xC000 in every
     /// sample. In the document's own header the same bytes are its signature, "ovx".
     /// </summary>
-    public DocumentFlags Flags { get; set; }
+    public DocumentFlags Flags { get => (DocumentFlags)ReadUInt32(0); set => WriteUInt32(0, (uint)value); }
 
-    public OrgPlus5DocumentKind Kind { get; set; }
+    public OrgPlus5DocumentKind Kind { get => (OrgPlus5DocumentKind)ReadUInt16(4); set => WriteUInt16(4, (ushort)value); }
 
     /// <summary>What a template (<see cref="OrgPlus5DocumentKind.Template"/>) makes; 0 in anything else.</summary>
-    public TemplateType TemplateType { get; set; }
+    public TemplateType TemplateType { get => (TemplateType)ReadUInt16(6); set => WriteUInt16(6, (ushort)value); }
 
     /// <summary>❓ 0x000101F2, 498 and 1, in every file: a constant the writer stores.</summary>
-    public uint Unknown8 { get; set; }
+    public uint Unknown8 { get => ReadUInt32(8); set => WriteUInt32(8, value); }
 
     /// <summary>The id of the chart's current hierarchy, or -1 for none.</summary>
-    public long HierarchyId { get; set; }
+    public long HierarchyId { get => (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32); set { WriteUInt32(12, (uint)value); WriteUInt32(16, (uint)((ulong)value >> 32)); } }
 
     /// <summary>The number of offices in the chart, over all its scenarios; 0 in a template.</summary>
-    public int OfficeCount { get; set; }
+    public int OfficeCount { get => ReadInt32(20); set => WriteInt32(20, value); }
 
     /// <summary>❓ The hierarchy's: -1, or 4 in charts whose dates are set.</summary>
-    public int Unknown24 { get; set; }
+    public int Unknown24 { get => HasDates ? ReadInt32(24) : 0; set => WriteInt32(24, value); }
 
     /// <summary>❓ The hierarchy's: -1, or 1 or 4 in charts whose dates are set.</summary>
-    public int Unknown28 { get; set; }
+    public int Unknown28 { get => HasDates ? ReadInt32(28) : 0; set => WriteInt32(28, value); }
 
     /// <summary>When the chart was created, or null when it isn't recorded.</summary>
-    public DateTime? Created { get; set; }
+    public DateTime? Created { get => HasDates ? ReadDate(32) : null; set => WriteDouble(32, value?.ToOADate() ?? 0); }
 
     /// <summary>When the chart was last changed, or null when it isn't recorded.</summary>
-    public DateTime? Modified { get; set; }
+    public DateTime? Modified { get => HasDates ? ReadDate(40) : null; set => WriteDouble(40, value?.ToOADate() ?? 0); }
 
     /// <summary>
     /// ❓ Five strings of the chart's style, only in the record, not in the document's header: the first four empty in
     /// every sample, the fifth "Example" in four sample charts.
     /// </summary>
-    public string[] Strings { get; set; } = Array.Empty<string>();
-
-    internal DocumentHeaderRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    public string[] Strings
     {
-        Flags = (DocumentFlags)ReadUInt32(0);
-        Kind = (OrgPlus5DocumentKind)ReadUInt16(4);
-        TemplateType = (TemplateType)ReadUInt16(6);
-        Unknown8 = ReadUInt32(8);
-        HierarchyId = (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32);
-        OfficeCount = ReadInt32(20);
-        if (bytes.Length < 48)
+        get
+        {
+            if (!HasDates)
+            {
+                return [];
+            }
+
+            // Each string is a count of UTF-16 units that includes a terminator, which isn't stored.
+            var strings = new List<string>();
+            var bytes = PayloadSpan;
+            int position = 48;
+            while (strings.Count < 5 && position + 2 <= bytes.Length)
+            {
+                int count = ReadUInt16(position);
+                position += 2;
+                int length = Math.Max(0, count - 1) * 2;
+                strings.Add(Encoding.Unicode.GetString(bytes.Slice(position, length)));
+                position += length;
+            }
+
+            return strings.ToArray();
+        }
+    }
+
+    // The fields from offset 24 on are there only in a record of 48 bytes or more.
+    private bool HasDates => RecordSize >= 48;
+
+    internal DocumentHeaderRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
+    {
+        Require(24);
+        if (RecordSize < 48)
         {
             return;
         }
 
-        Unknown24 = ReadInt32(24);
-        Unknown28 = ReadInt32(28);
-        Created = ReadDate(32);
-        Modified = ReadDate(40);
-
         // Each string is a count of UTF-16 units that includes a terminator, which isn't stored.
-        var strings = new List<string>();
-        int position = 48;
-        while (strings.Count < 5 && position + 2 <= bytes.Length)
+        int position = 48, strings = 0;
+        while (strings < 5 && position + 2 <= RecordSize)
         {
             int count = ReadUInt16(position);
-            position += 2;
-            int length = Math.Max(0, count - 1) * 2;
-            if (position + length > bytes.Length)
+            position += 2 + Math.Max(0, count - 1) * 2;
+            strings++;
+            if (position > RecordSize)
             {
                 throw new InvalidDataException($"A document header's string of {count - 1} characters runs past the record's end.");
             }
-
-            strings.Add(Encoding.Unicode.GetString(ReadBytes(position, length)));
-            position += length;
         }
-
-        Strings = strings.ToArray();
     }
 
     // An OLE automation date: days since 30 December 1899. 0 means none, and so here does a value no date has.

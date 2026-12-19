@@ -8,49 +8,32 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class ShadowRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public ShadowType Type { get; set; }
+    public ShadowType Type { get => (ShadowType)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
 
     /// <summary>
     /// The vertical offset of the shadow: positive is down, negative is up.
     /// </summary>
-    public short OffsetY { get; set; }
+    public short OffsetY { get => ReadInt16(4); set => WriteInt16(4, value); }
 
     /// <summary>
     /// The horizontal offset of the shadow: positive is right, negative is left.
     /// </summary>
-    public short OffsetX { get; set; }
+    public short OffsetX { get => ReadInt16(6); set => WriteInt16(6, value); }
 
-    public Color Color { get; set; }
+    public Color Color { get => ReadColor(8); set => WriteColor(8, value); }
 
     /// <summary>
     /// The highlight colour, white in every sample. Shadow types 5 and 7 draw the outline towards the shadow in
     /// <see cref="Color"/> and the other way in this colour; types 6 and 8 swap them; type 9 uses it for the inner line.
     /// Types 1 to 4 don't use it.
     /// </summary>
-    public Color HighlightColor { get; set; }
+    public Color HighlightColor { get => ReadColor(12); set => WriteColor(12, value); }
 
-    internal ShadowRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ShadowRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        Type = (ShadowType)ReadUInt16(offset);
-        offset += 2;
-
-        OffsetY = ReadInt16(offset);
-        offset += 2;
-
-        OffsetX = ReadInt16(offset);
-        offset += 2;
-
-        Color = ReadColor(offset);
-        offset += 4;
-
-        HighlightColor = ReadColor(offset);
+        Require(16);
     }
 
     /// <summary>

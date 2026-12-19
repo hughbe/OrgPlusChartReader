@@ -213,7 +213,7 @@ static void Dump(OrganizationChartRecord record, int indent)
         {
             try
             {
-                var document = new OrgPlus5Document(substream.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(c => c.Data).ToArray());
+                var document = new OrgPlus5Document(substream.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(c => c.Data.ToArray()).ToArray());
                 Console.WriteLine($"{padding}  = Document: Signature={document.Signature}, BodyLength={document.BodyLength}, " +
                                   $"Body={Describe(document.Body)}");
                 if (document.Header != null)
@@ -271,5 +271,5 @@ static string Describe(object record)
         builder.Append($"{property.Name}={text}");
     }
 
-    return builder.Length != 0 ? builder.ToString() : record is OrganizationChartRecord r ? Convert.ToHexString(r.Bytes) : "";
+    return builder.Length != 0 ? builder.ToString() : record is OrganizationChartRecord r ? Convert.ToHexString(r.Payload.ToArray()) : "";
 }

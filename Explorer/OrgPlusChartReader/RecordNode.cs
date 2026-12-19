@@ -35,7 +35,7 @@ internal sealed class RecordNode
 
             nodes.Add(record is OrganizationChartSubstream section
                 ? new RecordNode(section.Id, Array.Empty<byte>(), From(section.Records))
-                : new RecordNode(record.Id, (byte[])record.Bytes.Clone()));
+                : new RecordNode(record.Id, record.Payload.ToArray()));
         }
 
         return nodes;

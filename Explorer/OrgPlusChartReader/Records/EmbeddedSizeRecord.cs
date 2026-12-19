@@ -7,16 +7,14 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class EmbeddedSizeRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
 
-    public ushort Width { get; set; }
+    public ushort Width { get => ReadUInt16(2); set => WriteUInt16(2, value); }
 
-    public ushort Height { get; set; }
+    public ushort Height { get => ReadUInt16(4); set => WriteUInt16(4, value); }
 
-    internal EmbeddedSizeRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal EmbeddedSizeRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Width = ReadUInt16(2);
-        Height = ReadUInt16(4);
+        Require(6);
     }
 }

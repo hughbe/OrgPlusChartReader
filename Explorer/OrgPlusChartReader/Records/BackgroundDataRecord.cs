@@ -6,10 +6,9 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class BackgroundDataRecord : OrganizationChartRecord
 {
-    public byte[] Data { get; set; }
+    public Memory<byte> Data { get => Payload; set => SetPayload(value.Span); }
 
-    internal BackgroundDataRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BackgroundDataRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Data = bytes;
     }
 }

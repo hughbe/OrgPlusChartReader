@@ -5,7 +5,7 @@ namespace OrgPlusChartReader;
 /// </summary>
 public class PictureBoxRecord : OrganizationChartRecord
 {
-    internal PictureBoxRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal PictureBoxRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
     }
 }
