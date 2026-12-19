@@ -146,3 +146,30 @@ public class PngBenchmarks
         return last;
     }
 }
+
+/// <summary>
+/// Writing the primitives as SVG: <c>ChartSvg.Write</c>, to a stream that keeps nothing, so only the writer's own
+/// work and allocations count. Not run over the corpus.
+/// </summary>
+[MemoryDiagnoser]
+public class SvgBenchmarks
+{
+    private Prepared _input = null!;
+
+    [ParamsSource(nameof(Inputs))]
+    public string Input { get; set; } = "";
+
+    public static IEnumerable<string> Inputs() => Benchmarks.Inputs.All().Where(n => n != Benchmarks.Inputs.Corpus);
+
+    [GlobalSetup]
+    public void Setup() => _input = Prepared.For(Input, Prepared.Step.Drawing);
+
+    [Benchmark]
+    public void Svg()
+    {
+        for (int i = 0; i < _input.Drawings.Length; i++)
+        {
+            ChartSvg.Write(_input.Layouts[i], _input.Drawings[i], Benchmarks.Inputs.Fonts, Stream.Null);
+        }
+    }
+}

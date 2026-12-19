@@ -22,7 +22,7 @@ Start at [docs](docs/README.md).
 | Path | What |
 |---|---|
 | [`docs`](docs/README.md) | The documentation |
-| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 10): reads a file, writes it back, lays the chart out and draws it to PNG |
+| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 10): reads a file, writes it back, lays the chart out and draws it to PNG or SVG |
 | [`Explorer/OrgPlusChartDumper`](Explorer/OrgPlusChartDumper) | Prints a file's records and fields, or draws it |
 | [`Explorer/OrgPlusChartExplorer`](Explorer/OrgPlusChartExplorer) | A Windows Forms viewer and differ (Windows only) |
 | [`Harness`](Harness/README.md) | Python tools that run the original program in an emulator, to experiment on it |
@@ -46,8 +46,9 @@ foreach (var record in chart.Records)
 var model   = Chart.From(chart);
 var fonts   = FontCatalog.Mac();
 var layout  = ChartLayout.Compute(model, fonts);
-var drawing = ChartDrawing.Draw(model, layout);
+var drawing = ChartDrawing.Draw(layout);
 File.WriteAllBytes("chart.png", ChartRaster.Render(layout, drawing, fonts, dpi: 96).ToPng());
+File.WriteAllText("chart.svg", ChartSvg.ToSvg(layout, drawing, fonts));
 ```
 
 [The library](docs/library.md) has the rest.
@@ -58,6 +59,10 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 
 ```bash
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
+```
+
+```bash
+dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.svg
 ```
 
 ```bash

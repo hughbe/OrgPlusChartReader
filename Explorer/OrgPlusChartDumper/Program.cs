@@ -4,7 +4,7 @@ using OrgPlusChartReader.Rendering;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org|document> [--embedded <n>] [--png <out.png> [--dpi <n>]] [--opx <out.opx>]");
+    Console.Error.WriteLine("Usage: OrgPlusChartDumper <path-to-chart.opx|.org|document> [--embedded <n>] [--png <out.png> [--dpi <n>]] [--svg <out.svg>] [--opx <out.opx>]");
     return 1;
 }
 
@@ -12,6 +12,7 @@ try
 {
     byte[] data = File.ReadAllBytes(args[0]);
     int png = Array.IndexOf(args, "--png");
+    int svg = Array.IndexOf(args, "--svg");
     OrganizationChart chart;
     if (OrgPlusChart.IsOrgPlusChart(data))
     {
@@ -26,7 +27,7 @@ try
             return 0;
         }
 
-        if (png < 0)
+        if (png < 0 && svg < 0)
         {
             DumpOrg(org);
             return 0;
@@ -84,6 +85,23 @@ try
         }
 
         chart = embedded[which].Open();
+    }
+
+    if (svg > 0 && svg + 1 < args.Length)
+    {
+        // Lay the chart out and write it as SVG (docs/library.md#svg), measuring text with the fonts macOS has.
+        var fonts = FontCatalog.Mac();
+        var layout = ChartLayout.Compute(Chart.From(chart), fonts);
+        using (var file = File.Create(args[svg + 1]))
+        {
+            ChartSvg.Write(layout, ChartDrawing.Draw(layout), fonts, file);
+        }
+
+        Console.WriteLine($"Wrote {args[svg + 1]}");
+        if (png < 0)
+        {
+            return 0;
+        }
     }
 
     if (png > 0 && png + 1 < args.Length)
