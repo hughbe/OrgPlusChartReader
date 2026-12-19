@@ -6,11 +6,13 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// A box (0x0051) in a boxes section. It follows the box's <see cref="BoxIndexRecord"/>.
 /// </summary>
-public class BoxRecord : OrganizationChartRecord
+public partial class BoxRecord : OrganizationChartRecord
 {
-    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public BoxType Type { get => (BoxType)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
+    [U16(2)]
+    public partial BoxType Type { get; set; }
 
     /// <summary>
     /// Whether the box is hidden (box flag 0x04, set by the Hide Box command). A box of type
@@ -29,7 +31,8 @@ public class BoxRecord : OrganizationChartRecord
     }
 
     /// <summary>Whether the branch below the box is hidden (box flag 0x10, set by the Hide Branch command).</summary>
-    public bool IsBranchHidden { get => ReadUInt16(8) != 0; set { if (value != IsBranchHidden) WriteUInt16(8, value ? (ushort)1 : (ushort)0); } }
+    [U16(8)]
+    public partial bool IsBranchHidden { get; set; }
 
     /// <summary>
     /// Box flag 0x01: the box takes and contributes to the shared width (the widest at its level or any level below).
@@ -37,57 +40,66 @@ public class BoxRecord : OrganizationChartRecord
     /// <see cref="BoxLayoutRecord"/> becomes the box's minimum. Microsoft Organization Chart sets both on every ordinary
     /// box ("Change the size of some boxes" on charts from other editions); both are clear on a silent position.
     /// </summary>
-    public bool SharesWidth { get => ReadUInt16(10) != 0; set { if (value != SharesWidth) WriteUInt16(10, value ? (ushort)1 : (ushort)0); } }
+    [U16(10)]
+    public partial bool SharesWidth { get; set; }
 
     /// <summary>Box flag 0x02: the box takes and contributes to the height shared across its level. See <see cref="SharesWidth"/>.</summary>
-    public bool SharesHeight { get => ReadUInt16(12) != 0; set { if (value != SharesHeight) WriteUInt16(12, value ? (ushort)1 : (ushort)0); } }
+    [U16(12)]
+    public partial bool SharesHeight { get; set; }
 
     /// <summary>
     /// Box flag 0x800 (offset 14): when the chart is opened, the box's amount fields stop counting in
     /// calculations. Written as 0 by Microsoft Organization Chart.
     /// </summary>
-    public bool AmountsNotCounted { get => ReadUInt16(14) != 0; set { if (value != AmountsNotCounted) WriteUInt16(14, value ? (ushort)1 : (ushort)0); } }
+    [U16(14)]
+    public partial bool AmountsNotCounted { get; set; }
 
     /// <summary>
     /// Box flag 0x200 (offset 18): the box is excluded from calculations, as with
     /// <see cref="OrganizationChartRecordId.ExcludeFromCalculations"/>. Written as 0 by Microsoft Organization Chart.
     /// </summary>
-    public bool ExcludedFromCalculations { get => ReadUInt16(18) != 0; set { if (value != ExcludedFromCalculations) WriteUInt16(18, value ? (ushort)1 : (ushort)0); } }
+    [U16(18)]
+    public partial bool ExcludedFromCalculations { get; set; }
 
     /// <summary>Extra horizontal space before the box, in view units. Reset to 0 when the group's style changes.</summary>
-    public uint SpaceBefore { get => ReadUInt32(20); set => WriteUInt32(20, value); }
+    [U32(20)]
+    public partial uint SpaceBefore { get; set; }
 
     /// <summary>
     /// A value kept with the box, in view units (0 in the samples). Reset with <see cref="SpaceBefore"/>, but neither
     /// layout routine uses it.
     /// </summary>
-    public uint UnusedLayoutValue { get => ReadUInt32(24); set => WriteUInt32(24, value); }
+    [U32(24)]
+    public partial uint UnusedLayoutValue { get; set; }
 
-    public Color FillColor { get => ReadColor(28); set => WriteColor(28, value); }
+    [Rbg(28)]
+    public partial Color FillColor { get; set; }
 
     /// <summary>
     /// Whether the box has the default fill (the colour's flag byte is 1). The program doesn't paint such a box's
     /// fill at all: only its border is drawn (docs/rendering/drawing.md). <see cref="FillColor"/> then holds the program's
     /// default fill colour.
     /// </summary>
-    public bool IsDefaultFill { get => ReadByte(31) == 1; set { if (value != IsDefaultFill) WriteByte(31, value ? (byte)1 : (byte)0); } }
+    [U8(31, TrueWhen = 1)]
+    public partial bool IsDefaultFill { get; set; }
 
     /// <summary>
     /// The id of the box template (<see cref="BoxTemplateRecord.TemplateId"/>) that says which text fields
     /// the box shows, or 0xFFFF for a box with no text.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort TemplateId { get => ReadUInt16(32); set => WriteUInt16(32, value); }
+    [U16(32)]
+    public partial ushort TemplateId { get; set; }
 
     /// <summary>
     /// The high byte of the program's internal fill colour value. 0xFF means the default colour.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ColorHighByte { get => ReadUInt16(34); set => WriteUInt16(34, value); }
+    [U16(34)]
+    public partial ushort ColorHighByte { get; set; }
 
     internal BoxRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(36);
     }
 
     public enum BoxType : ushort
@@ -98,7 +110,6 @@ public class BoxRecord : OrganizationChartRecord
 
         /// <summary>A hidden box. Never written by Microsoft Organization Chart, which reads it as a normal box with <see cref="IsHidden"/> set.</summary>
         Hidden = 0x03,
-
 
         /// <summary>
         /// A silent position: an invisible box with no text and no template. It ends a group of assistants.

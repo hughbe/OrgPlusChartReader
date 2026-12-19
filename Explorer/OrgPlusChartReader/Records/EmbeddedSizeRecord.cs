@@ -5,16 +5,18 @@ namespace OrgPlusChartReader;
 /// converted from HIMETRIC to view units. Only written when the chart is saved into the host. Microsoft Organization
 /// Chart never uses it on read, and drops it on an ordinary save.
 /// </summary>
-public class EmbeddedSizeRecord : OrganizationChartRecord
+public partial class EmbeddedSizeRecord : OrganizationChartRecord
 {
-    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public ushort Width { get => ReadUInt16(2); set => WriteUInt16(2, value); }
+    [U16(2)]
+    public partial ushort Width { get; set; }
 
-    public ushort Height { get => ReadUInt16(4); set => WriteUInt16(4, value); }
+    [U16(4)]
+    public partial ushort Height { get; set; }
 
     internal EmbeddedSizeRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(6);
     }
 }

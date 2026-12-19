@@ -5,7 +5,7 @@ namespace OrgPlusChartReader;
 /// 0x2000): Org Plus's class 0x6F object 0, written as it stands. Org Plus for Windows 3.0 writes its values as 16
 /// bits, OrgPlus 4 as 32. Microsoft's edition skips it. See docs/format/records/0x1000-preserved.md.
 /// </summary>
-public class CalculationOrderRecord : OrganizationChartRecord
+public partial class CalculationOrderRecord : OrganizationChartRecord
 {
     /// <summary>The number of fields a chart can have, and so of order slots and dependency rows.</summary>
     public const int FieldCount = 30;
@@ -31,9 +31,9 @@ public class CalculationOrderRecord : OrganizationChartRecord
         get
         {
             var dependants = new IReadOnlyList<ushort>[FieldCount];
-            for (int field = 0; field < FieldCount; field++)
+            for (int f = 0; f < FieldCount; f++)
             {
-                dependants[field] = ReadList(DependantsOf(field));
+                dependants[f] = ReadList(DependantsOf(f));
             }
 
             return dependants;

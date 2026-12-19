@@ -9,27 +9,32 @@ namespace OrgPlusChartReader;
 /// program can learn what the file is without decompressing the document (docs/format/records/0x0004-document-header.md).
 /// The record is 24 bytes long from builds that write the "ov5" document, 58 or more from those that write "ovx".
 /// </summary>
-public class DocumentHeaderRecord : OrganizationChartRecord
+public partial class DocumentHeaderRecord : OrganizationChartRecord
 {
     /// <summary>
     /// What the file holds: whether its document is compressed, protected, and has a preview picture. 0xC000 in every
     /// sample. In the document's own header the same bytes are its signature, "ovx".
     /// </summary>
-    public DocumentFlags Flags { get => (DocumentFlags)ReadUInt32(0); set => WriteUInt32(0, (uint)value); }
+    [U32(0)]
+    public partial DocumentFlags Flags { get; set; }
 
-    public OrgPlus5DocumentKind Kind { get => (OrgPlus5DocumentKind)ReadUInt16(4); set => WriteUInt16(4, (ushort)value); }
+    [U16(4)]
+    public partial OrgPlus5DocumentKind Kind { get; set; }
 
     /// <summary>What a template (<see cref="OrgPlus5DocumentKind.Template"/>) makes; 0 in anything else.</summary>
-    public TemplateType TemplateType { get => (TemplateType)ReadUInt16(6); set => WriteUInt16(6, (ushort)value); }
+    [U16(6)]
+    public partial TemplateType TemplateType { get; set; }
 
     /// <summary>❓ 0x000101F2, 498 and 1, in every file: a constant the writer stores.</summary>
-    public uint Unknown8 { get => ReadUInt32(8); set => WriteUInt32(8, value); }
+    [U32(8)]
+    public partial uint Unknown8 { get; set; }
 
     /// <summary>The id of the chart's current hierarchy, or -1 for none.</summary>
     public long HierarchyId { get => (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32); set { WriteUInt32(12, (uint)value); WriteUInt32(16, (uint)((ulong)value >> 32)); } }
 
     /// <summary>The number of offices in the chart, over all its scenarios; 0 in a template.</summary>
-    public int OfficeCount { get => ReadInt32(20); set => WriteInt32(20, value); }
+    [I32(20)]
+    public partial int OfficeCount { get; set; }
 
     /// <summary>❓ The hierarchy's: -1, or 4 in charts whose dates are set.</summary>
     public int Unknown24 { get => HasDates ? ReadInt32(24) : 0; set => WriteInt32(24, value); }
@@ -78,7 +83,6 @@ public class DocumentHeaderRecord : OrganizationChartRecord
 
     internal DocumentHeaderRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(24);
         if (RecordSize < 48)
         {
             return;

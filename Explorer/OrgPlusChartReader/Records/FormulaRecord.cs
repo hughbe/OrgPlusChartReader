@@ -4,7 +4,7 @@ namespace OrgPlusChartReader;
 /// The formula of a calculated field (0x0013), such as "@sum(sub,field 2)": a function applied to a field
 /// over a set of boxes. See docs/format/records/0x0013-formula.md.
 /// </summary>
-public class FormulaRecord : OrganizationChartRecord
+public partial class FormulaRecord : OrganizationChartRecord
 {
     /// <summary>
     /// A formula's function, numbered as Org Plus stores it and named as Org Plus for Windows 3.0's Formula dialog
@@ -85,13 +85,16 @@ public class FormulaRecord : OrganizationChartRecord
     private static readonly string[] ScopeNames = { "ame", "ami", "brn", "bre", "sib", "mgr", "sub", "sui", "all", "lvl", "top" };
 
     /// <summary>The length of the fixed part of the record (5), which is the offset of the formula text.</summary>
-    public ushort HeaderSize { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort HeaderSize { get; set; }
 
     /// <summary>0 when <see cref="Text"/> holds the formula; 2, 3 or 4 for three predefined formulas.</summary>
-    public ushort PredefinedCode { get => ReadUInt16(2); set => WriteUInt16(2, value); }
+    [U16(2)]
+    public partial ushort PredefinedCode { get; set; }
 
     /// <summary>For a predefined formula, a field number; otherwise 0xFF.</summary>
-    public byte PredefinedField { get => ReadByte(4); set => WriteByte(4, value); }
+    [U8(4)]
+    public partial byte PredefinedField { get; set; }
 
     /// <summary>The raw formula text, or null for a predefined formula.</summary>
     public string? Text
@@ -111,7 +114,6 @@ public class FormulaRecord : OrganizationChartRecord
 
     internal FormulaRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(5);
     }
 
     // The function, scope and field of a predefined code, or of a text formula of the form

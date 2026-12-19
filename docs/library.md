@@ -1,6 +1,6 @@
 # The C# library
 
-`OrgPlusChartReader` (.NET 9, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file and renders it. It doesn't write files yet ([writing](writing.md)).
+`OrgPlusChartReader` (.NET 10, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file, writes it back and renders it.
 
 The API is pre-release: names change as findings name fields.
 
@@ -21,18 +21,54 @@ foreach (var record in chart.Records)
 | Member | |
 |---|---|
 | `OrganizationChart(Stream)`, `OrganizationChart(byte[])` | Parses the file. Throws `InvalidDataException` for a malformed file, a truncated one included. |
-| `Records` | The top-level records and sections, in order. The last is the footer. |
+| `Records` | The top-level records and sections, in order. The last is the footer. The list can be changed: see [writing a file](#writing-a-file). |
 | `Footer` | The [footer record](format/records/0x0fff-footer.md). |
-| `SlackBytes` | Any bytes between the root section and the footer ([slack bytes](format/container.md#slack-bytes)). |
+| `SlackBytes` | Any bytes between the root section and the footer ([slack bytes](format/container.md#slack-bytes)). Settable. |
 | `IsChecksumValid` | Whether both checksums match. A mismatch doesn't stop the file being read. |
 
 ### Records
 
-Every item is an `OrganizationChartRecord` with an `Id` and its payload `Bytes`.
+Every item is an `OrganizationChartRecord` with an `Id`, its payload `Payload` (a `Memory<byte>`) and the payload's length `RecordSize`.
 
 - A record whose format is understood comes back as its own class, such as `BorderRecord`, with a property for each field. `OrganizationChartRecord.Create` maps each id to a class in `Records/`.
 - A **section** is an `OrganizationChartSubstream`, whose `Records` are its children.
 - Anything else is a plain `OrganizationChartRecord`.
+
+A record's properties read its payload each time they are read, and setting one writes the payload. Nothing is decoded when the file is read: the chart keeps one copy of the file, and each record's payload is a slice of it. A record is refused as the file is read only when its payload is too short for its fields.
+
+`Properties` lists a record's public properties with their values, in the order they are declared, and can set them. The dumper prints records with it, and tools can use it to show or change a record's fields without knowing its class.
+
+#### How a record class declares its fields
+
+A field at a fixed offset is a partial property with an attribute that says where it is and how it is stored:
+
+```csharp
+public partial class ShapeColorRecord : OrganizationChartRecord
+{
+    [U16(0)]
+    public partial ushort Size { get; set; }
+
+    [Rbg(4)]
+    public partial Color Color { get; set; }
+
+    /// <summary>Whether the shape has the default fill (the colour's flag byte is 1).</summary>
+    [U8(7, TrueWhen = 1)]
+    public partial bool IsDefault { get; set; }
+}
+```
+
+A source generator (`Explorer/OrgPlusChartReader.Generators`) writes each property's accessors, the record's shortest allowed payload (`FieldsEnd`), which the base class checks as the file is read, and `Properties`. The attributes are in `RecordFields.cs`:
+
+| Attribute | Stored as |
+|---|---|
+| `U8`, `U16`, `I16`, `U32`, `I32`, `I64`, `F64` | a little-endian number. A property of an enum type, or of a different integer type, is cast. A `bool` is true when the value isn't 0, or with `TrueWhen`, when it is that value |
+| `Rbg` | a colour as red, blue, green and a flag byte, which setting the colour leaves as it was |
+| `Rgb` | a colour as red, green, blue |
+| `Text(offset, length)` | text in code page 1252 in a field of that length, padded with NULs |
+| `CText` | NUL-terminated text. Setting it resizes the record |
+| `TextToEnd` | text to the end of the record, written with a NUL after it |
+
+A setter for a `bool` writes only when the value changes, so a flag the program stored as 2 stays 2 when it is set to true. Fields whose place depends on other fields, such as a list after its count, are written by hand with the base class's `Read*` and `Write*` methods.
 
 The classes mostly share the names these pages use; [the exceptions](format/records/README.md#names-in-the-c-reader) are listed with the record index.
 
@@ -158,6 +194,28 @@ The compound-file reader behind it is internal, and reads only what it is asked 
 
 The reader is more forgiving than the original program. It reads a file with bad checksums, and doesn't apply the program's [refusals](format/reading.md#what-the-original-program-refuses).
 
+## Writing a file
+
+```csharp
+var chart = new OrganizationChart(File.ReadAllBytes("chart.opx"));
+foreach (var name in chart.EnumerateRecords().OfType<FontNameRecord>())
+{
+    name.Value = "Arial";
+}
+
+File.WriteAllBytes("arial.opx", chart.ToBytes());
+```
+
+| Member | |
+|---|---|
+| `EnumerateRecords()` | Every record and section, depth first. |
+| `ToBytes()` | The file as it is now: the signature, the records and sections in `Records`, `SlackBytes`, and a new footer with both checksums. |
+| `Save(Stream)` | Writes `ToBytes()` to a stream. |
+
+A chart read and written without changes comes back byte for byte: every sample and every chart in the corpus does. Records and sections can be added to, removed from or moved between the `Records` lists; `OrganizationChartRecord.Create` makes a record from an id and a payload, and `new OrganizationChartSubstream(id)` an empty section.
+
+The writer writes what the records hold. It doesn't yet make the changes the program makes when it opens and saves a chart, such as setting the current box from the selection, so a chart the program saves after opening it can differ from the one written. [Writing](writing.md) has the rules a file must follow for the program to open it.
+
 ## Rendering
 
 The namespace `OrgPlusChartReader.Rendering` goes from a parsed file to pixels in four steps:
@@ -245,7 +303,7 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png --dpi 144
 ```
 
-It describes records by reflection, so it follows the reader. Given `--opx out.opx`, a chart from another edition is written as the program converts it, and the program's message printed.
+It prints each record's `Properties`, so it follows the reader. Given `--opx out.opx`, a chart from another edition is written as the program converts it, and the program's message printed.
 
 **`OrgPlusChartExplorer`** is a Windows Forms app that shows a file as a tree and diffs two files. Windows only.
 
@@ -258,6 +316,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | File | Checks |
 |---|---|
 | `OrganizationChartTests.cs` | the reader over every sample |
+| `WriterTests.cs` | `ToBytes` writes every sample back byte for byte. Every settable property of every record in every sample, set to what it holds, changes no byte; set to another value, it reads back as that value, and set back, it restores the record. Also a changed text that resizes its record, and a removed section |
 | `GeneratedSampleTests.cs` | the program-written samples in `Samples/Generated`, feature by feature, and the `.ORG` files the `Org/` samples were imported from |
 | `OrgPlusChartTests.cs` | the `.ORG` reader, byte by byte |
 | `ContourTests.cs` | each `Contour` operation against the program's routine, over the calls recorded in `Data/contours.json` (`python -m orgharness.contours`) |
@@ -279,7 +338,7 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |
 | `OrgImportTests.cs` | `OrgPlusImport` against the program, record by record: the 42 `.ORG` samples in `Samples/Generated/Org` beside the charts the program saved, the import rules case by case, and, when `ORGPLUS_ORG_CORPUS` names a folder `Harness/orgharness/orgcorpus.py` filled, a random corpus |
 | `OtherEditionTests.cs` | `OtherEditionConversion` against the program, record by record: each sample in `Samples/Generated/Edition`, a program-written chart marked as another edition's and saved by the program, beside the conversion of the same bytes and its message |
-| `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder. `ORGPLUS_CORPUS_REPORT` names a file to list every differing chart in, and `ORGPLUS_CORPUS_ALL=1` lists each one's every differing primitive rather than the first two. `CorpusGroups_MatchTheProgram` compares the group painters' drawing in the same way, when `ORGPLUS_OPENED` also names a recording of the corpus's walk anchors |
+| `CorpusTests.cs` | the whole picture, as `LayoutTests` compares it, over a corpus too large for the repository; it runs only when `ORGPLUS_CORPUS` names the folder. `ORGPLUS_CORPUS_REPORT` names a file to list every differing chart in, and `ORGPLUS_CORPUS_ALL=1` lists each one's every differing primitive rather than the first two. `CorpusGroups_MatchTheProgram` compares the group painters' drawing in the same way, when `ORGPLUS_OPENED` also names a recording of the corpus's walk anchors. `Corpus_IsWrittenBackAsItWasRead` writes every chart in it back and compares the bytes |
 
 The samples sit in a synced folder that makes "Name 2.ext" copies; the tests skip those.
 
@@ -311,6 +370,8 @@ dotnet run -c Release --project Explorer/OrgPlusChartReader.Benchmarks -- --filt
 ```
 
 Over all the samples the program opens, a chart takes about 9 µs to parse, 6 µs to build the `Chart`, 20 µs to lay out (allocating 22 KB) and 3 µs to list the drawing's primitives.
+
+Reading a chart allocates about 20 KB on average: one copy of the file, and an object for each record, whose payload is a slice of that copy. Building the `Chart` allocates about 21 KB.
 
 On the largest charts the program opens, built record by record (`SyntheticCharts`): one more box down a column or stack, or one more level of the chain, and the program refuses the chart as [too large](format/reading.md#maximum-chart-size).
 

@@ -2,16 +2,17 @@
 
 namespace OrgPlusChartReader;
 
-public class FontNameRecord : OrganizationChartRecord
+public partial class FontNameRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Index { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Index { get; set; }
 
     /// <summary>The face name, without the NUL it ends with. Setting it writes the name and a NUL.</summary>
-    public string Value { get => ReadString(2, RecordSize - 2); set => WriteStringToEnd(2, value, terminate: true); }
+    [TextToEnd(2)]
+    public partial string Value { get; set; }
 
     internal FontNameRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(2);
     }
 }

@@ -6,12 +6,14 @@ namespace OrgPlusChartReader;
 /// The number format of a numeric or currency field (0x0071). The separators and symbol are copied from
 /// Windows' [Intl] settings when the chart is saved.
 /// </summary>
-public class NumberFormatRecord : OrganizationChartRecord
+public partial class NumberFormatRecord : OrganizationChartRecord
 {
-    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
     /// <summary>The text's flag 0x1000, the same flag as text-style property 5.</summary>
-    public ushort TextFlag { get => ReadUInt16(2); set => WriteUInt16(2, value); }
+    [U16(2)]
+    public partial ushort TextFlag { get; set; }
 
     /// <summary>
     /// The currency symbol, for currency formats; otherwise empty. The bytes after its zero are whatever the
@@ -21,36 +23,41 @@ public class NumberFormatRecord : OrganizationChartRecord
     {
         get
         {
-            var field = PayloadSpan.Slice(4, 4);
-            int length = field.IndexOf((byte)0);
+            var symbol = PayloadSpan.Slice(4, 4);
+            int length = symbol.IndexOf((byte)0);
             return ReadString(4, length < 0 ? 4 : length);
         }
 
         set => WriteString(4, 4, value);
     }
 
-    public char DecimalSeparator { get => (char)ReadByte(8); set => WriteByte(8, (byte)value); }
+    [U8(8)]
+    public partial char DecimalSeparator { get; set; }
 
-    public char ThousandsSeparator { get => (char)ReadByte(9); set => WriteByte(9, (byte)value); }
+    [U8(9)]
+    public partial char ThousandsSeparator { get; set; }
 
     /// <summary>Whether the currency symbol goes before the amount.</summary>
-    public bool CurrencySymbolFirst { get => ReadUInt16(10) != 0; set { if (value != CurrencySymbolFirst) WriteUInt16(10, value ? (ushort)1 : (ushort)0); } }
+    [U16(10)]
+    public partial bool CurrencySymbolFirst { get; set; }
 
     /// <summary>The number of decimal digits.</summary>
-    public ushort Digits { get => ReadUInt16(12); set => WriteUInt16(12, value); }
+    [U16(12)]
+    public partial ushort Digits { get; set; }
 
     /// <summary>A value derived from the text's alignment.</summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Alignment { get => ReadUInt16(14); set => WriteUInt16(14, value); }
+    [U16(14)]
+    public partial ushort Alignment { get; set; }
 
     /// <summary>The format's flags: bit 0 = currency, bit 4 = explicit digit count.</summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Flags { get => ReadUInt16(16); set => WriteUInt16(16, value); }
+    [U16(16)]
+    public partial ushort Flags { get; set; }
 
     public bool IsCurrency => (Flags & 0x01) != 0;
 
     internal NumberFormatRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(18);
     }
 }

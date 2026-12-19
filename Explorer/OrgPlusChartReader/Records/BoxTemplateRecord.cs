@@ -6,13 +6,14 @@ namespace OrgPlusChartReader;
 /// A box template (0x0023), called a "label setup" by the program: a small byte-code program that lays
 /// out the text fields in a box, line by line. Boxes refer to a template by <see cref="TemplateId"/>.
 /// </summary>
-public class BoxTemplateRecord : OrganizationChartRecord
+public partial class BoxTemplateRecord : OrganizationChartRecord
 {
     /// <summary>
     /// The template id, which is a bitmask of the fields shown (bit n is field n). Template 0 lists every field.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort TemplateId { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort TemplateId { get; set; }
 
     /// <summary>
     /// Four inner margins of the label setup (8 in charts, 4 in style files).

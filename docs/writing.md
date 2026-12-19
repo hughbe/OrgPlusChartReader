@@ -2,7 +2,7 @@
 
 What a writer has to get right for Microsoft Organization Chart to open its file and leave it unchanged.
 
-**The C# library doesn't write files yet.** This page gathers the rules a writer needs, which are otherwise spread across the format pages. The Python harness can write files (`orgharness.trees` builds a chart record by record, and `orgharness.mutate` edits one), and those are the working examples to follow.
+This page gathers the rules a writer needs, which are otherwise spread across the format pages. The C# library writes a chart's records back as they are ([writing a file](library.md#writing-a-file)): it keeps a file it read byte for byte, but it doesn't check these rules for records that were changed or added. The Python harness also writes files (`orgharness.trees` builds a chart record by record, and `orgharness.mutate` edits one).
 
 The test of a writer is the program itself: open the file in the 1995 build in the harness, save it, and compare. A file the program opens and saves back byte for byte is one it fully accepts.
 

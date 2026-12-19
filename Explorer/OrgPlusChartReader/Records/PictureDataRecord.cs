@@ -4,15 +4,18 @@ namespace OrgPlusChartReader;
 /// A chunk of a picture that isn't stored as a bitmap (0x0085). A picture is one or more chunks in a row;
 /// <see cref="Combine"/> joins their data.
 /// </summary>
-public class PictureDataRecord : OrganizationChartRecord
+public partial class PictureDataRecord : OrganizationChartRecord
 {
     /// <summary>The picture's id plus 1. Ignored on read.</summary>
-    public ushort PictureIdPlusOne { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort PictureIdPlusOne { get; set; }
 
     /// <summary>In the first chunk, the number of chunks (including this one); otherwise 0.</summary>
-    public ushort ChunkCount { get => ReadUInt16(4); set => WriteUInt16(4, value); }
+    [U16(4)]
+    public partial ushort ChunkCount { get; set; }
 
-    public PictureKind Kind { get => (PictureKind)ReadUInt16(6); set => WriteUInt16(6, (ushort)value); }
+    [U16(6)]
+    public partial PictureKind Kind { get; set; }
 
     /// <summary>
     /// A rectangle: left, top, right, bottom. For <see cref="PictureKind.Metafile"/> the picture's size is its width and

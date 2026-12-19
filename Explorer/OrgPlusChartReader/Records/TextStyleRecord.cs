@@ -8,20 +8,23 @@ namespace OrgPlusChartReader;
 /// and the text shadow) apply from <see cref="CharacterPosition"/> onwards. A text style section lists only
 /// the properties that differ from the defaults in the canvas section's text style section.
 /// </summary>
-public class TextStyleRecord : OrganizationChartRecord
+public partial class TextStyleRecord : OrganizationChartRecord
 {
-    public TextStyleProperty Property { get => (TextStyleProperty)ReadUInt16(0); set => WriteUInt16(0, (ushort)value); }
+    [U16(0)]
+    public partial TextStyleProperty Property { get; set; }
 
     /// <summary>
     /// The value. Its meaning depends on <see cref="Property"/>.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public uint Value { get => ReadUInt32(2); set => WriteUInt32(2, value); }
+    [U32(2)]
+    public partial uint Value { get; set; }
 
     /// <summary>
     /// For per-run properties, the zero-based character position where the run starts. 0 for paragraph properties.
     /// </summary>
-    public ushort CharacterPosition { get => ReadUInt16(6); set => WriteUInt16(6, value); }
+    [U16(6)]
+    public partial ushort CharacterPosition { get; set; }
 
     /// <summary>
     /// The colour, for <see cref="TextStyleProperty.TextColor"/>, <see cref="TextStyleProperty.TextShadowColor"/>
@@ -44,7 +47,6 @@ public class TextStyleRecord : OrganizationChartRecord
 
     internal TextStyleRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(8);
     }
 
     /// <summary>

@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Reflection;
 
 namespace OrgPlusChartReader.Tests;
 
@@ -26,15 +25,20 @@ public class WriterTests
     public void EveryProperty_WritesWhatItReads(string path)
     {
         var chart = new OrganizationChart(Read(path));
-        foreach (var record in Flatten(chart.Records))
+        foreach (var record in chart.EnumerateRecords())
         {
-            foreach (var property in Settable(record.GetType()))
+            foreach (var property in record.Properties)
             {
+                if (!property.CanWrite)
+                {
+                    continue;
+                }
+
                 var before = record.Payload.ToArray();
-                object? value = property.GetValue(record);
+                object? value = property.Value;
 
                 // Setting a property to what it holds changes nothing.
-                property.SetValue(record, value);
+                property.SetValue(value);
                 Assert.True(before.AsSpan().SequenceEqual(record.Payload.Span), $"{record.GetType().Name}.{property.Name} = itself changed the record");
 
                 // Setting it to something else reads back as that, and setting it back restores the record.
@@ -42,17 +46,17 @@ public class WriterTests
                 {
                     try
                     {
-                        property.SetValue(record, other);
+                        property.SetValue(other);
                     }
-                    catch (TargetInvocationException e) when (e.InnerException is OverflowException or ArgumentException)
+                    catch (Exception e) when (e is OverflowException or ArgumentException)
                     {
                         // A value too large for its field is refused, and the record is left as it was.
                         Assert.True(before.AsSpan().SequenceEqual(record.Payload.Span));
                         continue;
                     }
 
-                    Assert.Equal(other, property.GetValue(record));
-                    property.SetValue(record, value);
+                    Assert.Equal(other, property.Value);
+                    property.SetValue(value);
                     Assert.True(before.AsSpan().SequenceEqual(record.Payload.Span), $"{record.GetType().Name}.{property.Name} wasn't restored");
                 }
             }
@@ -68,28 +72,28 @@ public class WriterTests
         var data = Read("Lots.opx");
         var copy = data.ToArray();
         var chart = new OrganizationChart(data);
-        var name = Flatten(chart.Records).OfType<FontNameRecord>().First();
+        var name = chart.EnumerateRecords().OfType<FontNameRecord>().First();
         name.Value = "Times New Roman";
 
         Assert.Equal(copy, data);
         var written = new OrganizationChart(chart.ToBytes());
         Assert.True(written.IsChecksumValid);
-        Assert.Equal("Times New Roman", Flatten(written.Records).OfType<FontNameRecord>().First().Value);
+        Assert.Equal("Times New Roman", written.EnumerateRecords().OfType<FontNameRecord>().First().Value);
     }
 
     [Fact]
     public void ALongerString_ResizesItsRecord()
     {
         var chart = new OrganizationChart(Read("Lots.opx"));
-        var text = Flatten(chart.Records).OfType<TextRecord>().First(t => t.Value.Length > 0);
+        var text = chart.EnumerateRecords().OfType<TextRecord>().First(t => t.Value.Length > 0);
         int size = text.RecordSize;
         text.Value += " and more";
 
         Assert.Equal(size + " and more".Length, text.RecordSize);
         var written = new OrganizationChart(chart.ToBytes());
-        var reread = Flatten(written.Records).OfType<TextRecord>().ToList();
+        var reread = written.EnumerateRecords().OfType<TextRecord>().ToList();
         Assert.Contains(reread, t => t.Value == text.Value);
-        Assert.Equal(Flatten(chart.Records).Count(), Flatten(written.Records).Count());
+        Assert.Equal(chart.EnumerateRecords().Count(), written.EnumerateRecords().Count());
     }
 
     [Fact]
@@ -103,6 +107,27 @@ public class WriterTests
 
         var written = new OrganizationChart(chart.ToBytes());
         Assert.Null(Find(written.Records.OfType<OrganizationChartSubstream>().First(), OrganizationChartRecordId.TitleSection));
+    }
+
+    [Fact]
+    public void EnumerateRecords_ListsEachSectionBeforeItsChildren()
+    {
+        var chart = new OrganizationChart(Read("Lots.opx"));
+        var expected = new List<OrganizationChartRecord>();
+        void Add(IEnumerable<OrganizationChartRecord> records)
+        {
+            foreach (var record in records)
+            {
+                expected.Add(record);
+                if (record is OrganizationChartSubstream section)
+                {
+                    Add(section.Records);
+                }
+            }
+        }
+
+        Add(chart.Records);
+        Assert.Equal(expected, chart.EnumerateRecords());
     }
 
     private static OrganizationChartSubstream? Find(OrganizationChartSubstream section, OrganizationChartRecordId id)
@@ -129,27 +154,8 @@ public class WriterTests
     private static bool Remove(OrganizationChartSubstream section, OrganizationChartRecord record) =>
         section.Records.Remove(record) || section.Records.OfType<OrganizationChartSubstream>().Any(inner => Remove(inner, record));
 
-    private static IEnumerable<OrganizationChartRecord> Flatten(IEnumerable<OrganizationChartRecord> records)
-    {
-        foreach (var record in records)
-        {
-            yield return record;
-            if (record is OrganizationChartSubstream section)
-            {
-                foreach (var inner in Flatten(section.Records))
-                {
-                    yield return inner;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<PropertyInfo> Settable(Type type) =>
-        type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.CanRead && p.SetMethod is { IsPublic: true } && p.GetIndexParameters().Length == 0);
-
     // Properties whose reading is more than their bytes: a box of the hidden type reads as hidden whatever its flag.
-    private static bool Derived(OrganizationChartRecord record, PropertyInfo property) =>
+    private static bool Derived(OrganizationChartRecord record, RecordProperty property) =>
         record is BoxRecord { Type: BoxRecord.BoxType.Hidden } && property.Name == nameof(BoxRecord.IsHidden)
         // A formula's text is null for a predefined code, whatever its bytes.
         || record is FormulaRecord { PredefinedCode: not 0 } && property.Name == nameof(FormulaRecord.Text)

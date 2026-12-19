@@ -2,20 +2,21 @@
 
 namespace OrgPlusChartReader;
 
-public class FontIndexRecord : OrganizationChartRecord
+public partial class FontIndexRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Index { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Index { get; set; }
 
     /// <summary>
     /// The font's Windows character set (<c>LOGFONT.lfCharSet</c>), for example 0 for ANSI.
     /// The program only writes this record on Windows 95 and later.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort CharacterSet { get => ReadUInt16(2); set => WriteUInt16(2, value); }
+    [U16(2)]
+    public partial ushort CharacterSet { get; set; }
 
     internal FontIndexRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(4);
     }
 }

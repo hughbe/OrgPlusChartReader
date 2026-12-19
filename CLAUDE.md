@@ -20,7 +20,7 @@ When an experiment settles something, carry it through in the same round:
 - a harness test that reruns the experiment (`Harness/tests/test_findings.py`);
 - the C# reader: decode the field and give it its real name, replacing any `Unknown*`;
 - C# tests: byte-level tests, and tests against `Samples/Generated` where a program-written sample shows the feature (`GeneratedSampleTests.cs`);
-- the dumper (`Explorer/OrgPlusChartDumper`), which describes records by reflection and so mostly follows the reader.
+- the dumper (`Explorer/OrgPlusChartDumper`), which prints each record's `Properties` and so mostly follows the reader.
 
 Prefer the program's own behaviour as ground truth: make samples with its menus, dialogs, mouse and clipboard through `orgharness.generate`, and keep them in `Samples/Generated` with the manifest. When no menu makes a record, a recipe may add it with `edits` before the program opens and saves the chart.
 
@@ -46,8 +46,8 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | `docs/rendering` | How the program lays out and draws a chart, one page per step |
 | `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |
 | `docs/reverse-engineering` | Methods, the program's routines by address (`program.md`), and `open-questions.md` |
-| `Explorer/OrgPlusChartReader` | The C# reader (.NET 9). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
-| `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 9). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
+| `Explorer/OrgPlusChartReader` | The C# reader and writer (.NET 10). `OrganizationChartRecord.Create` maps each record id to a class in `Records/`; sections are `OrganizationChartSubstream`s. A record's properties read and write its payload; most are partial properties with a field attribute (`RecordFields.cs`) whose code `OrgPlusChartReader.Generators` writes. `Rendering/` holds the chart model, GDI-compatible text measurement, the layout and a rasteriser that draws the result to PNG |
+| `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 10). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
 | `Sources`, `Tests` | The original Swift reader and its tests. Not kept in step with the C# reader |

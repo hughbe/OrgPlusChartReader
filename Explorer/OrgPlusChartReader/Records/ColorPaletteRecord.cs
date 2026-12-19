@@ -5,12 +5,14 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// The chart's colour palette (0x0090): the colours offered by the Color dialog.
 /// </summary>
-public class ColorPaletteRecord : OrganizationChartRecord
+public partial class ColorPaletteRecord : OrganizationChartRecord
 {
-    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    /// <summary>How many colours the palette holds.</summary>
-    public int Count => ReadUInt16(2);
+    /// <summary>How many colours the palette holds. <see cref="SetColor"/> changes the colours; the count is fixed.</summary>
+    [U16(2)]
+    public partial int Count { get; }
 
     /// <summary>The colours, read from the payload on each call.</summary>
     public IReadOnlyList<Color> Colors

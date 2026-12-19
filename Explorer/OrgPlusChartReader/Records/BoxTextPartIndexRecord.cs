@@ -1,12 +1,12 @@
 ﻿namespace OrgPlusChartReader;
 
-public class BoxTextPartIndexRecord : OrganizationChartRecord
+public partial class BoxTextPartIndexRecord : OrganizationChartRecord
 {
-    public BoxTextPartIndex Index { get => (BoxTextPartIndex)ReadUInt16(0); set => WriteUInt16(0, (ushort)value); }
+    [U16(0)]
+    public partial BoxTextPartIndex Index { get; set; }
 
     internal BoxTextPartIndexRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(2);
     }
 
     public enum BoxTextPartIndex : ushort

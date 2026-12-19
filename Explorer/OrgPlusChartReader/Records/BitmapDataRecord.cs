@@ -6,19 +6,23 @@ namespace OrgPlusChartReader;
 /// chunks hold the picture's bands from the top down, each with its rows bottom first, and the program draws them
 /// stacked from the top in file order (docs/format/records/0x0081-0x0082-bitmap.md).
 /// </summary>
-public class BitmapDataRecord : OrganizationChartRecord
+public partial class BitmapDataRecord : OrganizationChartRecord
 {
     /// <summary>The number of rows still to come after this chunk.</summary>
-    public ushort RowsRemaining { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort RowsRemaining { get; set; }
 
     /// <summary>The number of rows in this chunk.</summary>
-    public ushort RowCount { get => ReadUInt16(2); set => WriteUInt16(2, value); }
+    [U16(2)]
+    public partial ushort RowCount { get; set; }
 
     /// <summary>The width in pixels.</summary>
-    public ushort PixelWidth { get => ReadUInt16(4); set => WriteUInt16(4, value); }
+    [U16(4)]
+    public partial ushort PixelWidth { get; set; }
 
     /// <summary>The number of bytes of pixel data in this chunk.</summary>
-    public uint ByteCount { get => ReadUInt32(6); set => WriteUInt32(6, value); }
+    [U32(6)]
+    public partial uint ByteCount { get; set; }
 
     /// <summary>The pixel rows. Setting them also sets their length at offset 10.</summary>
     public Memory<byte> Data

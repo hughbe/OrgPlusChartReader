@@ -6,30 +6,37 @@ namespace OrgPlusChartReader;
 /// The header of a picture stored as a bitmap (0x0081). It is followed by <see cref="ChunkCount"/>
 /// <see cref="BitmapDataRecord"/>s holding the pixel rows.
 /// </summary>
-public class BitmapHeaderRecord : OrganizationChartRecord
+public partial class BitmapHeaderRecord : OrganizationChartRecord
 {
-    public ushort PictureId { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort PictureId { get; set; }
 
     /// <summary>The number of <see cref="BitmapDataRecord"/>s that follow.</summary>
-    public ushort ChunkCount { get => ReadUInt16(4); set => WriteUInt16(4, value); }
+    [U16(4)]
+    public partial ushort ChunkCount { get; set; }
 
     /// <summary>The height in pixels.</summary>
-    public ushort PixelHeight { get => ReadUInt16(8); set => WriteUInt16(8, value); }
+    [U16(8)]
+    public partial ushort PixelHeight { get; set; }
 
     /// <summary>The width in pixels.</summary>
-    public ushort PixelWidth { get => ReadUInt16(10); set => WriteUInt16(10, value); }
+    [U16(10)]
+    public partial ushort PixelWidth { get; set; }
 
     /// <summary>
     /// Rows per chunk, so a chunk holds about 20 000 bytes. A pasted bitmap has ceil(height / chunks) rows per chunk,
     /// with ceil(pixel data size / 20000) chunks (docs/format/records/0x0081-0x0082-bitmap.md).
     /// </summary>
-    public ushort RowsPerChunk { get => ReadUInt16(12); set => WriteUInt16(12, value); }
+    [U16(12)]
+    public partial ushort RowsPerChunk { get; set; }
 
     /// <summary>The colour count: 2, 16 or 256 for 1-, 4- and 8-bit images, 0 for 24-bit.</summary>
-    public ushort ColorCount { get => ReadUInt16(14); set => WriteUInt16(14, value); }
+    [U16(14)]
+    public partial ushort ColorCount { get; set; }
 
     /// <summary>The total size of the pixel data, in bytes.</summary>
-    public uint PixelDataSize { get => ReadUInt32(16); set => WriteUInt32(16, value); }
+    [U32(16)]
+    public partial uint PixelDataSize { get; set; }
 
     /// <summary>The picture's palette (a Windows <c>LOGPALETTE</c>), converted from the bitmap's colour table.</summary>
     public IReadOnlyList<Color> Palette

@@ -175,6 +175,31 @@ public class OrganizationChart
     }
 
     /// <summary>
+    /// Every record and section in the chart, depth first: each section comes before its children.
+    /// </summary>
+    public IEnumerable<OrganizationChartRecord> EnumerateRecords()
+    {
+        var stack = new Stack<(List<OrganizationChartRecord> Records, int Next)>();
+        stack.Push((Records, 0));
+        while (stack.Count != 0)
+        {
+            var (records, next) = stack.Pop();
+            if (next == records.Count)
+            {
+                continue;
+            }
+
+            var record = records[next];
+            stack.Push((records, next + 1));
+            yield return record;
+            if (record is OrganizationChartSubstream section)
+            {
+                stack.Push((section.Records, 0));
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes the chart as a file: the signature, its records and sections as they are now, its slack bytes, and a
     /// footer with both checksums worked out again (docs/format/container.md). A chart read and not changed is
     /// written back as the file it was read from.

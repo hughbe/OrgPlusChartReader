@@ -33,7 +33,22 @@ public class OrganizationChartRecord
         _buffer = payload.Array ?? [];
         _start = payload.Offset;
         RecordSize = payload.Count;
+
+        // A short record is refused as the file is read. FieldsEnd is a constant in each record class.
+        Require(FieldsEnd);
     }
+
+    /// <summary>
+    /// The end of the last fixed field the record's properties read: the shortest payload the record can have. The
+    /// generator writes it from the record's field attributes (RecordFields.cs).
+    /// </summary>
+    protected virtual int FieldsEnd => 0;
+
+    /// <summary>
+    /// Every public property of the record's class with its value, in the order they are declared: for tools that list or
+    /// change a record's fields without knowing its class. The generator writes it for each record class.
+    /// </summary>
+    public virtual IReadOnlyList<RecordProperty> Properties => [];
 
     /// <summary>
     /// Creates the most specific record type for the given ID from the record's raw data
@@ -212,6 +227,18 @@ public class OrganizationChartRecord
     {
         EnsureAvailable(offset, count);
         return PayloadSpan.Slice(offset, count).ToArray();
+    }
+
+    protected long ReadInt64(int offset)
+    {
+        EnsureAvailable(offset, 8);
+        return BinaryPrimitives.ReadInt64LittleEndian(PayloadSpan[offset..]);
+    }
+
+    protected void WriteInt64(int offset, long value)
+    {
+        EnsureAvailable(offset, 8);
+        BinaryPrimitives.WriteInt64LittleEndian(PayloadSpan[offset..], value);
     }
 
     protected double ReadDouble(int offset)

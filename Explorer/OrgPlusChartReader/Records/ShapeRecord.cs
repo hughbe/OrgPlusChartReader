@@ -8,29 +8,35 @@ namespace OrgPlusChartReader;
 /// measured: it refuses a smaller rectangle or straight line, and makes a free line under 10 one way 10 that way
 /// (docs/format/records/0x0083-shape.md); these are the stored edges, as read.
 /// </summary>
-public class ShapeRecord : OrganizationChartRecord
+public partial class ShapeRecord : OrganizationChartRecord
 {
-    public ushort Size { get => ReadUInt16(0); set => WriteUInt16(0, value); }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public ShapeType Type { get => (ShapeType)ReadUInt16(2); set => WriteUInt16(2, (ushort)value); }
+    [U16(2)]
+    public partial ShapeType Type { get; set; }
 
-    public uint Top { get => ReadUInt32(4); set => WriteUInt32(4, value); }
+    [U32(4)]
+    public partial uint Top { get; set; }
 
-    public uint Left { get => ReadUInt32(8); set => WriteUInt32(8, value); }
+    [U32(8)]
+    public partial uint Left { get; set; }
 
-    public uint Right { get => ReadUInt32(12); set => WriteUInt32(12, value); }
+    [U32(12)]
+    public partial uint Right { get; set; }
 
-    public uint Bottom { get => ReadUInt32(16); set => WriteUInt32(16, value); }
+    [U32(16)]
+    public partial uint Bottom { get; set; }
 
     /// <summary>
     /// For free lines, which diagonal of the bounding box is drawn (1 in every sample); otherwise 0.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort DiagonalDirection { get => ReadUInt16(20); set => WriteUInt16(20, value); }
+    [U16(20)]
+    public partial ushort DiagonalDirection { get; set; }
 
     internal ShapeRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Require(22);
     }
 
     public enum ShapeType : ushort
