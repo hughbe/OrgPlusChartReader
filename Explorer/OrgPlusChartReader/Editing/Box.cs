@@ -231,6 +231,14 @@ public sealed class Box
 
     /// <summary>Takes the box out of the chart, as Edit &gt; Clear does with the box selected.</summary>
     public void Delete() => ChartEdit.Delete(this);
+
+    /// <summary>
+    /// Moves the box, with the boxes below it, as dragging it with the selection tool and dropping it on
+    /// <paramref name="target"/> does: before or after the target in its group, or below it as its subordinate
+    /// (docs/editing.md#moving-a-box).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The target is the box or a box below it.</exception>
+    public void MoveTo(Box target, Placement placement) => ChartEdit.Move(this, target, placement);
 }
 
 /// <summary>Which side of a box a co-worker goes.</summary>

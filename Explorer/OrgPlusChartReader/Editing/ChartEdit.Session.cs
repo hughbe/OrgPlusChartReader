@@ -8,7 +8,10 @@ namespace OrgPlusChartReader;
 /// <summary>One edit: a box tool used on a box, Edit &gt; Clear on it (no tool, text or change), a field of it typed
 /// (<see cref="Text"/>), or a command of the Boxes or Styles menu on it alone (<see cref="Change"/>).</summary>
 internal readonly record struct EditStep(BoxTool? Tool, int Group, int Index, int Field = -1, string? Text = null,
-    string? OldText = null, Action<ChartEdit, Group, int>? Change = null, bool Whole = false);
+    string? OldText = null, Action<ChartEdit, Group, int>? Change = null, bool Whole = false, MoveTarget? Move = null);
+
+/// <summary>Where a box was dragged: the target box's group and place, and the drop zone.</summary>
+internal readonly record struct MoveTarget(int Group, int Index, Placement Placement);
 
 /// <summary>A typed text the program refused: the box's group and place once the edits are done, the field, the text it
 /// keeps, and whether it was the last edit.</summary>
@@ -38,10 +41,10 @@ internal sealed partial class ChartEdit
 
     // Notes an edit about to be made on the box at (group, index), and the chart as it was before its first edit.
     private void Log(BoxTool? tool, Group group, int index, int field = -1, string? text = null, string? old = null,
-        Action<ChartEdit, Group, int>? change = null, bool whole = false)
+        Action<ChartEdit, Group, int>? change = null, bool whole = false, MoveTarget? move = null)
     {
         var log = _chart.Edits ??= new EditLog(_chart.ToBytes());
-        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old, change, whole));
+        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old, change, whole, move));
     }
 
     /// <summary>
@@ -61,8 +64,13 @@ internal sealed partial class ChartEdit
             var step = log.Steps[k];
             var edit = BeginOn(chart, read);
             var group = edit.Group(step.Group) ?? throw new InvalidOperationException($"The edit's group {step.Group} isn't in the chart.");
-            bool clear = step.Tool is null && step.Text is null && step.Change is null;
-            if (step.Change is { } change)
+            bool clear = step.Tool is null && step.Text is null && step.Change is null && step.Move is null;
+            if (step.Move is { } move)
+            {
+                var to = edit.Group(move.Group) ?? throw new InvalidOperationException($"The move's group {move.Group} isn't in the chart.");
+                edit.Move(group, step.Index, to, move.Index, move.Placement);
+            }
+            else if (step.Change is { } change)
             {
                 edit.Command(group, step.Index, change, step.Whole);
             }

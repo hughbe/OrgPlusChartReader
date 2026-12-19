@@ -1,6 +1,6 @@
 """Record what the program saves after editing a chart through its tools and menus, as test data for the C# editing API.
 
-    python -m orgharness.edits OUT.json.gz [--only PREFIX] [--jobs N]
+    python -m orgharness.edits OUT.json.gz [--only PATTERN] [--jobs N]
 
 The charts are the bases in Samples/Editing, whose boxes are named B01, B02 and so on in the order the file holds them
 (OrganizationChart.Boxes). Each case opens a base, runs its steps, puts the view back to Size to Window, the samples'
@@ -16,19 +16,24 @@ Steps:
                             reach BOX: clicking a co-manager, or a box below an assistant's silent position, selects
                             nothing in the emulated program
   ["command", ID]          a menu command, on what is selected
-  ["drag", BOX, ONTO, WHERE]  the selection tool drags the box onto the box ONTO, as a co-worker on its "left" or
-                            "right"
+  ["drag", BOX, ONTO, WHERE]  the selection tool drags the box onto the box ONTO and drops it "before" or "after" it
+                            or "below" it as a subordinate
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import gzip
 import hashlib
 import json
 import os
+import struct
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
+
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_ESP
 
 from .app import OrgChart
 from .ui import UI, CommandDisabled
@@ -118,6 +123,7 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
     refused = []
     rects = enlarge(ui)
     seen = {}
+    drops = []
     for step in steps:
         kind = step[0]
         if kind in ("tool", "select"):
@@ -132,15 +138,24 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
                 user32.send(ui.emu, ui.chart_window, 0x0100, key, 1)  # WM_KEYDOWN
                 user32.send(ui.emu, ui.chart_window, 0x0101, key, 1)  # WM_KEYUP
         elif kind == "drag":
-            # Where the button is let go on the other box (0x43B844): the top two thirds of its left or right half make
-            # a co-worker on that side. ❓ The bottom third should make a subordinate, but no drop found yet does.
+            # Where the button is let go on the other box (CHF_InvPos, 0x43B844): the top two thirds of its left or
+            # right half put the box before or after it, the bottom third below it.
             box, onto = box_point(ui, step[1], "rect"), box_point(ui, step[2], "rect")
             if box is None or onto is None:
                 return {"missing": step[1] if box is None else step[2]}
             l, t, r, b = onto
-            end = {"left": (l + 3, t + 3), "right": (r - 3, t + 3)}[step[3]]
+            w, h = r - l, b - t
+            end = {"before": (l + w // 4, t + h // 3), "after": (l + 3 * w // 4, t + h // 3),
+                   "below": (l + w // 2, t + 5 * h // 6)}[step[3]]
+            # The drop zone the program chose (0x415177's fifth argument): 0x0C or 0x0E after the box, 0x12 below
+            # it, any other before it. CHF_InvPos swaps before and after for a drop beside the box's neighbour, and
+            # turns below into after for a drop on its own manager.
+            uc = chart.emu.uc
+            hook = uc.hook_add(UC_HOOK_CODE, lambda u, a, s, d: drops.append(
+                struct.unpack("<i", bytes(u.mem_read(u.reg_read(UC_X86_REG_ESP) + 20, 4)))[0]), begin=0x415177, end=0x415177)
             ui.tool(3001)
             ui.drag(ui.chart_window, ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), end)
+            uc.hook_del(hook)
         elif kind == "type":
             # Typing into a box (0x4C8E27): the first character, sent to the chart window, opens the selected box's
             # text for editing and replaces its first field; the rest go to the text's window, and Tab moves to the
@@ -182,6 +197,8 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
     result = {"sha256": hashlib.sha256(saved).hexdigest() if saved else None, "saved": saved}
     if refused:
         result["refused"] = refused
+    if drops:
+        result["drops"] = drops
     if len(chart.emu.messages) > said:
         result["messages"] = [str(m) for m in chart.emu.messages[said:]]
     return result
@@ -206,6 +223,15 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             if (base, box) not in REACH:
                 out.append((f"{base}/{box}/TypeShort", file, [["type", box, ["Q"]]]))
                 out.append((f"{base}/{box}/TypeLong", file, [["type", box, ["Bartholomew Fitzwilliam-Smythe", "Head of Corporate Strategy"]]]))
+        # The selection tool dragging each box onto another: before it, after it, and below it as a subordinate.
+        for n in range(2, count + 1):
+            box = f"B{n:02}"
+            for m in sorted({2, count}):
+                onto = f"B{m:02}"
+                if m == n or (base, box) in REACH or (base, onto) in REACH:
+                    continue
+                for where in ("before", "after", "below"):
+                    out.append((f"{base}/{box}/Move{onto}{where.title()}", file, [["drag", box, onto, where]]))
         # Edits one after another, which the program makes on the chart as it laid it out after the edit before: a tool
         # leaves its new box selected, so Clear then takes that out.
         chains = {
@@ -248,7 +274,7 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
     # File > New, which builds a chart of one box when the program finds no TEMPLATE.MSO, as in the harness. New.opx
     # among the bases is the file this saves, so the edits above also run on a new chart as saved and opened again.
     out.append(("New/Save", "Tree00.opx", [["command", 101]]))
-    return [c for c in out if only is None or c[0].startswith(only)]
+    return [c for c in out if only is None or fnmatch.fnmatchcase(c[0], only + "*")]
 
 
 def _box_count(data: bytes) -> int:
@@ -276,7 +302,7 @@ def main(argv: Sequence[str] = None) -> int:
     ap = argparse.ArgumentParser(prog="orgharness.edits", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
-    ap.add_argument("--only", help="only the cases whose key starts with this")
+    ap.add_argument("--only", help="only the cases whose key starts with this (a glob pattern)")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--write", help="also write each saved file to this folder, named by its case")
     args = ap.parse_args(argv)

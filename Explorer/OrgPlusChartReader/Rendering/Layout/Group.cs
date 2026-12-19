@@ -402,6 +402,19 @@ public sealed class Group
         return array;
     }
 
+    /// <summary>A copy of the group under another id, as the program copies a group's object (<c>0x47954D</c>): its
+    /// entries, contour and segments copied too.</summary>
+    internal Group CopyAs(int id)
+    {
+        var copy = (Group)MemberwiseClone();
+        copy.Id = id;
+        copy.Entries = (BoxEntry[])Entries.Clone();
+        copy.ContourSteps = (Step[])ContourSteps.Clone();
+        copy.Segments = (Segment[])Segments.Clone();
+        copy.SpareSegments = null;
+        return copy;
+    }
+
     public int Id { get; internal set; }
 
     public GroupFlags Flags;

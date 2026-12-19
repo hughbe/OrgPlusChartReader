@@ -87,6 +87,25 @@ public class EditingTests
                         selected!.BorderColor = colour;
                     break;
                 }
+                case "drag":
+                {
+                    // The selection tool drags a box onto another and drops it in the zone the program chose
+                    // (CHF_InvPos, 0x43B844), which can differ from the one aimed at: a drop beside the box's own
+                    // neighbour, or below its own manager, would leave the box where it is.
+                    var box = Named(chart, a[1].GetString()!);
+                    var onto = Named(chart, a[2].GetString()!);
+                    var placement = edit.TryGetProperty("drops", out var drops) ? drops[0].GetInt32() switch
+                    {
+                        0x0C or 0x0E => Placement.After,
+                        0x12 => Placement.Subordinate,
+                        _ => Placement.Before,
+                    } : Placement.Subordinate;
+                    if (edit.TryGetProperty("messages", out _))
+                        Assert.Throws<InvalidOperationException>(() => box.MoveTo(onto, placement));
+                    else
+                        box.MoveTo(onto, placement);
+                    break;
+                }
                 case "select":
                     selected = Named(chart, a[1].GetString()!);
                     break;
