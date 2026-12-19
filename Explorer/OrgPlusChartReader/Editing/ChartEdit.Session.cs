@@ -5,10 +5,10 @@ namespace OrgPlusChartReader;
 
 /// <summary>One edit made through a chart's boxes, by the place of the box it was made on.</summary>
 /// <param name="Tool">The box tool used, or null for Edit &gt; Clear.</param>
-/// <summary>One edit: a box tool used on a box, Edit &gt; Clear on it (no tool and no text), or a field of it typed
-/// (<see cref="Text"/>).</summary>
+/// <summary>One edit: a box tool used on a box, Edit &gt; Clear on it (no tool, text or change), a field of it typed
+/// (<see cref="Text"/>), or a command of the Boxes or Styles menu on it alone (<see cref="Change"/>).</summary>
 internal readonly record struct EditStep(BoxTool? Tool, int Group, int Index, int Field = -1, string? Text = null,
-    string? OldText = null);
+    string? OldText = null, Action<ChartEdit, Group, int>? Change = null, bool Whole = false);
 
 /// <summary>A typed text the program refused: the box's group and place once the edits are done, the field, the text it
 /// keeps, and whether it was the last edit.</summary>
@@ -37,10 +37,11 @@ internal sealed partial class ChartEdit
         Levels levels) : this(chart, canvas, info, read) => _levels = levels;
 
     // Notes an edit about to be made on the box at (group, index), and the chart as it was before its first edit.
-    private void Log(BoxTool? tool, Group group, int index, int field = -1, string? text = null, string? old = null)
+    private void Log(BoxTool? tool, Group group, int index, int field = -1, string? text = null, string? old = null,
+        Action<ChartEdit, Group, int>? change = null, bool whole = false)
     {
         var log = _chart.Edits ??= new EditLog(_chart.ToBytes());
-        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old));
+        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old, change, whole));
     }
 
     /// <summary>
@@ -60,8 +61,12 @@ internal sealed partial class ChartEdit
             var step = log.Steps[k];
             var edit = BeginOn(chart, read);
             var group = edit.Group(step.Group) ?? throw new InvalidOperationException($"The edit's group {step.Group} isn't in the chart.");
-            bool clear = step.Tool is null && step.Text is null;
-            if (step.Text is { } text)
+            bool clear = step.Tool is null && step.Text is null && step.Change is null;
+            if (step.Change is { } change)
+            {
+                edit.Command(group, step.Index, change, step.Whole);
+            }
+            else if (step.Text is { } text)
             {
                 (edit.BoxOf(group.Entries[step.Index])?.TextRecord(step.Field)
                     ?? throw new InvalidOperationException("The edit's box has no such field.")).Value = text;

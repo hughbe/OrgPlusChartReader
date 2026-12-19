@@ -52,6 +52,55 @@ public sealed class Box
         ChartEdit.SetText(this, field, record, text);
     }
 
+    /// <summary>
+    /// The box's border. Setting it is Boxes &gt; Border Style with the box selected: the box is measured again and the
+    /// chart laid out, and the box is left selected (docs/editing.md#box-styles).
+    /// </summary>
+    public BorderRecord.BorderStyle Border
+    {
+        get => ChartEdit.BorderOf(this);
+        set => ChartEdit.Command(this, ChartEdit.Border(value));
+    }
+
+    /// <summary>
+    /// The box's shadow, as one of the Boxes &gt; Shadow menu's, or null for one the menu doesn't make. Setting it is
+    /// that command with the box selected.
+    /// </summary>
+    public BoxShadow? Shadow
+    {
+        get => ChartEdit.ShadowOf(this);
+        set => ChartEdit.Command(this, ChartEdit.Shadow(value ?? throw new ArgumentNullException(nameof(value))));
+    }
+
+    /// <summary>The pattern of the box's border lines. Setting it is Boxes &gt; Border Line Style with the box
+    /// selected.</summary>
+    public BorderLineStyle BorderLine
+    {
+        get => ChartEdit.BorderLineOf(this);
+        set => ChartEdit.Command(this, ChartEdit.BorderLine(value));
+    }
+
+    /// <summary>The box's fill, or null for the default fill, which isn't painted. Setting it is Boxes &gt; Box Color
+    /// with the box selected.</summary>
+    public System.Drawing.Color? Fill
+    {
+        get => ChartEdit.FillOf(this);
+        set => ChartEdit.Command(this, ChartEdit.Fill(value));
+    }
+
+    /// <summary>The colour of the box's border. Setting it is Boxes &gt; Border Color with the box selected.</summary>
+    public System.Drawing.Color BorderColor
+    {
+        get => ChartEdit.BorderColourOf(this);
+        set => ChartEdit.Command(this, ChartEdit.BorderColour(value));
+    }
+
+    /// <summary>
+    /// Sets the style of the box's group, as the Styles menu does with the group selected (Select &gt; Group): the
+    /// chart is laid out again and the group's boxes are left selected (docs/editing.md#group-styles).
+    /// </summary>
+    public void SetGroupStyle(GroupStyle style) => ChartEdit.SetGroupStyle(this, style);
+
     internal TextRecord? TextRecord(int field)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(field);
@@ -201,4 +250,53 @@ internal enum BoxTool
     Assistant = 0xBC0,
     ManagerOfSome = 0xBCC,
     ManagerOfGroup = 0xBCD,
+}
+
+/// <summary>The shadows of the Boxes &gt; Shadow menu, in its order.</summary>
+public enum BoxShadow
+{
+    None,
+    /// <summary>A drop shadow down and to the left.</summary>
+    DropLeft,
+    /// <summary>A block shadow down and to the left.</summary>
+    BlockLeft,
+    /// <summary>A tapered shadow down and to the right.</summary>
+    TaperedDown,
+    /// <summary>A flared shadow down and to both sides.</summary>
+    Flared,
+    /// <summary>A drop shadow down and to the right.</summary>
+    DropRight,
+    /// <summary>A block shadow down and to the right.</summary>
+    BlockRight,
+    /// <summary>A tapered shadow up and to the right.</summary>
+    TaperedUp,
+}
+
+/// <summary>The patterns of a box's border lines, as Boxes &gt; Border Line Style sets them.</summary>
+public enum BorderLineStyle
+{
+    Solid,
+    Dotted,
+    Dashed,
+}
+
+/// <summary>The group styles of the Styles menu, by the code a file stores (docs/format/layout-styles.md).</summary>
+public enum GroupStyle
+{
+    /// <summary>The boxes side by side under a joining line.</summary>
+    Row = 0,
+    /// <summary>One box per row to the right of a vertical line.</summary>
+    Column = 2,
+    /// <summary>Two boxes per row, one each side of a vertical line.</summary>
+    Pairs = 3,
+    /// <summary>Four boxes per row round two vertical lines.</summary>
+    Fours = 4,
+    /// <summary>A column drawn as text, without outlines.</summary>
+    TextList = 5,
+    /// <summary>One box per row inside a shared frame.</summary>
+    Stack = 6,
+    /// <summary>Assistants: two per row either side of the line down from the manager.</summary>
+    Assistants = 25,
+    /// <summary>Co-managers: a row, with the groups below hung from a second line under it.</summary>
+    CoManagers = 34,
 }

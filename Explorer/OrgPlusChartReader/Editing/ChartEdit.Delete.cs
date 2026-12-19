@@ -26,6 +26,7 @@ internal sealed partial class ChartEdit
     // 0x40D3EA with no branch: takes out every selected box.
     private void Clear()
     {
+        _walk = true;
         if (Group(RootId) is not { } root)
             return;
         int top = Remove(root, branch: false, parentGone: false);

@@ -24,7 +24,7 @@ public class EditingTests
     private static readonly FontCatalog Fonts = FontCatalog.Mac();
 
     public static IEnumerable<object[]> Keys() =>
-        Cases.Value.Where(c => !c.Value.TryGetProperty("error", out _)).Select(c => new object[] { c.Key }).Order(Comparer<object[]>.Create((a, b) => string.CompareOrdinal((string)a[0], (string)b[0])));
+        Cases.Value.Where(c => !c.Value.TryGetProperty("error", out _) && c.Value.GetProperty("steps").EnumerateArray().All(Made)).Select(c => new object[] { c.Key }).Order(Comparer<object[]>.Create((a, b) => string.CompareOrdinal((string)a[0], (string)b[0])));
 
     [Theory]
     [MemberData(nameof(Keys))]
@@ -64,6 +64,24 @@ public class EditingTests
                     selected = null;
                     break;
                 }
+                case "command" when a[1].GetInt32() == 1106:
+                    // Select > Group: the API's group style selects the group itself.
+                    break;
+                case "command" when Commands.TryGetValue(a[1].GetInt32(), out var command):
+                    if (edit.TryGetProperty("refused", out _) || edit.TryGetProperty("messages", out _))
+                        Assert.Throws<InvalidOperationException>(() => command(selected!));
+                    else
+                        command(selected!);
+                    break;
+                case "colour":
+                {
+                    var colour = Swatches[(a[2].GetInt32(), a[3].GetInt32())];
+                    if (a[1].GetInt32() == 511)
+                        selected!.Fill = colour;
+                    else
+                        selected!.BorderColor = colour;
+                    break;
+                }
                 case "select":
                     selected = Named(chart, a[1].GetString()!);
                     break;
@@ -80,8 +98,59 @@ public class EditingTests
         // The harness's window shows the chart at Actual Size when it saves.
         chart.EnumerateRecords().OfType<GlobalInfoRecord>().First().Magnification = -1;
         ProgramSave.Apply(chart, Fonts);
-        Assert.Equal(edit.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(chart.ToBytes())));
+        var bytes = chart.ToBytes();
+        if (Environment.GetEnvironmentVariable("ORGPLUS_EDIT_OUT") is { } dump)
+            File.WriteAllBytes(Path.Combine(dump, key.Replace('/', '_') + ".opx"), bytes);
+        Assert.Equal(edit.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
+
+    // The Boxes and Styles menus' commands, as the API makes them.
+    private static readonly Dictionary<int, Action<Box>> Commands = new()
+    {
+        [1500] = b => b.Border = BorderRecord.BorderStyle.None,
+        [1501] = b => b.Border = BorderRecord.BorderStyle.Hairline,
+        [1502] = b => b.Border = BorderRecord.BorderStyle.Single1,
+        [1504] = b => b.Border = BorderRecord.BorderStyle.Single2,
+        [1506] = b => b.Border = BorderRecord.BorderStyle.Single3,
+        [1508] = b => b.Border = BorderRecord.BorderStyle.Single4,
+        [1542] = b => b.Border = BorderRecord.BorderStyle.Double1,
+        [1524] = b => b.Border = BorderRecord.BorderStyle.Double2,
+        [1562] = b => b.Border = BorderRecord.BorderStyle.Double3,
+        [1526] = b => b.Border = BorderRecord.BorderStyle.Double4,
+        [1582] = b => b.Border = BorderRecord.BorderStyle.Double5,
+        [1528] = b => b.Border = BorderRecord.BorderStyle.Double6,
+        [1601] = b => b.Shadow = BoxShadow.None,
+        [1602] = b => b.Shadow = BoxShadow.DropLeft,
+        [1603] = b => b.Shadow = BoxShadow.BlockLeft,
+        [1604] = b => b.Shadow = BoxShadow.TaperedDown,
+        [1605] = b => b.Shadow = BoxShadow.Flared,
+        [1606] = b => b.Shadow = BoxShadow.DropRight,
+        [1607] = b => b.Shadow = BoxShadow.BlockRight,
+        [1608] = b => b.Shadow = BoxShadow.TaperedUp,
+        [300] = b => b.SetGroupStyle(GroupStyle.Row),
+        [306] = b => b.SetGroupStyle(GroupStyle.Column),
+        [305] = b => b.SetGroupStyle(GroupStyle.Pairs),
+        [303] = b => b.SetGroupStyle(GroupStyle.Fours),
+        [313] = b => b.SetGroupStyle(GroupStyle.TextList),
+        [314] = b => b.SetGroupStyle(GroupStyle.Stack),
+        [2101] = b => b.BorderLine = BorderLineStyle.Solid,
+        [2102] = b => b.BorderLine = BorderLineStyle.Dotted,
+        [2103] = b => b.BorderLine = BorderLineStyle.Dashed,
+    };
+
+    // The colour dialog's swatches by row and column, as the program's palette holds them (Colour samples).
+    private static readonly Dictionary<(int Row, int Column), System.Drawing.Color> Swatches = new()
+    {
+        [(0, 4)] = System.Drawing.Color.FromArgb(0, 0, 128),
+        [(1, 1)] = System.Drawing.Color.FromArgb(255, 255, 0),
+    };
+
+    private static bool Made(JsonElement step) => step[0].GetString() switch
+    {
+        "command" => step[1].GetInt32() is 211 or 1106 || Commands.ContainsKey(step[1].GetInt32()),
+        "colour" => step[1].GetInt32() is 511 or 513,
+        _ => true,
+    };
 
     private static Box Named(OrganizationChart chart, string name) => chart.Boxes.First(b => b.Name == name);
 }

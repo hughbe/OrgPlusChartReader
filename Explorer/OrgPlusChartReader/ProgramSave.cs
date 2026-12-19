@@ -461,7 +461,7 @@ public static partial class ProgramSave
 
 
     // The file's number for an internal layout style (0x46FEB2), the reverse of GroupReader.InternalStyle.
-    private static int FileStyle(int style) => style switch
+    internal static int FileStyle(int style) => style switch
     {
         2 => 1, 3 => 4, 4 => 9, 5 => 3, 6 => 2, 8 => 8, 9 => 7, 13 => 5, 14 => 6,
         12 or 15 or 16 or 18 or 19 or 22 or 23 or 24 or 25 or 26 or 29 or 32 or 34 => style,
@@ -963,8 +963,8 @@ public static partial class ProgramSave
             WalkSelection(groups, top, ref group, ref position, ref selected);
         }
 
-        info.CurrentBoxGroupId = group;
-        info.CurrentBoxPosition = position;
+        if (!currentBoxIsSet)
+            (info.CurrentBoxGroupId, info.CurrentBoxPosition) = (group, position);
         info.SelectedBoxCount = (ushort)selected;
     }
 

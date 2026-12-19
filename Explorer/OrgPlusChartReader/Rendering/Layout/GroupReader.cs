@@ -886,7 +886,7 @@ public static partial class GroupReader
         }
 
         /// <summary>The room a shadow takes beside its box (<c>0x425F90</c>).</summary>
-        private static Bounds ShadowRoom(int type, int x, int y)
+        internal static Bounds ShadowRoom(int type, int x, int y)
         {
             var room = default(Bounds);
             switch (type)
@@ -943,6 +943,9 @@ public static partial class GroupReader
     /// <summary>The line segments a group of <paramref name="count"/> boxes has room for (<c>0x42799D</c>).</summary>
     internal static int SegmentRoom(int count) => Reader.Room(count);
 
+    /// <summary>The room a box's shadow keeps round it, by its type and offsets (docs/rendering/reach.md).</summary>
+    internal static Bounds ShadowRoom(int type, int x, int y) => Reader.ShadowRoom(type, x, y);
+
     /// <summary>Gives a group room for <paramref name="room"/> line segments, the new ones as the program makes them
     /// (<c>0x42799D</c>).</summary>
     internal static void ResizeSegments(Group group, int room) => Reader.ResizeSegments(group, room);
@@ -958,10 +961,10 @@ public static partial class GroupReader
         _ => 0,
     };
 
-    private static int ColourRef(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
+    internal static int ColourRef(Color colour) => colour.R | colour.G << 8 | colour.B << 16;
 
     /// <summary>The window's text and background colours (<c>0x5333DC</c>, <c>0x5334A4</c>), black and white.</summary>
-    private const int Foreground = 0, Background = 0xFFFFFF;
+    internal const int Foreground = 0, Background = 0xFFFFFF;
 
     private static void Set(ref EntryFlags flags, EntryFlags flag, bool on) => flags = on ? flags | flag : flags & ~flag;
 

@@ -52,6 +52,9 @@ internal sealed partial class ChartEdit
     // window keeps its group's number as it was, though that group may since have gone or been numbered again.
     private (int Group, int Index)? _current;
 
+    // Set by Edit > Clear, which makes the selected boxes current as it ends (0x407230).
+    private bool _walk;
+
     public static ChartEdit Begin(OrganizationChart chart)
     {
         var root = chart.Records.OfType<OrganizationChartSubstream>().FirstOrDefault()
@@ -190,10 +193,11 @@ internal sealed partial class ChartEdit
                 (_info.CurrentBoxGroupId, _info.CurrentBoxPosition) = ((short)place, (short)index);
                 _chart.CurrentBoxIsSet = true;
             }
-            SetSelection(_info, groups);
+            SetSelection(_info, groups, _walk);
         }
 
         _current = null;
+        _walk = false;
 
         _read = groups;
         _boxes.Clear();
@@ -226,14 +230,16 @@ internal sealed partial class ChartEdit
     }
 
     // The current box and how many are selected, from the selected boxes (0x407230), as the save writes them.
-    private static void SetSelection(GlobalInfoRecord info, ChartGroups groups)
+    // Only Edit > Clear makes each selected box the current one in turn (0x407230); after other edits the current box
+    // is the one the edit left.
+    private static void SetSelection(GlobalInfoRecord info, ChartGroups groups, bool walk)
     {
         short group = info.CurrentBoxGroupId, position = info.CurrentBoxPosition;
         int selected = 0;
         if (ProgramSave.Top(groups) is { } top)
             ProgramSave.WalkSelection(groups, top, ref group, ref position, ref selected);
-        info.CurrentBoxGroupId = group;
-        info.CurrentBoxPosition = position;
+        if (walk)
+            (info.CurrentBoxGroupId, info.CurrentBoxPosition) = (group, position);
         info.SelectedBoxCount = (ushort)selected;
     }
 }

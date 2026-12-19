@@ -261,6 +261,7 @@ internal sealed partial class ChartEdit
         if (tool != BoxTool.Manager)
             selected = (target, at);
         Select(selected.Group, selected.Index);
+        _current = (selected.Group.Id, selected.Index);
         return (target, at);
     }
 
@@ -303,6 +304,43 @@ internal sealed partial class ChartEdit
 
         _current = (-1, index);
         group.Entries[index].Kind |= EntryKind.Unsized;
+        MarkUp(group);
+    }
+
+    /// <summary>A command of the Boxes or Styles menu with <paramref name="box"/> selected alone.</summary>
+    public static void Command(Box box, Action<ChartEdit, Group, int> change)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        edit.Log(null, group, index, change: change);
+        edit.Command(group, index, change);
+        edit.Commit();
+    }
+
+    // The box is clicked, which selects it alone and makes it the current box, then the command changes it; the box is
+    // measured again.
+    private void Command(Group group, int index, Action<ChartEdit, Group, int> change, bool whole = false)
+    {
+        Select(group, index);
+        if (whole)
+        {
+            // Select > Group (1106): every box of the group, its silent positions left out.
+            for (int i = 0; i < group.Count; i++)
+            {
+                if ((group.Entries[i].Flags & EntryFlags.Silent) == 0)
+                    group.Entries[i].Kind |= EntryKind.Selected;
+            }
+
+            // And all the group's lines (CHF_SelMsgL, 0x43A4CA, with message 0x452).
+            for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+                group.Segments[s].Flags |= 0x100;
+        }
+
+        // Select > Group unsets the current box's group (the document's +0x42 is -1) and keeps its place.
+        _current = (whole ? -1 : group.Id, index);
+        change(this, group, index);
+        if (!whole)
+            group.Entries[index].Kind |= EntryKind.Unsized;
         MarkUp(group);
     }
 

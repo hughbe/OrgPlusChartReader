@@ -160,6 +160,15 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
                 for c in text:
                     user32.send(ui.emu, target, 0x0102, ord(c), 1)  # WM_CHAR
                     target = user32._state(ui.emu)["focus"]
+        elif kind == "colour":
+            # A colour command and the swatch its dialog is answered with (generate._pick).
+            from orgharness.generate import _pick
+
+            ui.answer("ColorDlgName", _pick(step[2], step[3]))
+            try:
+                ui.command(step[1])
+            except CommandDisabled as exc:
+                refused.append(str(exc))
         elif kind == "command":
             try:
                 ui.command(step[1])
@@ -212,6 +221,28 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             chains["TypeThenSubordinate"] = [["type", "B02", ["Jowain"]], ["tool", 3004, "B01"]]
         if count >= 3 and (base, "B02") not in REACH and (base, "B03") not in REACH:
             chains["ClearTwice"] = [["select", "B02"], ["command", 211], ["select", "B03"], ["command", 211]]
+        # The Boxes and Styles menus on one box: each border, shadow and border line, a fill and a border colour, and
+        # each group style.
+        from orgharness.generate import BORDER_COMMANDS
+
+        box = "B02" if count >= 2 and (base, "B02") not in REACH else "B01"
+        commands = {f"Border{n}": c for n, c in enumerate(BORDER_COMMANDS, 1)}
+        commands.update({f"Shadow{n}": 1600 + n for n in range(1, 9)})
+        commands.update({"BorderLineDotted": 2102, "BorderLineDashed": 2103})
+        # Styles > 1 to 40 by the label each has in the menu; 325 and 331 set the style of assistants.
+        commands.update({f"Style{label}": c for c, label in
+                         {311: "1", 300: "2", 303: "5", 307: "7", 310: "10", 321: "11", 306: "23", 313: "22", 317: "17",
+                          320: "20", 331: "21", 305: "25", 314: "26", 325: "28", 334: "40"}.items()})
+        for name, command in commands.items():
+            if name.startswith("Style"):
+                # A group style on the box's whole group (Select > Group), which keeps the group whole; with the box
+                # alone selected, the program splits its group round it.
+                out.append((f"{base}/Style/{name}", file, [["select", box], ["command", 1106], ["command", command]]))
+            else:
+                out.append((f"{base}/Style/{name}", file, [["select", box], ["command", command]]))
+        for name, command in (("Fill", 511), ("BorderColour", 513)):
+            for swatch in (4, 9):
+                out.append((f"{base}/Style/{name}{swatch:02}", file, [["select", box], ["colour", command, swatch // 8, swatch % 8]]))
         for name, steps in chains.items():
             out.append((f"{base}/Chain/{name}", file, steps))
     return [c for c in out if only is None or c[0].startswith(only)]
