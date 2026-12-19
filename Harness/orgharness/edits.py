@@ -330,6 +330,30 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             chains["TypeThenSubordinate"] = [["type", "B02", ["Jowain"]], ["tool", 3004, "B01"]]
         if count >= 3 and (base, "B02") not in REACH and (base, "B03") not in REACH:
             chains["ClearTwice"] = [["select", "B02"], ["command", 211], ["select", "B03"], ["command", 211]]
+        # Edit > Copy (203) or Cut (202) of a box, its branch (Select > Branch, 1107) or its group (1106), then
+        # Edit > Paste (205) on another box.
+        def pick(name):
+            return ["select", name, *REACH[(base, name)]] if (base, name) in REACH else ["select", name]
+
+        # Edit > Copy, Cut and Paste. A click on a box that is already selected opens its text, where Paste pastes
+        # text, so the page is clicked first to deselect the copied boxes.
+        def onto(name):
+            return [["deselect"], pick(name)]
+
+        last = f"B{count:02}"
+        for n in range(1, count + 1):
+            box_ = f"B{n:02}"
+            for target in sorted({"B01", last}):
+                out.append((f"{base}/Clipboard/Copy{box_}Paste{target}", file, [pick(box_), ["command", 203], *onto(target), ["command", 205]]))
+            if n > 1:
+                out.append((f"{base}/Clipboard/Cut{box_}PasteB01", file, [pick(box_), ["command", 202], *onto("B01"), ["command", 205]]))
+        if count >= 2:
+            out.append((f"{base}/Clipboard/CopyBranchB02Paste{last}", file, [pick("B02"), ["command", 1107], ["command", 203], *onto(last), ["command", 205]]))
+            out.append((f"{base}/Clipboard/CopyGroup{last}PasteB01", file, [pick(last), ["command", 1106], ["command", 203], *onto("B01"), ["command", 205]]))
+            out.append((f"{base}/Clipboard/CopyB02PasteB01Twice", file, [pick("B02"), ["command", 203], *onto("B01"), ["command", 205], ["command", 205]]))
+            out.append((f"{base}/Clipboard/CopyB02PasteNewBox", file, [pick("B02"), ["command", 203], ["tool", 3004, "B01"], ["command", 205]]))
+            out.append((f"{base}/Clipboard/CutB02Only", file, [pick("B02"), ["command", 202]]))
+        out.append((f"{base}/Clipboard/CopyAllPasteB01", file, [["command", 1101], ["command", 203], *onto("B01"), ["command", 205]]))
         # The Boxes and Styles menus on one box: each border, shadow and border line, a fill and a border colour, and
         # each group style.
         from orgharness.generate import BORDER_COMMANDS

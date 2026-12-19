@@ -58,6 +58,10 @@ internal sealed partial class ChartEdit
     // window keeps its group's number as it was, though that group may since have gone or been numbered again.
     private (int Group, int Index)? _current;
 
+    // How many boxes the window has selected, when an edit selects boxes without counting them (Paste of a copy of the
+    // whole chart): the save writes the window's count.
+    private int? _selectionCount;
+
     // Set by Edit > Clear, which makes the selected boxes current as it ends (0x407230).
     private bool _walk;
 
@@ -212,7 +216,12 @@ internal sealed partial class ChartEdit
                 _chart.CurrentBoxIsSet = true;
             }
             SetSelection(_info, groups, _walk);
+            if (_selectionCount is { } selectedCount)
+                _info.SelectedBoxCount = (ushort)selectedCount;
+            _chart.SelectedBoxCount = _selectionCount;
         }
+
+        _selectionCount = null;
 
         _current = null;
         _walk = false;

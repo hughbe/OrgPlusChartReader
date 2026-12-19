@@ -54,7 +54,6 @@ Every edit the harness makes matches the C# library ([editing](../editing.md)). 
 - ❓ A style on some boxes of a group: the program splits the group round them (`0x417636`, and `0x417C0F` for assistants). The library styles whole groups only, so it never needs this.
 - ❓ When co-managers' groups below are some shown and some hidden, `0x4194DC` refuses (error `0x6E`) after taking some of them off their boxes. The library refuses before changing anything.
 - ❓ `0x417636` clears an entry's `+0x90` and `_PGSetBranchID` reads `+0x58` and `+0x5C`; what those fields are isn't known.
-- ❓ Edit > Cut, Copy and Paste of boxes (202, 203, 205) aren't ported. Copy is `0x40A649` and Paste on boxes `0x40FD93`. In the harness, Paste puts the copied boxes below the selected box: last among the boxes below it, or in a new group. Copying every box leaves Paste greyed, and with one box copied and a selected box that shows no text, Paste fills that box instead (`0x40FD93`, entry flag `+0x2C` 0x10).
 
 ## Importing `.ORG`
 

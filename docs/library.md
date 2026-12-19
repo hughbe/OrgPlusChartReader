@@ -255,6 +255,8 @@ chart.Save("edited.opx");
 | `TextAlignment`, `TextColor`, `SetFont(face, points, style)` | The Text menu's commands on the box. `SetFont` changes only the parts given, as the Font dialog does with a part left blank. |
 | `SetGroupLineThickness`, `SetGroupLinePattern`, `SetGroupLineColor` | Select > Group, then a Lines menu command. |
 | `SetGroupBorder`, `SetGroupShadow`, `SetGroupBorderLine`, `SetGroupFill`, `SetGroupBorderColor` | Select > Group, then a Boxes menu command. A stack's boxes share one frame, which takes the command; a text list's boxes take no border or shadow. |
+| `Copy(scope)`, `Cut()` | Edit > Copy with the box selected alone, with its branch (Select > Branch) or with its group (Select > Group), or Edit > Cut with the box selected. Returns the `CopiedBoxes`. |
+| `Paste(copied)` | Edit > Paste with the box selected, and returns the boxes it made. A paste that would make the chart larger than 22 by 17 inches is undone when the chart is saved. |
 
 | Member of `OrganizationChart` | What the program does |
 |---|---|
@@ -263,6 +265,7 @@ chart.Save("edited.opx");
 | `DrawLine`, `DrawDiagonalLine`, `DrawRectangle` | Drags the drawing tool from one point to the other. Returns `false` when the program makes no shape, for a drag too short. |
 | `DrawText(at, text)` | Clicks the text tool at the point and types the text. Returns `false` where the program makes no text box. |
 | `Deselect()` | Clicks the selection tool on an empty part of the page: deselects every box and drawing object. |
+| `CopyAll()` | Select > All, then Edit > Copy: copies the whole chart and leaves every box and line selected. |
 | `DrawConnector(from, side, to, side)` | Drags the connector tool from a side of one box to a side of another. Returns `false` for a connector the program refuses: to the box itself, or a fifth on a box. |
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.

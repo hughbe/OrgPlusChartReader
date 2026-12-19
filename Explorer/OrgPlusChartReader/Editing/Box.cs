@@ -339,6 +339,30 @@ public sealed class Box
     public void Delete() => ChartEdit.Delete(this);
 
     /// <summary>
+    /// Edit &gt; Copy with the box selected: the box alone, its branch (Select &gt; Branch first) or its group
+    /// (Select &gt; Group first). The chart doesn't change (docs/editing.md#copy-cut-and-paste).
+    /// </summary>
+    public CopiedBoxes Copy(CopyScope scope = CopyScope.Box) => ChartEdit.Copy(this, scope);
+
+    /// <summary>Edit &gt; Cut with the box selected alone: copies it, then takes it out as Edit &gt; Clear does.</summary>
+    public CopiedBoxes Cut()
+    {
+        var copied = ChartEdit.Copy(this, CopyScope.Box, cut: true);
+        Delete();
+        return copied;
+    }
+
+    /// <summary>
+    /// Edit &gt; Paste with the box selected alone: the copied boxes go last in the group below the box, or into a new
+    /// group below it, with their text, look and template. Returns the new boxes, the boxes of copied branches included.
+    /// </summary>
+    public IReadOnlyList<Box> Paste(CopiedBoxes copied)
+    {
+        ArgumentNullException.ThrowIfNull(copied);
+        return ChartEdit.Paste(this, copied);
+    }
+
+    /// <summary>
     /// Moves the box, with the boxes below it, as dragging it with the selection tool and dropping it on
     /// <paramref name="target"/> does: before or after the target in its group, or below it as its subordinate
     /// (docs/editing.md#moving-a-box).

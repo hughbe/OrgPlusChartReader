@@ -390,13 +390,18 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x43A4CA` | `CHF_SelMsgL`: selects or deselects a group's lines; message `0x452` (Select > Group) selects them all | [editing](../editing.md#group-styles) |
 | `0x4194DC` | makes co-managers: a silent position last, and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
 | `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
-| `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers) |
+| `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers), [paste](../editing.md#copy-cut-and-paste) |
 | `0x43ABCA` | `CHF_SelPos`: a press on a box; selects it, or for a selected box marks it for text editing or lets it move | [editing](../editing.md#selecting) |
 | `0x43B28B` | `CHF_SelLine`: selects the lines under a selection rectangle | [editing](../editing.md#selecting) |
 | `0x4A5E36` | the selection tool's button release: ends a drag and calls `0x415177` | [editing](../editing.md#moving-a-box) |
 | `0x415177` | moves a box: within its group with `0x428CFF`, otherwise out with `0x4294D2` and in with `0x426DD1` or as a new group with `0x4281FA` | [editing](../editing.md#moving-a-box) |
 | `0x43B844` | `CHF_InvPos`: the drop zone under the mouse (11 before, 12 after, 13 and 14 in a column, 18 below) | [editing](../editing.md#moving-a-box) |
 | `0x429FB8` | marks the shared sizes a group set to be worked out again | [editing](../editing.md#moving-a-box) |
+| `0x40A649` | Edit > Copy (203) and the copy Cut (202) makes: with every box selected, Copy copies the whole document (`0x40A4FD`), and otherwise the selection (`0x409C2B`) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40FD93` | Edit > Paste (205) on a box: fills a box that shows nothing with the one box copied, and otherwise makes the copied groups (`0x40F279`) and joins them to the group below the box (`0x42932D`, `0x427FCA`, `0x4191F5`, `0x4281FA`) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40F279` | makes a paste's groups, each with the copied group's style, lines and gaps, and its boxes with their copied sizes | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40EE23` | gives a pasted box its connector slots (`+0xC4`) and copies their connectors; marks the box to be measured (flag 2) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x418BFB` | joins two groups; with its fifth argument (a paste's, through `0x4191F5` and `0x4190CC`) it keeps a group's silent positions that may stand anywhere by adding one with `0x4289B6` | [editing](../editing.md#copy-cut-and-paste) |
 | `0x4291AF` | takes a group's boxes, and the groups below them, out of their levels' shared sizes | [box size](../rendering/box-size.md#shared-sizes) |
 | `0x4F4910`, `0x4DF081` | Text > Font (401): fills the Font dialog with what the selected text has in common, then sets what it returns | [editing](../editing.md#text-styles) |
 | `0x404CFF` | `_PGSetLine`: a Lines command on a group's selected segments: thickness (`+0xA8`), None (flag `0x800`) or pattern | [editing](../editing.md#line-styles) |

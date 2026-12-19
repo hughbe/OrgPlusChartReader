@@ -34,12 +34,13 @@ public class EditingTests
         var chart = OrganizationChart.Open(Path.Combine(AppContext.BaseDirectory, "Editing", edit.GetProperty("base").GetString() + ".opx"));
         Box? selected = null;
         int dragged = 0;
-        bool allLines = false, group = false, refused = false;
+        bool allLines = false, group = false, refused = false, branch = false, all = false;
+        CopiedBoxes? copied = null;
         foreach (var step in edit.GetProperty("steps").EnumerateArray())
         {
             var a = step.EnumerateArray().ToArray();
             if (a[0].GetString() is not ("command" or "colour" or "font"))
-                group = false;
+                group = branch = all = false;
             switch (a[0].GetString())
             {
                 case "tool":
@@ -202,6 +203,25 @@ public class EditingTests
                 case "text":
                     // The text tool clicked at a point, and text typed.
                     chart.DrawText(new System.Drawing.Point(a[1].GetInt32(), a[2].GetInt32()), a[3].GetString()!);
+                    break;
+                case "command" when a[1].GetInt32() == 1107:
+                    // Select > Branch, which Copy then takes.
+                    branch = true;
+                    break;
+                case "command" when a[1].GetInt32() == 1101:
+                    // Select > All.
+                    all = true;
+                    break;
+                case "command" when a[1].GetInt32() == 203:
+                    copied = all ? chart.CopyAll() : selected!.Copy(branch ? CopyScope.Branch : group ? CopyScope.Group : CopyScope.Box);
+                    break;
+                case "command" when a[1].GetInt32() == 202:
+                    copied = selected!.Cut();
+                    selected = null;
+                    break;
+                case "command" when a[1].GetInt32() == 205:
+                    // A paste that would make the chart too large is undone when the chart is saved, as typing is.
+                    selected!.Paste(copied!);
                     break;
                 case "command" when a[1].GetInt32() == 211:
                     // A command the program refused (its menu item greyed) changed nothing.
@@ -395,7 +415,7 @@ public class EditingTests
 
     private static bool Made(JsonElement step) => step[0].GetString() switch
     {
-        "command" => step[1].GetInt32() is 101 or 211 or 1106 or 1109 or (>= 1700 and <= 1712) or (>= 1801 and <= 1803)
+        "command" => step[1].GetInt32() is 101 or 202 or 203 or 205 or 211 or 1101 or 1106 or 1107 or 1109 or (>= 1700 and <= 1712) or (>= 1801 and <= 1803)
             || Commands.ContainsKey(step[1].GetInt32()),
         "colour" => step[1].GetInt32() is 404 or 511 or 512 or 513 or 611,
         _ => true,

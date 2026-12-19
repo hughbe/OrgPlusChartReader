@@ -101,7 +101,15 @@ public static partial class ProgramSave
         // edit put them, which can differ from an open of the same records (docs/editing.md#laying-out-after-an-edit).
         var replayed = chart.Edits is { } edits ? ChartEdit.Replay(edits, fonts) : default;
         if (replayed.Refused is { Count: > 0 } refused)
+        {
             ChartEdit.Undo(chart, refused);
+            // A refused paste put back the records as they were before it, which are read again.
+            if (refused.Exists(static r => r.BeforePaste is not null))
+            {
+                model = Chart.From(chart);
+                layout = ChartLayout.Compute(model, fonts);
+            }
+        }
         var pages = replayed.Pages ?? layout.Pages;
         if (chart.DrawnText is { } drawnText)
         {
@@ -137,7 +145,7 @@ public static partial class ProgramSave
         var groups = replayed.Groups ?? layout.Read;
         if (global?.Records.OfType<GlobalInfoRecord>().FirstOrDefault() is { } info)
         {
-            SetGlobalInfo(info, groups, chart.CurrentBoxIsSet);
+            SetGlobalInfo(info, groups, chart.CurrentBoxIsSet, chart.SelectedBoxCount);
             chart.CurrentBoxIsSet = false;
             if (info.Magnification < 0)
             {
@@ -167,7 +175,15 @@ public static partial class ProgramSave
             var defaults = new Defaults(layoutDefaults, lines, lineFlags, palette);
             WriteGroups(canvas, groups, defaults);
             SetShapes(canvas, model, layout, defaults, fileLine, fileLineShadow, chart.Drawn, keep);
-            RenumberReferences(canvas, groups, fileNumbers.ToDictionary(n => n.Key, n => groups.Groups[n.Key.Group]!.Entries[n.Value].Order));
+            // A box the replayed groups don't have, such as one of a paste the program refused, keeps no reference.
+            var renumbered = new Dictionary<(int Group, int Order), int>(fileNumbers.Count);
+            foreach (var ((g, order), index) in fileNumbers)
+            {
+                if (groups.Groups.ElementAtOrDefault(g) is { } group && index < group.Count)
+                    renumbered[(g, order)] = group.Entries[index].Order;
+            }
+
+            RenumberReferences(canvas, groups, renumbered);
             if (canvas.Records.OfType<BodyInfoRecord>().FirstOrDefault() is { Payload.Length: >= 4 } body)
             {
                 // Offset 2 counts the boxes the save numbered (0x46FC48).
@@ -1163,7 +1179,7 @@ public static partial class ProgramSave
     }
 
     // docs/format/records/0x0ffd-global-info.md: what the open reads and the save writes back.
-    internal static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups, bool currentBoxIsSet = false)
+    internal static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups, bool currentBoxIsSet = false, int? selectedCount = null)
     {
         info.Version = 4;
         info.IncludeTitleInExportedPictures = true;
@@ -1181,7 +1197,7 @@ public static partial class ProgramSave
 
         if (!currentBoxIsSet)
             (info.CurrentBoxGroupId, info.CurrentBoxPosition) = (group, position);
-        info.SelectedBoxCount = (ushort)selected;
+        info.SelectedBoxCount = (ushort)(selectedCount ?? selected);
     }
 
     internal static void WalkSelection(ChartGroups groups, Group group, ref short current, ref short position, ref int selected)

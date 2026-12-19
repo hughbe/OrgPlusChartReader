@@ -22,7 +22,7 @@ internal sealed partial class ChartEdit
 
     // What a new box takes from the box a tool was used on and from its group, and the window's settings for new
     // groups (0x41179E's first reads).
-    private struct Look
+    internal struct Look
     {
         public int Width, Height;
         public int BorderOuter, BorderGap, BorderInner, BorderStyle;
@@ -237,7 +237,18 @@ internal sealed partial class ChartEdit
                 throw new ArgumentOutOfRangeException(nameof(tool), tool, null);
         }
 
-        // Each new box takes the box's look, with the size it was given.
+        TakeLook(target, at, look);
+        MarkUp(group);
+        if (tool != BoxTool.Manager)
+            selected = (target, at);
+        Select(selected.Group, selected.Index);
+        _current = (selected.Group.Id, selected.Index);
+        return (target, at);
+    }
+
+    // Each new box takes the box's look, with the size it was given.
+    private void TakeLook(Group target, int at, in Look look)
+    {
         ref var e = ref target.Entries[at];
         e.StoredHeight = look.Height;
         e.StoredWidth = look.Width;
@@ -256,13 +267,6 @@ internal sealed partial class ChartEdit
             _levels.Remove(target, ref e, at);
             _levels.Add(target, ref e, at);
         }
-
-        MarkUp(group);
-        if (tool != BoxTool.Manager)
-            selected = (target, at);
-        Select(selected.Group, selected.Index);
-        _current = (selected.Group.Id, selected.Index);
-        return (target, at);
     }
 
     // 0x4381F6 with flags 2 and 8: a group and each group above it are to be laid out again, and each entry a group

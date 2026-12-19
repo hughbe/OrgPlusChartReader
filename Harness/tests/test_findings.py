@@ -9114,3 +9114,33 @@ def test_no_border_keeps_a_single_lines_widths(chart):
     finally:
         chart.open = opened
     assert calls == [((67, 49), (2, 0, 0, 1500), 0x2000), ((75, 57), (2, 0, 0, 1502), 0)]
+
+
+def test_paste_on_a_box_that_shows_nothing_fills_it(chart):
+    """docs/editing.md#copy-cut-and-paste: with one box copied, Paste on a box the Subordinate tool has just made, which
+    shows no text, gives that box the copied box's records instead of adding one below it."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    def boxes(data):
+        return len(opx.parse(data).find(0x0051))
+    made = [["select", "B02"], ["command", 203], ["tool", 3004, "B01"]]
+    edits.run(chart, base, made)
+    before = boxes(chart.save())
+    edits.run(chart, base, made + [["command", 205]])
+    after = chart.save()
+    assert boxes(after) == before
+    assert after.count(b"B02") == 2
+
+
+def test_a_paste_past_the_size_limit_changes_nothing(chart):
+    """docs/editing.md#copy-cut-and-paste: Select > All, Copy and Paste on B01 of Tree00 would pass 22 by 17 inches.
+    The program says so and saves the chart as it did before the paste, with B01 selected."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    picked = [["command", 1101], ["command", 203], ["deselect"], ["select", "B01"]]
+    edits.run(chart, base, picked)
+    before = chart.save()
+    edits.run(chart, base, picked + [["command", 205]])
+    assert chart.save() == before

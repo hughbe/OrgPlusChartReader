@@ -9,7 +9,7 @@ namespace OrgPlusChartReader;
 /// (<see cref="Text"/>), or a command of the Boxes or Styles menu on it alone (<see cref="Change"/>).</summary>
 internal readonly record struct EditStep(BoxTool? Tool, int Group, int Index, int Field = -1, string? Text = null,
     string? OldText = null, Action<ChartEdit, Group, int>? Change = null, bool Whole = false, MoveTarget? Move = null,
-    bool Lines = false, bool Deselect = false, ConnectStep? Connect = null);
+    bool Lines = false, bool Deselect = false, ConnectStep? Connect = null, PasteStep? Paste = null, CopyStep? Copy = null);
 
 /// <summary>A connector drawn from the step's box to another box: the other box's group and place, the sides, and the
 /// connector's record, whose offset the replay sets as the program's first routing does.</summary>
@@ -20,7 +20,7 @@ internal readonly record struct MoveTarget(int Group, int Index, Placement Place
 
 /// <summary>A typed text the program refused: the box's group and place once the edits are done, the field, the text it
 /// keeps, and whether it was the last edit.</summary>
-internal readonly record struct RefusedText(int Group, int Index, int Field, string OldText, bool Last);
+internal readonly record struct RefusedText(int Group, int Index, int Field, string? OldText, bool Last, byte[]? BeforePaste = null);
 
 /// <summary>The edits made to a chart since it was opened: the chart as it was, its connectors, and each edit in turn.</summary>
 internal sealed class EditLog(OrganizationChart chart)
@@ -141,12 +141,13 @@ internal sealed partial class ChartEdit
 
     // Notes an edit about to be made on the box at (group, index), and the chart as it was before its first edit.
     private void Log(BoxTool? tool, Group group, int index, int field = -1, string? text = null, string? old = null,
-        Action<ChartEdit, Group, int>? change = null, bool whole = false, MoveTarget? move = null, bool lines = false)
+        Action<ChartEdit, Group, int>? change = null, bool whole = false, MoveTarget? move = null, bool lines = false,
+        PasteStep? paste = null, CopyStep? copy = null)
     {
         var log = _chart.Edits ??= new EditLog(_chart);
         // The box is clicked, which deselects every drawing object.
         _chart.DeselectDrawings();
-        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old, change, whole, move, lines));
+        log.Steps.Add(new EditStep(tool, group.Id, index, field, text, old, change, whole, move, lines, Paste: paste, Copy: copy));
     }
 
     /// <summary>
@@ -179,6 +180,26 @@ internal sealed partial class ChartEdit
             }
 
             var edit = BeginOn(chart, read);
+            if (step.Copy is { } copy)
+            {
+                // Copy changes no box: the copy is made again from the chart laid out. Select > All first selects
+                // every box and line, which the program doesn't lay out again either.
+                if (copy.All)
+                {
+                    edit.SelectAll();
+                    copy.Copied.Replayed = edit.CopyChart();
+                    edit.Commit();
+                    read = edit.Renumbered();
+                }
+                else
+                {
+                    var from = edit.Group(step.Group) ?? throw new InvalidOperationException($"The copy's group {step.Group} isn't in the chart.");
+                    copy.Copied.Replayed = edit.CopyOf(from, step.Index, copy.Scope, copy.Cut);
+                }
+
+                continue;
+            }
+
             if (step.Deselect)
             {
                 // Deselecting changes no box, so the program doesn't lay the chart out again.
@@ -189,8 +210,19 @@ internal sealed partial class ChartEdit
             }
 
             var group = edit.Group(step.Group) ?? throw new InvalidOperationException($"The edit's group {step.Group} isn't in the chart.");
-            bool clear = step.Tool is null && step.Text is null && step.Change is null && step.Move is null;
-            if (step.Move is { } move)
+            // A paste the program refuses leaves the chart as it was, so the groups before it are kept apart.
+            var readBefore = step.Paste is null ? read : read with
+            {
+                Groups = Array.ConvertAll(read.Groups, g => g?.CopyAs(g.Id)),
+                Levels = read.Levels.Copy(),
+            };
+            var recordsBefore = step.Paste is null ? null : chart.ToBytes();
+            bool clear = step.Tool is null && step.Text is null && step.Change is null && step.Move is null && step.Paste is null;
+            if (step.Paste is { } pasted)
+            {
+                edit.Paste(group, step.Index, pasted.Copied.Replayed ?? pasted.Copied.Clip);
+            }
+            else if (step.Move is { } move)
             {
                 var to = edit.Group(move.Group) ?? throw new InvalidOperationException($"The move's group {move.Group} isn't in the chart.");
                 edit.Move(group, step.Index, to, move.Index, move.Placement);
@@ -241,6 +273,30 @@ internal sealed partial class ChartEdit
                 (pages, _, laidOut) = edit.LayOut(read, fonts, clear: false);
                 Follow(live, edit);
             }
+            else if (result == LayoutResult.TooBig && step.Paste is not null)
+            {
+                // Laid out, the chart would be larger than 22 by 17 inches: the program says so and leaves the chart as
+                // it was before the paste, with the box pasted on selected (docs/editing.md#copy-cut-and-paste).
+                // The edits after it would have to be made again on the chart as it was.
+                for (int later = k + 1; later < log.Steps.Count; later++)
+                {
+                    if (log.Steps[later] is not ({ Copy: not null } or { Deselect: true }))
+                        throw new NotSupportedException("A paste the program refuses as too large can only be undone when no edit follows it.");
+                }
+
+                chart.Records.Clear();
+                chart.Records.AddRange(new OrganizationChart(recordsBefore!).Records);
+                edit = BeginOn(chart, readBefore);
+                group = edit.Group(step.Group)!;
+                refused.Add((edit.BoxOf(group.Entries[step.Index])!, step, k == log.Steps.Count - 1));
+                edit.Select(group, step.Index);
+                edit._current = (group.Id, step.Index);
+                edit._selectionCount = 1;
+                edit.Commit();
+                read = edit.Renumbered();
+                (pages, _, laidOut) = edit.LayOut(read, fonts, clear: false);
+                Follow(live, edit);
+            }
 
             if (live.Count > 0)
             {
@@ -256,7 +312,7 @@ internal sealed partial class ChartEdit
         foreach (var (box, step, last) in refused)
         {
             var (group, index) = done.Locate(box);
-            where.Add(new RefusedText(group.Id, index, step.Field, step.OldText!, last));
+            where.Add(new RefusedText(group.Id, index, step.Field, step.OldText, last, step.Paste?.Before));
         }
 
         return (read, pages, where);
@@ -264,16 +320,29 @@ internal sealed partial class ChartEdit
 
     /// <summary>
     /// Puts back in <paramref name="chart"/> what the program refused of its edits: each typed text that made the chart
-    /// too large has its old text back, and when the last edit was refused its box is the current box
+    /// too large has its old text back, each paste that did loses the template it added, and when the last edit was
+    /// refused its box is the current box
     /// (docs/editing.md#typing-a-boxs-text).
     /// </summary>
     public static void Undo(OrganizationChart chart, List<RefusedText> refused)
     {
+        // A refused paste, which no edit follows, puts back the records as they were before it.
+        foreach (var text in refused)
+        {
+            if (text.BeforePaste is { } before)
+            {
+                chart.Records.Clear();
+                chart.Records.AddRange(new OrganizationChart(before).Records);
+            }
+        }
+
         var edit = Begin(chart);
         foreach (var text in refused)
         {
             var group = edit.Group(text.Group)!;
-            edit.BoxOf(group.Entries[text.Index])!.TextRecord(text.Field)!.Value = text.OldText;
+            if (text.OldText is not null)
+                edit.BoxOf(group.Entries[text.Index])!.TextRecord(text.Field)!.Value = text.OldText;
+
             if (text.Last && edit._info is { } info)
             {
                 (info.CurrentBoxGroupId, info.CurrentBoxPosition) = ((short)text.Group, (short)text.Index);

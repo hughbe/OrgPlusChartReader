@@ -11,6 +11,10 @@ public partial class OrganizationChart
     // it is, not as the open reads it (ProgramSave.SetGlobalInfo).
     internal bool CurrentBoxIsSet { get; set; }
 
+    // How many boxes the window counts as selected, when the last edit selected boxes without counting them (Paste of a
+    // copy of the whole chart); otherwise the save counts the selected boxes.
+    internal int? SelectedBoxCount { get; set; }
+
     // The edits made through the chart's boxes, which the save plays again to lay the chart out as the program would
     // hold it (ChartEdit.Replay).
     internal EditLog? Edits { get; set; }
@@ -85,6 +89,10 @@ public partial class OrganizationChart
             }
         }
     }
+
+    /// <summary>Edit &gt; Copy with every box selected (Select &gt; All), which leaves every box selected
+    /// (docs/editing.md#copy-cut-and-paste).</summary>
+    public CopiedBoxes CopyAll() => ChartEdit.CopyAll(this);
 
     /// <summary>
     /// Deselects every box and drawing object, as a click with the selection tool on an empty part of the page does.
