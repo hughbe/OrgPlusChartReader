@@ -18,6 +18,19 @@ Each end runs out to a **stub**: the first offset for the start, the third for t
 
 The three offsets go to the path's movable segments in order: a path with three gets all three, a path with two the first and second, a path with one the first.
 
+## Routing sets the offsets
+
+The program routes a connector each time it paints the chart, and the routing can change the stored offsets. The ends are ordered first, as in [before routing](#before-routing).
+
+**Unset offsets.** When any offset is 0, each 0 is set to a stub worked out from the start box's group's gap from the joining line to the boxes ([`0x0054`](../format/records/0x0054-box-layout.md) offset 12): the gap and 4 when the gap is under 9, otherwise the gap less 4. The default gap of 22 gives 18. A connector the tool has just drawn is routed with all three offsets unset.
+
+Only two pairs of sides change the offsets further: a left start with a right end, and a top start with a bottom end. Measured along the sides' direction, across for left and right and down for top and bottom:
+
+- **Facing.** When the end box lies wholly beyond the start's side, the route turns once in the gap between them. If the two ends are within 8 of level, the route is straight and nothing changes. For a top and a bottom, the start's middle counts 4 further over when either side is taken by the box's own lines ([sides taken](#sides-taken-by-a-boxs-own-lines)). Otherwise, with half the gap between the boxes, the first offset becomes that half when the offsets were unset, and is cut to twice the half less 1 when it is at least twice the half.
+- **Apart.** When the boxes don't overlap the other way, the route crosses half way between the ends, each end moved 4 towards the other when its side is taken. With that half distance, the second offset becomes it when the offsets were unset, and is cut to twice it less 1 when it is at least twice it.
+
+Offsets the routing sets stay in the file. An edit that moves the boxes later routes the connector again from those offsets.
+
 ## Routes
 
 ### Two tops, or two bottoms
@@ -87,6 +100,8 @@ So between two boxes in a row, two tops both move inwards, and a bottom start mo
 - **Shadows** are as [line shadows](connecting-lines.md#connectors-and-drawn-lines).
 
 ## Evidence
+
+- The router is `0x44FFA1`, called by `0x44F1E4` as the chart is painted, with each box's rectangle inset by its line room. The library's port is `ChartLayout.Route`, and `EditingTests` checks it on each connector case in `Data/edits.json.gz`.
 
 - Measured on the program-written samples in `Samples/Generated/Connector`, and by setting the record's fields on every pair of sides: between boxes in rows, pairs, fours and columns, and between boxes at different levels, with offsets of 18 and with unequal ones (10, 30, 25 and 25, 7, 12).
 - The program-written samples are two boxes side by side in a pairs group, and two boxes one above another in a column (`Column…`). The program refuses a drag to the lower box's top.

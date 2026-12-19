@@ -395,6 +395,18 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x43B844` | `CHF_InvPos`: the drop zone under the mouse (11 before, 12 after, 13 and 14 in a column, 18 below) | [editing](../editing.md#moving-a-box) |
 | `0x429FB8` | marks the shared sizes a group set to be worked out again | [editing](../editing.md#moving-a-box) |
 | `0x4291AF` | takes a group's boxes, and the groups below them, out of their levels' shared sizes | [box size](../rendering/box-size.md#shared-sizes) |
+| `0x4F4910`, `0x4DF081` | Text > Font (401): fills the Font dialog with what the selected text has in common, then sets what it returns | [editing](../editing.md#text-styles) |
+| `0x404CFF` | `_PGSetLine`: a Lines command on a group's selected segments: thickness (`+0xA8`), None (flag `0x800`) or pattern | [editing](../editing.md#line-styles) |
+| `0x405340` | `_PGSetLineColor`: sets a group's line colour (`+0xAC`) when any of its segments is selected | [editing](../editing.md#line-styles) |
+| `0x43DB0F` | Select > Connecting Lines (1109, message `0x455`): selects every group's segments and no box | [editing](../editing.md#line-styles) |
+| `0x468EC0` | notes that the chart has a colour palette (`0x531670`), so the save writes every text run's and line's colour | [editing](../editing.md#colour-palettes) |
+| `0x4A57DC` | a drawing tool's button press: starts the drag, or for the connector tool takes the box and side | [editing](../editing.md#drawing-tools) |
+| `0x4A42B7` | keeps a drawing tool's drag inside the page's margins, scrolling the window | [editing](../editing.md#drawing-tools) |
+| `0x4A74B9` | the text tool's click: opens a text control at the point, or edits the box or title clicked | [editing](../editing.md#text-boxes) |
+| `0x47B10A`, `0x47BC30` | measure a text box's lines and make the text box when its typing ends | [editing](../editing.md#text-boxes) |
+| `0x446EFF`, `0x447452` | a box's four connector slots: gives a connector's end a free slot, or refuses it | [editing](../editing.md#connectors) |
+| `0x44F1E4` | paints the connectors, routing each first with the boxes' rectangles inset by their line room | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
+| `0x44FFA1` | routes a connector: fills unset offsets with a stub and sets the turn for facing or apart boxes | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
 
 ## Exported functions
 

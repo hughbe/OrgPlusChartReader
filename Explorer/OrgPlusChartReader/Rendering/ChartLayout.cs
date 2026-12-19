@@ -267,6 +267,21 @@ public sealed partial class ChartLayout
         return layout;
     }
 
+    // A layout of groups an edit laid out, with its boxes placed: what the program holds between edits.
+    internal static ChartLayout Placed(Chart chart, FontCatalog fonts, ChartGroups read, GroupLayout groups, Pages pages)
+    {
+        var layout = new ChartLayout(chart, fonts, read, groups, pages, null);
+        layout.PlaceBoxes();
+        return layout;
+    }
+
+    // The index in Chart.Boxes of the box at a group's entry.
+    internal int BoxAt(int group, int index)
+    {
+        int box = Read.Groups[group]!.Entries[index].Box;
+        return ChartBoxes is { } map ? map[box] : box;
+    }
+
     /// <summary>Takes each box's placement from the group entry the walk finds it in.</summary>
     private void PlaceBoxes()
     {
@@ -406,6 +421,9 @@ public sealed partial class ChartLayout
     // ----- text ------------------------------------------------------------------------------------------------
 
     private readonly List<(int Font, int Points, bool Bold, bool Italic, FontSize Size)> _sizes = [];
+
+    // The font a shape's text is measured in.
+    internal FontSize ShapeFont(int shape) => FontFor(_chart.Shapes[shape].TextStyle);
 
     private FontSize FontFor(in TextStyle style)
     {

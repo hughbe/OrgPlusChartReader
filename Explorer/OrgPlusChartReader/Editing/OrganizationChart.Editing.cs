@@ -85,4 +85,37 @@ public partial class OrganizationChart
             }
         }
     }
+
+    /// <summary>Sets the thickness of every connecting line, as Select &gt; Connecting Lines and then
+    /// Lines &gt; Thickness do. <see cref="LineThickness.None"/> hides them.</summary>
+    public void SetLineThickness(LineThickness thickness) => ChartEdit.AllLines(this, ChartEdit.Thickness(thickness));
+
+    /// <summary>Sets the pattern of every connecting line, as Select &gt; Connecting Lines and then Lines &gt; Style
+    /// do. A hidden line is shown again.</summary>
+    public void SetLinePattern(LinePattern pattern) => ChartEdit.AllLines(this, ChartEdit.Pattern(pattern));
+
+    /// <summary>Sets the colour of every connecting line, as Select &gt; Connecting Lines and then Lines &gt; Color
+    /// do.</summary>
+    public void SetLineColor(System.Drawing.Color color) => ChartEdit.AllLines(this, ChartEdit.LineColour(color));
+
+    /// <summary>
+    /// The chart's background colour, as Chart &gt; Background Color sets it, or null for the default, which is the
+    /// window's colour (docs/format/records/0x0020-page-info.md).
+    /// </summary>
+    public System.Drawing.Color? BackgroundColor
+    {
+        get => EnumerateRecords().OfType<BodyInfoRecord>().FirstOrDefault() is { } info && info.Payload.Span[19] != 1
+            ? info.BackgroundColor : null;
+        set
+        {
+            var info = EnumerateRecords().OfType<BodyInfoRecord>().FirstOrDefault()
+                ?? throw new InvalidDataException("The chart has no page info.");
+            // The default is stored as the window's colour, white in the program's usual scheme, with the flag byte 1
+            // and the high byte 0xFF; a colour as it is, with both 0.
+            info.BackgroundColor = value ?? System.Drawing.Color.White;
+            info.Payload.Span[19] = value is null ? (byte)1 : (byte)0;
+            info.ColorHighByte = value is null ? (ushort)0xFF : (ushort)0;
+            Edits ??= new EditLog(this);
+        }
+    }
 }

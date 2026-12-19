@@ -57,9 +57,11 @@ Every edit the harness makes matches the C# library ([editing](../editing.md)). 
 - ❓ Why Styles commands 307, 310, 311, 317, 320, 321 and 331 are greyed out in the harness.
 - ❓ Which group styles `_PGSetBorder` and `_PGSetShadow` treat differently. Every case so far is a box in a row.
 - ❓ What a border command measures: the program calls `0x41A98D`, the library measures the box as a tool does. The colour commands don't measure the box in the program, and do in the library; the saves match either way.
-- ❓ What happens to a connector that names a box Clear takes out (`0x407230`, the connector's `+0x10`).
 - ❓ What typing over a field does to the field's formatting runs.
 - ❓ `OrganizationChart.New()` holds the bytes the program saves for a new chart instead of building it as the program does when `TEMPLATE.MSO` is missing.
+- ❓ Edit > Cut, Copy and Paste of boxes (202, 203, 205) aren't ported. Copy is `0x40A649` and Paste on boxes `0x40FD93`. In the harness, Paste puts the copied boxes below the selected box: last among the boxes below it, or in a new group. Copying every box leaves Paste greyed, and with one box copied and a selected box that shows no text, Paste fills that box instead (`0x40FD93`, entry flag `+0x2C` 0x10).
+- ❓ Hiding and showing a branch: the program has `_PGShowPos` and `_PGShowBr`, but no command in the 1995 build's menus reaches them.
+- ❓ How an edit routes connectors that the file already had: no chart in `Samples/Editing` has connectors, so the cases cover connectors drawn during the edits only.
 
 ## Importing `.ORG`
 

@@ -102,20 +102,20 @@ internal sealed partial class ChartEdit
     }
 
     // Boxes > Border Line Style: the pattern of the border's lines.
-    public static Action<ChartEdit, Group, int> BorderLine(BorderLineStyle style) => (_, group, index) =>
+    public static Action<ChartEdit, Group, int> BorderLine(LinePattern style) => (_, group, index) =>
         group.Entries[index].BorderPattern = style switch
         {
-            BorderLineStyle.Solid => 1,
-            BorderLineStyle.Dotted => 2,
-            BorderLineStyle.Dashed => 3,
+            LinePattern.Solid => 1,
+            LinePattern.Dotted => 2,
+            LinePattern.Dashed => 3,
             _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such line style."),
         };
 
-    public static BorderLineStyle BorderLineOf(Box box)
+    public static LinePattern BorderLineOf(Box box)
     {
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
-        return group.Entries[index].BorderPattern switch { 2 => BorderLineStyle.Dotted, 3 => BorderLineStyle.Dashed, _ => BorderLineStyle.Solid };
+        return group.Entries[index].BorderPattern switch { 2 => LinePattern.Dotted, 3 => LinePattern.Dashed, _ => LinePattern.Solid };
     }
 
     // Boxes > Box Color: the fill, or the default fill (the colour dialog's "default" swatch), which isn't painted.

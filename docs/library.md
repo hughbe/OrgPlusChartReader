@@ -226,7 +226,7 @@ It lays the chart out with the fonts given, because the save writes where the op
 
 ## Editing a chart
 
-A chart's boxes can be added, removed, moved, typed into and styled as the 1995 build's tools, menus and mouse do ([editing](editing.md)). `ProgramSave.Apply` then gives the file the program would save after the same edits:
+A chart's boxes can be added, removed, moved, typed into and styled, and lines, shapes, text boxes and connectors drawn, as the 1995 build's tools, menus and mouse do ([editing](editing.md)). `ProgramSave.Apply` then gives the file the program would save after the same edits:
 
 ```csharp
 var chart = OrganizationChart.New();               // or OrganizationChart.Open("chart.opx")
@@ -252,6 +252,16 @@ chart.Save("edited.opx");
 | `MoveTo(target, placement)` | Drags the box onto `target` and drops it before or after it, or below it as a subordinate. Throws `InvalidOperationException` for a target that is the box or below it. |
 | `Border`, `Shadow`, `BorderLine`, `Fill`, `BorderColor` | The Boxes menu's commands. |
 | `SetGroupStyle(style)` | Select > Group, then a Styles menu command. Throws `InvalidOperationException` for the program's refusals, such as a row style on an assistant, after making the change the program makes instead. |
+| `TextAlignment`, `TextColor`, `SetFont(face, points, style)` | The Text menu's commands on the box. `SetFont` changes only the parts given, as the Font dialog does with a part left blank. |
+| `SetGroupLineThickness`, `SetGroupLinePattern`, `SetGroupLineColor` | Select > Group, then a Lines menu command. |
+
+| Member of `OrganizationChart` | What the program does |
+|---|---|
+| `SetLineThickness`, `SetLinePattern`, `SetLineColor` | Select > Connecting Lines, then a Lines menu command. |
+| `BackgroundColor` | Chart > Background Color. `null` is the dialog's default swatch. |
+| `DrawLine`, `DrawDiagonalLine`, `DrawRectangle` | Drags the drawing tool from one point to the other. Returns `false` when the program makes no shape, for a drag too short. |
+| `DrawText(at, text)` | Clicks the text tool at the point and types the text. Returns `false` where the program makes no text box. |
+| `DrawConnector(from, side, to, side)` | Drags the connector tool from a side of one box to a side of another. Returns `false` for a connector the program refuses: to the box itself, or a fifth on a box. |
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
 

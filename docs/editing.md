@@ -117,6 +117,77 @@ A box can't be dropped on itself, on a selected box, or on a box below it. The p
 
 The shared sizes the box's old and new groups set are worked out again.
 
+## Text styles
+
+The Text menu changes the text of the boxes selected:
+
+| Command | What it sets |
+|---|---|
+| Font (401) | The face, size and style the Font dialog returns. |
+| Color (404) | The text's colour. The dialog's default swatch changes nothing. |
+| Left, Right, Center (407, 408, 409) | The alignment, saved as 0, 2 and 1. |
+
+The Font dialog opens with what the selected text has in common. When the runs differ in face, size or style, the program leaves that part blank (`CF_NOFACESEL`, `CF_NOSIZESEL` or `CF_NOSTYLESEL`). A part left blank is kept as each run had it, and a part chosen is set on every run.
+
+Each command measures the boxes again.
+
+## Line styles
+
+The Lines menu changes the lines selected. Select > Group selects the lines of the selected boxes' groups, and Select > Connecting Lines (1109) selects every group's lines and no box.
+
+| Command | What it sets |
+|---|---|
+| Thickness (1700–1706) | The group's line thickness, the command id less 1700, and shows the lines again if None had hidden them. |
+| None | Hides the lines. The thickness is kept. |
+| Style (1801–1803) | The pattern: solid, dotted, dashed. It shows the lines again. |
+| Color (512) | The colour of the group's lines. |
+
+Select > Connecting Lines leaves the current box's group unset (`0x0FFD` writes -1) and keeps its place.
+
+## The chart's colour
+
+Chart > Background Color (611) sets the chart's background colour (`0x0020` offset 16). The default swatch gives the default colour, which saves the window's colour with the flag at offset 19 set and the high byte at offset 32 `0xFF`.
+
+## Colour palettes
+
+A chart with a colour palette ([`0x0090`](format/records/0x0090-color-palette.md)) lists the palette's colours first in the Color dialog, nine to a row, and the standard colours after them. The save then writes the colour of every text run and every line, where without a palette it writes only those that differ from the defaults.
+
+## Drawing tools
+
+The drawing tools add a shape after the others and select it alone. Boxes stay selected. A shape drawn keeps the rectangle the tool gave it: the open's rule that keeps shapes on the page ([shapes](rendering/shapes.md#kept-on-the-page)) runs only when a chart is opened.
+
+| Tool | Shape | Made from the drag |
+|---|---|---|
+| Straight line (3009) | Horizontal or vertical line | Horizontal when the drag is at least as wide as it is tall, vertical otherwise. The line keeps the start's row or column and runs to the end's column or row. It is made only when it is at least 10 long. |
+| Diagonal line (3010) | Free line | From corner to corner. A line under 10 one way is made 10 that way, by moving its right or bottom end; under 10 both ways it isn't made. It rises left to right when the drag started at the top right or bottom left. |
+| Rectangle (3012) | Rectangle | From corner to corner, when it is at least 10 each way. |
+| Text (3002) | Text box | See [text boxes](#text-boxes). |
+
+A line is 2 thick, centred on the start's row or column, solid and black, whatever the chart's own line. A rectangle has a single black border, no shadow and the default fill. With a colour palette whose third entry isn't a default colour, a line takes that colour, a rectangle is filled with it, and a rectangle's border takes the seventh entry.
+
+A drag starts only inside the page's margins, and the program keeps the mouse inside them, scrolling the window as it goes. The library takes the two points as given.
+
+## Text boxes
+
+A click with the text tool deselects every box and opens a text control at the point. The current box stays. When the typing ends, the text box is made from the control:
+
+- its left edge is 4 left of the point, and its top edge half a line and 4 above it;
+- it is 8 wider than its widest line and 8 taller than its lines, a line being the font's height and 2;
+- it has no border, no shadow and the default fill, and its text is aligned left and not wrapped;
+- with a colour palette whose third entry isn't a default colour, its border takes the seventh entry and its text the first.
+
+Nothing typed makes no text box. The tool makes a text box only at a point inside the page's margins and at least 72 inside the right and bottom ones. A click on a box or the title edits that box's text instead, and a click elsewhere while a text box is being typed only ends the typing.
+
+## Connectors
+
+The connector tool runs a [connector](format/records/0x0055-connector.md) from a side of one box to a side of another. The button's press picks the first box and side, and its release the second. The program refuses a connector from a box to itself, and a fifth connector on either box, with the message "Drag FROM the edge of one box TO the edge of another box…".
+
+The press on a box deselects every drawing object, even when the connector is then refused. The new connector is selected alone, as a drawn shape is. A click on a box with the selection tool or a box tool also deselects the drawing objects, but choosing a tool doesn't.
+
+The program routes the connector as it paints the chart, and routing sets its offsets ([connectors](rendering/connectors.md#routing-sets-the-offsets)). It routes every connector again after each edit, so an edit that moves boxes can change the offsets of connectors already in the chart.
+
+Clear takes out the connectors of each box it takes out, with their line and arrowhead records.
+
 ## Versions
 
 Everything here is about the 1995 build. Org Plus has its own editing commands, which haven't been run.
@@ -132,6 +203,12 @@ Everything here is about the 1995 build. Org Plus has its own editing commands, 
 - The assistants' style: `0x417E0C` adds the silent position with `0x426DD1`, passing a rectangle on its stack that it never sets. In the harness the size saved is a heap address subtracted from a stack address, for example 63316 by 1060 in `Tree00/Style/Style28`. The harness records these sizes (`silent_sizes` in its cases), and the test puts them in place of the 0 the library saves before comparing.
 - Co-managers: `0x4194DC` gathers the groups with `0x419774`, which splits a group with `0x417636`, adds a silent position with a group below it with `0x4289B6`, and merges groups of assistants with `0x4191F5`.
 - Moving a box: `0x4A5E36` on the button's release calls `0x415177` with the box's place, the target's place and the drop zone. `CHF_InvPos` (`0x43B844`) chooses the zone: 11 before, 12 after, 13 and 14 the same in a column, 18 below. Within a group the box moves with `0x428CFF`. Otherwise it is taken out with `0x4294D2`, inserted with `0x426DD1` or hung in a new group with `0x4281FA`, and the shared sizes are reset with `0x429FB8`. The message is `0x1E`.
+- The Text menu: Font (401) fills the common Font dialog through `0x4F4910` and sets what it returns through `0x4DF081`. The harness's `ChooseFontA` keeps `CF_NOFACESEL`, `CF_NOSIZESEL` and `CF_NOSTYLESEL` for the parts the script leaves unnamed.
+- The Lines menu: `0x41B63B` calls `_PGSetLine` (`0x404CFF`) on each group with a selected line segment (entry below `+0x98`, flag `0x100`), passing the thickness or pattern in a rectangle's second field. Thickness sets the group's `+0xA8` and clears flag `0x800`; None sets `0x800`. Color is `_PGSetLineColor` (`0x405340`), which sets `+0xAC`. Select > Connecting Lines sends message `0x455` to `0x43DB0F`.
+- Colour palettes: when the chart has a `0x0090` record, `0x468EC0` sets the flag at `0x531670`, and the save then writes every text run's colour (`0x46DAD9`) and every line's (`0x46F6D2`, from `0x46B5CF`, `0x46BC34` and `0x46C36C`).
+- The drawing tools: the press is `0x4A57DC` and the release `0x4A5E36`; `0x4A42B7` limits the drag to the page's margins, and `0x44803B` makes the shape.
+- Text boxes: `0x4A74B9` opens the text control, `0x47B10A` measures its lines and `0x47BC30` makes the text box when the typing ends.
+- Connectors: the router is `0x44FFA1`, called by `0x44F1E4` as the chart is painted, with each box's rectangle inset by its line room. `0x446EFF` and `0x447452` keep each box's four connector slots. In `SilentPositions`, `ConnectPastThenClear` saves a first offset of 87: after Clear, half the gap between the boxes is 44, so the offset set when the connector was drawn is cut to 2 × 44 − 1.
 - File > New: command 101. With `TEMPLATE.MSO` at `C:\ORGCHART\TEMPLATE.MSO` the program's save equals opening and saving the template. Without it the harness's save is `Samples/Editing/New.opx` with its box's text set to `B01`.
 
-**Cases.** `orgharness.edits` makes every edit in the program and records the SHA-256 of what it saves, about 870 cases over the charts in `Samples/Editing`: each tool, Clear, typing, each box style and group style on each base, about 170 moves, and edits one after another. `EditingTests` makes each edit through the library, saves with `ProgramSave`, and compares the bytes. They all match.
+**Cases.** `orgharness.edits` makes every edit in the program and records the SHA-256 of what it saves, about 1,900 cases over the charts in `Samples/Editing`: each tool, Clear, typing, each box style and group style on each base, about 170 moves, the Text, Lines and Chart menus, each drawing tool, connectors between each pair of sides, and edits one after another. `EditingTests` makes each edit through the library, saves with `ProgramSave`, and compares the bytes. They all match.

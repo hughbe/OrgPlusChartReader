@@ -39,7 +39,7 @@ The program registers three formats of its own that carry no data. Each is a 2-b
 | `MSOL32` | Copy Setup, which copies a box's label setup |
 | `MSOD32` | copying drawing objects |
 
-The copied data itself stays inside the program, which pastes it from its own memory. With `CF_TEXT`, `CF_DIB` and `CF_BITMAP`, these are the formats the program looks for when it updates its menus, to enable Paste.
+The copied data itself stays inside the program, which pastes it from its own memory. With `CF_TEXT`, `CF_DIB` and `CF_BITMAP`, these are the formats the program looks for when it updates its menus, to enable Paste. It never looks for `CF_METAFILEPICT`, so a metafile alone can't be pasted.
 
 Edit > Paste on the chart pastes a picture from `CF_DIB`, else `CF_BITMAP` (with `CF_PALETTE`). Only a paste over a picture in a box reads `CF_METAFILEPICT`, before the other two. See [pictures](pictures.md#where-pictures-come-from).
 

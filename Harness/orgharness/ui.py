@@ -96,7 +96,9 @@ class UI:
         if found is None:
             raise LookupError(f"no menu command {ident}")
         self._prepare(found[1])
-        item = found[0]
+        # The popups' WM_INITMENUPOPUP may change the item (ModifyMenu gives Paste its "Paste Boxes" text), so it is
+        # found again.
+        item = (user32.find_command(self.emu, self.menu, ident) or found)[0]
         if item["state"] & (user32.MF_GRAYED | user32.MF_DISABLED):
             raise CommandDisabled(f"command {ident} ({item['text'].decode('cp1252')}) is greyed out")
         return user32.send(self.emu, self.frame, WM_COMMAND, ident, 0)

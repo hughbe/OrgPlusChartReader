@@ -43,9 +43,9 @@ Each value places one of the connector's movable segments: it is that segment's 
 
 How the three offsets become a route is in [connectors](../../rendering/connectors.md).
 
-## Same-side connectors
+## Drawing one
 
-When both ends use the same side, the program only draws the connector outward: left to left must run from a box to one further left, and right to right to one further right. Drawn the other way it is refused ("Drag FROM the edge of one box TO the edge of another box…"), so the program never writes one.
+The connector tool runs a connector from any side of one box to any side of another, both ways round. A box holds at most four connectors, whatever their sides, and a connector can't run from a box to itself: the program refuses those ("Drag FROM the edge of one box TO the edge of another box…"), so it never writes one. A new connector is routed as the program paints the chart, which sets its segment offsets ([connectors](../../rendering/connectors.md#routing-sets-the-offsets)). It is followed by a [`0x0056`](0x0056-line.md) line, dotted, 2 thick and black. With a [colour palette](0x0090-color-palette.md#drawing-shapes), the line takes the palette's third entry.
 
 ## Reading
 
@@ -60,4 +60,5 @@ Older files, marked by `0x0FFC`, may store segment offsets of 0, meaning "not se
 
 - In memory a connector is a drawing object of internal type 7, kept in the same list as the drawing shapes.
 - The angled-line tool is the exported `DP_AnglHandler`. The connector handle routine is at `0x455322`.
-- In the samples, `Connectors/Co6` runs from box 1's right side to box 5's right side. `Samples/Generated/Connector` has every pair of sides, and two recipes that record the refusal.
+- In the samples, `Connectors/Co6` runs from box 1's right side to box 5's right side. `Samples/Generated/Connector` has every pair of sides, same sides both ways, and the two refusals (`ItselfRefused`, `FifthRefused`).
+- A box entry keeps four connector slots (`sideObject`). `0x447452` gives the end a free slot, or refuses the end when all four hold connectors or the end is the box the connector starts from. `0x4A5E36` then says message `0x28`. The tool's mouse-down (`0x4A57DC`) takes the start box and side through `0x455322` and `0x44EC7F`; the side comes from where in the box the button is pressed (`0x44EBA1`). The connector is made by `0x44803B` with type 7 and `DP_AnglHandler` message `0xB` (`0x44E20C`), which sets the line's pattern to dotted (in memory 2) and its thickness to 2.

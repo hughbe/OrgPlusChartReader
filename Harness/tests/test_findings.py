@@ -407,13 +407,45 @@ def _paste_on_chart(chart, *formats):
 ])
 def test_chart_paste_ignores_a_metafile(chart, formats, records):
     """docs/format/pictures.md#where-pictures-come-from: Edit > Paste on the chart (0x46271C) never reads
-    CF_METAFILEPICT. With only a metafile it pastes nothing; with a bitmap too it pastes the bitmap."""
+    CF_METAFILEPICT. With only a metafile the Edit menu leaves Paste greyed; with a bitmap too it pastes the bitmap."""
     result = _paste_on_chart(chart, *formats)
     tree = opx.parse(result["saved"])
     assert {r.id for r, _ in tree.root.walk() if r.id in (0x0081, 0x0082, 0x0085)} == records
     if not records:
         assert not tree.find(0x0083)
-        assert result["messages"] == ["You must first select a single box.\nPress F1 for Help."]
+        assert result["refused"] == ["command 205 (&Paste\tCtrl+V) is greyed out"]
+
+
+def test_a_metafile_alone_leaves_paste_greyed_over_a_picture(chart):
+    """docs/format/clipboard.md#marker-formats: the Edit menu's update asks for CF_TEXT, CF_BITMAP, CF_DIB and the
+    program's three marker formats, never CF_METAFILEPICT, so a metafile alone can't be pasted over a box's picture
+    either."""
+    refused = []
+
+    def put(ui):
+        ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270)
+
+    def step(ui):
+        ui.actual_size()
+        left, top, right, bottom = ui.box_rects()[0]
+        for y in ((top + bottom) // 2, top + 20, top + 80):
+            ui.click(ui.chart_window, (left + right) // 2, y)
+        put(ui)
+        try:
+            ui.command(205)
+        except generate.CommandDisabled as exc:
+            refused.append(str(exc))
+    generate.make(chart, generate.Recipe("Picture/Box", "", [step], build=lambda: generate.box_picture()))
+    assert refused == ["command 205 (&Paste\tCtrl+V) is greyed out"]
+
+
+def _metafile_with_dib(data, mm=8, extents=(2540, 1270)):
+    """A metafile on the clipboard with a DIB beside it: the Edit menu enables Paste for CF_DIB but not for
+    CF_METAFILEPICT, and the paste over a picture takes the metafile first."""
+    def put(ui):
+        ui.set_clipboard_metafile(data, mm, *extents)
+        ui.set_clipboard(8, generate._dib(16, 8, 24))
+    return put
 
 
 def _paste_into_box(chart, put, size=(200, 100)):
@@ -444,7 +476,7 @@ def test_a_pasted_metafile_is_kind_1(chart, mm, extents, rect, shown):
     """docs/format/pictures.md#pasting-over-a-picture-in-a-box: a metafile pasted over a picture in a box is one
     0x0085 of kind 1 holding GetMetaFileBitsEx's bits, its rectangle the METAFILEPICT extents x 144 / 2540
     (0x4CDD43), and it is shown fitted inside the old picture's size."""
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, mm, *extents))
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF, mm, extents))
     [chunk] = [bytes(r.payload) for r in tree.find(0x0085)]
     assert struct.unpack_from("<HHHH4h", chunk) == (1, len(generate.SMALL_WMF), 1, 1, 0, 0, *rect)
     assert chunk[16:] == generate.SMALL_WMF
@@ -453,15 +485,14 @@ def test_a_pasted_metafile_is_kind_1(chart, mm, extents, rect, shown):
 
 @pytest.mark.parametrize("size, shown", [((100, 50), (100, 50)), ((400, 300), (400, 200))])
 def test_a_pasted_picture_fits_the_old_ones_size(chart, size, shown):
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270), size)
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF), size)
     assert _box_size(tree) == shown
     box = tree.find(0x0080)[-1].payload
     assert struct.unpack_from("<6I", box, 2) == (*shown, *shown, 0, 0)
 
 
 @pytest.mark.parametrize("formats, records", [
-    (("metafile",), [0x0085]), (("dib",), [0x0085]), (("bitmap",), [0x0081, 0x0082]),
-    (("metafile", "dib"), [0x0085]), (("dib", "bitmap"), [0x0085]), (("metafile", "bitmap"), [0x0085]),
+    (("dib",), [0x0085]), (("bitmap",), [0x0081, 0x0082]), (("metafile", "dib"), [0x0085]), (("dib", "bitmap"), [0x0085]), (("metafile", "bitmap"), [0x0085]),
 ])
 def test_box_paste_takes_a_metafile_first(chart, formats, records):
     """0x4CDEF7 takes CF_METAFILEPICT, else CF_DIB, else CF_BITMAP: a metafile is kind 1, a DIB kind 0."""
@@ -487,7 +518,7 @@ def test_a_pasted_metafile_of_32768_bytes_is_refused(chart, rects, accepted):
     data = generate.wmf([generate.wmf_record(0x020B, 0, 0), generate.wmf_record(0x020C, 500, 1000)] +
                         [generate.wmf_record(0x041B, 10, 20, 10, 10)] * rects)
     assert (len(data) < 32768) == accepted
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(data, 8, 2540, 1270))
+    tree = _paste_into_box(chart, _metafile_with_dib(data))
     verdict = chart.open(opx.serialize(tree))
     assert verdict.accepted == accepted
     if not accepted:
@@ -497,7 +528,7 @@ def test_a_pasted_metafile_of_32768_bytes_is_refused(chart, rects, accepted):
 def test_a_metafile_picture_is_played_into_the_shown_rectangle(chart):
     """docs/rendering/shapes.md#pictures: 0x4620B0 clips to the shown rectangle, sets the window extent to the
     0x0085 rectangle and plays the metafile."""
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270))
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF))
     chart.open(opx.serialize(tree))
     emu = chart.emu
     emu.log_apis = True
@@ -588,11 +619,13 @@ def test_pictures_are_stretched_colour_on_colour(chart):
     """docs/rendering/rasterising.md: the program sets the COLORONCOLOR stretch mode (3) on the device context it
     draws a picture into."""
     emu = chart.emu
-    emu.log_apis = True
+    logging, emu.log_apis = emu.log_apis, True  # put back after: the metafile phase finds its metafiles in the log
     start = len(emu.api_log)
-    chart.open(read(os.path.join(PICTURE, "PasteBitmap8.opx")), metafile=True)
+    try:
+        chart.open(read(os.path.join(PICTURE, "PasteBitmap8.opx")), metafile=True)
+    finally:
+        emu.log_apis = logging
     log = emu.api_log[start:]
-    emu.log_apis = False
     for k, call in enumerate(log):
         if call.name == "StretchDIBits":
             mode = next(c for c in reversed(log[:k]) if c.name == "SetStretchBltMode" and c.args[0] == call.args[0])
@@ -8836,3 +8869,78 @@ def test_the_assistants_style_saves_its_silent_position_at_a_size_it_never_set(c
     base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
     result = edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 325]])
     assert len(result["silent_sizes"]) == 1 and result["silent_sizes"][0] != [0, 0]
+
+
+def _connectors(saved):
+    return [item for item in opx.parse(saved).records() if item.id == 0x0055]
+
+
+def test_a_box_takes_at_most_four_connectors_and_none_to_itself(chart):
+    """docs/editing.md#connectors: the connector tool refuses a connector from a box to itself and a fifth on a box,
+    as its four slots (0x447452) are full, with message 0x28."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    itself = edits.run(chart, base, [["connect", "B02", "left", "B02", "right"]])
+    assert not _connectors(itself["saved"]) and any(m.startswith("Drag FROM") for m in itself["messages"])
+    five = [["connect", "B01", side, box, "top"] for side, box in
+            (("left", "B02"), ("right", "B03"), ("bottom", "B04"), ("top", "B05"), ("left", "B06"))]
+    result = edits.run(chart, base, five)
+    assert len(_connectors(result["saved"])) == 4 and any(m.startswith("Drag FROM") for m in result["messages"])
+
+
+def test_clear_takes_out_a_boxs_connectors_with_their_lines(chart):
+    """docs/editing.md#connectors: Edit > Clear takes out the connectors of the boxes it takes out, with the line
+    record after each."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    drawn = edits.run(chart, base, [["connect", "B02", "bottom", "B04", "bottom"]])["saved"]
+    cleared = edits.run(chart, base, [["connect", "B02", "bottom", "B04", "bottom"], ["select", "B04"],
+                                      ["command", 211]])["saved"]
+    lines = lambda data: sum(item.id == 0x0056 for item in opx.parse(data).records())
+    assert len(_connectors(drawn)) == 1 and not _connectors(cleared)
+    assert lines(drawn) == lines(cleared) + 1
+
+
+@pytest.mark.parametrize("sides, offsets", [
+    (("top", "top"), (18, 18, 18)),
+    (("bottom", "bottom"), (18, 18, 18)),
+])
+def test_a_drawn_connectors_unset_offsets_take_the_stub_from_the_groups_gap(chart, sides, offsets):
+    """docs/rendering/connectors.md#routing-sets-the-offsets: the router (0x44FFA1) sets each unset offset to the start
+    box's group's gap from the joining line to the boxes, 22, less 4; sides other than a left start with a right end
+    or a top start with a bottom end change nothing more."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["connect", "B02", sides[0], "B04", sides[1]]])["saved"]
+    (connector,) = _connectors(saved)
+    assert (_u32(connector, 14), _u32(connector, 18), _u32(connector, 22)) == offsets
+
+
+@pytest.mark.parametrize("start, end, offsets", [
+    ("B12", "B02", (553, 18, 18)),  # facing: B02 lies wholly left of B12, so the turn is half way across the gap
+    ("B07", "B02", (18, 81, 18)),  # apart: B02 overlaps B07 across but is a level above, so the crossing is half way
+])
+def test_a_left_start_with_a_right_end_sets_the_offset_its_route_sizes(chart, start, end, offsets):
+    """docs/rendering/connectors.md#routing-sets-the-offsets: from a box's left side to another's right side the router
+    (0x44FFA1) sets the first offset when the end box lies wholly beyond the start's side, and the second when the
+    boxes don't overlap the other way, to half the distance; the others take the stub of 18."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["connect", start, "left", end, "right"]])["saved"]
+    (connector,) = _connectors(saved)
+    assert (_u32(connector, 14), _u32(connector, 18), _u32(connector, 22)) == offsets
+
+
+@pytest.mark.parametrize("command, alignment", [(407, 0), (408, 2), (409, 1)])
+def test_the_text_menus_alignments_save_as_0_2_and_1(chart, command, alignment):
+    """docs/editing.md#text-styles: Text > Left, Right and Center (407, 408, 409) save the alignment 0, 2 and 1."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["select", "B02"], ["command", command]])["saved"]
+    found = {_u32(item, 2) for item in opx.parse(saved).records() if item.id == 0x0061 and _u16(item, 0) == 7}
+    assert alignment in found  # 0x0061 property 7, the alignment

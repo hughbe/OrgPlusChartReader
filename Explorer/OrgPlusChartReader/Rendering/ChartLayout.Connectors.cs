@@ -225,6 +225,100 @@ public sealed partial class ChartLayout
         return paths;
     }
 
+    /// <summary>
+    /// A connector's offsets once the program has routed it (<c>0x44FFA1</c>;
+    /// docs/rendering/connectors.md#routing-sets-the-offsets): an unset offset takes the stub of the start box's group,
+    /// and the offset the route sizes from the boxes is set to half their gap when any was unset, or else brought
+    /// within the gap. The boxes are indexes in <see cref="Chart.Boxes"/>; a connector just drawn has all three unset.
+    /// </summary>
+    internal (int D1, int D2, int D3) Route(int a, ConnectorRecord.Anchor sa, int b, ConnectorRecord.Anchor sb, int d1, int d2, int d3)
+    {
+        bool unset = d1 == 0 || d2 == 0 || d3 == 0;
+        if (unset)
+        {
+            // The line-to-box gap of the start box's group, 4 more when under 9 and else 4 less (0x44F1E4).
+            int gap = Read.Groups[_chart.Groups[GroupOf(a)].Id]?.LineToBox ?? 22;
+            int stub = gap < 9 ? gap + 4 : gap - 4;
+            if (d1 == 0) d1 = stub;
+            if (d2 == 0) d2 = stub;
+            if (d3 == 0) d3 = stub;
+        }
+
+        if (Rank(sb) < Rank(sa))
+        {
+            (a, b) = (b, a);
+            (sa, sb) = (sb, sa);
+        }
+
+        var (s, e) = (RouterEdges(a), RouterEdges(b));
+        int takenS = Taken(a, sa) ? TakenOffset : 0, takenE = Taken(b, sb) ? TakenOffset : 0;
+        bool across = sa == ConnectorRecord.Anchor.Left && sb == ConnectorRecord.Anchor.Right;
+        if (!across && !(sa == ConnectorRecord.Anchor.Top && sb == ConnectorRecord.Anchor.Bottom))
+            return (d1, d2, d3);
+
+        // Along the sides' direction (x for left and right, y for top and bottom), and the other way.
+        int sNear = across ? s.Left : s.Top, eFar = across ? e.Right : e.Bottom;
+        int sMid = across ? s.Top + (s.Bottom - s.Top) / 2 : s.Left + (s.Right - s.Left) / 2;
+        int eMid = across ? e.Top + (e.Bottom - e.Top) / 2 : e.Left + (e.Right - e.Left) / 2;
+        if (eFar < sNear)
+        {
+            // Facing each other: a straight line when the ends are within 8 of level, else the turn half way across
+            // the gap (the start's middle moved 4 when either side is taken, for top and bottom alone).
+            int moved = !across && (takenS != 0 || takenE != 0) ? TakenOffset : 0;
+            if (Math.Abs(sMid + moved - eMid) < 8)
+                return (d1, d2, d3);
+            int half = (sNear - eFar) / 2;
+            if (unset)
+                d1 = half;
+            else if (d1 >= 2 * half)
+                d1 = 2 * half - 1;
+            else if (d1 <= 0)
+                d1 = half;
+            return (d1, d2, d3);
+        }
+
+        bool apart = across ? s.Bottom < e.Top || e.Bottom < s.Top : s.Right < e.Left || e.Right < s.Left;
+        if (apart)
+        {
+            // Beside each other: across half way between the ends, as moved off taken sides.
+            int sign = sMid < eMid ? 1 : -1;
+            int hs = (eMid - sign * takenE - (sMid + sign * takenS)) / 2;
+            int h = Math.Abs(hs);
+            if (unset)
+                d2 = h;
+            else if (d2 >= 2 * h)
+                d2 = 2 * h - 1;
+            else if (d2 <= 0 && hs < 1)
+                d2 = h;
+        }
+
+        return (d1, d2, d3);
+    }
+
+    // The group entry a box stands at.
+    internal (int Group, int Index)? EntryOfBox(int box)
+    {
+        foreach (var group in Read.Groups)
+        {
+            if (group is null)
+                continue;
+            for (int i = 0; i < group.Count; i++)
+            {
+                if ((uint)group.Entries[i].Box < (uint)Boxes.Length && BoxAt(group.Id, i) == box && (group.Entries[i].Flags & Layout.EntryFlags.Silent) == 0)
+                    return (group.Id, i);
+            }
+        }
+
+        return null;
+    }
+
+    // A box's rectangle as the connector router holds it: its outline, or a box enclosing a group its own part.
+    private (int Left, int Top, int Right, int Bottom) RouterEdges(int box)
+    {
+        var p = ConnectorEdges(box);
+        return (p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.Encloses ? p.OwnBottom - 1 : p.OutlineBottom);
+    }
+
     /// <summary>A segment offset as drawn: 0 is drawn as 22 (docs/rendering/connectors.md#offsets).</summary>
     private static int Offset(uint stored) => stored == 0 ? UnsetOffset : (int)stored;
 

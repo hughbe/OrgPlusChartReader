@@ -349,7 +349,9 @@ public static partial class GroupReader
         /// index, then by name alone, then through the program's aliases (<see cref="LookUpAlias"/>). An index the
         /// table doesn't give is -1 (docs/rendering/text.md#faces).
         /// </summary>
-        private void ReadFonts(IReadOnlyList<OrganizationChartRecord> records)
+        private void ReadFonts(IReadOnlyList<OrganizationChartRecord> records) => Faces = FaceMap(records);
+
+        internal static int[] FaceMap(IReadOnlyList<OrganizationChartRecord> records)
         {
             int count = 0;
             foreach (var record in records.AsSpan())
@@ -358,8 +360,8 @@ public static partial class GroupReader
                     count = Math.Max(count, name.Index + 1);
             }
 
-            Faces = new int[count];
-            Array.Fill(Faces, -1);
+            var faces = new int[count];
+            Array.Fill(faces, -1);
             FontIndexRecord? info = null;
             foreach (var record in records.AsSpan())
             {
@@ -377,8 +379,10 @@ public static partial class GroupReader
                     at = LookUp(face, -1);
                 if (at < 0)
                     at = LookUpAlias(face, out _);
-                Faces[font.Index] = at;
+                faces[font.Index] = at;
             }
+
+            return faces;
         }
 
         /// <summary>A font record's face name: its bytes from offset 2 up to the first NUL, as the program reads
@@ -392,7 +396,7 @@ public static partial class GroupReader
 
         /// <summary>The first installed font with a face name, and a character set unless it is -1 (<c>0x4DDF8C</c>,
         /// <c>0x4DE01E</c>), compared as <c>lstrcmpiA</c> does; or -1.</summary>
-        private static int LookUp(ReadOnlySpan<byte> face, int characterSet)
+        internal static int LookUp(ReadOnlySpan<byte> face, int characterSet)
         {
             var families = FontCatalog.InstalledFamilyNames;
             for (int i = 0; i < families.Length; i++)

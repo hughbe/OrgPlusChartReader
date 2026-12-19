@@ -74,7 +74,7 @@ public sealed class Box
 
     /// <summary>The pattern of the box's border lines. Setting it is Boxes &gt; Border Line Style with the box
     /// selected.</summary>
-    public BorderLineStyle BorderLine
+    public LinePattern BorderLine
     {
         get => ChartEdit.BorderLineOf(this);
         set => ChartEdit.Command(this, ChartEdit.BorderLine(value));
@@ -86,6 +86,64 @@ public sealed class Box
     {
         get => ChartEdit.FillOf(this);
         set => ChartEdit.Command(this, ChartEdit.Fill(value));
+    }
+
+    /// <summary>
+    /// The alignment of the box's text, as its first field has it. Setting it is Text &gt; Left, Right or Center with
+    /// the box selected, which aligns every field (docs/editing.md#text).
+    /// </summary>
+    public TextStyleRecord.TextAlignment TextAlignment
+    {
+        get => (TextStyleRecord.TextAlignment)(TextStyle(TextStyleRecord.TextStyleProperty.Alignment) ?? 1) switch
+        {
+            TextStyleRecord.TextAlignment.Center => TextStyleRecord.TextAlignment.Center,
+            TextStyleRecord.TextAlignment.Right => TextStyleRecord.TextAlignment.Right,
+            _ => TextStyleRecord.TextAlignment.Left,
+        };
+        set => ChartEdit.Command(this, ChartEdit.Alignment(value));
+    }
+
+    /// <summary>
+    /// The colour of the box's text, as its first field starts. Setting it is Text &gt; Color with the box selected,
+    /// which colours all the text of every field.
+    /// </summary>
+    public System.Drawing.Color TextColor
+    {
+        get
+        {
+            uint value = TextStyle(TextStyleRecord.TextStyleProperty.TextColor) ?? 0;
+            return System.Drawing.Color.FromArgb((int)(value & 0xFF), (int)(value >> 8 & 0xFF), (int)(value >> 16 & 0xFF));
+        }
+        set => ChartEdit.Command(this, ChartEdit.TextColour(value));
+    }
+
+    /// <summary>
+    /// Sets the font of all the text of every field, as Text &gt; Font does with the box selected: an installed face,
+    /// a size from 4 to 144 points, and a style of bold, italic, both or neither. A part left null keeps each run's
+    /// own, as the dialog does for a part the user doesn't pick. Underline, which the dialog doesn't offer, is kept.
+    /// </summary>
+    public void SetFont(string? face = null, int? points = null, TextStyleRecord.FontStyleFlags? style = null) =>
+        ChartEdit.Command(this, ChartEdit.Font(face, points, style));
+
+    // The value of a text property as the first field's style section gives it at its start, or null.
+    private uint? TextStyle(TextStyleRecord.TextStyleProperty property)
+    {
+        if (Texts() is not { } texts)
+            return null;
+        foreach (var record in texts.Records)
+        {
+            if (record is not OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles)
+                continue;
+            foreach (var style in styles.Records)
+            {
+                if (style is TextStyleRecord s && s.Property == property && s.CharacterPosition == 0)
+                    return s.Value;
+            }
+
+            return null;
+        }
+
+        return null;
     }
 
     /// <summary>The colour of the box's border. Setting it is Boxes &gt; Border Color with the box selected.</summary>
@@ -100,6 +158,18 @@ public sealed class Box
     /// chart is laid out again and the group's boxes are left selected (docs/editing.md#group-styles).
     /// </summary>
     public void SetGroupStyle(GroupStyle style) => ChartEdit.SetGroupStyle(this, style);
+
+    /// <summary>Sets the thickness of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Thickness do. <see cref="LineThickness.None"/> hides them.</summary>
+    public void SetGroupLineThickness(LineThickness thickness) => ChartEdit.GroupLines(this, ChartEdit.Thickness(thickness));
+
+    /// <summary>Sets the pattern of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Style do. A hidden line is shown again.</summary>
+    public void SetGroupLinePattern(LinePattern pattern) => ChartEdit.GroupLines(this, ChartEdit.Pattern(pattern));
+
+    /// <summary>Sets the colour of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Color do.</summary>
+    public void SetGroupLineColor(System.Drawing.Color color) => ChartEdit.GroupLines(this, ChartEdit.LineColour(color));
 
     internal TextRecord? TextRecord(int field)
     {
@@ -280,12 +350,27 @@ public enum BoxShadow
     TaperedUp,
 }
 
-/// <summary>The patterns of a box's border lines, as Boxes &gt; Border Line Style sets them.</summary>
-public enum BorderLineStyle
+/// <summary>The patterns of a line, as Boxes &gt; Border Line Style sets them for a box's border and Lines &gt; Style
+/// for connecting lines.</summary>
+public enum LinePattern
 {
     Solid,
     Dotted,
     Dashed,
+}
+
+/// <summary>The thicknesses of Lines &gt; Thickness, in view units (1/144 inch). None hides the lines and keeps their
+/// thickness.</summary>
+public enum LineThickness
+{
+    None = 0,
+    Hairline = 1,
+    OnePoint = 2,
+    TwoPoints = 4,
+    ThreePoints = 6,
+    FourPoints = 8,
+    FivePoints = 10,
+    SixPoints = 12,
 }
 
 /// <summary>The group styles of the Styles menu, by the code a file stores (docs/format/layout-styles.md).</summary>

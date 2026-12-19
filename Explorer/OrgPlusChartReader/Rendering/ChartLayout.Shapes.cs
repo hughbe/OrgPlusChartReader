@@ -43,6 +43,16 @@ public sealed partial class ChartLayout
                 right = Math.Max(right, left + MinimumShapeSize);
                 bottom = Math.Max(bottom, top + MinimumShapeSize);
             }
+            else if (shape.Type is ShapeRecord.ShapeType.HorizontalLine or ShapeRecord.ShapeType.VerticalLine)
+            {
+                // The loader makes a straight line as thick as its pen from its top or left edge, whatever the file
+                // stores for the other (0x44803B, then the line record's handler 0x44BD68; a pen of 0 is 1).
+                int pen = Math.Max(1, (int)((shape.Line ?? _chart.DefaultLine)?.Thickness ?? 2));
+                if (shape.Type == ShapeRecord.ShapeType.HorizontalLine)
+                    bottom = top + pen;
+                else
+                    right = left + pen;
+            }
 
             int readLeft = left, readTop = top;
             var room = PageRoom(shape);

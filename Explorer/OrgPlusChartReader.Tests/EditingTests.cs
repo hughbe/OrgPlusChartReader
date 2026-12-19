@@ -34,6 +34,7 @@ public class EditingTests
         var chart = OrganizationChart.Open(Path.Combine(AppContext.BaseDirectory, "Editing", edit.GetProperty("base").GetString() + ".opx"));
         Box? selected = null;
         int dragged = 0;
+        bool allLines = false;
         foreach (var step in edit.GetProperty("steps").EnumerateArray())
         {
             var a = step.EnumerateArray().ToArray();
@@ -71,8 +72,31 @@ public class EditingTests
                     selected = null;
                     break;
                 case "command" when a[1].GetInt32() == 1106:
-                    // Select > Group: the API's group style selects the group itself.
+                    // Select > Group: the API's group style and group lines select the group themselves.
+                    allLines = false;
                     break;
+                case "command" when a[1].GetInt32() == 1109:
+                    // Select > Connecting Lines: the chart's line calls select every line themselves.
+                    allLines = true;
+                    break;
+                case "command" when a[1].GetInt32() is >= 1700 and <= 1712:
+                {
+                    var thickness = (LineThickness)(a[1].GetInt32() - 1700);
+                    if (allLines)
+                        chart.SetLineThickness(thickness);
+                    else
+                        selected!.SetGroupLineThickness(thickness);
+                    break;
+                }
+                case "command" when a[1].GetInt32() is >= 1801 and <= 1803:
+                {
+                    var pattern = (LinePattern)(a[1].GetInt32() - 1801);
+                    if (allLines)
+                        chart.SetLinePattern(pattern);
+                    else
+                        selected!.SetGroupLinePattern(pattern);
+                    break;
+                }
                 case "command" when Commands.TryGetValue(a[1].GetInt32(), out var command):
                     if (edit.TryGetProperty("refused", out _) || edit.TryGetProperty("messages", out _))
                         Assert.Throws<InvalidOperationException>(() => command(selected!));
@@ -81,11 +105,28 @@ public class EditingTests
                     break;
                 case "colour":
                 {
-                    var colour = Swatches[(a[2].GetInt32(), a[3].GetInt32())];
-                    if (a[1].GetInt32() == 511)
-                        selected!.Fill = colour;
-                    else
-                        selected!.BorderColor = colour;
+                    var colour = Swatch(chart, a[2].GetInt32(), a[3].GetInt32());
+                    switch (a[1].GetInt32())
+                    {
+                        case 611: chart.BackgroundColor = colour; break;
+                        case 512 when allLines: chart.SetLineColor(colour!.Value); break;
+                        case 512: selected!.SetGroupLineColor(colour!.Value); break;
+                        case 511: selected!.Fill = colour; break;
+                        case 513: selected!.BorderColor = colour!.Value; break;
+                        default: selected!.TextColor = colour!.Value; break;
+                    }
+
+                    break;
+                }
+                case "font":
+                {
+                    var font = a[1];
+                    selected!.SetFont(font.TryGetProperty("face", out var face) ? face.GetString() : null,
+                        font.TryGetProperty("points", out var points) ? points.GetInt32() : null,
+                        font.TryGetProperty("bold", out var bold) | font.TryGetProperty("italic", out var italic)
+                            ? (bold.ValueKind == JsonValueKind.True ? TextStyleRecord.FontStyleFlags.Bold : 0)
+                              | (italic.ValueKind == JsonValueKind.True ? TextStyleRecord.FontStyleFlags.Italic : 0)
+                            : null);
                     break;
                 }
                 case "drag":
@@ -109,6 +150,34 @@ public class EditingTests
                 }
                 case "select":
                     selected = Named(chart, a[1].GetString()!);
+                    allLines = false;
+                    break;
+                case "draw":
+                {
+                    // A drawing tool dragged from one point to another, in view units.
+                    var start = new System.Drawing.Point(a[2].GetInt32(), a[3].GetInt32());
+                    var end = new System.Drawing.Point(a[4].GetInt32(), a[5].GetInt32());
+                    _ = a[1].GetInt32() switch
+                    {
+                        3009 => chart.DrawLine(start, end),
+                        3010 => chart.DrawDiagonalLine(start, end),
+                        3012 => chart.DrawRectangle(start, end),
+                        _ => throw new InvalidOperationException($"No tool {a[1]}."),
+                    };
+                    break;
+                }
+                case "connect":
+                {
+                    // The connector tool from a side of one box to a side of another.
+                    var first = Named(chart, a[1].GetString()!);
+                    var second = Named(chart, a[3].GetString()!);
+                    // The program says why it refused (the case's messages); a refused connector isn't made.
+                    _ = chart.DrawConnector(first, Anchor(a[2].GetString()!), second, Anchor(a[4].GetString()!));
+                    break;
+                }
+                case "text":
+                    // The text tool clicked at a point, and text typed.
+                    chart.DrawText(new System.Drawing.Point(a[1].GetInt32(), a[2].GetInt32()), a[3].GetString()!);
                     break;
                 case "command" when a[1].GetInt32() == 211:
                     // A command the program refused (its menu item greyed) changed nothing.
@@ -121,11 +190,15 @@ public class EditingTests
         }
 
         // The harness zooms to Actual Size to find a box, and then puts the view back with View > Size to Window,
-        // which shows the whole chart unscrolled. A case of menu commands alone finds no box and leaves the view.
-        if (!edit.GetProperty("steps").EnumerateArray().All(s => s[0].GetString() == "command"))
-        {
-            var info = chart.EnumerateRecords().OfType<GlobalInfoRecord>().First();
+        // which shows the whole chart unscrolled. A case of menu commands and dialogs alone finds no box and leaves the zoom. Every
+        // case first makes the program's windows large enough to show the chart whole and then puts them back
+        // (orgharness.edits.enlarge), which scrolls the chart to the start, unless File > New made a window since.
+        var steps = edit.GetProperty("steps").EnumerateArray().ToList();
+        var info = chart.EnumerateRecords().OfType<GlobalInfoRecord>().First();
+        if (steps.Any(s => s[0].GetString() is "select" or "tool" or "type" or "drag" or "draw" or "text" or "connect"))
             info.Magnification = -1;
+        if (!steps.Any(s => s[0].GetString() == "command" && s[1].GetInt32() == 101))
+        {
             info.HorizontalScrollPosition = 0;
             info.VerticalScrollPosition = 0;
         }
@@ -219,24 +292,58 @@ public class EditingTests
         [314] = b => b.SetGroupStyle(GroupStyle.Stack),
         [325] = b => b.SetGroupStyle(GroupStyle.Assistants),
         [334] = b => b.SetGroupStyle(GroupStyle.CoManagers),
-        [2101] = b => b.BorderLine = BorderLineStyle.Solid,
-        [2102] = b => b.BorderLine = BorderLineStyle.Dotted,
-        [2103] = b => b.BorderLine = BorderLineStyle.Dashed,
+        [2101] = b => b.BorderLine = LinePattern.Solid,
+        [2102] = b => b.BorderLine = LinePattern.Dotted,
+        [2103] = b => b.BorderLine = LinePattern.Dashed,
+        [407] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Left,
+        [408] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Right,
+        [409] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Center,
     };
 
-    // The colour dialog's swatches by row and column, as the program's palette holds them (Colour samples).
-    private static readonly Dictionary<(int Row, int Column), System.Drawing.Color> Swatches = new()
+    // The standard swatches of the Color dialog the cases pick, by row and column (Colour samples): the bottom row's
+    // ninth is the default (generate.DEFAULT_SWATCH) and the top row's ninth is white.
+    private static readonly Dictionary<(int Row, int Column), System.Drawing.Color?> Swatches = new()
     {
+        [(1, 8)] = null,
+        [(0, 8)] = System.Drawing.Color.FromArgb(255, 255, 255),
+        [(0, 0)] = System.Drawing.Color.FromArgb(128, 0, 0),
+        [(0, 1)] = System.Drawing.Color.FromArgb(128, 128, 0),
         [(0, 4)] = System.Drawing.Color.FromArgb(0, 0, 128),
         [(1, 1)] = System.Drawing.Color.FromArgb(255, 255, 0),
     };
 
+    // The swatch at a row and column of the chart's Color dialog: a chart's palette entries come first, nine to a row,
+    // and the standard swatches follow them (docs/format/records/0x0090-color-palette.md).
+    private static System.Drawing.Color? Swatch(OrganizationChart chart, int row, int column)
+    {
+        if (chart.EnumerateRecords().OfType<ColorPaletteRecord>().FirstOrDefault() is { } palette)
+        {
+            int rows = (palette.Count + 8) / 9;
+            if (row < rows)
+                return palette.GetColor(row * 9 + column);
+            row -= rows;
+        }
+
+        return Swatches[(row, column)];
+    }
+
+    private static ConnectorRecord.Anchor Anchor(string side) => side switch
+    {
+        "left" => ConnectorRecord.Anchor.Left,
+        "top" => ConnectorRecord.Anchor.Top,
+        "right" => ConnectorRecord.Anchor.Right,
+        _ => ConnectorRecord.Anchor.Bottom,
+    };
+
     private static bool Made(JsonElement step) => step[0].GetString() switch
     {
-        "command" => step[1].GetInt32() is 101 or 211 or 1106 || Commands.ContainsKey(step[1].GetInt32()),
-        "colour" => step[1].GetInt32() is 511 or 513,
+        "command" => step[1].GetInt32() is 101 or 211 or 1106 or 1109 or (>= 1700 and <= 1712) or (>= 1801 and <= 1803)
+            || Commands.ContainsKey(step[1].GetInt32()),
+        "colour" => step[1].GetInt32() is 404 or 511 or 512 or 513 or 611,
         _ => true,
     };
 
-    private static Box Named(OrganizationChart chart, string name) => chart.Boxes.First(b => b.Name == name);
+    // A box by its name, or a name that starts with it and a space, as the harness finds it (orgharness.edits.box_point).
+    private static Box Named(OrganizationChart chart, string name) =>
+        chart.Boxes.First(b => b.Name == name || b.Name.StartsWith(name + " ", StringComparison.Ordinal));
 }

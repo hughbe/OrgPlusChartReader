@@ -344,6 +344,51 @@ internal sealed partial class ChartEdit
         MarkUp(group);
     }
 
+    /// <summary>
+    /// Deselects every box, as the text tool does before it opens its text control (0x454ABC, called from 0x4A74B9).
+    /// The current box stays.
+    /// </summary>
+    public static void DeselectBoxes(OrganizationChart chart)
+    {
+        var edit = Begin(chart);
+        if (!edit.Deselect())
+            return;
+        // The step is logged with the chart as it was before it, then made again on the chart.
+        edit = Begin(chart);
+        var log = chart.Edits ??= new EditLog(chart);
+        log.Steps.Add(new EditStep(null, -1, -1, Deselect: true));
+        edit.Deselect();
+        edit.Commit();
+    }
+
+    // Takes every box out of the selection; returns whether any was selected. The current box stays the one the
+    // program holds, which after the open is the last selected box its walk found (CurrentPlace).
+    private bool Deselect()
+    {
+        if (_current is null && _info is not null && !_chart.CurrentBoxIsSet)
+        {
+            short group = _info.CurrentBoxGroupId, position = group;
+            int selected = 0;
+            if (Group(RootId) is { } top)
+                ProgramSave.WalkSelection(_read with { Groups = [.. _groups], Root = RootId }, top, ref group, ref position, ref selected);
+            _current = (group, position);
+        }
+
+        bool any = false;
+        foreach (var g in _groups)
+        {
+            if (g is null)
+                continue;
+            foreach (ref var entry in g.Entries.AsSpan())
+            {
+                any |= (entry.Kind & EntryKind.Selected) != 0;
+                entry.Kind &= ~EntryKind.Selected;
+            }
+        }
+
+        return any;
+    }
+
     // The new box is selected alone (0x43DB0F with 0x457).
     private void Select(Group group, int index)
     {

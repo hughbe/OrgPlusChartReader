@@ -943,6 +943,12 @@ public static partial class GroupReader
     /// <summary>The line segments a group of <paramref name="count"/> boxes has room for (<c>0x42799D</c>).</summary>
     internal static int SegmentRoom(int count) => Reader.Room(count);
 
+    /// <summary>The document's face map from its font table: each font index's place in the installed fonts, or -1.</summary>
+    internal static int[] FaceMap(IReadOnlyList<OrganizationChartRecord> fontTable) => Reader.FaceMap(fontTable);
+
+    /// <summary>The first installed font with a face name, and a character set unless it is -1; or -1.</summary>
+    internal static int InstalledFont(ReadOnlySpan<byte> face, int characterSet) => Reader.LookUp(face, characterSet);
+
     /// <summary>The room a box's shadow keeps round it, by its type and offsets (docs/rendering/reach.md).</summary>
     internal static Bounds ShadowRoom(int type, int x, int y) => Reader.ShadowRoom(type, x, y);
 
