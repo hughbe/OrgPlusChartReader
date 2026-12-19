@@ -87,7 +87,7 @@ def box_point(ui: UI, name: str, where: str = "middle") -> Optional[Tuple[int, i
         user32.send(ui.emu, ui.chart_window, message, 6, 0)
         user32.send(ui.emu, ui.chart_window, message, 8, 0)
     start = len(ui.emu.gdi_log)
-    ui.chart.paint()
+    user32.send(ui.emu, ui.chart_window, 0x000F, 0, 0)  # WM_PAINT, to the active chart's window alone
     wanted = name.encode()
     boxes, text = [], None
     for kind, hdc, args, transform in ui.emu.gdi_log[start:]:
@@ -245,6 +245,9 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
                 out.append((f"{base}/Style/{name}{swatch:02}", file, [["select", box], ["colour", command, swatch // 8, swatch % 8]]))
         for name, steps in chains.items():
             out.append((f"{base}/Chain/{name}", file, steps))
+    # File > New, which builds a chart of one box when the program finds no TEMPLATE.MSO, as in the harness. New.opx
+    # among the bases is the file this saves, so the edits above also run on a new chart as saved and opened again.
+    out.append(("New/Save", "Tree00.opx", [["command", 101]]))
     return [c for c in out if only is None or c[0].startswith(only)]
 
 

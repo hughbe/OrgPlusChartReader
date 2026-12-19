@@ -23,12 +23,65 @@ internal sealed partial class ChartEdit
         edit.Commit();
     }
 
+    // Whether a box that isn't selected is left once the selected ones are taken out.
+    private bool KeepsABox()
+    {
+        foreach (var group in _groups)
+        {
+            if (group is null)
+                continue;
+            for (int i = 0; i < group.Count; i++)
+            {
+                ref readonly var e = ref group.Entries[i];
+                if ((e.Flags & EntryFlags.Silent) == 0 && (e.Kind & EntryKind.Selected) == 0)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Clearing every box leaves the top box with its texts emptied (0x4AEB3A), not selected but current.
+    private void ClearLastBox(Group root)
+    {
+        _walk = false;
+        int index = 0;
+        while (index < root.Count && (root.Entries[index].Flags & EntryFlags.Silent) != 0)
+            index++;
+        if (index == root.Count)
+            return;
+        ref var entry = ref root.Entries[index];
+        if (BoxOf(entry) is { } box)
+        {
+            for (int field = 0; box.TextRecord(field) is { } text; field++)
+                text.Value = "";
+        }
+
+        foreach (var group in _groups)
+        {
+            if (group is null)
+                continue;
+            for (int i = 0; i < group.Count; i++)
+                group.Entries[i].Kind &= ~EntryKind.Selected;
+        }
+
+        entry.Kind |= EntryKind.Unsized;
+        _current = (root.Id, index);
+        MarkUp(root);
+    }
+
     // 0x40D3EA with no branch: takes out every selected box.
     private void Clear()
     {
         _walk = true;
         if (Group(RootId) is not { } root)
             return;
+        if (!KeepsABox())
+        {
+            ClearLastBox(root);
+            return;
+        }
+
         int top = Remove(root, branch: false, parentGone: false);
         if (top < 0)
             throw new InvalidOperationException("A chart keeps at least one box.");

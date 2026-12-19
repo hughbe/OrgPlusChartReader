@@ -38,6 +38,9 @@ public static partial class ProgramSave
     {
         ArgumentNullException.ThrowIfNull(chart);
         ArgumentNullException.ThrowIfNull(fonts);
+        // A new chart nobody has edited is saved as File > New made it (docs/editing.md#a-new-chart).
+        if (chart.IsNew && chart.Edits is null)
+            return;
 
         // A chart from another edition is converted as the program opens it, which the model does, with the pages the
         // open settled before converting it (docs/format/versions.md#opening-a-chart-from-another-edition).

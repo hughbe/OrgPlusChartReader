@@ -64,6 +64,11 @@ public class EditingTests
                     selected = null;
                     break;
                 }
+                case "command" when a[1].GetInt32() == 101:
+                    // File > New.
+                    chart = OrganizationChart.New();
+                    selected = null;
+                    break;
                 case "command" when a[1].GetInt32() == 1106:
                     // Select > Group: the API's group style selects the group itself.
                     break;
@@ -95,8 +100,15 @@ public class EditingTests
             }
         }
 
-        // The harness's window shows the chart at Actual Size when it saves.
-        chart.EnumerateRecords().OfType<GlobalInfoRecord>().First().Magnification = -1;
+        // The harness zooms to Actual Size to find a box, and then puts the view back with View > Size to Window,
+        // which shows the whole chart unscrolled. A case of menu commands alone finds no box and leaves the view.
+        if (!edit.GetProperty("steps").EnumerateArray().All(s => s[0].GetString() == "command"))
+        {
+            var info = chart.EnumerateRecords().OfType<GlobalInfoRecord>().First();
+            info.Magnification = -1;
+            info.HorizontalScrollPosition = 0;
+            info.VerticalScrollPosition = 0;
+        }
         ProgramSave.Apply(chart, Fonts);
         var bytes = chart.ToBytes();
         if (Environment.GetEnvironmentVariable("ORGPLUS_EDIT_OUT") is { } dump)
@@ -147,7 +159,7 @@ public class EditingTests
 
     private static bool Made(JsonElement step) => step[0].GetString() switch
     {
-        "command" => step[1].GetInt32() is 211 or 1106 || Commands.ContainsKey(step[1].GetInt32()),
+        "command" => step[1].GetInt32() is 101 or 211 or 1106 || Commands.ContainsKey(step[1].GetInt32()),
         "colour" => step[1].GetInt32() is 511 or 513,
         _ => true,
     };

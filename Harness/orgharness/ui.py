@@ -134,7 +134,11 @@ class UI:
 
     @property
     def chart_window(self) -> int:
-        return self._window("OPWCHARTCLASS")
+        """The newest chart window: File > New opens another beside the first."""
+        windows = [hwnd for hwnd, win in user32.windows(self.emu).items() if win.cls.name == "OPWCHARTCLASS"]
+        if not windows:
+            raise LookupError("no OPWCHARTCLASS window")
+        return windows[-1]
 
     def actual_size(self) -> None:
         """View > Actual Size, for mouse work. Zoomed out to fit the window the
