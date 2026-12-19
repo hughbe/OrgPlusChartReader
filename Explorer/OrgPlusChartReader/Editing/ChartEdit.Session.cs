@@ -205,8 +205,8 @@ internal sealed partial class ChartEdit
             }
             else if (step.Text is { } text)
             {
-                (edit.BoxOf(group.Entries[step.Index])?.TextRecord(step.Field)
-                    ?? throw new InvalidOperationException("The edit's box has no such field.")).Value = text;
+                (edit.BoxOf(group.Entries[step.Index]) ?? throw new InvalidOperationException("The edit's box has no records."))
+                    .ReplaceText(step.Field, text);
                 edit.Typed(group, step.Index);
             }
             else if (clear)

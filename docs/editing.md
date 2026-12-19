@@ -48,7 +48,7 @@ When the selection is every box, the chart keeps its top box, with the text of e
 
 ## Typing a box's text
 
-Typing into a selected box opens its text for editing and replaces its first field; Tab moves to the next field. Opening the text takes the selection away and leaves the current box's group unset (`0x0FFD` writes -1). When the editing ends the box is measured again.
+Typing into a selected box opens its text for editing and replaces its first field; Tab moves to the next field. The new text takes the format of the field's first character, so the styles that began at later characters are dropped. Opening the text takes the selection away and leaves the current box's group unset (`0x0FFD` writes -1). When the editing ends the box is measured again.
 
 When the chart laid out after the typing would be larger than 22 by 17 inches, the program refuses the text: it says so and puts the box's old text back, and the box stays selected.
 
@@ -64,7 +64,21 @@ The Boxes menu changes the boxes selected:
 | Box Color (511) | The fill. The dialog's default swatch means the default fill, which isn't painted. |
 | Border Color (513) | The border's colour. |
 
-A border or shadow command measures the box again; a colour command doesn't.
+A border or shadow command changes the box's size by the change in the room its border and shadow take; a colour command doesn't change its size. The library measures the box again after each, which gives the same size.
+
+Border Style's None keeps the widths of a single line (2, 0, 0) and marks the box as having no border. A shadow, border line style or border colour on such a box gives it a single line again, with those widths. A shadow then sets the pen to Single1; a border line style or border colour sets the widths and pen of Single1 together.
+
+The style of the box's group decides where these commands act:
+
+| Group style (file) | Where Border Style, Shadow, Border Line Style and Border Color act |
+|---|---|
+| 6, 7, 9, 28 (the stacks, whose boxes share a frame) | On the frame, the group's first entry, once for the group, whichever of its boxes are selected. Border Color also gives the frame a single line. |
+| 5, 18, 19, 33 (text lists and the styles whose boxes have no outline) | Nowhere. The command changes nothing. |
+| Every other style | On each selected box. |
+
+Box Color acts on each selected box in every style.
+
+With the group selected (Select > Group), a Boxes command acts on each of its boxes. A group style rebuilds the group's lines unselected, so a Boxes command straight after it leaves them so. `Box.SetGroupBorder`, `SetGroupShadow`, `SetGroupBorderLine`, `SetGroupFill` and `SetGroupBorderColor` make these commands; on a group the previous group command left selected they keep the selection as it is.
 
 ## Group styles
 
@@ -99,7 +113,7 @@ The groups below must all be shown or all hidden; otherwise the program refuses.
 
 ## Selecting
 
-A press with the selection tool on a box that isn't selected selects it. A press on a box that is already selected depends on where it lands. Inside the box's text area, which is the box less the room its border and shadow take and 2 more, the press marks the box for its text to be edited, and moving the mouse with the button down drags a selection rectangle instead of the box. On the border the press starts a move ([moving a box](#moving-a-box)). A click on an empty part of the page deselects every box and drawing object, and the current box stays. `OrganizationChart.Deselect` does the same.
+A press with the selection tool on a box that isn't selected selects it. A press on a box that is already selected depends on where it lands. Inside the box's text area, which is the box less the room its border and shadow take and 2 more, the press marks the box for its text to be edited, and moving the mouse with the button down drags a selection rectangle instead of the box. On the border the press starts a move ([moving a box](#moving-a-box)). A click on an empty part of the page deselects every box, line and drawing object, and the current box stays. A click on a box also deselects the lines Select > Group selected. `OrganizationChart.Deselect` does the same.
 
 🟡 The selection rectangle selects the boxes and lines it crosses.
 
@@ -215,6 +229,8 @@ Everything here is about the 1995 build. Org Plus has its own editing commands, 
 - The Styles menu: `0x41B63B`, which walks the groups with `0x401000`. The walk visits a group after the groups below it and calls `_PGGroup` (`0x401D24`) or, for 325 and 331, `_PGAsst` (`0x40578C`). Both style a group with `_PGSetBranchID` (`0x405C9F`). `0x41CA83` refuses styles for assistants (message `0x1C`), and `0x41C995` sets the default. Select > Group is `CHF_SelMsgL` (`0x43A4CA`) with message `0x452`. Text alignment: `0x4DA77C`.
 - The assistants' style: `0x417E0C` adds the silent position with `0x426DD1`, passing a rectangle on its stack that it never sets. In the harness the size saved is a heap address subtracted from a stack address, for example 63316 by 1060 in `Tree00/Style/Style28`. The harness records these sizes (`silent_sizes` in its cases), and the test puts them in place of the 0 the library saves before comparing.
 - Co-managers: `0x4194DC` gathers the groups with `0x419774`, which splits a group with `0x417636`, adds a silent position with a group below it with `0x4289B6`, and merges groups of assistants with `0x4191F5`.
+- Box styles: the commands go through `0x406917`, which calls `_PGSetBorder` (`0x40179D`), `_PGSetShadow` (`0x40142C`), `_PGSetBorderPat` (`0x4050AB`), `_PGSetBColor` (`0x402B45`) or `_PGSetBorderColor` (`0x405523`) on each group. All but `_PGSetBColor` switch on the group's internal style (`+0x34`): internal 4, 9, 14 and 33 set entry 0 and stop at the first selected entry, and internal 13, 18, 19 and 28 return at once. Each other entry is set with `0x43ED30`, which takes the widths, the pen and whether the box is borderless, changes the size (`+0x38`, `+0x3C`) by the change in `0x43833A`'s room, and makes pen 1500 into 1502 when it clears the borderless flag (`+0x2C` `0x2000`). After the walk `0x406917` calls `0x41A98D`, which starts the status bar's progress meter (string 1003, three steps a group) and measures nothing. In `AssistantAndSubordinate`, Border Style None and then Shadow 3 on B02 take its size from 71 by 53 to 67 by 49 and then 75 by 57, with widths (2, 0, 0) throughout. The cases `*/Style/TextList*`, `*/Style/Stack*` and `*/Style/NoBorderThen*` check the rest.
+- Typing over a field: in `Runs.opx`, B02's name has styles from characters 4, 8 and 9; typing `Jowain` or `Q` over it saves only the styles at character 0 (`Runs/Type/*`).
 - Selecting: a press goes to `CHF_SelPos` (`0x43ABCA`). A selected box pressed inside its text area (`0x43833A` gives the border's and shadow's room, which groups of internal styles 4, 9, 14 and 33 don't take off) gets flag `0x20` and the press ends there; one pressed outside it gets flag 4, which lets it move. `CHF_SelLine` (`0x43B28B`) selects lines under the rectangle. In `Tree00.opx`, clicking `B03` and then dragging from its middle onto `B05` moved nothing and saved five boxes selected; the same drag from 1 pixel inside its top edge moved it.
 - Moving a box: `0x4A5E36` on the button's release calls `0x415177` with the box's place, the target's place and the drop zone. `CHF_InvPos` (`0x43B844`) chooses the zone: 11 before, 12 after, 13 and 14 the same in a column, 18 below. Within a group the box moves with `0x428CFF`. Otherwise it is taken out with `0x4294D2`, inserted with `0x426DD1` or hung in a new group with `0x4281FA`, and the shared sizes are reset with `0x429FB8`. The message is `0x1E`. After the move, `0x479491` locks a block and clears bit 4 of the word at its offset 14. Dragging `B02` of `SilentPositions.opx` frees that block first, so the lock fails and the program skips the flag. The harness stopped there with a bad memory access until WindowsHarness's `GlobalLock` gave NULL for a freed handle, as Windows does.
 - The Text menu: Font (401) fills the common Font dialog through `0x4F4910` and sets what it returns through `0x4DF081`. The harness's `ChooseFontA` keeps `CF_NOFACESEL`, `CF_NOSIZESEL` and `CF_NOSTYLESEL` for the parts the script leaves unnamed.

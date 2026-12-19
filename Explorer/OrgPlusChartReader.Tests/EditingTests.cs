@@ -34,10 +34,12 @@ public class EditingTests
         var chart = OrganizationChart.Open(Path.Combine(AppContext.BaseDirectory, "Editing", edit.GetProperty("base").GetString() + ".opx"));
         Box? selected = null;
         int dragged = 0;
-        bool allLines = false;
+        bool allLines = false, group = false, refused = false;
         foreach (var step in edit.GetProperty("steps").EnumerateArray())
         {
             var a = step.EnumerateArray().ToArray();
+            if (a[0].GetString() is not ("command" or "colour" or "font"))
+                group = false;
             switch (a[0].GetString())
             {
                 case "tool":
@@ -72,8 +74,10 @@ public class EditingTests
                     selected = chart.TopBox;
                     break;
                 case "command" when a[1].GetInt32() == 1106:
-                    // Select > Group: the API's group style and group lines select the group themselves.
+                    // Select > Group: the API's group style and group lines select the group themselves, and the
+                    // Boxes menu's commands then act on each box of the group.
                     allLines = false;
+                    group = true;
                     break;
                 case "command" when a[1].GetInt32() == 1109:
                     // Select > Connecting Lines: the chart's line calls select every line themselves.
@@ -99,7 +103,22 @@ public class EditingTests
                 }
                 case "command" when Commands.TryGetValue(a[1].GetInt32(), out var command):
                     if (edit.TryGetProperty("refused", out _) || edit.TryGetProperty("messages", out _))
-                        Assert.Throws<InvalidOperationException>(() => command(selected!));
+                    {
+                        // The program refuses one of the case's commands with a message, and carries on with the rest.
+                        try
+                        {
+                            if (group && GroupCommands.TryGetValue(a[1].GetInt32(), out var refusedGroup))
+                                refusedGroup(selected!);
+                            else
+                                command(selected!);
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            refused = true;
+                        }
+                    }
+                    else if (group && GroupCommands.TryGetValue(a[1].GetInt32(), out var groupCommand))
+                        groupCommand(selected!);
                     else
                         command(selected!);
                     break;
@@ -111,7 +130,9 @@ public class EditingTests
                         case 611: chart.BackgroundColor = colour; break;
                         case 512 when allLines: chart.SetLineColor(colour!.Value); break;
                         case 512: selected!.SetGroupLineColor(colour!.Value); break;
+                        case 511 when group: selected!.SetGroupFill(colour); break;
                         case 511: selected!.Fill = colour; break;
+                        case 513 when group: selected!.SetGroupBorderColor(colour!.Value); break;
                         case 513: selected!.BorderColor = colour!.Value; break;
                         default: selected!.TextColor = colour!.Value; break;
                     }
@@ -208,6 +229,9 @@ public class EditingTests
             info.HorizontalScrollPosition = 0;
             info.VerticalScrollPosition = 0;
         }
+        if ((edit.TryGetProperty("refused", out _) || edit.TryGetProperty("messages", out _))
+            && steps.Any(s => s[0].GetString() == "command" && Commands.ContainsKey(s[1].GetInt32())))
+            Assert.True(refused, "The program refused a command that the library carried out.");
         ProgramSave.Apply(chart, Fonts);
         if (edit.TryGetProperty("silent_sizes", out var sizes))
             TakeSilentSizes(chart, sizes);
@@ -304,6 +328,34 @@ public class EditingTests
         [407] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Left,
         [408] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Right,
         [409] = b => b.TextAlignment = TextStyleRecord.TextAlignment.Center,
+    };
+
+    // The same Boxes commands with the box's group selected (Select > Group).
+    private static readonly Dictionary<int, Action<Box>> GroupCommands = new()
+    {
+        [1500] = b => b.SetGroupBorder(BorderRecord.BorderStyle.None),
+        [1501] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Hairline),
+        [1502] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Single1),
+        [1504] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Single2),
+        [1506] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Single3),
+        [1508] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Single4),
+        [1542] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double1),
+        [1524] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double2),
+        [1562] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double3),
+        [1526] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double4),
+        [1582] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double5),
+        [1528] = b => b.SetGroupBorder(BorderRecord.BorderStyle.Double6),
+        [1601] = b => b.SetGroupShadow(BoxShadow.None),
+        [1602] = b => b.SetGroupShadow(BoxShadow.DropLeft),
+        [1603] = b => b.SetGroupShadow(BoxShadow.BlockLeft),
+        [1604] = b => b.SetGroupShadow(BoxShadow.TaperedDown),
+        [1605] = b => b.SetGroupShadow(BoxShadow.Flared),
+        [1606] = b => b.SetGroupShadow(BoxShadow.DropRight),
+        [1607] = b => b.SetGroupShadow(BoxShadow.BlockRight),
+        [1608] = b => b.SetGroupShadow(BoxShadow.TaperedUp),
+        [2101] = b => b.SetGroupBorderLine(LinePattern.Solid),
+        [2102] = b => b.SetGroupBorderLine(LinePattern.Dotted),
+        [2103] = b => b.SetGroupBorderLine(LinePattern.Dashed),
     };
 
     // The standard swatches of the Color dialog the cases pick, by row and column (Colour samples): the bottom row's

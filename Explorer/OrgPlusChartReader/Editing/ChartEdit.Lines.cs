@@ -85,6 +85,21 @@ internal sealed partial class ChartEdit
         edit.Commit();
     }
 
+    /// <summary>
+    /// A Boxes command on every box of a box's group, selected with Select &gt; Group: the program's routine goes
+    /// through the group's selected boxes, its silent positions left out, and each is measured again.
+    /// </summary>
+    public static void GroupBoxes(Box box, Action<ChartEdit, Group, int> change) => GroupLines(box, (edit, group, _) =>
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if ((group.Entries[i].Flags & EntryFlags.Silent) != 0)
+                continue;
+            change(edit, group, i);
+            group.Entries[i].Kind |= EntryKind.Unsized;
+        }
+    });
+
     /// <summary>A Lines command on every connecting line, selected with Select &gt; Connecting Lines.</summary>
     public static void AllLines(OrganizationChart chart, Action<ChartEdit, Group, int> change)
     {

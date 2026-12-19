@@ -42,8 +42,9 @@ public sealed class Box
     public string GetText(int field) => TextRecord(field)?.Value ?? "";
 
     /// <summary>
-    /// Sets the text of one of the box's fields, keeping its styles, as typing it into the box does: the box is
-    /// measured again and the chart laid out, and no box is selected after (docs/editing.md#typing-a-boxs-text).
+    /// Sets the text of one of the box's fields as typing over it in the box does: the text takes the styles of the
+    /// field's first character, the box is measured again and the chart laid out, and no box is selected after
+    /// (docs/editing.md#typing-a-boxs-text).
     /// </summary>
     public void SetText(int field, string text)
     {
@@ -170,6 +171,41 @@ public sealed class Box
     /// <summary>Sets the colour of the connecting lines of the box's group, as Select &gt; Group and then
     /// Lines &gt; Color do.</summary>
     public void SetGroupLineColor(System.Drawing.Color color) => ChartEdit.GroupLines(this, ChartEdit.LineColour(color));
+
+    /// <summary>Sets the border of every box of the box's group, as Select &gt; Group and then Boxes &gt; Border Style
+    /// do. A stack's boxes share one frame, which takes the border, and a text list's boxes have none
+    /// (docs/editing.md#box-styles).</summary>
+    public void SetGroupBorder(BorderRecord.BorderStyle border) => ChartEdit.GroupBoxes(this, ChartEdit.Border(border));
+
+    /// <summary>Sets the shadow of every box of the box's group, as Select &gt; Group and then Boxes &gt; Shadow
+    /// do.</summary>
+    public void SetGroupShadow(BoxShadow shadow) => ChartEdit.GroupBoxes(this, ChartEdit.Shadow(shadow));
+
+    /// <summary>Sets the pattern of the border lines of every box of the box's group, as Select &gt; Group and then
+    /// Boxes &gt; Border Line Style do.</summary>
+    public void SetGroupBorderLine(LinePattern pattern) => ChartEdit.GroupBoxes(this, ChartEdit.BorderLine(pattern));
+
+    /// <summary>Sets the fill of every box of the box's group, or the default fill for null, as Select &gt; Group and
+    /// then Boxes &gt; Box Color do.</summary>
+    public void SetGroupFill(System.Drawing.Color? color) => ChartEdit.GroupBoxes(this, ChartEdit.Fill(color));
+
+    /// <summary>Sets the border colour of every box of the box's group, as Select &gt; Group and then
+    /// Boxes &gt; Border Color do.</summary>
+    public void SetGroupBorderColor(System.Drawing.Color color) => ChartEdit.GroupBoxes(this, ChartEdit.BorderColour(color));
+
+    // Typing over a field's text, as the text control does with the field's text selected: the new text takes the
+    // format of the field's first character, so the styles from any later character are dropped.
+    internal void ReplaceText(int field, string text)
+    {
+        var record = TextRecord(field) ?? throw new ArgumentOutOfRangeException(nameof(field), field, "The box has no such field.");
+        record.Value = text;
+        var records = Texts()!.Records;
+        for (int i = records.IndexOf(record) + 1; i < records.Count && records[i] is not BoxTextPartIndexRecord; i++)
+        {
+            if (records[i] is OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles)
+                styles.Records.RemoveAll(r => r is TextStyleRecord { CharacterPosition: > 0 });
+        }
+    }
 
     internal TextRecord? TextRecord(int field)
     {

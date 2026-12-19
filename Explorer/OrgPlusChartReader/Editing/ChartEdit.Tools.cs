@@ -285,7 +285,7 @@ internal sealed partial class ChartEdit
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
         edit.Log(null, group, index, field, text, record.Value);
-        record.Value = text;
+        box.ReplaceText(field, text);
         edit.Typed(group, index);
         edit.Commit();
     }
@@ -321,6 +321,16 @@ internal sealed partial class ChartEdit
     // measured again.
     private void Command(Group group, int index, Action<ChartEdit, Group, int> change, bool whole = false)
     {
+        // A group command on a group a group command left selected acts on the selection as it stands, as the
+        // program's next command does: a group style rebuilds the group's lines unselected, and a Boxes command
+        // after it leaves them so.
+        if (whole && _info.CurrentBoxGroupId == -1 && WhollySelected(group))
+        {
+            change(this, group, index);
+            MarkUp(group);
+            return;
+        }
+
         Select(group, index);
         if (whole)
         {
@@ -342,6 +352,17 @@ internal sealed partial class ChartEdit
         if (!whole)
             group.Entries[index].Kind |= EntryKind.Unsized;
         MarkUp(group);
+    }
+
+    private static bool WhollySelected(Group group)
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if ((group.Entries[i].Flags & EntryFlags.Silent) == 0 && (group.Entries[i].Kind & EntryKind.Selected) == 0)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -384,6 +405,8 @@ internal sealed partial class ChartEdit
                 any |= (entry.Kind & EntryKind.Selected) != 0;
                 entry.Kind &= ~EntryKind.Selected;
             }
+
+            any |= DeselectLines(g);
         }
 
         return any;
@@ -398,9 +421,23 @@ internal sealed partial class ChartEdit
                 continue;
             foreach (ref var entry in g.Entries.AsSpan())
                 entry.Kind &= ~EntryKind.Selected;
+            DeselectLines(g);
         }
 
         group.Entries[index].Kind |= EntryKind.Selected;
+    }
+
+    // A click on a box or on the page deselects the lines Select > Group selected (flag 0x100 of a segment).
+    private static bool DeselectLines(Group group)
+    {
+        bool any = false;
+        for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+        {
+            any |= (group.Segments[s].Flags & 0x100) != 0;
+            group.Segments[s].Flags &= ~0x100u;
+        }
+
+        return any;
     }
 
     // A copy of a box for a new one (0x4115D4): its records with every field's text cleared. Returns the new entry's

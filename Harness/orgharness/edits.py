@@ -349,6 +349,24 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
                 out.append((f"{base}/Style/{name}", file, [["select", box], ["command", 1106], ["command", command]]))
             else:
                 out.append((f"{base}/Style/{name}", file, [["select", box], ["command", command]]))
+        # A border, shadow or border line on a box in a text list or a stack, whose boxes keep no border of their own:
+        # on the whole group, and on the box alone.
+        for style, label in ((313, "TextList"), (314, "Stack")):
+            made = [["select", box], ["command", 1106], ["command", style]]
+            for name in ("Border1", "Border3", "Border8", "Shadow1", "Shadow3", "BorderLineDotted"):
+                out.append((f"{base}/Style/{label}Group{name}", file, made + [["command", commands[name]]]))
+                out.append((f"{base}/Style/{label}One{name}", file, made + [["deselect"], ["select", box], ["command", commands[name]]]))
+                if count >= 3 and (base, "B03") not in REACH:
+                    out.append((f"{base}/Style/{label}Second{name}", file, made + [["deselect"], ["select", "B03"], ["command", commands[name]]]))
+            out.append((f"{base}/Style/{label}GroupBorderColour04", file, made + [["colour", 513, 0, 4]]))
+            # The group selected again after the style: Select > Group selects the group's lines too.
+            again = made + [["deselect"], ["select", box], ["command", 1106]]
+            out.append((f"{base}/Style/{label}AgainBorder3", file, again + [["command", commands["Border3"]]]))
+        # A shadow, border line or border colour on a box with no border.
+        none = [["select", box], ["command", commands["Border1"]]]
+        out.append((f"{base}/Style/NoBorderThenShadow3", file, none + [["command", commands["Shadow3"]]]))
+        out.append((f"{base}/Style/NoBorderThenBorderLineDotted", file, none + [["command", 2102]]))
+        out.append((f"{base}/Style/NoBorderThenBorderColour04", file, none + [["colour", 513, 0, 4]]))
         for name, command in (("Fill", 511), ("BorderColour", 513)):
             for swatch in (4, 9):
                 out.append((f"{base}/Style/{name}{swatch:02}", file, [["select", box], ["colour", command, swatch // 8, swatch % 8]]))
@@ -497,6 +515,10 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
     out.append(("New/TypeThenAssistant", "Tree00.opx", typed + [["tool", 3008, "Ann"]]))
     # Runs.opx is Tree00 with B02's name in three runs (bold, then coloured, then larger), for the Text menu only.
     out = [c for c in out if not c[0].startswith("Runs/") or "/Text/" in c[0]]
+    # Typing over a name in runs, and over it and the field after it.
+    out.append(("Runs/Type/Name", "Runs.opx", [["type", "B02", ["Jowain"]]]))
+    out.append(("Runs/Type/Letter", "Runs.opx", [["type", "B02", ["Q"]]]))
+    out.append(("Runs/Type/NameAndTitle", "Runs.opx", [["type", "B02", ["Jowain", "Boss"]]]))
     return [c for c in out if only is None or fnmatch.fnmatchcase(c[0], only + "*")]
 
 

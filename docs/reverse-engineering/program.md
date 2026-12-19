@@ -411,6 +411,12 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x44F1E4` | paints the connectors, routing each first with the boxes' rectangles inset by their line room | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
 | `0x44FFA1` | routes a connector: fills unset offsets with a stub and sets the turn for facing or apart boxes | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
 | `0x453D28` | after an edit's layout, updates each connector's box rectangles one end at a time, routing after each, and keeps it on the pages | [connectors](../rendering/connectors.md#routing-after-an-edit) |
+| `0x406917` | a Boxes or Lines command: calls a `_PGSet*` routine on each group through `0x401000`, then lays the chart out | [box styles](../editing.md#box-styles) |
+| `0x40179D` | `_PGSetBorder`: a border style on the selected boxes, or on a stack's frame | [box styles](../editing.md#box-styles) |
+| `0x40142C` | `_PGSetShadow`: a shadow on the selected boxes, or on a stack's frame | [box styles](../editing.md#box-styles) |
+| `0x405523` | `_PGSetBorderColor`: a border colour, which also gives a borderless box or a frame a single line | [box styles](../editing.md#box-styles) |
+| `0x43ED30` | sets one entry's border widths, pen, shadow and borderless flag, and changes its size by the change in its room | [box styles](../editing.md#box-styles) |
+| `0x41A98D` | starts the status bar's progress meter for a layout (string 1003) | [box styles](../editing.md#box-styles) |
 | `0x4534E0` | cuts the offset of a connector segment that runs past the pages' margins | [connectors](../rendering/connectors.md#kept-on-the-pages) |
 | `0x46BC34` | writes the connectors: each one's record, then its line and line shadow where they differ from the defaults, its selection and its arrowheads | [editing](../editing.md#connectors) |
 
@@ -429,7 +435,7 @@ The names give the original terminology. Those the other pages rely on:
 | `_PGSetBranchID` | sets a group's style, resetting its stored positions and its boxes' extra space |
 | `_PGSetSpace` | sets a group's spacing. No callers inside the program. |
 | `_PGSetShape` | sets a box's shape |
-| `_PGSetBorderPat` | sets a border's line style, the "border pattern" |
+| `_PGSetBorderPat` | sets a border's line style, the "border pattern"; a borderless box gets a single line |
 | `_PGSetArrow` | sets an arrowhead |
 | `_PGShowPos`, `_PGShowBr` | Hide and Show Box; Hide and Show Branch |
 | `_PGShowPic` | makes a box show a picture |

@@ -37,8 +37,12 @@ internal sealed partial class ChartEdit
         int pen = Pen(style);
         return (_, group, index) =>
         {
-            ref var entry = ref group.Entries[index];
-            int outer = (pen - 1500) % 10, inner = (pen - 1500) / 10;
+            if (Outlineless(group))
+                return;
+            ref var entry = ref group.Entries[Framed(group) ? 0 : index];
+            // None keeps the widths of the single line (the menu's entry for it gives 2, 0, 0), which a shadow, border
+            // line or border colour brings back with the line.
+            int outer = pen == 1500 ? 2 : (pen - 1500) % 10, inner = (pen - 1500) / 10;
             entry.BorderStyle = pen;
             (entry.BorderOuter, entry.BorderGap, entry.BorderInner) = (outer, inner == 0 ? 0 : 2, inner);
             if (pen == 1500)
@@ -95,21 +99,66 @@ internal sealed partial class ChartEdit
             : throw new ArgumentOutOfRangeException(nameof(shadow), shadow, "Microsoft Organization Chart has no such shadow.");
         return (_, group, index) =>
         {
-            ref var entry = ref group.Entries[index];
+            if (Outlineless(group))
+                return;
+            bool framed = Framed(group);
+            ref var entry = ref group.Entries[framed ? 0 : index];
+            bool changed = entry.ShadowType != type || (entry.Kind & EntryKind.Borderless) != 0;
             (entry.ShadowType, entry.ShadowX, entry.ShadowY) = (type, x, y);
             entry.Shadow = GroupReader.ShadowRoom(type, x, y);
+            // The routine passes its own command where the border routine passes "none" (_PGSetShadow, 0x40142C), so
+            // the box keeps a border: a box without one gets it back, as a single line when it had none (0x43ED30).
+            if (framed)
+            {
+                entry.Kind = (entry.Kind & ~EntryKind.Borderless) | EntryKind.Unsized;
+            }
+            else if (changed)
+            {
+                if ((entry.Kind & EntryKind.Borderless) != 0 && entry.BorderStyle == 1500)
+                    entry.BorderStyle = 1502;
+                entry.Kind &= ~EntryKind.Borderless;
+            }
         };
     }
 
     // Boxes > Border Line Style: the pattern of the border's lines.
-    public static Action<ChartEdit, Group, int> BorderLine(LinePattern style) => (_, group, index) =>
-        group.Entries[index].BorderPattern = style switch
+    // A box without a border that is given a border line or colour gets a single line (_PGSetBorderPat, 0x4050AB).
+    public static Action<ChartEdit, Group, int> BorderLine(LinePattern style)
+    {
+        int pattern = style switch
         {
             LinePattern.Solid => 1,
             LinePattern.Dotted => 2,
             LinePattern.Dashed => 3,
             _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such line style."),
         };
+        return (_, group, index) =>
+        {
+            if (Outlineless(group))
+                return;
+            ref var entry = ref group.Entries[Framed(group) ? 0 : index];
+            if (entry.BorderPattern == pattern)
+                return;
+            entry.BorderPattern = pattern;
+            if ((entry.Kind & EntryKind.Borderless) != 0)
+                SingleBorder(ref entry);
+        };
+    }
+
+    // The border Single1 gives, which the border line and colour commands give a box without one.
+    private static void SingleBorder(ref BoxEntry entry)
+    {
+        (entry.BorderOuter, entry.BorderGap, entry.BorderInner, entry.BorderStyle) = (2, 0, 0, 1502);
+        entry.Kind &= ~EntryKind.Borderless;
+    }
+
+    // The boxes of the stacks and of an assistants' stack share one frame, which the group's first entry holds, and
+    // the boxes of text lists and enclosed stacks have no outline: the Boxes menu's border, shadow, border line and
+    // border colour commands set the frame for the first, and do nothing for the second (_PGSetBorder, 0x40179D, and
+    // the others, on the group's internal style).
+    private static bool Framed(Group group) => group.Style is 4 or 9 or 14 or 33;
+
+    private static bool Outlineless(Group group) => group.Style is 13 or 18 or 19 or 28;
 
     public static LinePattern BorderLineOf(Box box)
     {
@@ -131,8 +180,18 @@ internal sealed partial class ChartEdit
     }
 
     // Boxes > Border Color.
+    // A frame's border colour also gives it a single line: the routine compares the frame's border line with the
+    // command's code, 500, which no line has (_PGSetBorderColor, 0x405523).
     public static Action<ChartEdit, Group, int> BorderColour(Color colour) => (_, group, index) =>
-        group.Entries[index].BorderColour = GroupReader.ColourRef(colour);
+    {
+        if (Outlineless(group))
+            return;
+        bool framed = Framed(group);
+        ref var entry = ref group.Entries[framed ? 0 : index];
+        entry.BorderColour = GroupReader.ColourRef(colour);
+        if (framed || (entry.Kind & EntryKind.Borderless) != 0)
+            SingleBorder(ref entry);
+    };
 
     public static Color BorderColourOf(Box box)
     {

@@ -254,6 +254,7 @@ chart.Save("edited.opx");
 | `SetGroupStyle(style)` | Select > Group, then a Styles menu command. Throws `InvalidOperationException` for the program's refusals, such as a row style on an assistant, after making the change the program makes instead. |
 | `TextAlignment`, `TextColor`, `SetFont(face, points, style)` | The Text menu's commands on the box. `SetFont` changes only the parts given, as the Font dialog does with a part left blank. |
 | `SetGroupLineThickness`, `SetGroupLinePattern`, `SetGroupLineColor` | Select > Group, then a Lines menu command. |
+| `SetGroupBorder`, `SetGroupShadow`, `SetGroupBorderLine`, `SetGroupFill`, `SetGroupBorderColor` | Select > Group, then a Boxes menu command. A stack's boxes share one frame, which takes the command; a text list's boxes take no border or shadow. |
 
 | Member of `OrganizationChart` | What the program does |
 |---|---|

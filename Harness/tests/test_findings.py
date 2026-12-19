@@ -9049,3 +9049,68 @@ def test_an_edit_keeps_connectors_on_the_pages(chart):
               [["select", "B02"], ["command", 1106], ["command", 314]])
     connectors = [struct.unpack_from("<7H3I", r.payload) for r in opx.parse(chart.save()).find(0x0055)]
     assert [c[7:] for c in connectors] == [(265, 1, 18), (104, 18, 18), (18, 18, 18)]
+
+
+def test_typing_over_a_field_drops_its_later_styles(chart):
+    """docs/editing.md#typing-a-boxs-text: B02's name in Runs.opx has styles from characters 4, 8 and 9. Typed over,
+    it keeps only the styles at character 0."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Runs.opx"))
+    def positions(data):
+        return sorted({struct.unpack_from("<H", r.payload, 6)[0] for r in opx.parse(data).find(0x0061)})
+    assert positions(base) == [0, 4, 8, 9]
+    edits.run(chart, base, [["type", "B02", ["Jowain"]]])
+    assert positions(chart.save()) == [0]
+
+
+def test_a_text_lists_boxes_take_no_border(chart):
+    """docs/editing.md#box-styles: Border Style on a text list's group (internal style 13) changes nothing, so the
+    chart saves as it did after the style."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    styled = [["select", "B02"], ["command", 1106], ["command", 313]]
+    edits.run(chart, base, styled)
+    before = chart.save()
+    edits.run(chart, base, styled + [["command", 1582]])
+    assert chart.save() == before
+
+
+def test_no_border_keeps_a_single_lines_widths(chart):
+    """docs/editing.md#box-styles: Border Style None on B02, an assistant, keeps the widths (2, 0, 0) and marks it
+    borderless, so its room goes and it shrinks by 4 each way; Shadow 3 then clears the mark, makes the pen 1502 and
+    adds the widths and the shadow back."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    from orgharness import edits
+
+    def rd(u, a, n):
+        return struct.unpack(f"<{n}i", bytes(u.mem_read(a, 4 * n)))
+    calls, pending = [], []
+
+    def enter(u, addr, size, data):
+        sp = u.reg_read(UC_X86_REG_ESP)
+        pending.append((rd(u, sp, 1)[0] & 0xFFFFFFFF, rd(u, sp + 4, 1)[0]))
+
+    def back(u, addr, size, data):
+        for ret, entry in list(pending):
+            if addr == ret:
+                calls.append((rd(u, entry + 0x38, 2), rd(u, entry + 0x70, 4), rd(u, entry + 0x2C, 1)[0] & 0x2000))
+                pending.remove((ret, entry))
+
+    opened = chart.open
+
+    def open_and_hook(*a, **k):
+        result = opened(*a, **k)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, enter, begin=0x43ED30, end=0x43ED30)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, back)
+        return result
+
+    chart.open = open_and_hook
+    try:
+        edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "AssistantAndSubordinate.opx")),
+                  [["select", "B02"], ["command", 1500], ["command", 1603]])
+    finally:
+        chart.open = opened
+    assert calls == [((67, 49), (2, 0, 0, 1500), 0x2000), ((75, 57), (2, 0, 0, 1502), 0)]
