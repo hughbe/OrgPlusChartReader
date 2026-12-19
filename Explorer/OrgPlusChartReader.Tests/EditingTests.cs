@@ -33,6 +33,7 @@ public class EditingTests
         var edit = Cases.Value[key];
         var chart = OrganizationChart.Open(Path.Combine(AppContext.BaseDirectory, "Editing", edit.GetProperty("base").GetString() + ".opx"));
         Box? selected = null;
+        int dragged = 0;
         foreach (var step in edit.GetProperty("steps").EnumerateArray())
         {
             var a = step.EnumerateArray().ToArray();
@@ -94,7 +95,7 @@ public class EditingTests
                     // neighbour, or below its own manager, would leave the box where it is.
                     var box = Named(chart, a[1].GetString()!);
                     var onto = Named(chart, a[2].GetString()!);
-                    var placement = edit.TryGetProperty("drops", out var drops) ? drops[0].GetInt32() switch
+                    var placement = edit.TryGetProperty("drops", out var drops) ? drops[dragged++].GetInt32() switch
                     {
                         0x0C or 0x0E => Placement.After,
                         0x12 => Placement.Subordinate,
@@ -129,10 +130,39 @@ public class EditingTests
             info.VerticalScrollPosition = 0;
         }
         ProgramSave.Apply(chart, Fonts);
+        if (edit.TryGetProperty("silent_sizes", out var sizes))
+            TakeSilentSizes(chart, sizes);
         var bytes = chart.ToBytes();
         if (Environment.GetEnvironmentVariable("ORGPLUS_EDIT_OUT") is { } dump)
             File.WriteAllBytes(Path.Combine(dump, key.Replace('/', '_') + ".opx"), bytes);
         Assert.Equal(edit.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
+
+    // The program saves the size of the silent position the assistants' style adds from a rectangle it never set
+    // (0x417E0C), which the harness records. The API saves 0 there; any other silent position's size is compared.
+    private static void TakeSilentSizes(OrganizationChart chart, JsonElement sizes)
+    {
+        bool silent = false;
+        int k = 0;
+        foreach (var record in chart.EnumerateRecords())
+        {
+            if (record is BoxRecord box)
+            {
+                silent = box.Type == BoxRecord.BoxType.SilentPosition;
+            }
+            else if (record is BoxLayoutRecord layout && silent)
+            {
+                silent = false;
+                var size = sizes[k++];
+                var (width, height) = (size[0].GetUInt16(), size[1].GetUInt16());
+                if (layout.BoxWidth == width && layout.BoxHeight == height)
+                    continue;
+                Assert.Equal((0, 0), ((int)layout.BoxWidth, (int)layout.BoxHeight));
+                (layout.BoxWidth, layout.BoxHeight) = (width, height);
+            }
+        }
+
+        Assert.Equal(sizes.GetArrayLength(), k);
     }
 
     // The Boxes and Styles menus' commands, as the API makes them.
@@ -164,6 +194,8 @@ public class EditingTests
         [303] = b => b.SetGroupStyle(GroupStyle.Fours),
         [313] = b => b.SetGroupStyle(GroupStyle.TextList),
         [314] = b => b.SetGroupStyle(GroupStyle.Stack),
+        [325] = b => b.SetGroupStyle(GroupStyle.Assistants),
+        [334] = b => b.SetGroupStyle(GroupStyle.CoManagers),
         [2101] = b => b.BorderLine = BorderLineStyle.Solid,
         [2102] = b => b.BorderLine = BorderLineStyle.Dotted,
         [2103] = b => b.BorderLine = BorderLineStyle.Dashed,

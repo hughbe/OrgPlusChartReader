@@ -199,9 +199,29 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
         result["refused"] = refused
     if drops:
         result["drops"] = drops
+    if saved and any(step[:2] == ["command", 325] for step in steps):
+        result["silent_sizes"] = silent_sizes(saved)
     if len(chart.emu.messages) > said:
         result["messages"] = [str(m) for m in chart.emu.messages[said:]]
     return result
+
+
+def silent_sizes(data: bytes) -> List[List[int]]:
+    """The width and height each silent position's 0x0054 holds, in the order of the file.
+
+    The program makes the silent position the assistants' style adds (0x417E0C) from a rectangle on the stack that it
+    never sets, so the size it saves is left over from other code: in the harness, a heap address taken from a stack
+    address. A writer saves 0 there, and the test puts the program's in its place before comparing."""
+    from . import opx
+
+    sizes, silent = [], False
+    for item in opx.parse(data).records():
+        if item.id == 0x0051:
+            silent = int.from_bytes(item.payload[2:4], "little") == 4
+        elif item.id == 0x0054 and silent:
+            sizes.append([int.from_bytes(item.payload[6:8], "little"), int.from_bytes(item.payload[8:10], "little")])
+            silent = False
+    return sizes
 
 
 def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
@@ -269,6 +289,43 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
         for name, command in (("Fill", 511), ("BorderColour", 513)):
             for swatch in (4, 9):
                 out.append((f"{base}/Style/{name}{swatch:02}", file, [["select", box], ["colour", command, swatch // 8, swatch % 8]]))
+        if base == "Tree00":
+            # Moves of assistants, and onto boxes with assistants, in a column, and after a group style: the tool's
+            # new boxes are named as they are made so that they can be dragged, and a click on another box ends the
+            # typing, which shows the name. A box selected isn't a place to drop on (CHF_InvPos), so a click on
+            # another box also ends Select > Group. ❓ Dragging the box just clicked leaves three boxes selected.
+            end = [["select", "B11"]]
+            a1 = [["tool", 3008, "B01"], ["type", None, ["A1"]]] + end
+            a2 = [["tool", 3008, "B01"], ["type", None, ["A2"]]] + end
+            b04 = [["tool", 3008, "B04"], ["type", None, ["A1"]]] + end
+            column = [["select", "B02"], ["command", 1106], ["command", 306]] + end
+            comanagers = [["select", "B02"], ["command", 1106], ["command", 334]] + end
+            chains.update({
+                "MoveAssistantBefore": a1 + [["drag", "A1", "B02", "before"]],
+                "MoveAssistantBelow": a1 + [["drag", "A1", "B03", "below"]],
+                "MoveAssistantAfterAssistant": a1 + a2 + [["drag", "A1", "A2", "after"]],
+                "MoveAssistantOfTwoBelow": a1 + a2 + [["drag", "A1", "B03", "below"]],
+                "MoveAssistantOfTwoBefore": a1 + a2 + [["drag", "A2", "B05", "before"]],
+                "MoveBelowManagerWithAssistants": a1 + [["drag", "B05", "B01", "below"]],
+                "MoveBelowAssistant": a1 + [["drag", "B05", "A1", "below"]],
+                "MoveBelowAssistantsOnly": b04 + [["drag", "B14", "B04", "below"]],
+                "MoveAssistantBelowAssistantsOnly": b04 + a2 + [["drag", "A2", "B04", "below"]],
+                "MoveAssistantBelowManager": b04 + [["drag", "A1", "B01", "below"]],
+                "MoveInColumnAfter": column + [["drag", "B03", "B05", "after"]],
+                "MoveInColumnBefore": column + [["drag", "B06", "B02", "before"]],
+                "MoveIntoColumn": column + [["drag", "B14", "B04", "after"]],
+                "MoveOutOfColumn": column + [["drag", "B04", "B13", "before"]],
+                "MoveTwice": [["drag", "B03", "B14", "after"], ["drag", "B13", "B03", "below"]],
+                "MoveThenSubordinate": [["drag", "B07", "B04", "below"], ["tool", 3004, "B07"]],
+                "MoveLastOfGroup": [["drag", "B08", "B05", "before"], ["drag", "B07", "B10", "below"]],
+                "MoveIntoCoManagers": comanagers + [["drag", "B14", "B03", "after"]],
+                "MoveBelowCoManager": comanagers + [["drag", "B14", "B03", "below"]],
+                "MoveCoManager": comanagers + [["drag", "B03", "B11", "before"]],
+                "MoveOutOfGathered": comanagers + [["drag", "B07", "B03", "before"]],
+                "MoveIntoGathered": comanagers + [["drag", "B04", "B10", "after"]],
+                "MoveBelowGathered": comanagers + [["drag", "B04", "B07", "below"]],
+                "StyleGathered": comanagers + [["select", "B07"], ["command", 1106], ["command", 306]],
+            })
         for name, steps in chains.items():
             out.append((f"{base}/Chain/{name}", file, steps))
     # File > New, which builds a chart of one box when the program finds no TEMPLATE.MSO, as in the harness. New.opx

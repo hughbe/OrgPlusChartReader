@@ -161,8 +161,6 @@ internal sealed partial class ChartEdit
     public static void SetGroupStyle(Box box, GroupStyle style)
     {
         int command = StyleCommand(style);
-        if (style == GroupStyle.Assistants)
-            throw new NotSupportedException("The assistants' style (_PGAsst, 0x40278C) isn't ported yet.");
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
         if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
@@ -170,11 +168,14 @@ internal sealed partial class ChartEdit
 
         // The Styles menu refuses a group style for an assistant (0x41CA83), and then makes it the default style for
         // new groups instead, as it does whenever it styles nothing (0x41B63B).
-        bool assistants = ProgramSave.EndsSilent(group.Style);
+        // The assistants' style is set by _PGAsst instead (command 325).
         int internalStyle = command - 300;
+        bool assistants = ProgramSave.EndsSilent(group.Style) && internalStyle is < 23 or 34;
         Action<ChartEdit, Group, int> change = assistants
             ? (e, _, _) => e.SetDefaultStyle(internalStyle)
-            : (e, g, _) => e.ApplyGroupStyle(g, internalStyle);
+            : style == GroupStyle.Assistants
+                ? (e, g, _) => e.ApplyAssistantStyles(g, internalStyle)
+                : (e, g, _) => e.ApplyGroupStyle(g, internalStyle);
         edit.Log(null, group, index, change: change, whole: true);
         edit.Command(group, index, change, whole: true);
         edit.Commit();
@@ -195,6 +196,87 @@ internal sealed partial class ChartEdit
         {
             _info.GroupsStyle = (GlobalInfoRecord.GlobalGroupsStyle)ProgramSave.FileStyle(style);
             _info.GroupStyleParameter = 0;
+        }
+    }
+
+    // The Styles menu's walk (0x401000) calls _PGAsst on a group after the groups below it, so after the group selected
+    // come the groups above it, which the first may have flagged to be joined.
+    private void ApplyAssistantStyles(Group group, int style)
+    {
+        var above = new List<Group>();
+        for (var g = Group(group.Parent); g is not null; g = Group(g.Parent))
+            above.Add(g);
+        ApplyAssistantStyle(group, style);
+        foreach (var g in above)
+        {
+            if (Group(g.Id) == g)
+                ApplyAssistantStyle(g, style);
+        }
+    }
+
+    // _PGAsst (0x40578C) on a whole group: the group becomes a group of assistants. A group that isn't one yet gets a
+    // silent position last (0x417E0C), and co-managers stop being co-managers first. The box above is flagged for its
+    // group to be joined with this one when it is styled in turn. A group already of the style is left alone.
+    private void ApplyAssistantStyle(Group group, int style)
+    {
+        if ((group.Flags & JoinSilent) != 0)
+            JoinSilentGroups(group);
+        if (group.Style == style)
+            return;
+        bool anywhere = (group.Flags & GroupFlags.SilentAnywhere) != 0;
+        bool selected = false;
+        if (!anywhere)
+        {
+            for (int i = 0; i < group.Count; i++)
+                selected |= (group.Entries[i].Kind & EntryKind.Selected) != 0;
+        }
+        else
+        {
+            selected = (group.Flags & JoinAnywhere) != 0;
+        }
+
+        if (!selected)
+            return;
+        for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+            group.Segments[s].Flags &= ~0x100u;
+        if (ProgramSave.EndsSilent(group.Style))
+        {
+            SetBranchStyle(group, style);
+        }
+        else if (anywhere)
+        {
+            JoinAnywhereGroups(group);
+            SetBranchStyle(group, style);
+        }
+        else
+        {
+            MakeAssistants(group, style);
+            SetBranchStyle(group, style == 0x1F ? (group.Count < 3 ? 0x1D : 0x19) : style);
+        }
+    }
+
+    // 0x417E0C with the whole group selected: a silent position last, unless the group has one.
+    private void MakeAssistants(Group group, int style)
+    {
+        Forget(group);
+        if (Group(group.Parent) is { } parent)
+        {
+            bool parentAnywhere = (parent.Flags & GroupFlags.SilentAnywhere) != 0;
+            if (parentAnywhere)
+                parent.Flags |= JoinAnywhere;
+            if (parent.Count - 1 == group.ParentEntry && ProgramSave.EndsSilent(parent.Style))
+                parent.Flags |= JoinSilent;
+            else if (!parentAnywhere && style is 0x18 or 0x1A or 0x20)
+                parent.Entries[group.ParentEntry].Flags |= EntryFlags.ChainBelow;
+        }
+
+        if (group.Style == 34)
+            EndCoManagers(group);
+        if (group.Extra < 1)
+        {
+            Insert(group, group.Count, -1, default, 0, EntryFlags.None);
+            MakeSilent(group, group.Count - 1, -1);
+            group.Extra = 1;
         }
     }
 
@@ -295,7 +377,7 @@ internal sealed partial class ChartEdit
         }
 
         if (style == 34)
-            throw new NotSupportedException("Making co-managers (0x4194DC) isn't ported yet.");
+            MakeCoManagers(group);
     }
 
     // 0x4DA77C: every field of a box's text takes an alignment (0 left, 1 centre, 2 right).

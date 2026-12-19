@@ -151,7 +151,7 @@ internal sealed partial class ChartEdit
                 Count(target, i);
             Forget(target);
             if (target.Style == 34)
-                throw new NotSupportedException("Moving a box into co-managers (0x4194DC) isn't ported yet.");
+                MakeCoManagers(target);
         }
         else
         {
