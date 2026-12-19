@@ -67,9 +67,9 @@ public class EditingTests
                     break;
                 }
                 case "command" when a[1].GetInt32() == 101:
-                    // File > New.
+                    // File > New, which opens its box's text for typing.
                     chart = OrganizationChart.New();
-                    selected = null;
+                    selected = chart.TopBox;
                     break;
                 case "command" when a[1].GetInt32() == 1106:
                     // Select > Group: the API's group style and group lines select the group themselves.
@@ -129,6 +129,9 @@ public class EditingTests
                             : null);
                     break;
                 }
+                case "deselect":
+                    chart.Deselect();
+                    break;
                 case "drag":
                 {
                     // The selection tool drags a box onto another and drops it in the zone the program chose
@@ -195,9 +198,12 @@ public class EditingTests
         // (orgharness.edits.enlarge), which scrolls the chart to the start, unless File > New made a window since.
         var steps = edit.GetProperty("steps").EnumerateArray().ToList();
         var info = chart.EnumerateRecords().OfType<GlobalInfoRecord>().First();
-        if (steps.Any(s => s[0].GetString() is "select" or "tool" or "type" or "drag" or "draw" or "text" or "connect"))
+        // Typing into the box File > New opens for typing finds no box.
+        if (steps.Any(s => s[0].GetString() is "select" or "tool" or "drag" or "draw" or "text" or "connect"
+                || s[0].GetString() == "type" && s[1].ValueKind != JsonValueKind.Null))
             info.Magnification = -1;
-        if (!steps.Any(s => s[0].GetString() == "command" && s[1].GetInt32() == 101))
+        int made = steps.FindIndex(s => s[0].GetString() == "command" && s[1].GetInt32() == 101);
+        if (made < 0 || steps.Skip(made).Any(s => s[0].GetString() is "select" or "tool" or "drag" or "draw" or "text" or "connect"))
         {
             info.HorizontalScrollPosition = 0;
             info.VerticalScrollPosition = 0;

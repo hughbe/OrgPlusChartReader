@@ -178,7 +178,8 @@ internal sealed partial class ChartEdit
                 continue;
             for (int i = 0; i < group.Count; i++)
             {
-                if (group.Entries[i].Order is > 0 and var tag && tag <= _tags.Count)
+                // A silent position a style command leaves where a box was keeps its number, but not the box.
+                if (group.Entries[i].Order is > 0 and var tag && tag <= _tags.Count && (group.Entries[i].Flags & EntryFlags.Silent) == 0)
                 {
                     moved.TryAdd(_tags[tag - 1], (group.Id, i));
                     _moves.TryAdd(_places[tag - 1], (group.Id, i));

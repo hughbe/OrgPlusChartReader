@@ -261,6 +261,7 @@ chart.Save("edited.opx");
 | `BackgroundColor` | Chart > Background Color. `null` is the dialog's default swatch. |
 | `DrawLine`, `DrawDiagonalLine`, `DrawRectangle` | Drags the drawing tool from one point to the other. Returns `false` when the program makes no shape, for a drag too short. |
 | `DrawText(at, text)` | Clicks the text tool at the point and types the text. Returns `false` where the program makes no text box. |
+| `Deselect()` | Clicks the selection tool on an empty part of the page: deselects every box and drawing object. |
 | `DrawConnector(from, side, to, side)` | Drags the connector tool from a side of one box to a side of another. Returns `false` for a connector the program refuses: to the box itself, or a fifth on a box. |
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.

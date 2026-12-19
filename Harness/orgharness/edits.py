@@ -13,14 +13,17 @@ Steps:
                             3008 Assistant) on the box
   ["select", BOX]          the selection tool on the box
   ["select", BOX, FROM, KEYS]  the selection tool on the box FROM, then the arrow keys KEYS (virtual-key codes) to
-                            reach BOX: clicking a co-manager, or a box below an assistant's silent position, selects
-                            nothing in the emulated program
+                            reach BOX: a base saved with BOX selected opens its text when it's clicked, as with the
+                            co-managers in CoManagers.opx
   ["command", ID]          a menu command, on what is selected
   ["drag", BOX, ONTO, WHERE]  the selection tool drags the box onto the box ONTO and drops it "before" or "after" it
                             or "below" it as a subordinate
   ["draw", ID, X1, Y1, X2, Y2]  the drawing tool ID (3009 straight line, 3010 diagonal line, 3012 rectangle) dragged
                             from one point to another, in view units from the page's top left: at actual size,
                             scrolled to the top left, a window pixel is a view unit
+  ["deselect"]               the selection tool clicked on an empty part of the page, which deselects every box and
+                             drawing object. A press on a selected box opens its text, so a box the chart was saved with
+                             selected is dragged only after this
   ["text", X, Y, TEXT]     the text tool clicked at a point, as for "draw", and TEXT typed: a carriage return starts a
                             new line
 """
@@ -45,10 +48,14 @@ from .ui import UI, CommandDisabled
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASES = os.path.join(ROOT, "Samples", "Editing")
-# The boxes a click doesn't select, and how the keyboard reaches them.
+# Boxes the base charts were saved with selected. A press inside a selected box marks its text for editing
+# (CHF_SelPos, 0x43ABCA), so a click can't select it alone; the keyboard reaches it instead, and a drag clicks the
+# page first ("deselect").
 REACH = {("AssistantAndSubordinate", "B03"): ("B01", [0x28, 0x28]),
          ("CoManagers", "B02"): ("B01", [0x28]),
          ("CoManagers", "B03"): ("B01", [0x28, 0x27])}
+# A point of the enlarged chart window left of every base chart's boxes, inside the page.
+BLANK = (60, 560)
 TOOLS = {3004: "Subordinate", 3005: "CoWorkerLeft", 3006: "CoWorkerRight", 3007: "Manager", 3008: "Assistant"}
 
 _chart: Optional[OrgChart] = None
@@ -142,6 +149,9 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
             for key in step[3] if kind == "select" and len(step) > 3 else ():
                 user32.send(ui.emu, ui.chart_window, 0x0100, key, 1)  # WM_KEYDOWN
                 user32.send(ui.emu, ui.chart_window, 0x0101, key, 1)  # WM_KEYUP
+        elif kind == "deselect":
+            ui.tool(3001)
+            ui.click(ui.chart_window, *BLANK)
         elif kind == "drag":
             # Where the button is let go on the other box (CHF_InvPos, 0x43B844): the top two thirds of its left or
             # right half put the box before or after it, the bottom third below it.
@@ -208,6 +218,9 @@ def run(chart: OrgChart, base: bytes, steps: Sequence[list]) -> dict:
                 ui.tool(3001)
                 ui.click(ui.chart_window, *point)
             target = ui.chart_window
+            focus = user32.windows(ui.emu).get(user32._state(ui.emu)["focus"])
+            if step[1] is None and focus is not None and focus.cls.name == "TENCLASS":
+                target = focus.hwnd  # File > New opens its box's text for typing
             for f, text in enumerate(step[2]):
                 if f:
                     user32.send(ui.emu, target, 0x0100, 0x09, 1)  # WM_KEYDOWN VK_TAB
@@ -296,10 +309,12 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
             box = f"B{n:02}"
             for m in sorted({2, count}):
                 onto = f"B{m:02}"
-                if m == n or (base, box) in REACH or (base, onto) in REACH:
+                if m == n:
                     continue
+                # A box the chart was saved with selected opens its text when pressed, so the page is clicked first.
+                first = [["deselect"]] if (base, box) in REACH or (base, onto) in REACH else []
                 for where in ("before", "after", "below"):
-                    out.append((f"{base}/{box}/Move{onto}{where.title()}", file, [["drag", box, onto, where]]))
+                    out.append((f"{base}/{box}/Move{onto}{where.title()}", file, first + [["drag", box, onto, where]]))
         # Edits one after another, which the program makes on the chart as it laid it out after the edit before: a tool
         # leaves its new box selected, so Clear then takes that out.
         chains = {
@@ -398,6 +413,9 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
         # A click on a box deselects the drawing objects.
         if count >= 2:
             chains["DrawThenSubordinate"] = [["draw", 3012, 190, 300, 490, 450], ["tool", 3004, "B02"]]
+        # A click on an empty part of the page deselects the boxes and the drawing objects.
+        chains["Deselect"] = [["deselect"]]
+        chains["DrawThenDeselect"] = [["draw", 3012, 190, 300, 490, 450], ["deselect"]]
         chains["TextTwo"] = [["text", 190, 400, "One"], ["text", 600, 700, "Two"]]
         chains["TextAfterRectangle"] = [["draw", 3012, 190, 300, 490, 450], ["text", 600, 700, "Note"]]
         chains["RectangleAfterText"] = [["text", 600, 700, "Note"], ["draw", 3012, 190, 300, 490, 450]]
@@ -472,6 +490,11 @@ def cases(only: Optional[str] = None) -> List[Tuple[str, str, list]]:
     # File > New, which builds a chart of one box when the program finds no TEMPLATE.MSO, as in the harness. New.opx
     # among the bases is the file this saves, so the edits above also run on a new chart as saved and opened again.
     out.append(("New/Save", "Tree00.opx", [["command", 101]]))
+    # Typing into the box File > New opens for typing, then a tool on it.
+    typed = [["command", 101], ["type", None, ["Ann Lee", "Sales"]]]
+    out.append(("New/Type", "Tree00.opx", typed))
+    out.append(("New/TypeThenSubordinate", "Tree00.opx", typed + [["tool", 3004, "Ann"]]))
+    out.append(("New/TypeThenAssistant", "Tree00.opx", typed + [["tool", 3008, "Ann"]]))
     # Runs.opx is Tree00 with B02's name in three runs (bold, then coloured, then larger), for the Text menu only.
     out = [c for c in out if not c[0].startswith("Runs/") or "/Text/" in c[0]]
     return [c for c in out if only is None or fnmatch.fnmatchcase(c[0], only + "*")]

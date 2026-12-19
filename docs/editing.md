@@ -20,7 +20,7 @@ Edit > Clear does more. It empties the first level of the shared-size table, add
 
 File > New opens `C:\ORGCHART\Template.MSO`, the template the installer copies, and saving the new chart gives what opening and saving that template gives. When the file is missing, the program builds a chart of one box instead. The box uses template 1, which shows only the Name field, and is 180 by 36 view units. `OrganizationChart.New()` returns the file the program saves for that one-box chart.
 
-A new chart's window starts with the box's text open for typing.
+A new chart's window starts with the box's text open for typing. The new chart was never opened, so its save leaves out what the open does to a file: the field definitions keep the kinds the program gave them, where the open would make the first text field a Name field. The program holds each of the new chart's templates only while a box uses it, and the save leaves out the ones no box uses, other than template 0. Typing a title into the box gives it template 3, and template 1 goes.
 
 ## The box tools
 
@@ -68,7 +68,7 @@ A border or shadow command measures the box again; a colour command doesn't.
 
 ## Group styles
 
-The Styles menu styles each group whose boxes are selected. Its commands are 300 + the internal style ([layout styles](format/layout-styles.md)). Select > Group first selects every box of the clicked box's group, leaving out its silent positions, and every line of the group. It unsets the current box's group and keeps its place.
+The Styles menu styles each group whose boxes are selected. Its commands are 300 + the internal style ([layout styles](format/layout-styles.md)). The program builds the menu's items from pictures when it starts, and disables seven of the fifteen for good: 307, 310, 311, 317, 320, 321 and 331. The library's `GroupStyle` offers the other eight. Select > Group first selects every box of the clicked box's group, leaving out its silent positions, and every line of the group. It unsets the current box's group and keeps its place.
 
 A group style:
 
@@ -96,6 +96,12 @@ Styles > Co-managers (334) gives the group a silent position last if it has none
 - groups of assistants merge instead.
 
 The groups below must all be shown or all hidden; otherwise the program refuses.
+
+## Selecting
+
+A press with the selection tool on a box that isn't selected selects it. A press on a box that is already selected depends on where it lands. Inside the box's text area, which is the box less the room its border and shadow take and 2 more, the press marks the box for its text to be edited, and moving the mouse with the button down drags a selection rectangle instead of the box. On the border the press starts a move ([moving a box](#moving-a-box)). A click on an empty part of the page deselects every box and drawing object, and the current box stays. `OrganizationChart.Deselect` does the same.
+
+🟡 The selection rectangle selects the boxes and lines it crosses.
 
 ## Moving a box
 
@@ -176,7 +182,7 @@ A click with the text tool deselects every box and opens a text control at the p
 - it has no border, no shadow and the default fill, and its text is aligned left and not wrapped;
 - with a colour palette whose third entry isn't a default colour, its border takes the seventh entry and its text the first.
 
-Nothing typed makes no text box. The tool makes a text box only at a point inside the page's margins and at least 72 inside the right and bottom ones. A click on a box or the title edits that box's text instead, and a click elsewhere while a text box is being typed only ends the typing.
+Nothing typed makes no text box, but where the control opened the click still deselects the drawing objects. The tool makes a text box only at a point inside the page's margins and at least 72 inside the right and bottom ones. A click on a box or the title edits that box's text instead, and a click elsewhere while a text box is being typed only ends the typing.
 
 ## Connectors
 
@@ -184,9 +190,15 @@ The connector tool runs a [connector](format/records/0x0055-connector.md) from a
 
 The press on a box deselects every drawing object, even when the connector is then refused. The new connector is selected alone, as a drawn shape is. A click on a box with the selection tool or a box tool also deselects the drawing objects, but choosing a tool doesn't.
 
-The program routes the connector as it paints the chart, and routing sets its offsets ([connectors](rendering/connectors.md#routing-sets-the-offsets)). It routes every connector again after each edit, so an edit that moves boxes can change the offsets of connectors already in the chart.
+The program routes the connector as it paints the chart, and routing sets its offsets ([connectors](rendering/connectors.md#routing-sets-the-offsets)). It routes every connector again after each edit, first with only the start box where it now is, and then cuts the offsets of any route that runs off the pages ([routing after an edit](rendering/connectors.md#routing-after-an-edit)). An edit that moves boxes can therefore change the offsets of connectors already in the chart.
+
+The save writes a connector's line and line shadow only where they differ from the chart's defaults, as it does for a group's lines, and the line always when the chart has a colour palette. A line style command that makes the chart's lines dotted therefore drops a drawn connector's dotted line record.
 
 Clear takes out the connectors of each box it takes out, with their line and arrowhead records.
+
+## Hiding boxes and branches
+
+The 1995 build has no command that hides or shows a box or branch. The routines that do it, `_PGShowPos` and `_PGShowBr`, are exported for another program to call, but nothing in the program calls them. A hidden box therefore comes only from a file.
 
 ## Versions
 
@@ -199,16 +211,20 @@ Everything here is about the 1995 build. Org Plus has its own editing commands, 
 - The box tools: `0x4140DD` takes the click and `0x41179E` makes the box. A tool then runs `0x43F494` (sizing), `0x4375BE` (layout) and `0x41A77F` (pages). `0x4381F6` marks the groups stale up the tree.
 - Edit > Clear (command 211): `0x40D3EA`, which takes boxes out with `0x40C548` and joins groups with `0x408ED3`. Clearing every box: `0x4AEB3A`.
 - Typing: the first `WM_CHAR` goes to `0x49E2D9`, then `0x4C8E27`. The refusal goes through `0x48141B`, `0x4811B3` and `0x4AE776` (string 21).
+- The Styles menu's items: `0x4C1620` turns each into an owner-drawn picture with `ModifyMenuA`, and a fixed list in it adds `MF_DISABLED` for the items at positions 0, 3, 4, 5, 8, 9 and 10. No code enables them again.
 - The Styles menu: `0x41B63B`, which walks the groups with `0x401000`. The walk visits a group after the groups below it and calls `_PGGroup` (`0x401D24`) or, for 325 and 331, `_PGAsst` (`0x40578C`). Both style a group with `_PGSetBranchID` (`0x405C9F`). `0x41CA83` refuses styles for assistants (message `0x1C`), and `0x41C995` sets the default. Select > Group is `CHF_SelMsgL` (`0x43A4CA`) with message `0x452`. Text alignment: `0x4DA77C`.
 - The assistants' style: `0x417E0C` adds the silent position with `0x426DD1`, passing a rectangle on its stack that it never sets. In the harness the size saved is a heap address subtracted from a stack address, for example 63316 by 1060 in `Tree00/Style/Style28`. The harness records these sizes (`silent_sizes` in its cases), and the test puts them in place of the 0 the library saves before comparing.
 - Co-managers: `0x4194DC` gathers the groups with `0x419774`, which splits a group with `0x417636`, adds a silent position with a group below it with `0x4289B6`, and merges groups of assistants with `0x4191F5`.
-- Moving a box: `0x4A5E36` on the button's release calls `0x415177` with the box's place, the target's place and the drop zone. `CHF_InvPos` (`0x43B844`) chooses the zone: 11 before, 12 after, 13 and 14 the same in a column, 18 below. Within a group the box moves with `0x428CFF`. Otherwise it is taken out with `0x4294D2`, inserted with `0x426DD1` or hung in a new group with `0x4281FA`, and the shared sizes are reset with `0x429FB8`. The message is `0x1E`.
+- Selecting: a press goes to `CHF_SelPos` (`0x43ABCA`). A selected box pressed inside its text area (`0x43833A` gives the border's and shadow's room, which groups of internal styles 4, 9, 14 and 33 don't take off) gets flag `0x20` and the press ends there; one pressed outside it gets flag 4, which lets it move. `CHF_SelLine` (`0x43B28B`) selects lines under the rectangle. In `Tree00.opx`, clicking `B03` and then dragging from its middle onto `B05` moved nothing and saved five boxes selected; the same drag from 1 pixel inside its top edge moved it.
+- Moving a box: `0x4A5E36` on the button's release calls `0x415177` with the box's place, the target's place and the drop zone. `CHF_InvPos` (`0x43B844`) chooses the zone: 11 before, 12 after, 13 and 14 the same in a column, 18 below. Within a group the box moves with `0x428CFF`. Otherwise it is taken out with `0x4294D2`, inserted with `0x426DD1` or hung in a new group with `0x4281FA`, and the shared sizes are reset with `0x429FB8`. The message is `0x1E`. After the move, `0x479491` locks a block and clears bit 4 of the word at its offset 14. Dragging `B02` of `SilentPositions.opx` frees that block first, so the lock fails and the program skips the flag. The harness stopped there with a bad memory access until WindowsHarness's `GlobalLock` gave NULL for a freed handle, as Windows does.
 - The Text menu: Font (401) fills the common Font dialog through `0x4F4910` and sets what it returns through `0x4DF081`. The harness's `ChooseFontA` keeps `CF_NOFACESEL`, `CF_NOSIZESEL` and `CF_NOSTYLESEL` for the parts the script leaves unnamed.
 - The Lines menu: `0x41B63B` calls `_PGSetLine` (`0x404CFF`) on each group with a selected line segment (entry below `+0x98`, flag `0x100`), passing the thickness or pattern in a rectangle's second field. Thickness sets the group's `+0xA8` and clears flag `0x800`; None sets `0x800`. Color is `_PGSetLineColor` (`0x405340`), which sets `+0xAC`. Select > Connecting Lines sends message `0x455` to `0x43DB0F`.
 - Colour palettes: when the chart has a `0x0090` record, `0x468EC0` sets the flag at `0x531670`, and the save then writes every text run's colour (`0x46DAD9`) and every line's (`0x46F6D2`, from `0x46B5CF`, `0x46BC34` and `0x46C36C`).
 - The drawing tools: the press is `0x4A57DC` and the release `0x4A5E36`; `0x4A42B7` limits the drag to the page's margins, and `0x44803B` makes the shape.
 - Text boxes: `0x4A74B9` opens the text control, `0x47B10A` measures its lines and `0x47BC30` makes the text box when the typing ends.
 - Connectors: the router is `0x44FFA1`, called by `0x44F1E4` as the chart is painted, with each box's rectangle inset by its line room. `0x446EFF` and `0x447452` keep each box's four connector slots. In `SilentPositions`, `ConnectPastThenClear` saves a first offset of 87: after Clear, half the gap between the boxes is 44, so the offset set when the connector was drawn is cut to 2 × 44 − 1.
+- A new chart: File > New and then typing `Ann Lee` and `Sales` saves template 3 alone after template 0, and its first field definition stays a text field (kind 2); after the Subordinate tool, template 1 is saved again for the new box. The cases `New/Type`, `New/TypeThenSubordinate` and `New/TypeThenAssistant` record it.
+- Hiding: `_PGShowPos` (`0x402889`), `_PGShowBr` (`0x40470D`) and `_PGShowPic` (`0x4029A4`) appear in the image only in its export table. No call reaches them and no table holds their addresses, where `_PGSetBorder` and `_PGSetLine` are both in the menu dispatcher at `0x406917`.
 - File > New: command 101. With `TEMPLATE.MSO` at `C:\ORGCHART\TEMPLATE.MSO` the program's save equals opening and saving the template. Without it the harness's save is `Samples/Editing/New.opx` with its box's text set to `B01`.
 
 **Cases.** `orgharness.edits` makes every edit in the program and records the SHA-256 of what it saves, about 1,900 cases over the charts in `Samples/Editing`: each tool, Clear, typing, each box style and group style on each base, about 170 moves, the Text, Lines and Chart menus, each drawing tool, connectors between each pair of sides, and edits one after another. `EditingTests` makes each edit through the library, saves with `ProgramSave`, and compares the bytes. They all match.

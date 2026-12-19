@@ -44,6 +44,14 @@ def _sections(tree):
     return found
 
 
+def _flat(item):
+    """Every record and section below item, in file order."""
+    for child in item.children:
+        yield child
+        if child.is_section:
+            yield from _flat(child)
+
+
 def _insert_after(section, after_id, record_id, payload):
     index = next(i for i, child in enumerate(section.children) if child.id == after_id) + 1
     section.children.insert(index, opx.Item(id=record_id, offset=0, payload=bytearray(payload)))
@@ -8944,3 +8952,100 @@ def test_the_text_menus_alignments_save_as_0_2_and_1(chart, command, alignment):
     saved = edits.run(chart, base, [["select", "B02"], ["command", command]])["saved"]
     found = {_u32(item, 2) for item in opx.parse(saved).records() if item.id == 0x0061 and _u16(item, 0) == 7}
     assert alignment in found  # 0x0061 property 7, the alignment
+
+
+def test_seven_styles_commands_are_disabled_for_good(chart):
+    """docs/editing.md#group-styles: the program builds the Styles menu from pictures at startup (0x4C1620) and
+    disables commands 307, 310, 311, 317, 320, 321 and 331; nothing enables them again."""
+    from orgharness.ui import UI
+
+    chart.open(read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx")))
+    disabled = {item.id for item in UI(chart).commands() if 300 <= item.id < 340 and not item.enabled}
+    assert disabled == {307, 310, 311, 317, 320, 321, 331}
+
+
+def test_nothing_in_the_program_reaches_the_hiding_routines(chart):
+    """docs/editing.md#hiding-boxes-and-branches: _PGShowPos, _PGShowBr and _PGShowPic are exported, but no call or
+    table in the image reaches them, while the menu dispatcher (0x406917) holds _PGSetBorder's and _PGSetLine's
+    addresses."""
+    from windowsharness import disasm
+
+    pe, base, img, _, _, (start, size) = disasm._image()
+    exports = {e.name.decode(): chart.emu.base + e.address for e in chart.emu.pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
+
+    def referenced(address):
+        code = img[start - base:start - base + size]
+        calls = any(code[i] == 0xE8 and struct.unpack_from("<i", code, i + 1)[0] == address - (start + i + 5)
+                    for i in range(len(code) - 5))
+        return calls or struct.pack("<I", address) in img
+
+    assert not any(referenced(exports[name]) for name in ("_PGShowPos", "_PGShowBr", "_PGShowPic"))
+    assert all(referenced(exports[name]) for name in ("_PGSetBorder", "_PGSetLine"))
+
+
+def test_a_drag_that_frees_a_text_block_goes_on_when_its_lock_fails(chart):
+    """docs/editing.md#moving-a-box: dragging B02 of SilentPositions.opx frees a block that 0x479491 then locks; the
+    lock gives NULL, as on Windows, and the move is saved."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "SilentPositions.opx"))
+    result = edits.run(chart, base, [["drag", "B02", "B04", "after"]])
+    assert "sha256" in result and result["drops"] == [12]
+
+
+def test_a_selected_box_moves_only_when_pressed_on_its_border(chart):
+    """docs/editing.md#selecting: a press inside a selected box's text area marks its text for editing, so a drag
+    from there moves nothing and selects more boxes; a drag from its border moves it (CHF_SelPos, 0x43ABCA)."""
+    from orgharness import edits
+    from orgharness.ui import UI
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+
+    def drag(inset):
+        chart.open(base)
+        ui = UI(chart)
+        edits.enlarge(ui)
+        box, onto = edits.box_point(ui, "B03", "rect"), edits.box_point(ui, "B05", "rect")
+        ui.tool(3001)
+        ui.click(ui.chart_window, (box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+        start = ((box[0] + box[2]) // 2, box[1] + inset if inset else (box[1] + box[3]) // 2)
+        ui.drag(ui.chart_window, start, (onto[0] + 3 * (onto[2] - onto[0]) // 4, onto[1] + (onto[3] - onto[1]) // 3))
+        # Each box's records in order: its 0x0051, a 0x0088 when it is selected, then its texts (0x0060).
+        names, selected, box = [], 0, None
+        for item in _flat(opx.parse(chart.save()).root):
+            if item.id == 0x0051:
+                box = "new"
+            elif item.id == 0x0088 and box == "new":
+                selected += 1
+            elif item.id == 0x0060 and box == "new":
+                names.append(bytes(item.payload).rstrip(b"\0").decode())
+                box = None
+        return names.index("B03") > names.index("B05"), selected
+
+    assert drag(None) == (False, 5)
+    assert drag(1) == (True, 1)
+
+
+def test_a_new_charts_save_leaves_out_templates_no_box_uses(chart):
+    """docs/editing.md#a-new-chart: typing a title into the box File > New makes moves it to template 3, and the
+    save then writes template 3 alone after template 0; the first field definition stays a text field."""
+    from orgharness import edits
+
+    edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx")),
+              [["command", 101], ["type", None, ["Ann Lee", "Sales"]]])
+    tree = opx.parse(chart.save())
+    templates = sorted(struct.unpack_from("<H", r.payload)[0] for r in tree.find(0x0023))
+    assert templates == [0, 3, 3]  # the template table, and the global section's template for new boxes
+    assert struct.unpack_from("<H", tree.find(0x0012)[0].payload)[0] == 2
+
+
+def test_an_edit_keeps_connectors_on_the_pages(chart):
+    """docs/rendering/connectors.md#kept-on-the-pages: after Styles 26 on B02's group the chart is one page wide, and
+    the connector from B12's left to B02's right would run out to -286. The program cuts its first offset by 288, to
+    265, and its second, whose segment starts there too, to 1."""
+    from orgharness import edits
+
+    edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "Connectors.opx")),
+              [["select", "B02"], ["command", 1106], ["command", 314]])
+    connectors = [struct.unpack_from("<7H3I", r.payload) for r in opx.parse(chart.save()).find(0x0055)]
+    assert [c[7:] for c in connectors] == [(265, 1, 18), (104, 18, 18), (18, 18, 18)]

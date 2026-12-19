@@ -380,6 +380,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4C8E27` | typing into a selected box: opens its text for editing on the first character, which `0x49E2D9` passes on | [editing](../editing.md#typing-a-boxs-text) |
 | `0x48141B`, `0x4811B3` | the end of the typing: refuses a chart over 22 by 17 inches (string 21, `0x4AE776`) and puts the text back | [editing](../editing.md#typing-a-boxs-text) |
 | `0x41B63B` | the Styles menu: walks the groups (`0x401000`) with a callback; styles nothing, it sets the default with `0x41C995` | [editing](../editing.md#group-styles) |
+| `0x4C1620` | builds the menus' pictures at startup; disables Styles commands 307, 310, 311, 317, 320, 321 and 331 | [editing](../editing.md#group-styles) |
 | `0x41CA83` | refuses a style under 23 or co-managers for an assistant (message `0x1C`) | [editing](../editing.md#group-styles) |
 | `0x401000` | the Styles menu's walk: a group's callback runs after the groups below it, and sums their counts of selected boxes and lines into `+0x44` and `+0x48` | [editing](../editing.md#group-styles) |
 | `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`) | [editing](../editing.md#group-styles) |
@@ -390,6 +391,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4194DC` | makes co-managers: a silent position last, and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
 | `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
 | `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers) |
+| `0x43ABCA` | `CHF_SelPos`: a press on a box; selects it, or for a selected box marks it for text editing or lets it move | [editing](../editing.md#selecting) |
+| `0x43B28B` | `CHF_SelLine`: selects the lines under a selection rectangle | [editing](../editing.md#selecting) |
 | `0x4A5E36` | the selection tool's button release: ends a drag and calls `0x415177` | [editing](../editing.md#moving-a-box) |
 | `0x415177` | moves a box: within its group with `0x428CFF`, otherwise out with `0x4294D2` and in with `0x426DD1` or as a new group with `0x4281FA` | [editing](../editing.md#moving-a-box) |
 | `0x43B844` | `CHF_InvPos`: the drop zone under the mouse (11 before, 12 after, 13 and 14 in a column, 18 below) | [editing](../editing.md#moving-a-box) |
@@ -407,6 +410,9 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x446EFF`, `0x447452` | a box's four connector slots: gives a connector's end a free slot, or refuses it | [editing](../editing.md#connectors) |
 | `0x44F1E4` | paints the connectors, routing each first with the boxes' rectangles inset by their line room | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
 | `0x44FFA1` | routes a connector: fills unset offsets with a stub and sets the turn for facing or apart boxes | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
+| `0x453D28` | after an edit's layout, updates each connector's box rectangles one end at a time, routing after each, and keeps it on the pages | [connectors](../rendering/connectors.md#routing-after-an-edit) |
+| `0x4534E0` | cuts the offset of a connector segment that runs past the pages' margins | [connectors](../rendering/connectors.md#kept-on-the-pages) |
+| `0x46BC34` | writes the connectors: each one's record, then its line and line shadow where they differ from the defaults, its selection and its arrowheads | [editing](../editing.md#connectors) |
 
 ## Exported functions
 

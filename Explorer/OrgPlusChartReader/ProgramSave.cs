@@ -33,8 +33,18 @@ public static partial class ProgramSave
         for (int b = boxes.Count - 1; b >= 0; b--)
         {
             var (shape, at, before) = boxes[b];
-            if (at.X >= pages.MarginLeft && at.Y >= pages.MarginTop && at.X < pages.SpanWidth - pages.MarginRight - 72 &&
-                at.Y < pages.SpanHeight - pages.MarginBottom - 72)
+            bool opens = at.X >= pages.MarginLeft && at.Y >= pages.MarginTop && at.X < pages.SpanWidth - pages.MarginRight - 72 &&
+                at.Y < pages.SpanHeight - pages.MarginBottom - 72;
+            if (shape is null)
+            {
+                // Nothing was typed: where the control opened it deselected the drawing objects, unless one was
+                // drawn since.
+                if (opens && ReferenceEquals(chart.LastDrawn, before))
+                    chart.DeselectDrawings();
+                continue;
+            }
+
+            if (opens)
             {
                 int index = Array.FindIndex(model.Shapes, s => ReferenceEquals(s.Record, shape));
                 var size = layout.ShapeFont(index);
@@ -117,8 +127,8 @@ public static partial class ProgramSave
         DropUnread(root.Records);
         var global = Find(root, OrganizationChartRecordId.GlobalInfoSection);
         // The open reads the field definitions before it converts a chart from another edition, which then makes every
-        // field a text field.
-        if (global is not null && !converted)
+        // field a text field. A chart File > New made was never opened.
+        if (global is not null && !converted && !chart.IsNew)
         {
             ReadFieldDefinitions(global);
         }
@@ -143,7 +153,7 @@ public static partial class ProgramSave
         var keep = new HashSet<OrganizationChartRecord>();
         if (Find(root, OrganizationChartRecordId.CanvasSection) is { } canvas)
         {
-            SetTemplates(canvas, groups, global);
+            SetTemplates(canvas, groups, global, chart.IsNew);
             // Connectors and anchors hold the numbers the chart's records give its boxes, which after edits can differ
             // from the numbers the replayed groups were read with.
             var fileNumbers = FileNumbers(layout.Read);
@@ -165,8 +175,7 @@ public static partial class ProgramSave
             }
 
             SetTextStyles(root, canvas, groups, palette);
-            if (palette)
-                WriteConnectorLines(canvas, fileLine);
+            WriteConnectorLines(canvas, defaults, fileLine, fileLineShadow);
             AddPrinterSettings(canvas);
             SetPageSetup(canvas, pages);
             AddCanvasRecords(canvas);
@@ -219,22 +228,46 @@ public static partial class ProgramSave
         }
     }
 
-    // With a palette the connector writer (0x46BC34) writes each connector's line, which a connector without its own
-    // record takes from the canvas as the file gave it.
-    private static void WriteConnectorLines(OrganizationChartSubstream canvas, LineRecord? fileLine)
+    // The connector writer (0x46BC34) writes each connector's line and line shadow where they differ from the canvas
+    // defaults the save writes, as the shapes' and the groups' lines are (0x46F6D2, 0x46C147), and its line always
+    // with a palette. A connector without its own records has the canvas's as the file gave them. A record written
+    // as the connector had it is kept, with the colour's high byte the program holds.
+    private static void WriteConnectorLines(OrganizationChartSubstream canvas, Defaults defaults, LineRecord? fileLine, ShadowRecord? fileLineShadow)
     {
         if (Find(canvas, OrganizationChartRecordId.ConnectorsSection) is not { } section)
             return;
         var records = section.Records;
         for (int i = 0; i < records.Count; i++)
         {
-            if (records[i].Id != OrganizationChartRecordId.Connector
-                || i + 1 < records.Count && records[i + 1].Id == OrganizationChartRecordId.Line)
+            if (records[i].Id != OrganizationChartRecordId.Connector)
                 continue;
-            int thickness = fileLine?.Thickness ?? 2;
-            int colour = fileLine is null ? 0 : Rgb(fileLine.Color);
-            uint flags = fileLine is null ? 0 : StyleFlags(fileLine);
-            records.Insert(i + 1, OrganizationChartRecord.Create(OrganizationChartRecordId.Line, LinePayload(LineStyle(flags), thickness, 0, colour)));
+            int end = i + 1;
+            while (end < records.Count && records[end].Id is not (OrganizationChartRecordId.Connector or OrganizationChartRecordId.Shape))
+                end++;
+            var own = records.GetRange(i + 1, end - i - 1);
+            var ownLine = own.OfType<LineRecord>().FirstOrDefault(static r => r.Id == OrganizationChartRecordId.Line);
+            var ownShadow = own.OfType<ShadowRecord>().FirstOrDefault(static r => r.Id == OrganizationChartRecordId.LineShadow);
+            records.RemoveRange(i + 1, own.Count);
+            var written = new List<OrganizationChartRecord>();
+
+            var line = ownLine ?? fileLine;
+            int thickness = line?.Thickness ?? 2;
+            int colour = line is null ? 0 : Rgb(line.Color);
+            uint flags = line is null ? 0 : StyleFlags(line);
+            if (defaults.Palette || thickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
+                || colour != (defaults.Lines.Colour & 0xFFFFFF))
+            {
+                written.Add(ownLine ?? OrganizationChartRecord.Create(OrganizationChartRecordId.Line, LinePayload(LineStyle(flags), thickness, 0, colour)));
+            }
+
+            var shadow = (ownShadow ?? fileLineShadow) is { } held ? ShadowOf(held) : (0, 0, 0xFFFFFF, 0, 0);
+            if (shadow != defaults.Lines.Shadow)
+                written.Add(ownShadow ?? OrganizationChartRecord.Create(OrganizationChartRecordId.LineShadow, LineShadowPayload(shadow)));
+
+            // Its selection marker and arrowheads as they were.
+            written.AddRange(own.Where(static r => r.Id is not (OrganizationChartRecordId.Line or OrganizationChartRecordId.LineShadow)));
+            records.InsertRange(i + 1, written);
+            i += written.Count;
         }
     }
 
@@ -400,7 +433,10 @@ public static partial class ProgramSave
     // fields that holds text (1 when none does), and makes the templates no chart has yet, one field to a line
     // (0x49BC3A). It reads the four fields from template 0's block as the layout left it, past its fields when it
     // has fewer (docs/format/records/0x0023-box-template.md#saving).
-    private static void SetTemplates(OrganizationChartSubstream canvas, ChartGroups groups, OrganizationChartSubstream? global)
+    // In a chart File > New made, the program holds each template only while a box uses it, and the save leaves out
+    // the rest but template 0; the templates a file gave it stay (docs/editing.md#a-new-chart).
+    private static void SetTemplates(OrganizationChartSubstream canvas, ChartGroups groups, OrganizationChartSubstream? global,
+        bool dropUnused)
     {
         if (!groups.Templates.TryGetValue((TemplateLayout.Class, 0), out var first))
         {
@@ -458,6 +494,17 @@ public static partial class ProgramSave
             if (templates[t] is BoxTemplateRecord template && Recompiled(template.Payload.Span, definitions) is { } payload)
             {
                 templates[t] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, payload);
+            }
+        }
+
+        if (dropUnused)
+        {
+            for (int t = templates.Count - 1; t >= 0; t--)
+            {
+                if (templates[t] is BoxTemplateRecord { TemplateId: var id and not 0 } && (id >= used.Length || !used[id]))
+                {
+                    templates.RemoveAt(t);
+                }
             }
         }
 

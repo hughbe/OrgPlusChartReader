@@ -43,6 +43,10 @@ internal sealed class LiveConnector(int fromGroup, int fromIndex, ConnectorRecor
     public ConnectorRecord.Anchor FromSide { get; } = fromSide;
     public ConnectorRecord.Anchor ToSide { get; } = toSide;
     public ConnectorRecord Record { get; } = record;
+
+    // The end box as the connector last had it: the layout it was routed in and the box's index there.
+    public ChartLayout? Routed;
+    public int RoutedTo;
 }
 
 // The program keeps a chart laid out between edits: each edit changes the groups it laid out, and lays out again only
@@ -93,6 +97,35 @@ internal sealed partial class ChartEdit
         int from = layout.BoxAt(connector.From.Group, connector.From.Index), to = layout.BoxAt(connector.To.Group, connector.To.Index);
         var (d1, d2, d3) = layout.Route(from, connector.FromSide, to, connector.ToSide,
             drawn ? 0 : (int)record.Distance1, drawn ? 0 : (int)record.Distance2, drawn ? 0 : (int)record.Distance3);
+        (record.Distance1, record.Distance2, record.Distance3) = ((uint)d1, (uint)d2, (uint)d3);
+        (connector.Routed, connector.RoutedTo) = (layout, to);
+    }
+
+    // After an edit the program brings each connector's boxes up to date one at a time, routing it after each
+    // (0x453D28): first with the start box where it is now and the end box where the connector last had it.
+    private static void RouteAfterEdit(ChartLayout layout, Pages pages, LiveConnector connector)
+    {
+        if (connector.Routed is { } before)
+        {
+            var record = connector.Record;
+            int from = layout.BoxAt(connector.From.Group, connector.From.Index);
+            var (d1, d2, d3) = ChartLayout.Route(layout, from, connector.FromSide, before, connector.RoutedTo, connector.ToSide,
+                (int)record.Distance1, (int)record.Distance2, (int)record.Distance3);
+            (record.Distance1, record.Distance2, record.Distance3) = ((uint)d1, (uint)d2, (uint)d3);
+        }
+
+        Route(layout, connector, drawn: false);
+        KeepOnPages(layout, pages, connector);
+    }
+
+    // After laying the chart out again the program keeps each connector within the pages' margins (0x453D28).
+    private static void KeepOnPages(ChartLayout layout, Pages pages, LiveConnector connector)
+    {
+        var record = connector.Record;
+        int from = layout.BoxAt(connector.From.Group, connector.From.Index), to = layout.BoxAt(connector.To.Group, connector.To.Index);
+        var (d1, d2, d3) = layout.KeepOnPages(from, connector.FromSide, to, connector.ToSide,
+            (int)record.Distance1, (int)record.Distance2, (int)record.Distance3,
+            pages.MarginLeft, pages.MarginTop, pages.SpanWidth - pages.MarginRight, pages.SpanHeight - pages.MarginBottom);
         (record.Distance1, record.Distance2, record.Distance3) = ((uint)d1, (uint)d2, (uint)d3);
     }
 
@@ -213,7 +246,7 @@ internal sealed partial class ChartEdit
             {
                 var now = ChartLayout.Placed(Rendering.Chart.From(chart), fonts, read, laidOut, pages);
                 foreach (var connector in live)
-                    Route(now, connector, drawn: false);
+                    RouteAfterEdit(now, pages, connector);
             }
         }
 

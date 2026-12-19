@@ -94,19 +94,24 @@ public partial class OrganizationChart
         // The tool deselects the boxes when it's clicked (0x4A74B9), before the text control opens, so it does even
         // when nothing is typed.
         ChartEdit.DeselectBoxes(this);
+        var previous = LastDrawn;
         if (text.Length == 0)
+        {
+            // Where the control opens, it deselects the drawing objects too; the save knows where that is.
+            (DrawnText ??= []).Add(new DrawnTextBox(null, at, previous));
             return false;
+        }
 
         text = text.Replace("\r\n", "\r").Replace('\n', '\r');
-        var previous = LastDrawn;
         var record = AddShape(ShapeRecord.ShapeType.Text, at.X, at.Y, at.X, at.Y, 0, text);
         (DrawnText ??= []).Add(new DrawnTextBox(record, at, previous));
         return true;
     }
 
-    // A text box drawn since the chart was read, with the point the text tool was clicked at and the object drawn
-    // before it. The save sizes it, since that needs the chart's fonts, or takes it out again (ProgramSave.SizeDrawnText).
-    internal sealed record DrawnTextBox(ShapeRecord Shape, Point At, OrganizationChartRecord? PreviousDrawn);
+    // A click of the text tool since the chart was read: the text box it made, if any text was typed, the point it was
+    // clicked at and the object drawn before it. The save sizes the box, since that needs the chart's fonts, or takes
+    // it out again (ProgramSave.SizeDrawnText).
+    internal sealed record DrawnTextBox(ShapeRecord? Shape, Point At, OrganizationChartRecord? PreviousDrawn);
 
     internal List<DrawnTextBox>? DrawnText { get; set; }
 

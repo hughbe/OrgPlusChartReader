@@ -54,14 +54,10 @@ Every edit the harness makes matches the C# library ([editing](../editing.md)). 
 - ❓ A style on some boxes of a group: the program splits the group round them (`0x417636`, and `0x417C0F` for assistants). The library styles whole groups only, so it never needs this.
 - ❓ When co-managers' groups below are some shown and some hidden, `0x4194DC` refuses (error `0x6E`) after taking some of them off their boxes. The library refuses before changing anything.
 - ❓ `0x417636` clears an entry's `+0x90` and `_PGSetBranchID` reads `+0x58` and `+0x5C`; what those fields are isn't known.
-- ❓ Why Styles commands 307, 310, 311, 317, 320, 321 and 331 are greyed out in the harness.
 - ❓ Which group styles `_PGSetBorder` and `_PGSetShadow` treat differently. Every case so far is a box in a row.
 - ❓ What a border command measures: the program calls `0x41A98D`, the library measures the box as a tool does. The colour commands don't measure the box in the program, and do in the library; the saves match either way.
 - ❓ What typing over a field does to the field's formatting runs.
-- ❓ `OrganizationChart.New()` holds the bytes the program saves for a new chart instead of building it as the program does when `TEMPLATE.MSO` is missing.
 - ❓ Edit > Cut, Copy and Paste of boxes (202, 203, 205) aren't ported. Copy is `0x40A649` and Paste on boxes `0x40FD93`. In the harness, Paste puts the copied boxes below the selected box: last among the boxes below it, or in a new group. Copying every box leaves Paste greyed, and with one box copied and a selected box that shows no text, Paste fills that box instead (`0x40FD93`, entry flag `+0x2C` 0x10).
-- ❓ Hiding and showing a branch: the program has `_PGShowPos` and `_PGShowBr`, but no command in the 1995 build's menus reaches them.
-- ❓ How an edit routes connectors that the file already had: no chart in `Samples/Editing` has connectors, so the cases cover connectors drawn during the edits only.
 
 ## Importing `.ORG`
 
@@ -73,10 +69,3 @@ From its own list of next steps:
 
 1. control flow into callees, and floating point, in the taint trace;
 2. CI for the harness tests.
-
-What it can't do yet in the program:
-
-- ❓ A click doesn't select the co-managers of `Samples/Editing/CoManagers.opx` or the box below the assistant's silent position in `AssistantAndSubordinate.opx`, so `orgharness.edits` reaches them with the arrow keys and can't drag them. Co-managers made by the Styles menu in `Tree00.opx` can be clicked and dragged.
-- ❓ Dragging a box that was just clicked leaves three boxes selected.
-- ❓ Dragging `B02` of `SilentPositions.opx` stops the emulation with a bad memory access at `0x4E4470`.
-- ❓ The window File > New opens starts with its box's text open for editing, and clicks and typing in it don't arrive, so edits of a new chart are recorded on `Samples/Editing/New.opx`, the chart saved and opened again.

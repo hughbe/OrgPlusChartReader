@@ -86,6 +86,16 @@ public partial class OrganizationChart
         }
     }
 
+    /// <summary>
+    /// Deselects every box and drawing object, as a click with the selection tool on an empty part of the page does.
+    /// The current box stays (docs/editing.md#selecting).
+    /// </summary>
+    public void Deselect()
+    {
+        ChartEdit.DeselectBoxes(this);
+        DeselectDrawings();
+    }
+
     /// <summary>Sets the thickness of every connecting line, as Select &gt; Connecting Lines and then
     /// Lines &gt; Thickness do. <see cref="LineThickness.None"/> hides them.</summary>
     public void SetLineThickness(LineThickness thickness) => ChartEdit.AllLines(this, ChartEdit.Thickness(thickness));
