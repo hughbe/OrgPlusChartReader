@@ -146,6 +146,10 @@ public struct BoxEntry
     /// <summary>The box's index, or -1 for a silent position.</summary>
     public int Box;
 
+    /// <summary>Which of the file's box records (<c>0x0051</c>) the entry was read from, counted in the order they are
+    /// read; -1 for an entry the file has no record for.</summary>
+    public int Record;
+
     /// <summary>How far the subtree below reaches right of the box's left.</summary>
     public int ReachRight;
 

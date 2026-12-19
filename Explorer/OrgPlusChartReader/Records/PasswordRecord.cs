@@ -7,19 +7,19 @@ namespace OrgPlusChartReader;
 /// password-protected; Microsoft Organization Chart refuses to open such files. The rest of the record is
 /// not written by the program and holds leftover data.
 /// </summary>
-public class PasswordRecord : OrganizationChartRecord
+public partial class PasswordRecord : OrganizationChartRecord
 {
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort Size { get; set; }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort PasswordFlag { get; set; }
+    [U16(2)]
+    public partial ushort PasswordFlag { get; set; }
 
     public bool IsPasswordProtected => PasswordFlag != 0;
 
-    internal PasswordRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal PasswordRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        PasswordFlag = ReadUInt16(2);
     }
 }

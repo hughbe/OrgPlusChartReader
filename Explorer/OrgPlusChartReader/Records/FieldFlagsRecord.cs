@@ -4,16 +4,16 @@ namespace OrgPlusChartReader;
 /// A box text field's flags (0x0099), written by the full Org Plus for amount fields. Ignored on read by
 /// Microsoft Organization Chart.
 /// </summary>
-public class FieldFlagsRecord : OrganizationChartRecord
+public partial class FieldFlagsRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public FieldFlags Flags { get; set; }
+    [U16(2)]
+    public partial FieldFlags Flags { get; set; }
 
-    internal FieldFlagsRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal FieldFlagsRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Size = ReadUInt16(0);
-        Flags = (FieldFlags)ReadUInt16(2);
     }
 
     [Flags]

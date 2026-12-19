@@ -1,6 +1,3 @@
-using System.ComponentModel;
-using System.Reflection;
-using System.Text;
 using OrgPlusChartReader;
 using OrgPlusChartReader.Embedding;
 using OrgPlusChartReader.Rendering;
@@ -207,15 +204,15 @@ static void Dump(OrganizationChartRecord record, int indent)
         if (record.Id == OrganizationChartRecordId.BackgroundSection)
         {
             var background = Background.Read(substream.Records.OfType<BackgroundDataRecord>());
-            Console.WriteLine($"{padding}  = Background: {Describe(background)}");
+            Console.WriteLine($"{padding}  = Background: {Fields(background)}");
         }
         else if (record.Id == OrganizationChartRecordId.EmbeddedDocumentSection)
         {
             try
             {
-                var document = new OrgPlus5Document(substream.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(c => c.Data).ToArray());
+                var document = new OrgPlus5Document(substream.Records.OfType<EmbeddedDocumentDataRecord>().SelectMany(c => c.Data.ToArray()).ToArray());
                 Console.WriteLine($"{padding}  = Document: Signature={document.Signature}, BodyLength={document.BodyLength}, " +
-                                  $"Body={Describe(document.Body)}");
+                                  $"Body={Bytes(document.Body)}");
                 if (document.Header != null)
                 {
                     Console.WriteLine($"{padding}    Header: {Describe(document.Header)}");
@@ -234,42 +231,17 @@ static void Dump(OrganizationChartRecord record, int indent)
     Console.WriteLine($"{padding}{record.Id}: {Describe(record)}");
 }
 
-// A value, with lists (and lists of lists) in brackets.
-static string Format(object? value) => value is System.Collections.IEnumerable items and not string
-    ? "[" + string.Join(", ", items.Cast<object?>().Select(Format)) + "]"
-    : value?.ToString() ?? "null";
+// A record's fields, as the generator lists them (Explorer/OrgPlusChartReader.Generators), or its bytes when it has none.
+static string Describe(OrganizationChartRecord record) => record.Properties.Count != 0
+    ? string.Join(", ", record.Properties)
+    : Convert.ToHexString(record.Payload.Span);
 
-// Records are plain property bags, so describe them by reflection.
-static string Describe(object record)
-{
-    if (record is byte[] bytes)
-    {
-        return $"{bytes.Length} bytes: {Convert.ToHexString(bytes, 0, Math.Min(bytes.Length, 16))}{(bytes.Length > 16 ? "..." : "")}";
-    }
+static string Fields(Background b) =>
+    $"Key={b.Key}, Version={b.Version}, Style={b.Style}, BoxAlign={b.BoxAlign}, SolidColor={b.SolidColor}, " +
+    $"IsTransparent={b.IsTransparent}, GradientColor1={b.GradientColor1}, GradientColor2={b.GradientColor2}, " +
+    $"GradientType={b.GradientType}, GradientStyle={b.GradientStyle}, GradientVariant={b.GradientVariant}, " +
+    $"TextureFile={b.TextureFile}, PictureFile={b.PictureFile}, AspectRatio={b.AspectRatio}, PatternColor={b.PatternColor}, " +
+    $"Picture={(b.Picture is { } p ? Bytes(p) : "null")}, Texture={(b.Texture is { } t ? Bytes(t) : "null")}";
 
-    var builder = new StringBuilder();
-    foreach (var property in record.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-    {
-        if (property.DeclaringType == typeof(OrganizationChartRecord))
-        {
-            continue;
-        }
-
-        object? value = property.GetValue(record);
-        var converter = property.GetCustomAttribute<TypeConverterAttribute>();
-        string text = converter != null && value != null
-            ? TypeDescriptor.GetProperties(record)[property.Name]!.Converter.ConvertToString(value)!
-            : value is byte[] data
-                ? Describe(data)
-            : Format(value);
-
-        if (builder.Length != 0)
-        {
-            builder.Append(", ");
-        }
-
-        builder.Append($"{property.Name}={text}");
-    }
-
-    return builder.Length != 0 ? builder.ToString() : record is OrganizationChartRecord r ? Convert.ToHexString(r.Bytes) : "";
-}
+static string Bytes(byte[] bytes) =>
+    $"{bytes.Length} bytes: {Convert.ToHexString(bytes, 0, Math.Min(bytes.Length, 16))}{(bytes.Length > 16 ? "..." : "")}";

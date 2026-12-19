@@ -1,11 +1,11 @@
 ﻿namespace OrgPlusChartReader;
 
-public class BoxTextPartCountRecord : OrganizationChartRecord
+public partial class BoxTextPartCountRecord : OrganizationChartRecord
 {
-    public ushort Count { get; set; }
+    [U16(0)]
+    public partial ushort Count { get; set; }
 
-    internal BoxTextPartCountRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTextPartCountRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Count = ReadUInt16(0);
     }
 }

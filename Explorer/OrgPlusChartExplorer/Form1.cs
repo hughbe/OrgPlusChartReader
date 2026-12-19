@@ -154,7 +154,7 @@ public partial class Form1 : Form
             }
             else
             {
-                builder.AppendLine($"{indent}Data: {HexDump(record.Bytes)}");
+                builder.AppendLine($"{indent}Data: {HexDump(record.Payload.ToArray())}");
             }
 
             builder.AppendLine();
@@ -304,7 +304,7 @@ public partial class Form1 : Form
         if (dumpTreeView.SelectedNode?.Tag is OrganizationChartRecord record)
         {
             // Records are already parsed into their specific types, so show them directly.
-            byteViewer.SetBytes(record.Bytes);
+            byteViewer.SetBytes(record.Payload.ToArray());
             propertyGrid.SelectedObject = record;
         }
         else

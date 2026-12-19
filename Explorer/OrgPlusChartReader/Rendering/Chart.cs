@@ -614,7 +614,8 @@ public sealed class Chart
                     shape.Border = border;
                     break;
                 case ShadowRecord shadow when shape != null && shadow.Id == OrganizationChartRecordId.Shadow:
-                    shape.Shadow = shadow.Type == ShadowRecord.ShadowType.None ? null : shadow;
+                    // A shadow of type None is kept: it takes away the shadow the border's summary gave.
+                    shape.Shadow = shadow;
                     break;
                 case ShadowRecord shadow when shape != null && shadow.Id == OrganizationChartRecordId.LineShadow:
                     shape.LineShadow = shadow.Type == ShadowRecord.ShadowType.None ? null : shadow;
@@ -764,7 +765,7 @@ public sealed class ChartShape
     /// <summary>The shape's border, for rectangles, text boxes and pictures; null when it has none.</summary>
     public BorderRecord? Border { get; internal set; }
 
-    /// <summary>The shape's shadow, or null when it has none.</summary>
+    /// <summary>The shape's shadow record, or null when it has none. One of type None takes away a shadow the border's summary gives.</summary>
     public ShadowRecord? Shadow { get; internal set; }
 
     /// <summary>A drawn line's shadow (<c>0x0093</c>), or null for none: copies of the line, moved (docs/rendering/connecting-lines.md).</summary>

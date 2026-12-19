@@ -3,32 +3,28 @@ using System.Drawing;
 
 namespace OrgPlusChartReader;
 
-public class ShapeColorRecord : OrganizationChartRecord
+public partial class ShapeColorRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public Color Color { get; set; }
+    [Rbg(4)]
+    public partial Color Color { get; set; }
 
     /// <summary>Whether the shape has the default fill (the colour's flag byte is 1).</summary>
-    public bool IsDefault { get; set; }
+    [U8(7, TrueWhen = 1)]
+    public partial bool IsDefault { get; set; }
 
     /// <summary>
     /// The high byte of the program's internal colour value. 0xFF means the default colour,
     /// in which case the colour's fourth byte is also 1.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ColorHighByte { get; set; }
+    [U16(8)]
+    public partial ushort ColorHighByte { get; set; }
 
-    internal ShapeColorRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ShapeColorRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-        Size = ReadUInt16(offset);
-        offset += 2;
         // Offset 2 is always 0 and ignored on read.
-        offset += 2;
-        Color = ReadColor(offset);
-        IsDefault = ReadByte(offset + 3) == 1;
-        offset += 4;
-        ColorHighByte = ReadUInt16(offset);
     }
 }

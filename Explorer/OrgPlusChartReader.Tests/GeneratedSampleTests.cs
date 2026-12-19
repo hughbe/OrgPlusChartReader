@@ -1663,7 +1663,7 @@ public class GeneratedSampleTests
         Assert.Empty(records.OfType<PictureDataRecord>());
         var header = records.OfType<BitmapHeaderRecord>().Single();
         Assert.Equal((64, 32, colours), ((int)header.PixelWidth, (int)header.PixelHeight, (int)header.ColorCount));
-        Assert.Equal(bitsPerPixel, BitConverter.ToUInt16(header.BitmapStart, 14));
+        Assert.Equal(bitsPerPixel, BitConverter.ToUInt16(header.BitmapStart.Span[14..]));
         var size = records.OfType<PictureSizeRecord>().Last();
         Assert.Equal((200u, 100u), (size.Width, size.Height));
 
@@ -2079,7 +2079,7 @@ public class GeneratedSampleTests
     [Fact]
     public void OrgAmountLevels_LeaveAmountsOutOfTheTopBoxAndTheLowestLevel()
     {
-        // docs/format/org.md#amounts. The conversion keeps the fields in the order it picked them: the top box's first,
+        // docs/format/org.md#the-header-items. The conversion keeps the fields in the order it picked them: the top box's first,
         // so amount 1 comes before amount 0 in the middle box.
         var org = Org("AmountLevels");
         Assert.Equal(OrgPlusAmountLevel.TopBox, org.GetAmountHiddenAt(0));

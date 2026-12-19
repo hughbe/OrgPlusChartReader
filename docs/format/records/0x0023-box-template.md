@@ -33,8 +33,6 @@ A box names its template at [`0x0051`](0x0051-box.md) offset 32. Every id a box 
 | `07`, `08` | – | accepted and ignored |
 | `09` | – | the field just placed is **hidden**: it stays in the template but isn't shown |
 
-The writer emits a field's opcodes in the order `01`, `09`, `02`, `03`, and writes `0xFF` as the index of a field that no longer exists.
-
 ### Example
 
 ```
@@ -58,6 +56,16 @@ Opcodes `02` and `03` are the lines Org Plus can draw between a box's fields. Mi
 ## Hidden fields
 
 Opcode `09` keeps a field's data in the box without displaying it. A row whose fields are all hidden takes no space. When the program has to shrink an oversized chart it offers to "Hide all but the first text field (the information will be retained but not displayed)".
+
+## Saving
+
+When the 1995 build saves a chart, it gives each box a template by the fields the box fills, and writes every template again from its [compiled](#compiling) form.
+
+- **Which template a box gets.** The save looks at the first four fields of template 0, as its compiled block holds them, and numbers the template with a bit for each of those fields that holds text in the box: `0x01` for the first, up to `0x08`. A box that fills none of them gets template 1. When template 0 places fewer than four fields, the save reads the rest from where they would be in the block, which is the start of the line list. A template a box now uses that the chart doesn't have is added in order of id, with insets of 8 and each of its fields on a line of its own after a `04`.
+- **How each template is written.** The save keeps the id and the four insets and writes the program from the compiled lines. For each line it writes `04` when the frame starts on it and `05` when the frame ends before it, then each of its fields, then `06`; after the last line it writes one `00`. A field is `01` and its number, then `09` when it is hidden, then `02` and `03` with their settings when it has them. So the save drops `07` and `08`, a marker after the last line, fields after the last `06`, a `02` or `03` the compiler ignored, the lines inside boxes it doesn't [draw](#lines-inside-boxes), and anything after the first `00`. A template with no `04` gets one on its first line.
+- **Field numbers.** A field is written by its place among the fields the chart defines, in order ([field definitions](0x0010-0x0012-field-definitions.md)). A field the chart doesn't define, or a number read as negative (`0x80` and above), is written as `0xFF`.
+
+A template the save writes this way comes back unchanged when the chart is opened and saved again.
 
 ## Reading
 
@@ -115,4 +123,6 @@ When the program opens a chart from another edition:
 - The text export also counts the fields whose `03` setting isn't zero.
 - Insets on conversion: measured with insets of 4, 12 and 20 on `Layout/OneBox.opx` and `Lots.opx` with the writer id set to 2, and on `OPS/3DGOLD.OPS`.
 - Every sample's templates decode completely with these opcodes.
+- Saving: the template writer is `0x46EB64`. It copies the id and the insets from the compiled block and loops over its lines (`+0x30`), writing `04` where the line is `+0x24`, `05` where it is `+0x28`, then each field's `01` and number, `09` for flag `0x01`, `02` for a line-after setting of 1 or 2 (operand 1 or 0) and `03` for a line-under setting; `06` ends each line and one `00` the program. It maps a field number with `0x4694A2`, which looks it up in the table of defined fields that `0x46F9CA` builds before the save, in order of number, and returns its place or -1, written as `0xFF`. `0x49BC3A` gives each box its template by the fields it fills.
+- Eleven programs in template 0 of corpus chart `sweeps/cr_mf_two_0.opx`, each opened and saved by the 1995 build: `01 00 02 05 03 07 06 00` became `04 01 00 06 00`; `06 06 01 00 06 00` became `04 06 06 01 00 06 00`; `01 00 06 05 04 00` became `01 00 06 00`; `04 01 00 07 08 06 01 01 06 00` became `04 01 00 06 01 01 06 00`; `02 01 01 00 06 00` became `04 01 00 06 00`; `01 80 06 01 00 06 00` and `01 07 06 01 00 06 00` became `04 01 ff 06 01 00 06 00`; `01 00 02 00 03 01 09 06 00` became `04 01 00 09 03 01 06 00`; `05 01 00 06 04 01 01 06 00` stayed as it was; `01 00 06 01 01 00` became `04 01 00 06 00`; `01 00 01 01 06 00 00 00` became `04 01 00 01 01 06 00`. The C# save writes the same bytes for each, and for the 891 samples and 600 corpus charts the program saved (`ProgramSaveTests`).
 - Saving drops undrawn lines: the recipes of `Generated/Text/LinesInsideHorizontalLast`, `LinesInsideHorizontalLastFull` and `LinesInsideVerticalUneven` put `03` under the last row and `02` after the first of a row of two over a row of one; the saved templates have neither.

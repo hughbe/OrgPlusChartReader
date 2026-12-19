@@ -537,7 +537,7 @@ public static class OrgPlusTextImport
             }
         }
 
-        // Names by their sort keys (docs/format/text.md#names): equal keys are names lstrcmpiA finds equal.
+        // Names by their sort keys (docs/format/text.md#with-names): equal keys are names lstrcmpiA finds equal.
         private sealed class NameComparer(byte[] keys, int[] starts, int[] lengths) : IEqualityComparer<int>
         {
             private ReadOnlySpan<byte> Name(int key) => keys.AsSpan(starts[key], lengths[key]);

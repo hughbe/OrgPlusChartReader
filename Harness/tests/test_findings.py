@@ -4558,7 +4558,7 @@ def test_a_hung_line_clears_a_hung_group_below_by_the_gap_whatever_the_border(ch
     assert abs(inner - outer) == 22 + pen // 2
 
 
-# docs/rendering/columns.md#trunks: styles 8 and 15 hang their rows from joining lines across a trunk
+# docs/rendering/columns.md#trunks-styles-8-and-15: styles 8 and 15 hang their rows from joining lines across a trunk
 
 
 def _trunk_scene(chart, style, tree, border=None):
@@ -4571,7 +4571,7 @@ def _trunk_scene(chart, style, tree, border=None):
 
 @pytest.mark.parametrize("style, per_row", [(15, 2), (8, 4)])
 def test_a_trunk_has_its_boxes_the_near_gap_either_side(chart, style, per_row):
-    """docs/rendering/columns.md#trunks: the trunk comes down from the parent's centre; the boxes nearest it stand the
+    """docs/rendering/columns.md#trunks-styles-8-and-15: the trunk comes down from the parent's centre; the boxes nearest it stand the
     near gap (23) either side, the others of a half 24 further out, as in a row; each row's joining line crosses the
     trunk."""
     scene, root, boxes = _trunk_scene(chart, style, [[], [], [], [], []])
@@ -4588,7 +4588,7 @@ def test_a_trunk_has_its_boxes_the_near_gap_either_side(chart, style, per_row):
 
 @pytest.mark.parametrize("style", [8, 15])
 def test_a_trunks_lone_box_goes_left_of_it(chart, style):
-    """docs/rendering/columns.md#trunks: with one box, or two in style 8, every box is left of the trunk, the nearest
+    """docs/rendering/columns.md#trunks-styles-8-and-15: with one box, or two in style 8, every box is left of the trunk, the nearest
     the near gap from it."""
     for tree in ([[]], [[], []]) if style == 8 else ([[]],):
         scene, root, boxes = _trunk_scene(chart, style, tree)
@@ -4598,7 +4598,7 @@ def test_a_trunks_lone_box_goes_left_of_it(chart, style):
 
 @pytest.mark.parametrize("border, outer", [(None, 2), (0, 0), (0x0C, 4)])
 def test_a_trunks_later_rows_hang_the_vertical_gap_and_half_the_border_lower(chart, border, outer):
-    """docs/rendering/columns.md#trunks: each later row's joining line is offset 16 (14) + ⌊o/2⌋ below the rectangles
+    """docs/rendering/columns.md#trunks-styles-8-and-15: each later row's joining line is offset 16 (14) + ⌊o/2⌋ below the rectangles
     of the row above, and its boxes hang as far below it as the first row's below theirs."""
     scene, root, boxes = _trunk_scene(chart, 15, [[], [], []], border)
     rows = sorted({b[1] for b in boxes})
@@ -8758,3 +8758,46 @@ def test_a_title_part_of_negative_width_never_finishes_wrapping(chart):
     assert accepted and calls < 100
     calls, accepted = fits(100)
     assert not accepted and calls > 5_000
+
+
+@pytest.mark.parametrize("program, saved", [
+    ("01 00 02 05 03 07 06 00", "04 01 00 06 00"),
+    ("04 01 00 07 08 06 01 01 06 00", "04 01 00 06 01 01 06 00"),
+    ("01 07 06 01 00 06 00 00", "04 01 ff 06 01 00 06 00"),
+    ("01 00 06 05 04 00", "01 00 06 00"),
+    ("01 00 02 00 03 01 09 06 00", "04 01 00 09 03 01 06 00"),
+])
+def test_the_save_writes_each_template_again_from_its_compiled_lines(chart, program, saved):
+    """docs/format/records/0x0023-box-template.md#saving: the save writes template 0 again from its compiled lines
+    (0x46EB64): ignored opcodes, bad operands, a marker after the last line and bytes after the end are dropped, a
+    field the chart doesn't define becomes 0xFF, and a field's opcodes come in the order 01, 09, 02, 03."""
+    data = read(os.path.join(REPO, "Samples", "Layout", "Text.opx"))
+    edits = ["truncate=0x0023#0:10", "extend=0x0023#0:" + program.replace(" ", "")]
+    template = opx.parse(chart.open(mutate.edit(data, edits), save=True).saved).find(0x0023)[0]
+    assert bytes(template.payload)[10:] == bytes.fromhex(saved)
+
+
+def test_a_text_box_stored_above_the_page_is_read_far_below_it_and_clipped_to_the_page(chart):
+    """docs/rendering/shapes.md#size: the reader converts a shape's edges unsigned (0x495134), so a top of -150 and a
+    bottom of -109 become 29826011 and 29826052. Sizing the text (0x44C91D) takes the bottom, past the page, to 32700
+    less 6; keeping it on the page (0x4D4060) moves it up to end 6 inside the page's bottom margin and leaves its top
+    where that puts it."""
+    data = read(os.path.join(REPO, "Samples", "Layout", "Text.opx"))
+    saved = opx.parse(chart.open(mutate.edit(data, ["set=0x0083#0:4:i32=-150", "set=0x0083#0:16:i32=-109"]),
+                                 save=True).saved)
+    shape = saved.find(0x0083)[0]
+    assert [_u32(shape, offset) for offset in (4, 8, 12, 16)] == [29826011 - (32694 - 1578), 865, 928, 1578]
+
+
+@pytest.mark.parametrize("summary, style", [(0x29, 1), (0, 0)])
+def test_a_text_box_with_no_border_gets_the_single_one_with_a_shadow_that_a_none_record_leaves(chart, summary, style):
+    """docs/rendering/shapes.md#borders: a text box with border style 0 whose border record summarises a shadow gets
+    the single border; the shadow record of type None after it removes the shadow but not the border, and the save
+    writes both as the open made them (0x46B07D, 0x46AC46)."""
+    data = read(os.path.join(REPO, "Samples", "Layout", "Text.opx"))
+    edits = ["set=0x0053#2:2:u16=0", f"set=0x0053#2:6:u16={summary}"]
+    items = [item for item, _ in opx.parse(chart.open(mutate.edit(data, edits), save=True).saved).root.walk()]
+    after = items[[item.id for item in items].index(0x0083):]
+    border = next(item for item in after if item.id == 0x0053)
+    shadow = next(item for item in after if item.id == 0x0092)
+    assert (_u16(border, 2), _u16(border, 6), _u16(shadow, 2)) == (style, 0, 0)

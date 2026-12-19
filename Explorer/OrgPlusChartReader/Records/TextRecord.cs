@@ -1,11 +1,12 @@
 ﻿namespace OrgPlusChartReader;
 
-public class TextRecord : OrganizationChartRecord
+public partial class TextRecord : OrganizationChartRecord
 {
-    public string Value{ get; set; }
+    /// <summary>The text, without the NUL it ends with. Setting it writes the text and a NUL.</summary>
+    [TextToEnd(0)]
+    public partial string Value { get; set; }
 
-    internal TextRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal TextRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Value = ReadString(0, RecordSize);
     }
 }

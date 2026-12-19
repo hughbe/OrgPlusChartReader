@@ -4,7 +4,7 @@ namespace OrgPlusChartReader;
 /// The formula of a calculated field (0x0013), such as "@sum(sub,field 2)": a function applied to a field
 /// over a set of boxes. See docs/format/records/0x0013-formula.md.
 /// </summary>
-public class FormulaRecord : OrganizationChartRecord
+public partial class FormulaRecord : OrganizationChartRecord
 {
     /// <summary>
     /// A formula's function, numbered as Org Plus stores it and named as Org Plus for Windows 3.0's Formula dialog
@@ -85,70 +85,76 @@ public class FormulaRecord : OrganizationChartRecord
     private static readonly string[] ScopeNames = { "ame", "ami", "brn", "bre", "sib", "mgr", "sub", "sui", "all", "lvl", "top" };
 
     /// <summary>The length of the fixed part of the record (5), which is the offset of the formula text.</summary>
-    public ushort HeaderSize { get; set; }
+    [U16(0)]
+    public partial ushort HeaderSize { get; set; }
 
     /// <summary>0 when <see cref="Text"/> holds the formula; 2, 3 or 4 for three predefined formulas.</summary>
-    public ushort PredefinedCode { get; set; }
+    [U16(2)]
+    public partial ushort PredefinedCode { get; set; }
 
     /// <summary>For a predefined formula, a field number; otherwise 0xFF.</summary>
-    public byte PredefinedField { get; set; }
+    [U8(4)]
+    public partial byte PredefinedField { get; set; }
 
     /// <summary>The raw formula text, or null for a predefined formula.</summary>
-    public string? Text { get; set; }
+    public string? Text
+    {
+        get => PredefinedCode != 0 ? null : ReadNullTerminatedString(5, out _);
+        set => WriteNullTerminatedString(5, value ?? "");
+    }
 
     /// <summary>The function, from the formula text or the predefined code; null when neither can be read.</summary>
-    public FormulaFunction? Function { get; set; }
+    public FormulaFunction? Function => Parse().Function;
 
     /// <summary>The scope, from the formula text or the predefined code; null when neither can be read.</summary>
-    public FormulaScope? Scope { get; set; }
+    public FormulaScope? Scope => Parse().Scope;
 
     /// <summary>The number of the field the formula is applied to, when it could be read.</summary>
-    public byte? FieldIndex { get; set; }
+    public byte? FieldIndex => Parse().Field;
 
-    internal FormulaRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal FormulaRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        HeaderSize = ReadUInt16(0);
-        PredefinedCode = ReadUInt16(2);
-        PredefinedField = ReadByte(4);
+    }
+
+    // The function, scope and field of a predefined code, or of a text formula of the form
+    // "@" function "(" scope "," 0x01 field ")".
+    private (FormulaFunction? Function, FormulaScope? Scope, byte? Field) Parse()
+    {
         if (PredefinedCode != 0)
         {
-            (Function, Scope) = PredefinedCode switch
+            return PredefinedCode switch
             {
-                2 => (FormulaFunction.Total, FormulaScope.BranchAndManager),
-                3 => (FormulaFunction.Average, FormulaScope.BranchAndManager),
-                4 => (FormulaFunction.Product, FormulaScope.AllManagersInclusive),
-                _ => ((FormulaFunction?)null, (FormulaScope?)null),
+                2 => (FormulaFunction.Total, FormulaScope.BranchAndManager, PredefinedField),
+                3 => (FormulaFunction.Average, FormulaScope.BranchAndManager, PredefinedField),
+                4 => (FormulaFunction.Product, FormulaScope.AllManagersInclusive, PredefinedField),
+                _ => (null, null, null),
             };
-            if (Function != null)
-            {
-                FieldIndex = PredefinedField;
-            }
-
-            return;
         }
 
-        // "@" function "(" scope "," 0x01 field ")"
-        int length = 0;
-        while (5 + length < Bytes.Length && Bytes[5 + length] != 0)
-        {
-            length++;
-        }
-
-        byte[] raw = Bytes.Skip(5).Take(length).ToArray();
-        Text = new string(raw.Select(b => (char)b).ToArray());
-        int open = Array.IndexOf(raw, (byte)'(');
-        int comma = Array.IndexOf(raw, (byte)',');
+        var raw = PayloadSpan[5..];
+        int end = raw.IndexOf((byte)0);
+        raw = end < 0 ? raw : raw[..end];
+        int open = raw.IndexOf((byte)'(');
+        int comma = raw.IndexOf((byte)',');
         if (raw.Length >= 8 && raw[0] == '@' && open > 1 && comma > open && comma + 3 < raw.Length
             && raw[comma + 1] == 0x01 && raw[comma + 3] == ')')
         {
-            int function = Array.IndexOf(FunctionNames, Text.Substring(1, open - 1).ToLowerInvariant());
-            int scope = Array.IndexOf(ScopeNames, Text.Substring(open + 1, comma - open - 1).ToLowerInvariant());
+            int function = Array.IndexOf(FunctionNames, Lower(raw[1..open]));
+            int scope = Array.IndexOf(ScopeNames, Lower(raw[(open + 1)..comma]));
             if (function >= 0 && scope >= 0)
             {
-                Function = (FormulaFunction)(function + 1);
-                Scope = (FormulaScope)scope;
-                FieldIndex = raw[comma + 2];
+                return ((FormulaFunction)(function + 1), (FormulaScope)scope, raw[comma + 2]);
             }
         }
+
+        return (null, null, null);
+
+        static string Lower(ReadOnlySpan<byte> name) => string.Create(name.Length, name.ToArray(), static (chars, bytes) =>
+        {
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                chars[i] = char.ToLowerInvariant((char)bytes[i]);
+            }
+        });
     }
 }

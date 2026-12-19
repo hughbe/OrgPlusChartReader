@@ -194,6 +194,12 @@ public sealed partial class ChartLayout
     /// </summary>
     public (int X, int Y)[] ShapeMoves { get; private set; } = [];
 
+    /// <summary>
+    /// Each anchored shape's anchor as the open keeps it: the offsets the shape is drawn at and its box's size now
+    /// (docs/format/records/0x0097-anchor.md#saving). Zero for a shape with no anchor.
+    /// </summary>
+    public (int OffsetX, int OffsetY, int BoxWidth, int BoxHeight)[] Anchors { get; private set; } = [];
+
     /// <summary>For each drawing shape, whether it isn't drawn: a text box sized wholly above or left of the page.</summary>
     public bool[] HiddenShapes { get; private set; } = [];
 

@@ -4,12 +4,12 @@ namespace OrgPlusChartReader;
 /// OrgPlus 4: the length of the <see cref="LinkRecord"/> that follows (0x009E), without its terminator
 /// (docs/format/records/0x009d-0x009e-link.md).
 /// </summary>
-public class LinkLengthRecord : OrganizationChartRecord
+public partial class LinkLengthRecord : OrganizationChartRecord
 {
-    public uint Length { get; set; }
+    [U32(0)]
+    public partial uint Length { get; set; }
 
-    internal LinkLengthRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal LinkLengthRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Length = ReadUInt32(0);
     }
 }

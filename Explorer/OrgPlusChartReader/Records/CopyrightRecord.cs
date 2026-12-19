@@ -4,9 +4,11 @@ namespace OrgPlusChartReader;
 /// The banner (0x0D0A): a copyright notice that doubles as a DOS <c>TYPE</c> trick. Its id bytes are LF CR,
 /// and two backspaces after the length erase the length on screen. The program ignores it when reading.
 /// </summary>
-public class CopyrightRecord : OrganizationChartRecord
+public partial class CopyrightRecord : OrganizationChartRecord
 {
-    public string Value { get; set; }
+    /// <summary>The text after the two backspaces the record starts with, up to its NUL.</summary>
+    [CText(2)]
+    public partial string Value { get; set; }
 
     /// <summary>The banner the 1995 build writes in every file it saves, whatever the file it opened held.</summary>
     internal static ReadOnlySpan<byte> ProgramBanner =>
@@ -16,15 +18,8 @@ public class CopyrightRecord : OrganizationChartRecord
         "royalty payment to use this format.  A violation of these rights is\r\n"u8 +
         "against the law and Banner Blue will aggressively pursue prosecution.\r\n\x1A\0"u8;
 
-    internal CopyrightRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal CopyrightRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        // Two backspaces (08 08).
-        offset += 2;
-
-        // Value (variable): null-terminated ASCII encoded copyright text.
-        Value = ReadNullTerminatedString(offset, out int bytesRead);
-        offset += bytesRead;
+        // Two backspaces (08 08), then the NUL-terminated text.
     }
 }

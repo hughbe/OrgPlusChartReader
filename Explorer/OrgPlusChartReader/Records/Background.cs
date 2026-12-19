@@ -89,7 +89,7 @@ public class Background
             throw new ArgumentNullException(nameof(chunks));
         }
 
-        return Read(chunks.SelectMany(chunk => chunk.Data).ToArray());
+        return Read(chunks.SelectMany(chunk => chunk.Data.ToArray()).ToArray());
     }
 
     /// <summary>

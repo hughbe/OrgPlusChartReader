@@ -20,6 +20,59 @@ public sealed class TemplateLayout(TemplateField[] fields, TemplateRow[] rows)
     /// <summary>The document object class of a compiled template, and of its copy without picture fields.</summary>
     public const int Class = 0x67, PictureClass = 0x68;
 
+    /// <summary>The longest program a compiled template is written back as: 30 rows with two markers and an end of
+    /// line each, 30 fields of 7 bytes, and the end.</summary>
+    internal const int MaxProgram = MaxRows * 3 + MaxFields * 7 + 1;
+
+    /// <summary>
+    /// The 32-bit value at <paramref name="offset"/> in the template's block as the program keeps it: the header, the
+    /// fields from <c>0x3C</c>, then the rows with what measuring a box last left in them; 0 elsewhere. The save reads
+    /// template 0's first four fields from it whether it has them or not (<c>0x49BC3A</c>), so past the fields it finds
+    /// the rows (docs/format/records/0x0023-box-template.md#saving).
+    /// </summary>
+    public int ValueAt(int offset)
+    {
+        int fieldsAt = Fields.Length == 0 ? 0 : HeaderSize;
+        int rowsAt = Rows.Length == 0 ? 0 : HeaderSize + Fields.Length * FieldSize;
+        if ((offset & 3) != 0 || offset < 0)
+            return 0;
+        switch (offset)
+        {
+            case Insets: return Left;
+            case Insets + 4: return Top;
+            case Insets + 8: return Right;
+            case Insets + 12: return Bottom;
+            case FrameFirst: return FrameFirstRow;
+            case FrameEnd: return FrameEndRow;
+            case FieldCount: return Fields.Length;
+            case RowCount: return Rows.Length;
+            case FieldsAt: return fieldsAt;
+            case RowsAt: return rowsAt;
+        }
+
+        if (offset < HeaderSize)
+            return 0;
+        if (fieldsAt != 0 && offset < fieldsAt + Fields.Length * FieldSize)
+        {
+            ref readonly var field = ref Fields[(offset - fieldsAt) / FieldSize];
+            return ((offset - fieldsAt) % FieldSize) switch
+            {
+                Gap => field.Gap, LineUnder => field.LineUnder, LineAfter => field.LineAfter, Text => field.Text, _ => (int)field.Flags,
+            };
+        }
+
+        if (rowsAt != 0 && offset >= rowsAt && offset < rowsAt + Rows.Length * RowSize)
+        {
+            ref readonly var row = ref Rows[(offset - rowsAt) / RowSize];
+            return ((offset - rowsAt) % RowSize) switch
+            {
+                Room => row.Room, First => row.First, Count => row.Count, 12 => row.Height, 16 => row.Ascent, _ => row.Gaps,
+            };
+        }
+
+        return 0;
+    }
+
     /// <summary>Compiles a template record (<c>0x0023</c>, from its id on) as the program does (<c>0x49424E</c>).</summary>
     public static TemplateLayout Compile(ReadOnlySpan<byte> record) => Compile(record, record.Length, 0, default, out _);
 

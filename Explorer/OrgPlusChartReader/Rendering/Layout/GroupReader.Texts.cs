@@ -177,7 +177,7 @@ public static partial class GroupReader
 
         /// <summary>Copies a text record's characters into the text (<c>0x0060</c>): all but the last byte, at most
         /// 29,000 with the text's lines and runs, turned from the OEM code page when the chart is in it.</summary>
-        private void ReadText(byte[] payload)
+        private void ReadText(ReadOnlySpan<byte> payload)
         {
             int length = payload.Length < 0x7149 ? payload.Length - 1 : TextLimit;
             int parts = Lines * 0x30 + Runs * 0x50 + 0x50;
@@ -186,7 +186,7 @@ public static partial class GroupReader
             if (length < 0)
                 length = 0;
             W(0x18, length);
-            var text = payload.AsSpan(0, Math.Min(length, payload.Length));
+            var text = payload[..Math.Min(length, payload.Length)];
             if (_oem && length != 0)
                 text = Oem(payload, length);
             text.CopyTo(_scratch.AsSpan(TextAt));
@@ -194,10 +194,10 @@ public static partial class GroupReader
 
         /// <summary>The program's <c>OemToCharA</c> over a record's text cut at <paramref name="length"/>: the
         /// characters up to the first zero turned from code page 437 to Windows-1252, the rest left as they were.</summary>
-        private static Span<byte> Oem(byte[] payload, int length)
+        private static Span<byte> Oem(ReadOnlySpan<byte> payload, int length)
         {
             var copy = new byte[Math.Max(length + 1, payload.Length)];
-            payload.CopyTo(copy, 0);
+            payload.CopyTo(copy);
             copy[length] = 0;
             int end = Array.IndexOf(copy, (byte)0);
             var converted = Ansi.GetBytes(Oem437.GetString(copy, 0, end));
@@ -216,7 +216,7 @@ public static partial class GroupReader
             {
                 if (record.Id != OrganizationChartRecordId.TextStyle)
                     continue;
-                var p = record.Bytes;
+                var p = record.Payload.Span;
                 int kind = U16(p, 0), value = I32(p, 2), at = U16(p, 6);
                 switch (kind)
                 {
@@ -371,7 +371,7 @@ public static partial class GroupReader
 
                 if (record is not FontNameRecord font)
                     continue;
-                var face = FaceName(record.Bytes);
+                var face = FaceName(record.Payload.Span);
                 int at = info is { } i && i.Index == font.Index ? LookUp(face, (byte)i.CharacterSet) : -1;
                 if (at < 0)
                     at = LookUp(face, -1);
@@ -488,10 +488,10 @@ public static partial class GroupReader
                         continue;
                     }
 
-                    var payload = record.Bytes;
+                    var payload = record.Payload.Span;
                     if (payload.Length > buffer.Length)
                         Array.Resize(ref buffer, payload.Length);
-                    payload.CopyTo(buffer, 0);
+                    payload.CopyTo(buffer);
                     // A face looked up through an alias has the alias's font copied over its name, NUL and all.
                     if (record is FontNameRecord && LookUp(FaceName(payload), -1) < 0 && Renamed(payload) is { } font)
                     {
@@ -522,8 +522,8 @@ public static partial class GroupReader
             {
                 if (record is not BoxTemplateRecord template)
                     continue;
-                var buffer = RecordBuffers.GetValueOrDefault(record) ?? record.Bytes;
-                var compiled = TemplateLayout.Compile(buffer, record.Bytes.Length, definitions, out var withoutPictures);
+                var buffer = RecordBuffers.GetValueOrDefault(record) ?? record.Payload.Span;
+                var compiled = TemplateLayout.Compile(buffer, record.RecordSize, definitions, out var withoutPictures);
                 Templates[(TemplateLayout.Class, template.TemplateId)] = compiled;
                 if (withoutPictures is not null)
                     Templates[(TemplateLayout.PictureClass, template.TemplateId)] = withoutPictures;
@@ -587,7 +587,7 @@ public static partial class GroupReader
 
             foreach (var record in Flatten(records, OrganizationChartRecordId.BoxTextPartsSection, _flat))
             {
-                var p = record.Bytes;
+                var p = record.Payload.Span;
                 switch (record.Id)
                 {
                     case OrganizationChartRecordId.BoxTextPartIndex:
@@ -646,12 +646,12 @@ public static partial class GroupReader
                     case OrganizationChartRecordId.Text:
                         if (labelled)
                             throw new InvalidDataException("A field's label comes before its field.");
-                        int length = Array.IndexOf(p, (byte)0);
+                        int length = p.IndexOf((byte)0);
                         if (length < 0)
                             length = p.Length;
                         if (length > 0xFE)
                             length = 0xFF;
-                        var label = _oem && length != 0 ? Oem(p, length) : p.AsSpan(0, Math.Min(length, p.Length));
+                        var label = _oem && length != 0 ? Oem(p, length) : p[..Math.Min(length, p.Length)];
                         label.CopyTo(_scratch.AsSpan(0xD0));
                         W(0x18, length);
                         labelled = open = true;
@@ -757,11 +757,11 @@ public static partial class GroupReader
                             Reset();
                         }
 
-                        index = U16(record.Bytes, 0);
+                        index = U16(record.Payload.Span, 0);
                         open = true;
                         break;
                     case { Id: OrganizationChartRecordId.Text }:
-                        ReadText(record.Bytes);
+                        ReadText(record.Payload.Span);
                         break;
                     case OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles:
                         ReadStyles(styles.Records);
@@ -798,7 +798,7 @@ public static partial class GroupReader
             for (int r = 0; r < list.Count; r++)
             {
                 var record = list[r];
-                var p = record.Bytes;
+                var p = record.Payload.Span;
                 switch (record)
                 {
                     case { Id: OrganizationChartRecordId.Text }:
@@ -882,7 +882,7 @@ public static partial class GroupReader
         }
 
         /// <summary>A picture's size and placing (<c>0x0080</c>, <c>0x49145F</c>) into the field's picture data.</summary>
-        private void ReadPictureSize(byte[] p)
+        private void ReadPictureSize(ReadOnlySpan<byte> p)
         {
             int d = DataAt;
             W(d + 0xC, Units((uint)I32(p, 2)));
@@ -896,7 +896,7 @@ public static partial class GroupReader
         /// store objects of class <c>0x6E</c> (a bitmap) or <c>0x6D</c> (a metafile). Returns the last record read.</summary>
         private int ReadPicture(IReadOnlyList<OrganizationChartRecord> list, int at)
         {
-            var p = list[at].Bytes;
+            var p = list[at].Payload.Span;
             CheckPicture(list, at);
             int count = (short)U16(p, 4), kind = (short)U16(p, 6), cls, width, height;
             if (kind == 0)
@@ -944,7 +944,7 @@ public static partial class GroupReader
         /// </summary>
         private static void CheckPicture(IReadOnlyList<OrganizationChartRecord> list, int at)
         {
-            var p = list[at].Bytes;
+            var p = list[at].Payload.Span;
             if (p.Length < 8 || (short)U16(p, 6) is not (0 or 1))
                 throw new InvalidDataException("A picture is neither a bitmap nor a metafile.");
             int count = (short)U16(p, 4);
@@ -952,7 +952,7 @@ public static partial class GroupReader
             {
                 if (at >= list.Count || list[at].Id != OrganizationChartRecordId.PictureData)
                     throw new InvalidDataException("A picture's data is cut short.");
-                if ((short)U16(list[at].Bytes, 2) < 0)
+                if ((short)U16(list[at].Payload.Span, 2) < 0)
                     throw new InvalidDataException("A picture's chunk is 32,768 bytes or more, which the program reads as negative.");
             }
         }
@@ -961,7 +961,7 @@ public static partial class GroupReader
         /// objects of class <c>0x6C</c>. Returns the last record read.</summary>
         private int ReadPalette(IReadOnlyList<OrganizationChartRecord> list, int at)
         {
-            int count = (short)U16(list[at].Bytes, 4);
+            int count = (short)U16(list[at].Payload.Span, 4);
             int first = Allocate(0x6C, count + 1);
             var header = (BitmapHeaderRecord)list[at];
             var bands = new List<BitmapDataRecord>(Math.Max(count, 0));
@@ -1027,8 +1027,8 @@ public static partial class GroupReader
         /// <summary>The flattened records of the section being read, and of the text style section inside it.</summary>
         private readonly List<OrganizationChartRecord> _flat = [], _flatStyles = [];
 
-        private static int U16(byte[] p, int at) => at + 2 <= p.Length ? BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(at)) : 0;
+        private static int U16(ReadOnlySpan<byte> p, int at) => at + 2 <= p.Length ? BinaryPrimitives.ReadUInt16LittleEndian(p[at..]) : 0;
 
-        private static int I32(byte[] p, int at) => at + 4 <= p.Length ? BinaryPrimitives.ReadInt32LittleEndian(p.AsSpan(at)) : 0;
+        private static int I32(ReadOnlySpan<byte> p, int at) => at + 4 <= p.Length ? BinaryPrimitives.ReadInt32LittleEndian(p[at..]) : 0;
     }
 }

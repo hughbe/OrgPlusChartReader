@@ -139,7 +139,7 @@ public enum OrgPlusTemplateSet
     Assistant,
 }
 
-/// <summary>Items 0x75–0x7A: the boxes that leave out an amount the chart shows (docs/format/org.md#amounts).</summary>
+/// <summary>Items 0x75–0x7A: the boxes that leave out an amount the chart shows (docs/format/org.md#the-header-items).</summary>
 public enum OrgPlusAmountLevel
 {
     /// <summary>Every box shows it.</summary>

@@ -22,7 +22,7 @@ Start at [docs](docs/README.md).
 | Path | What |
 |---|---|
 | [`docs`](docs/README.md) | The documentation |
-| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 9): reads a file, lays the chart out and draws it to PNG. It doesn't write files yet. |
+| [`Explorer/OrgPlusChartReader`](Explorer/OrgPlusChartReader) | The C# library (.NET 10): reads a file, writes it back, lays the chart out and draws it to PNG |
 | [`Explorer/OrgPlusChartDumper`](Explorer/OrgPlusChartDumper) | Prints a file's records and fields, or draws it |
 | [`Explorer/OrgPlusChartExplorer`](Explorer/OrgPlusChartExplorer) | A Windows Forms viewer and differ (Windows only) |
 | [`Harness`](Harness/README.md) | Python tools that run the original program in an emulator, to experiment on it |

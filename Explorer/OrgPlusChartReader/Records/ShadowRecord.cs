@@ -6,51 +6,39 @@ namespace OrgPlusChartReader;
 /// The shadow of a box or shape (0x0092). The line shadow (0x0093) and record 0x0096 in the canvas
 /// section have the same layout.
 /// </summary>
-public class ShadowRecord : OrganizationChartRecord
+public partial class ShadowRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public ShadowType Type { get; set; }
+    [U16(2)]
+    public partial ShadowType Type { get; set; }
 
     /// <summary>
     /// The vertical offset of the shadow: positive is down, negative is up.
     /// </summary>
-    public short OffsetY { get; set; }
+    [I16(4)]
+    public partial short OffsetY { get; set; }
 
     /// <summary>
     /// The horizontal offset of the shadow: positive is right, negative is left.
     /// </summary>
-    public short OffsetX { get; set; }
+    [I16(6)]
+    public partial short OffsetX { get; set; }
 
-    public Color Color { get; set; }
+    [Rbg(8)]
+    public partial Color Color { get; set; }
 
     /// <summary>
     /// The highlight colour, white in every sample. Shadow types 5 and 7 draw the outline towards the shadow in
     /// <see cref="Color"/> and the other way in this colour; types 6 and 8 swap them; type 9 uses it for the inner line.
     /// Types 1 to 4 don't use it.
     /// </summary>
-    public Color HighlightColor { get; set; }
+    [Rbg(12)]
+    public partial Color HighlightColor { get; set; }
 
-    internal ShadowRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal ShadowRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        Type = (ShadowType)ReadUInt16(offset);
-        offset += 2;
-
-        OffsetY = ReadInt16(offset);
-        offset += 2;
-
-        OffsetX = ReadInt16(offset);
-        offset += 2;
-
-        Color = ReadColor(offset);
-        offset += 4;
-
-        HighlightColor = ReadColor(offset);
     }
 
     /// <summary>

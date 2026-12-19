@@ -3,13 +3,13 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// A field's kind (0x0012), which the program calls its label type (docs/format/records/0x0010-0x0012-field-definitions.md).
 /// </summary>
-public class BoxTextPartTypeRecord : OrganizationChartRecord
+public partial class BoxTextPartTypeRecord : OrganizationChartRecord
 {
-    public BoxTextPartType Type { get; set; }
+    [U16(0)]
+    public partial BoxTextPartType Type { get; set; }
 
-    internal BoxTextPartTypeRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BoxTextPartTypeRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Type = (BoxTextPartType)ReadUInt16(0);
     }
 
     public enum BoxTextPartType : ushort

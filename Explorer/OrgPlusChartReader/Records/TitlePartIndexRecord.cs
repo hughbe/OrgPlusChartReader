@@ -1,11 +1,11 @@
 ﻿namespace OrgPlusChartReader;
 
-public class TitlePartIndexRecord : OrganizationChartRecord
+public partial class TitlePartIndexRecord : OrganizationChartRecord
 {
-    public ushort Index { get; set; }
+    [U16(0)]
+    public partial ushort Index { get; set; }
 
-    internal TitlePartIndexRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal TitlePartIndexRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        Index = ReadUInt16(0);
     }
 }

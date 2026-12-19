@@ -6,59 +6,45 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// The border of a box or shape (0x0053). Record 0x0095 in the canvas section has the same layout.
 /// </summary>
-public class BorderRecord : OrganizationChartRecord
+public partial class BorderRecord : OrganizationChartRecord
 {
-    public ushort Size { get; set; }
+    [U16(0)]
+    public partial ushort Size { get; set; }
 
-    public BorderStyle Style { get; set; }
+    [U16(2)]
+    public partial BorderStyle Style { get; set; }
 
     /// <summary>
     /// The box's shape. Microsoft Organization Chart has no command for it, but lays out and draws any shape it reads
     /// (docs/rendering/box-size.md and docs/rendering/drawing.md).
     /// </summary>
-    public BoxShape Shape { get; set; }
+    [U16(4)]
+    public partial BoxShape Shape { get; set; }
 
     /// <summary>
     /// A summary of the shadow record that follows, which replaces it when the program reads the file.
     /// Which edges have a shadow, as a sum: a base of 1 or 2 from the shadow type, plus 10 for the left
     /// edge, 20 for the right, 40 for the top and 80 for the bottom. 0 means no shadow.
     /// </summary>
-    public ushort ShadowEdges { get; set; }
+    [U16(6)]
+    public partial ushort ShadowEdges { get; set; }
 
-    public LineStyle LineStyle { get; set; }
+    [U16(8)]
+    public partial LineStyle LineStyle { get; set; }
 
-    public Color Color { get; set; }
+    [Rbg(10)]
+    public partial Color Color { get; set; }
 
     /// <summary>
     /// The high byte of the program's internal colour value. 0xFF means the default colour.
     /// The program ignores it when reading.
     /// </summary>
     [TypeConverter(typeof(HexTypeConverter))]
-    public ushort ColorHighByte { get; set; }
+    [U16(14)]
+    public partial ushort ColorHighByte { get; set; }
 
-    internal BorderRecord(OrganizationChartRecordId id, byte[] bytes) : base(id, bytes)
+    internal BorderRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
-        int offset = 0;
-
-        Size = ReadUInt16(offset);
-        offset += 2;
-
-        Style = (BorderStyle)ReadUInt16(offset);
-        offset += 2;
-
-        Shape = (BoxShape)ReadUInt16(offset);
-        offset += 2;
-
-        ShadowEdges = ReadUInt16(offset);
-        offset += 2;
-
-        LineStyle = (LineStyle)ReadUInt16(offset);
-        offset += 2;
-
-        Color = ReadColor(offset);
-        offset += 4;
-
-        ColorHighByte = ReadUInt16(offset);
     }
 
     /// <summary>

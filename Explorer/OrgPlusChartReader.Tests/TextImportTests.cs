@@ -127,7 +127,7 @@ public class TextImportTests
                     groups[^1].Boxes.Add([]);
                     break;
                 case TextRecord text when groups.Count > 0 && groups[^1].Boxes.Count > 0:
-                    groups[^1].Boxes[^1].Add(s_ansi.GetString(text.Bytes, 0, text.Bytes.Length - 1));
+                    groups[^1].Boxes[^1].Add(s_ansi.GetString(text.Payload.ToArray(), 0, text.Payload.ToArray().Length - 1));
                     break;
             }
         }
