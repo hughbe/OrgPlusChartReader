@@ -138,6 +138,29 @@ public class EditingTests
         Assert.Equal(edit.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
+    // The example in docs/library.md#editing-a-chart.
+    [Fact]
+    public void Example_Edits()
+    {
+        var chart = OrganizationChart.New();
+        var top = chart.TopBox!;
+        top.Name = "Ann Lee";
+        var bob = top.AddSubordinate();
+        bob.Name = "Bob";
+        bob.Title = "Sales";
+        var sue = bob.AddCoWorker(Side.Right);
+        var amy = top.AddAssistant();
+        sue.MoveTo(amy, Placement.Subordinate);
+        bob.Border = BorderRecord.BorderStyle.Double1;
+        bob.SetGroupStyle(GroupStyle.Column);
+        ProgramSave.Apply(chart, Fonts);
+        var saved = new OrganizationChart(chart.ToBytes());
+        Assert.Equal(["", "", "Ann Lee", "Bob"], saved.Boxes.Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("Ann Lee", saved.TopBox!.Name);
+        Assert.Equal(["Bob"], saved.TopBox.Subordinates.Select(b => b.Name));
+        Assert.Single(saved.TopBox.Assistants[0].Subordinates);
+    }
+
     // The program saves the size of the silent position the assistants' style adds from a rectangle it never set
     // (0x417E0C), which the harness records. The API saves 0 there; any other silent position's size is compared.
     private static void TakeSilentSizes(OrganizationChart chart, JsonElement sizes)

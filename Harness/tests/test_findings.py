@@ -8801,3 +8801,38 @@ def test_a_text_box_with_no_border_gets_the_single_one_with_a_shadow_that_a_none
     border = next(item for item in after if item.id == 0x0053)
     shadow = next(item for item in after if item.id == 0x0092)
     assert (_u16(border, 2), _u16(border, 6), _u16(shadow, 2)) == (style, 0, 0)
+
+
+@pytest.mark.parametrize("box, onto, where, zone", [
+    ("B02", "B14", "before", 11), ("B02", "B14", "after", 12), ("B02", "B14", "below", 18),
+    ("B03", "B02", "after", 11), ("B04", "B02", "after", 12),
+])
+def test_where_a_box_is_dropped_on_another_chooses_before_after_or_below(chart, box, onto, where, zone):
+    """docs/editing.md#moving-a-box: the left and right halves of the target's top two thirds drop a box before (11) or
+    after (12) it and its bottom third below it (18), as CHF_InvPos (0x43B844) passes to 0x415177; a drop on the right
+    half of the box's own left-hand neighbour puts it before, so that the drop moves it."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    assert edits.run(chart, base, [["drag", box, onto, where]])["drops"] == [zone]
+
+
+def test_clearing_every_box_keeps_the_top_box_with_its_text_emptied(chart):
+    """docs/editing.md#deleting-boxes: Edit > Clear on a chart's only box keeps the box and empties its texts
+    (0x4AEB3A)."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "New.opx"))
+    saved = edits.run(chart, base, [["select", "B01"], ["command", 211]])["saved"]
+    boxes = [item for item in opx.parse(saved).records() if item.id == 0x0051]
+    assert len(boxes) == 1 and b"B01" in base and b"B01" not in saved
+
+
+def test_the_assistants_style_saves_its_silent_position_at_a_size_it_never_set(chart):
+    """docs/editing.md#group-styles: the silent position the assistants' style adds (0x417E0C) is made from a rectangle
+    on the stack that the routine never sets, so its saved size isn't 0 as a new silent position's is."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    result = edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 325]])
+    assert len(result["silent_sizes"]) == 1 and result["silent_sizes"][0] != [0, 0]

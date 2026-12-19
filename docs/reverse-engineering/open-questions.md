@@ -46,6 +46,21 @@ The harness's taint trace agrees: all four are saved but not used.
 
 Every sample and the whole corpus match the C# layout, and so do the random trees built to test it: the styled trees of `orgharness.goldens.random_trees(seed=77, styled=True)`, trees mixing the Org Plus styles under borders 0, 1, 10, 12, 14 and 22, deep columns beside silent positions, and chained styles on ordinary groups. So do charts from other editions, OrgPlus 4's `Acme Computers.opx` among them, laid out as the program converts them. Two kinds of chart don't match. A text list or stacked box in style 6, 7, 9 or 19 with both template markers on one line is drawn from stack values the program never sets ([text](../rendering/text.md#lines-outside-the-markers)). Neither leaves a question about the program open.
 
+## Editing
+
+Every edit the harness makes matches the C# library ([editing](../editing.md)). Still open:
+
+- ❓ A group style on a box that is itself in a group whose silent positions may stand anywhere: `_PGGroup`'s branch for such groups (`0x4173B8`) isn't ported. No tool makes such a group and no sample has one, so a recipe would have to add one with `edits`.
+- ❓ A style on some boxes of a group: the program splits the group round them (`0x417636`, and `0x417C0F` for assistants). The library styles whole groups only, so it never needs this.
+- ❓ When co-managers' groups below are some shown and some hidden, `0x4194DC` refuses (error `0x6E`) after taking some of them off their boxes. The library refuses before changing anything.
+- ❓ `0x417636` clears an entry's `+0x90` and `_PGSetBranchID` reads `+0x58` and `+0x5C`; what those fields are isn't known.
+- ❓ Why Styles commands 307, 310, 311, 317, 320, 321 and 331 are greyed out in the harness.
+- ❓ Which group styles `_PGSetBorder` and `_PGSetShadow` treat differently. Every case so far is a box in a row.
+- ❓ What a border command measures: the program calls `0x41A98D`, the library measures the box as a tool does. The colour commands don't measure the box in the program, and do in the library; the saves match either way.
+- ❓ What happens to a connector that names a box Clear takes out (`0x407230`, the connector's `+0x10`).
+- ❓ What typing over a field does to the field's formatting runs.
+- ❓ `OrganizationChart.New()` holds the bytes the program saves for a new chart instead of building it as the program does when `TEMPLATE.MSO` is missing.
+
 ## Importing `.ORG`
 
 The C# importer matches the 1995 build on every generated sample and on all 390 random charts the program imports (`OrgImportTests`), and on about 460 random trees with hidden boxes, assistants and orphans. No question about the import is open.
@@ -56,3 +71,10 @@ From its own list of next steps:
 
 1. control flow into callees, and floating point, in the taint trace;
 2. CI for the harness tests.
+
+What it can't do yet in the program:
+
+- ❓ A click doesn't select the co-managers of `Samples/Editing/CoManagers.opx` or the box below the assistant's silent position in `AssistantAndSubordinate.opx`, so `orgharness.edits` reaches them with the arrow keys and can't drag them. Co-managers made by the Styles menu in `Tree00.opx` can be clicked and dragged.
+- ❓ Dragging a box that was just clicked leaves three boxes selected.
+- ❓ Dragging `B02` of `SilentPositions.opx` stops the emulation with a bad memory access at `0x4E4470`.
+- ❓ The window File > New opens starts with its box's text open for editing, and clicks and typing in it don't arrive, so edits of a new chart are recorded on `Samples/Editing/New.opx`, the chart saved and opened again.

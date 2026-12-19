@@ -12,6 +12,7 @@ Microsoft licensed the program and its format from Banner Blue Software's **Org 
 | Cope with real files | [Advice for readers](format/reading.md) and [Versions](format/versions.md) |
 | Draw a chart | [Rendering](rendering/README.md) |
 | Write a file | [Writing a file](writing.md) |
+| Edit a chart as the program does | [Editing](editing.md) |
 | Use the C# library | [The C# library](library.md) |
 | Find out more about the format | [Reverse engineering](reverse-engineering/README.md) |
 
@@ -33,6 +34,7 @@ docs/
     reading.md          advice for readers
     versions.md         editions, builds and what differs between them
   rendering/            how the program lays a chart out and draws it
+  editing.md            how the program's tools, menus and mouse change a chart
   writing.md            what a writer has to get right
   library.md            the C# reader and renderer
   reverse-engineering/  how all this was found, and what is still unknown
