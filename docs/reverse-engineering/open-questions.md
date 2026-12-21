@@ -48,9 +48,7 @@ Every sample and the whole corpus match the C# layout, and so do the random tree
 
 ## Editing
 
-Every edit the harness makes matches the C# library ([editing](../editing.md)). Still open:
-
-- ❓ The Manager tool on B03 of `Samples/Editing/Anywhere.opx`, the last entry of a group whose silent positions may stand anywhere: after the edit the program shares the new box's width of 180 with B02 and B04, while the library leaves them 67 wide, so the page's left edge (`0x0FFD`'s anchor) comes out 611 instead of 612. Both lay the saved file out the same way when it is opened again. `EditingTests` leaves the case out (`NotMatched`).
+Every edit the harness makes matches the C# library ([editing](../editing.md)).
 
 ## Importing `.ORG`
 

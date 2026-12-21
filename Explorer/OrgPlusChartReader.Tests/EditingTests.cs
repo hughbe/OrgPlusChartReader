@@ -27,18 +27,10 @@ public class EditingTests
     private static bool Says(JsonElement edit, string text) =>
         edit.TryGetProperty("messages", out var messages) && messages.EnumerateArray().Any(m => m.GetString()!.Contains(text));
 
-    // Cases the library doesn't match yet, each listed in docs/reverse-engineering/open-questions.md.
-    private static readonly HashSet<string> NotMatched =
-    [
-        // A Manager tool on a box beside silent positions that may stand anywhere: the layout after the edit shares
-        // the new box's width with B02 and B04 in the program but not in the library, so the page's left edge moves.
-        "Anywhere/B03/Manager",
-    ];
-
     // A case the harness couldn't finish (a box it couldn't find, "missing") has nothing to compare.
     public static IEnumerable<object[]> Keys() =>
         Cases.Value.Where(c => !c.Value.TryGetProperty("error", out _) && c.Value.TryGetProperty("sha256", out _)
-                && !NotMatched.Contains(c.Key) && c.Value.GetProperty("steps").EnumerateArray().All(Made)).Select(c => new object[] { c.Key }).Order(Comparer<object[]>.Create((a, b) => string.CompareOrdinal((string)a[0], (string)b[0])));
+                && c.Value.GetProperty("steps").EnumerateArray().All(Made)).Select(c => new object[] { c.Key }).Order(Comparer<object[]>.Create((a, b) => string.CompareOrdinal((string)a[0], (string)b[0])));
 
     [Theory]
     [MemberData(nameof(Keys))]

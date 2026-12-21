@@ -272,7 +272,7 @@ chart.Save("edited.opx");
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
 
-Every edit the harness makes in the program comes out byte for byte (`EditingTests`), except the one listed in `docs/reverse-engineering/open-questions.md`. A Copy or Cut the program refuses throws `InvalidOperationException`, as the box tools' refusals do.
+Every edit the harness makes in the program comes out byte for byte (`EditingTests`). A Copy or Cut the program refuses throws `InvalidOperationException`, as the box tools' refusals do.
 
 ## Rendering
 

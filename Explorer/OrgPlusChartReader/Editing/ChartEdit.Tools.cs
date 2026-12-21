@@ -221,7 +221,15 @@ internal sealed partial class ChartEdit
                 ref var place = ref group.Entries[index];
                 place.Record = made;
                 place.Anchored = 0;
-                place.Kind |= EntryKind.Unsized;
+                // The new box is counted in its level again, unmeasured: a level the box had set is worked out again.
+                // Its place is marked as having boxes below it to measure, so the box is measured in the same pass.
+                place.Kind |= EntryKind.Unsized | EntryKind.UnsizedBelow;
+                if (_levels is not null && (place.Flags & (EntryFlags.SharesWidth | EntryFlags.SharesHeight)) != 0)
+                {
+                    _levels.Remove(group, ref place, index);
+                    place.Kind |= EntryKind.Unsized;
+                    _levels.Add(group, ref place, index);
+                }
                 // What names the box by its place goes with it (its connectors, +0xC4).
                 (moved.Order, place.Order) = (place.Order, 0);
                 place.Flags &= ~(EntryFlags.Hidden | EntryFlags.GroupsHidden);

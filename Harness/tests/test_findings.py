@@ -9205,3 +9205,39 @@ def test_cut_beside_silent_positions_anywhere_is_refused(chart):
     edits.run(chart, base, [["select", "B02"], ["command", 202]])
     assert any("maximum number of boxes" in m for m in chart.emu.messages)
     assert b"B02" in chart.save()
+
+
+def test_the_manager_tool_measures_the_box_below_the_new_box_in_the_same_pass(chart):
+    """docs/editing.md#the-box-tools: the Manager tool marks the new box's place as having boxes below it to measure
+    and counts the new box in its level again, unmeasured. On B03 of Anywhere.opx the first pass of the sizing
+    (0x43F494) shares the new box's width and then B03's before any level is worked out again (0x43F098)."""
+    import struct
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    calls = []
+
+    def share(u, addr, size, data):
+        group, _, value, _, side, _ = struct.unpack("<6i", bytes(u.mem_read(u.reg_read(UC_X86_REG_ESP) + 4, 24)))
+        if side == 0:
+            calls.append(value)
+
+    open_ = chart.open
+
+    def opened(*args, **kwargs):
+        verdict = open_(*args, **kwargs)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, lambda *a: calls.append("driver"), begin=0x43F494, end=0x43F494)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, lambda *a: calls.append("reshare"), begin=0x43F098, end=0x43F098)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, share, begin=0x44050A, end=0x44050A)
+        return verdict
+
+    chart.open = opened
+    try:
+        edits.run(chart, base, [["tool", 3007, "B03"]])
+    finally:
+        chart.open = open_
+    last = len(calls) - 1 - calls[::-1].index("driver")
+    first_pass = calls[last + 1:calls.index("reshare", last)]
+    assert first_pass == [180, 67]
