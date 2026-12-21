@@ -150,16 +150,21 @@ public sealed partial class ChartLayout
     /// <summary>The fonts the text was measured with, which drawing it uses too.</summary>
     public FontCatalog Fonts => _fonts;
 
-    /// <summary>Draws the whole chart, every page of it, as the program prints it (docs/rendering/drawing.md).</summary>
+    /// <summary>
+    /// Draws the whole chart, every page of it, as the program prints it (docs/rendering/drawing.md), with its metafile
+    /// pictures played as the program shows them on screen. With <paramref name="printed"/> the metafiles are left
+    /// out, as the program's print leaves them out.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
-    public ChartDrawing Draw() => ChartDrawing.Draw(this, new Bounds(0, 0, PagesAcross * PageWidth, PagesDown * PageHeight));
+    public ChartDrawing Draw(bool printed = false) =>
+        ChartDrawing.Draw(this, new Bounds(0, 0, PagesAcross * PageWidth, PagesDown * PageHeight), printed);
 
     /// <summary>
     /// Draws what the program draws into <paramref name="area"/>, in page view units, as it does for each printed
-    /// page.
+    /// page, with metafile pictures unless <paramref name="printed"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
-    public ChartDrawing Draw(in Bounds area) => ChartDrawing.Draw(this, area);
+    public ChartDrawing Draw(in Bounds area, bool printed = false) => ChartDrawing.Draw(this, area, printed);
 
     /// <summary>The chart's groups as the program reads them.</summary>
     public ChartGroups Read { get; }

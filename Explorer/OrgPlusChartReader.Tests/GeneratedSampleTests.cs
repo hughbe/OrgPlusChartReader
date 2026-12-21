@@ -1736,9 +1736,9 @@ public class GeneratedSampleTests
     public void MetafileInABox_IsOnlyItsFrame(string name)
     {
         // docs/rendering/drawing.md#pictures-in-boxes: the program plays no metafile into the metafile it prints to
-        var drawing = Layout($"Picture/{name}").Draw();
+        var drawing = Layout($"Picture/{name}").Draw(printed: true);
         Assert.Single(drawing.Primitives, p => p.Kind == PrimitiveKind.Rectangle);
-        Assert.DoesNotContain(drawing.Primitives, p => p.Kind == PrimitiveKind.Image);
+        Assert.DoesNotContain(drawing.Primitives, p => p.Kind is PrimitiveKind.Image or PrimitiveKind.Metafile);
     }
 
     [Theory]

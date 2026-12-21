@@ -28,7 +28,9 @@ public class SvgTests
         Assert.Equal($"0 0 {layout.PagesAcross * layout.PageWidth} {layout.PageHeight}", (string?)root.Attribute("viewBox"));
 
         int Count(PrimitiveKind kind) => drawing.Primitives.Count(p => p.Kind == kind);
-        int Elements(string name) => root.Descendants(s_svg + name).Count(e => e.Parent?.Name != s_svg + "clipPath");
+        // A metafile is a group of whatever it draws, counted as the one group.
+        int Elements(string name) => root.Descendants(s_svg + name).Count(e => e.Parent?.Name != s_svg + "clipPath"
+            && !e.Ancestors().Any(a => (string?)a.Attribute("class") == "metafile"));
         int underlines = drawing.Primitives.Count(p => p.Kind == PrimitiveKind.Text && drawing.Texts[p.Item].Underline);
         int images = drawing.Primitives.Count(p => p.Kind == PrimitiveKind.Image && drawing.Images[p.Item] is { Width: > 0, Height: not 0 });
 
@@ -38,6 +40,7 @@ public class SvgTests
         Assert.Equal(Count(PrimitiveKind.Arc), Elements("path"));
         Assert.Equal(Count(PrimitiveKind.Text), Elements("text"));
         Assert.Equal(images, Elements("image"));
+        Assert.Equal(Count(PrimitiveKind.Metafile), root.Descendants(s_svg + "g").Count(g => (string?)g.Attribute("class") == "metafile"));
         // The page, then the fills, outlines and rounded fills, and an underline under each underlined text.
         Assert.Equal(1 + Count(PrimitiveKind.FillRectangle) + Count(PrimitiveKind.Rectangle) + Count(PrimitiveKind.RoundRectangle) + underlines,
             Elements("rect"));

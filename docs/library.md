@@ -297,7 +297,7 @@ A drawing keeps its layout, and a layout the fonts it measured text with, so the
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
 | `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does, from an `OrganizationChart` or a `Chart` built from one: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
-| `ChartDrawing` | `layout.Draw()` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `layout.Draw(area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw and `Images` the bitmaps its image primitives draw, both by the primitive's `Item`. A picture is drawn as the program prints it: bitmaps by `StretchDIBits`' rules and frames round pictures in boxes, but no metafiles. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
+| `ChartDrawing` | `layout.Draw()` lists the primitives the program prints, in its order, and the metafile pictures it shows only on screen: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `layout.Draw(area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw, `Images` the bitmaps its image primitives draw and `Metafiles` the metafiles its metafile primitives play, each by the primitive's `Item`. Bitmaps are drawn by `StretchDIBits`' rules, with frames round pictures in boxes. `layout.Draw(printed: true)` leaves the metafiles out, as the program's print does. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
 | `ChartRaster` | `drawing.Rasterize(dpi)` paints the primitives by GDI's rules and gives the pixels; `ToPng()` encodes them. `drawing.ToPng(dpi)` does both. | [rasterising](rendering/rasterising.md) |
 | SVG | `drawing.WriteSvg(stream)` writes the primitives as an SVG document; `drawing.ToSvg()` returns it as a string. | [SVG](#svg) |
 | `ChartPicture`, `DrawnImage` | A picture as its records hold it: a packed bitmap, a bitmap with a palette in bands, or a metafile (`ChartShape.Picture` for a picture shape, `ChartGroups.Pictures` for pictures in boxes). A `DrawnImage` is one `StretchDIBits` call's bitmap; `ToRgb()` decodes it as Windows does: 1, 4, 8, 16, 24 and 32 bits a pixel, run-length encoded 4 and 8 bits, either way up. | [pictures](format/pictures.md), [drawing them](rendering/shapes.md#pictures) |
@@ -340,7 +340,7 @@ The layout is a port of the program's own routines, read from its decompiled cod
 
 ### What the drawing gives
 
-Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a rectangle's or polygon's outline; a string; or a bitmap stretched over a rectangle. A primitive may be clipped to a rectangle, and a shadow also has its box's rectangle cut out of what it draws.
+Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a rectangle's or polygon's outline; a string; a bitmap stretched over a rectangle; or a metafile played over one. A primitive may be clipped to a rectangle, and a shadow also has its box's rectangle cut out of what it draws.
 
 ### SVG
 
@@ -349,9 +349,25 @@ Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a li
 - Lines have round ends and joins, as GDI's pens do. A rectangle's outline is drawn inside its edges, as GDI's `Rectangle` draws it.
 - Each string is an SVG `text` element, so it can be selected and searched. Each character is placed at its GDI advance from the one before, measured with the fonts given, so the text takes the same width as in the program's picture even where the viewer substitutes a font. The font family names the face the chart asks for, then the face the catalog used for it, when that differs. An underline is a rectangle at the font's underline position and thickness, as the rasteriser draws it.
 - A bitmap is embedded as a PNG and stretched over its rectangle without smoothing, as `StretchDIBits` draws it.
+- A metafile is a group (`class="metafile"`) of the shapes, text and bitmaps it draws ([metafiles](#metafiles)).
 - Each clip rectangle is written once, as a `clipPath` after the drawing. A shadow's clip is the page with its box cut out.
 
 It writes UTF-8 straight to the stream through a pooled buffer.
+
+### Metafiles
+
+`MetafilePlayer` plays a metafile picture into the PNG or the SVG, in the window the program plays it in ([shapes](rendering/shapes.md#pictures)). It draws:
+
+- lines, polygons, polylines, sets of polygons, rectangles, rounded rectangles, ellipses, arcs, pies, chords and single pixels;
+- `TextOut` and `ExtTextOut`, with their alignment, background, clip and advances, in the catalog's fonts;
+- device-independent bitmaps copied or stretched, and `PatBlt` with a brush, black or white.
+
+It keeps the pens, brushes and fonts the metafile makes, its window, its clip rectangle and its saved states. These differ from what GDI draws, and the program's own screen hasn't been compared, because the harness doesn't paint what a metafile draws:
+
+- Pens are solid whatever their style, hatched brushes are solid, a pattern brush is grey and rotated text is level.
+- The mapping mode, the viewport, regions, palettes, flood fills, escapes, device-dependent bitmaps and raster operations other than copying are passed over.
+
+A damaged metafile draws as far as its records can be read.
 
 ### Fonts
 
@@ -361,7 +377,7 @@ The layout is only exact with the same fonts the program measured with.
 
 ### What is covered
 
-Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages, and pictures that are bitmaps. Pictures that are metafiles aren't drawn.
+Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages, and pictures, both bitmaps and [metafiles](#metafiles).
 
 ## Tools
 

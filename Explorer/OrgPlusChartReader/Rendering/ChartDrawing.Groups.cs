@@ -85,6 +85,7 @@ public sealed partial class ChartDrawing
         _drawn = gathered.ToArray();
         Texts = _groupTexts?.ToArray() ?? [];
         Images = _images?.ToArray() ?? [];
+        Metafiles = _metafiles?.ToArray() ?? [];
         if (_layout.ChartBoxes is { } numbers)
         {
             // The groups number their boxes without the silent positions; the drawing numbers them as the chart does.

@@ -48,6 +48,13 @@ public enum PrimitiveKind : byte
     /// brush: from (X1, Y1) to (X2, Y2), its right and bottom edges one past the outline. A picture's frame.
     /// </summary>
     Rectangle,
+
+    /// <summary>
+    /// A metafile picture, <see cref="ChartDrawing.Metafiles"/>[<see cref="Primitive.Item"/>], played over (X1, Y1) to
+    /// (X2, Y2) and clipped to it, as the program shows it on screen. The program doesn't print metafiles, so a
+    /// drawing made to match its print has none of these (docs/rendering/shapes.md#pictures).
+    /// </summary>
+    Metafile,
 }
 
 /// <summary>A clip rectangle in page view units, as <c>IntersectClipRect</c> takes it.</summary>
@@ -182,6 +189,12 @@ public sealed partial class ChartDrawing
 
     private List<DrawnImage>? _images;
 
+    /// <summary>The metafiles the metafile primitives play, by <see cref="Primitive.Item"/>.</summary>
+    public DrawnMetafile[] Metafiles { get; private set; } = [];
+
+    private List<DrawnMetafile>? _metafiles;
+    private bool _printed; // drawn as the program prints, so without metafiles
+
     /// <summary>
     /// Paints the drawing at <paramref name="dpi"/> pixels per inch by GDI's rules (docs/rendering/rasterising.md):
     /// every page across, as wide as <see cref="ChartLayout.PagesAcross"/> pages and as tall as one.
@@ -216,12 +229,12 @@ public sealed partial class ChartDrawing
     /// Picture shapes (types 6 and 8) are drawn in a pass of their own after the title, before everything else
     /// (docs/rendering/shapes.md#pictures).
     /// </summary>
-    internal static ChartDrawing Draw(ChartLayout layout, in Bounds area)
+    internal static ChartDrawing Draw(ChartLayout layout, in Bounds area, bool printed)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (layout.IsReused)
             throw new InvalidOperationException("The layout's storage was given to another layout.");
-        var drawing = new ChartDrawing(layout.Chart, layout);
+        var drawing = new ChartDrawing(layout.Chart, layout) { _printed = printed };
         drawing.PaintTitle(layout.Pages, layout.Read.Title, area);
         drawing._part = Part.Pictures;
         for (int s = 0; s < layout.Chart.Shapes.Length; s++)
@@ -475,6 +488,17 @@ public sealed partial class ChartDrawing
                 int bits = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[14..]);
                 int at = Math.Min(40 + 4 * (bits switch { 1 => 2, 4 => 16, 8 => 256, _ => 0 }), data.Length);
                 Image(new DrawnImage(data, data[at..], picture.Width, picture.Height), l, t, r, b, clip);
+                break;
+            }
+
+            case PictureFormat.Metafile when !_printed:
+            {
+                // On screen the program plays the metafile over the rectangle, clipped to it (0x4620B0); into the
+                // metafile it prints to, it draws nothing.
+                var metafiles = _metafiles ??= [];
+                metafiles.Add(new DrawnMetafile(picture.Data, picture.Width, picture.Height));
+                _primitives.Add(new Primitive(PrimitiveKind.Metafile, -1, l, t, r, b, 0, 0, item: metafiles.Count - 1,
+                    clip: clip, shape: _shape));
                 break;
             }
 
