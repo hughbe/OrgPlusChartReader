@@ -43,3 +43,5 @@ The layout measures text with the TrueType fonts on the computer. `FontCatalog.I
 - Before version 1.0, any release may rename or remove public names.
 
 The [documentation](https://github.com/hughbe/OrgPlusChartReader/blob/master/docs/README.md) describes the library, the file format and how the program draws a chart.
+
+The library is under the MIT licence. It isn't made or endorsed by Microsoft or the makers of Org Plus.

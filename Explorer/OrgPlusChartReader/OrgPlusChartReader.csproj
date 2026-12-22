@@ -19,6 +19,8 @@
     <PackageProjectUrl>https://github.com/hughbe/OrgPlusChartReader</PackageProjectUrl>
     <RepositoryUrl>https://github.com/hughbe/OrgPlusChartReader</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2021-2026 Hugh Bellamy</Copyright>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
