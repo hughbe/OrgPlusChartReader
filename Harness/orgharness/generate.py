@@ -187,6 +187,18 @@ def _connect(first_edge: str, second_edge: str, pairs=((0, 1),)):
     return step
 
 
+def _connect_five():
+    """Five connectors from the first box of the second row to the second, each between other sides."""
+    def step(ui):
+        rects = ui.box_rects()
+        top = min(r[1] for r in rects)
+        row = sorted((r for r in rects if r[1] > top), key=lambda r: r[0])
+        for a, b in (("top", "top"), ("bottom", "bottom"), ("right", "left"), ("top", "bottom"), ("bottom", "top")):
+            ui.connect(row[0], row[1], a, b)
+    step.__doc__ = "five connectors between two boxes"
+    return step
+
+
 def _connect_column(first_edge: str, second_edge: str, reverse: bool = False):
     """A connector between the first two boxes of a column: one above the other, their left edges lined up."""
     def step(ui):
@@ -259,17 +271,20 @@ def _structure_recipes() -> List[Recipe]:
         Recipe("Connector/BottomToTop", lots, [_connect("bottom", "top")], note="a connector, bottom edge to top edge"),
         *[Recipe(f"Connector/{a.title()}To{b.title()}", lots, [_connect(a, b)], note=f"a connector, {a} side to {b} side")
           for a in ("left", "right") for b in ("left", "right", "top", "bottom") if a != b],
-        # A connector between two sides of the same kind runs outward: left to left only
-        # towards a box further left, right to right only towards a box further right.
-        # The other direction is refused, and those two recipes record the refusal.
+        # A connector between two sides of the same kind runs either way.
         Recipe("Connector/LeftToLeft", lots, [_connect("left", "left", pairs=((1, 0),))],
                note="a connector, left side to left side, from the right box to the left one"),
         Recipe("Connector/RightToRight", lots, [_connect("right", "right")],
                note="a connector, right side to right side, from the left box to the right one"),
-        Recipe("Connector/LeftToLeftRefused", lots, [_connect("left", "left")],
-               note="left side to left side towards a box further right: the program refuses it"),
-        Recipe("Connector/RightToRightRefused", lots, [_connect("right", "right", pairs=((1, 0),))],
-               note="right side to right side towards a box further left: the program refuses it"),
+        Recipe("Connector/LeftToLeftRightward", lots, [_connect("left", "left")],
+               note="a connector, left side to left side, from the left box to the right one"),
+        Recipe("Connector/RightToRightLeftward", lots, [_connect("right", "right", pairs=((1, 0),))],
+               note="a connector, right side to right side, from the right box to the left one"),
+        # A box holds at most four connectors, and none to itself (0x447452): the program refuses those.
+        Recipe("Connector/ItselfRefused", lots, [_connect("right", "left", pairs=((0, 0),))],
+               note="a connector from a box to itself: the program refuses it"),
+        Recipe("Connector/FifthRefused", lots, [_connect_five()],
+               note="five connectors between two boxes: the program refuses the fifth"),
         *[Recipe(f"Connector/{a.title()}To{b.title()}", lots, [_connect(a, b)], note=f"a connector, {a} to {b} side")
           for a in ("top", "bottom") for b in ("left", "right")],
         *[Recipe(f"Connector/Column{a.title()}To{b.title()}", tree, [SELECT_ALL, 306, _connect_column(a, b)],
@@ -469,7 +484,9 @@ SMALL_WMF = wmf([wmf_record(0x020B, 0, 0), wmf_record(0x020C, 500, 1000), wmf_re
 
 def _paste_metafile_into_box(data: bytes, mm: int, x_ext: int, y_ext: int):
     """Select the box, click its first line to edit it, click its picture, and paste a metafile put on the
-    clipboard as CF_METAFILEPICT alone, extents in 0.01 mm."""
+    clipboard as CF_METAFILEPICT, extents in 0.01 mm. A small DIB goes with it, as a drawing program offers one: the
+    Edit menu enables Paste only for CF_TEXT, CF_DIB, CF_BITMAP and the program's own formats, and the paste over a
+    picture then takes the metafile first (docs/format/pictures.md#pasting-over-a-picture-in-a-box)."""
     def step(ui):
         ui.actual_size()
         left, top, right, bottom = ui.box_rects()[0]
@@ -477,9 +494,10 @@ def _paste_metafile_into_box(data: bytes, mm: int, x_ext: int, y_ext: int):
         for y in ((top + bottom) // 2, top + 20, top + 80):  # the box, its Name line, its picture
             ui.click(ui.chart_window, x, y)
         ui.set_clipboard_metafile(data, mm, x_ext, y_ext)
+        ui.set_clipboard(8, _dib(16, 8, 24))  # CF_DIB
         ui.command(205)  # Edit > Paste
     step.__doc__ = (f"paste a {len(data)}-byte metafile (CF_METAFILEPICT, mapping mode {mm}, extents {x_ext} x {y_ext})"
-                    " over the box's picture")
+                    ", with a DIB, over the box's picture")
     return step
 
 

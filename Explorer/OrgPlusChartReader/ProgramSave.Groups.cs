@@ -46,7 +46,9 @@ public static partial class ProgramSave
 
     // What the canvas defaults are, which a box's layout, a group's line shadow and a segment's line are written
     // against (docs/format/structure.md#defaults).
-    internal readonly record struct Defaults(byte[] Layout, Lines Lines, uint LineFlags);
+    // Palette: the chart has a colour palette, so the save writes every line and text colour, whether or not it differs
+    // from the default (0x468EC0 sets 0x531670; docs/format/records/0x0090-color-palette.md#saving).
+    internal readonly record struct Defaults(byte[] Layout, Lines Lines, uint LineFlags, bool Palette);
 
     // Writes the groups section (0x46B4EC) from the top group down (0x46B5CF). Each box keeps its texts from the file;
     // the rest is written from the chart as the open left it.
@@ -279,7 +281,7 @@ public static partial class ProgramSave
         for (int s = 0; s < group.SegmentRoom; s++)
         {
             uint flags = group.Segments[s].Flags;
-            if (group.LineThickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
+            if (defaults.Palette || group.LineThickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
                 || (group.LineColour & 0xFFFFFF) != (defaults.Lines.Colour & 0xFFFFFF))
             {
                 section.Records.Add(OrganizationChartRecord.Create(OrganizationChartRecordId.Line,

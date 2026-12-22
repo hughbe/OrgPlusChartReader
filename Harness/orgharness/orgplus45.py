@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
-from typing import Dict, Iterator, Optional, Tuple
+from typing import Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 from windowsharness.binary import _need_cabextract
 
@@ -208,6 +208,76 @@ def document(chunks: bytes) -> Tuple[bytes, Optional[bytes], bytes]:
     if len(body) != length:
         raise ValueError(f"the header gives {length} bytes, but {len(body)} follow it")
     return signature, data[:48], body
+
+
+class Object(NamedTuple):
+    """An object of the property stream: its class, its id, its properties as (key, type, value), and those inside it."""
+    kind: int
+    id: int
+    properties: List[tuple]
+    children: List["Object"]
+
+    def get(self, key: int):
+        """The value of the first property with a key, or None."""
+        return next((value for k, _, value in self.properties if k == key), None)
+
+    def walk(self) -> Iterator["Object"]:
+        yield self
+        for child in self.children:
+            yield from child.walk()
+
+
+def project(stream: bytes) -> Tuple[Object, int]:
+    """The project in an OrgPlus 5 property stream, and the length it takes (docs/format/property-stream.md)."""
+    at = 0
+
+    def raw(count: int) -> bytes:
+        nonlocal at
+        if not 0 <= count <= len(stream) - at:
+            raise ValueError(f"the stream ends inside a value at 0x{at:X}")
+        at += count
+        return stream[at - count:at]
+
+    def integer() -> int:
+        first = raw(1)[0]
+        if first >= 0xC0:
+            return -1 - (first & 0x3F)
+        if first >= 0x80:
+            return (first & 0x3F) << 8 | raw(1)[0]
+        return int.from_bytes(bytes([first]) + raw(3), "big") + 0x4000
+
+    def value(kind: int):
+        if kind == 10:
+            return integer()
+        if kind > 11:
+            return None
+        single = {0: "B", 2: "h", 4: "i", 6: "q", 8: "d"}
+        if kind in single:
+            return struct.unpack("<" + single[kind], raw(struct.calcsize(single[kind])))[0]
+        data = raw(integer() + 64)
+        if kind == 11:
+            return data.decode("latin-1")
+        if kind == 3:
+            return data.decode("utf-16-le")
+        if kind == 1:
+            return data
+        form = {5: "i", 7: "q", 9: "d"}[kind]
+        return struct.unpack(f"<{len(data) // struct.calcsize(form)}{form}", data)
+
+    open_objects: List[Object] = []
+    while True:
+        kind, number = integer(), integer()
+        if (kind, number) == (-1, -1):
+            closed = open_objects.pop()
+            if not open_objects:
+                return closed, at
+            continue
+        item = Object(kind, number, [], [])
+        if open_objects:
+            open_objects[-1].children.append(item)
+        open_objects.append(item)
+        while (tag := integer() + 63) != -1:
+            item.properties.append((tag >> 4, tag & 15, value(tag & 15)))
 
 
 def main(argv=None) -> int:

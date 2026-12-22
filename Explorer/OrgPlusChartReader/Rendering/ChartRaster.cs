@@ -108,6 +108,13 @@ public sealed class ChartRaster
             case PrimitiveKind.Image:
                 DrawImage(drawing.Images[p.Item], D(p.X1), D(p.Y1), D(p.X2), D(p.Y2), clip);
                 break;
+            case PrimitiveKind.Metafile:
+            {
+                var c = p.Clip is { } r ? new MetafileClip(r.Left, r.Top, r.Right, r.Bottom) : new MetafileClip(0, 0, Width / Scale, Height / Scale);
+                MetafilePlayer.Play(drawing.Metafiles[p.Item], p.X1, p.Y1, p.X2, p.Y2, c, fonts, new MetafileCanvas(this));
+                break;
+            }
+
             case PrimitiveKind.Rectangle:
             {
                 // A pen of the primitive's width inside the rectangle's edges, as Rectangle draws one.
@@ -128,6 +135,11 @@ public sealed class ChartRaster
     private void DrawImage(DrawnImage image, int left, int top, int right, int bottom, (int Left, int Top, int Right, int Bottom) clip)
     {
         int width = image.Width, rows = Math.Abs(image.Height);
+        bool mirrored = right < left, upended = bottom < top;
+        if (mirrored)
+            (left, right) = (right, left);
+        if (upended)
+            (top, bottom) = (bottom, top);
         if (width <= 0 || rows <= 0 || right <= left || bottom <= top)
             return;
         var rgb = image.ToRgb();
@@ -136,11 +148,15 @@ public sealed class ChartRaster
         for (int y = Math.Max(top, clip.Top); y < Math.Min(bottom, clip.Bottom); y++)
         {
             int sy = (int)((2L * (y - top) + 1) * rows / (2L * down));
+            if (upended)
+                sy = rows - 1 - sy;
             for (int x = x0; x < x1; x++)
             {
                 if (Excluded(x, y))
                     continue;
                 int sx = (int)((2L * (x - left) + 1) * width / (2L * across));
+                if (mirrored)
+                    sx = width - 1 - sx;
                 int at = 3 * (sy * width + sx);
                 _pixels[y * Width + x] = 0xFF000000u | (uint)rgb[at] << 16 | (uint)rgb[at + 1] << 8 | rgb[at + 2];
             }
@@ -291,9 +307,12 @@ public sealed class ChartRaster
 
     /// <summary>A line with a pen of the given width in view units: cosmetic when it maps to a pixel or less.</summary>
     private void Stroke((double X, double Y) a, (double X, double Y) b, int width, uint colour,
+        (int Left, int Top, int Right, int Bottom) clip) => StrokePixels(a, b, Math.Max(1, D(width)), colour, clip);
+
+    /// <summary>A line with a pen <paramref name="pen"/> pixels wide: cosmetic when 1.</summary>
+    private void StrokePixels((double X, double Y) a, (double X, double Y) b, int pen, uint colour,
         (int Left, int Top, int Right, int Bottom) clip)
     {
-        int pen = Math.Max(1, D(width));
         if (pen <= 1)
         {
             StepLine((int)a.X, (int)a.Y, (int)b.X, (int)b.Y, colour, clip);
@@ -411,5 +430,78 @@ public sealed class ChartRaster
             int top = (int)Math.Round(baseline - outlines.UnderlinePosition * unit - thickness / 2.0);
             FillRectangle(D(text.X), top, D(x), top + thickness, colour, clip);
         }
+    }
+
+    /// <summary>Paints what a metafile draws (<see cref="MetafilePlayer"/>), its view units scaled to pixels.</summary>
+    private sealed class MetafileCanvas(ChartRaster raster) : IMetafileCanvas
+    {
+        private readonly double _scale = raster.Scale;
+
+        private (int, int, int, int) Clip(in MetafileClip c) => (
+            Math.Max(0, (int)Math.Round(c.Left * _scale)), Math.Max(0, (int)Math.Round(c.Top * _scale)),
+            Math.Min(raster.Width, (int)Math.Round(c.Right * _scale)), Math.Min(raster.Height, (int)Math.Round(c.Bottom * _scale)));
+
+        private (double X, double Y)[] Device((double X, double Y)[] points)
+        {
+            var device = new (double X, double Y)[points.Length];
+            for (int i = 0; i < points.Length; i++)
+                device[i] = (points[i].X * _scale, points[i].Y * _scale);
+            return device;
+        }
+
+        public void Fill(List<(double X, double Y)[]> contours, int colour, bool winding, in MetafileClip clip)
+        {
+            var device = new List<(double X, double Y)[]>(contours.Count);
+            foreach (var contour in contours)
+                device.Add(Device(contour));
+            raster.FillPolygon(device, Argb(colour), Clip(clip), winding);
+        }
+
+        public void Stroke((double X, double Y)[] points, bool closed, double width, int colour, in MetafileClip clip)
+        {
+            var device = Device(points);
+            int pen = Math.Max(1, (int)Math.Round(width * _scale));
+            var c = Clip(clip);
+            uint argb = Argb(colour);
+            for (int i = 0; i + 1 < device.Length; i++)
+                raster.StrokePixels(device[i], device[i + 1], pen, argb, c);
+            if (closed && device.Length > 2)
+                raster.StrokePixels(device[^1], device[0], pen, argb, c);
+        }
+
+        public void Text(string text, double[] x, double end, double y, in MetafileFont font, int colour, in MetafileClip clip)
+        {
+            var face = font.Face;
+            var size = font.Size;
+            var outlines = face.Outlines;
+            if (outlines == null)
+                return;
+            double unit = size.Em / face.UnitsPerEm * _scale, baseline = y * _scale;
+            var contours = new List<(double X, double Y)[]>();
+            for (int i = 0; i < text.Length; i++)
+            {
+                double origin = x[i] * _scale;
+                foreach (var contour in outlines.Outline(FontCatalog.ToWindows1252(text[i])))
+                {
+                    var placed = new (double X, double Y)[contour.Length];
+                    for (int k = 0; k < contour.Length; k++)
+                        placed[k] = (origin + contour[k].X * unit, baseline - contour[k].Y * unit);
+                    contours.Add(placed);
+                }
+            }
+
+            var c = Clip(clip);
+            raster.FillPolygon(contours, Argb(colour), c, winding: true);
+            if (font.Underline)
+            {
+                int thickness = Math.Max(1, (int)Math.Round(outlines.UnderlineThickness * unit));
+                int top = (int)Math.Round(baseline - outlines.UnderlinePosition * unit - thickness / 2.0);
+                raster.FillRectangle((int)Math.Round(x[0] * _scale), top, (int)Math.Round(end * _scale), top + thickness, Argb(colour), c);
+            }
+        }
+
+        public void Image(in DrawnImage image, double left, double top, double right, double bottom, in MetafileClip clip) =>
+            raster.DrawImage(image, (int)Math.Round(left * _scale), (int)Math.Round(top * _scale),
+                (int)Math.Round(right * _scale), (int)Math.Round(bottom * _scale), Clip(clip));
     }
 }

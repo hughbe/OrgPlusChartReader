@@ -7,23 +7,12 @@ namespace OrgPlusChartReader;
 internal sealed partial class ChartEdit
 {
     // 0x4194DC: the group gets a silent position last if it has none, and the groups below its boxes are taken off them
-    // and gathered into one (0x419774), which hangs below the silent position. The groups below must all be shown or
-    // all hidden (error 0x6E).
+    // and gathered into one (0x419774), which hangs below the silent position. Its own refusal when the groups below
+    // are some shown and some hidden (error 0x6E) is never reached: _PGSetBranchID refuses first when any box of the
+    // group has its branch hidden.
     private void MakeCoManagers(Group group)
     {
         int count = group.Count, silent = count - group.Extra;
-        bool seen = false, hidden = false;
-        for (int i = 0; i < count; i++)
-        {
-            ref readonly var e = ref group.Entries[i];
-            if (e.Below == -1)
-                continue;
-            bool h = (e.Flags & EntryFlags.GroupsHidden) != 0;
-            if (seen && h != hidden)
-                throw new InvalidOperationException("Co-managers can't have some groups below them hidden and others shown.");
-            (seen, hidden) = (true, h);
-        }
-
         if (group.Extra < 1)
         {
             Insert(group, count, -1, default, 0, EntryFlags.None);

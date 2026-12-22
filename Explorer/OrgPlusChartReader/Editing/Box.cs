@@ -1,3 +1,4 @@
+using OrgPlusChartReader.Rendering;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader;
@@ -42,8 +43,9 @@ public sealed class Box
     public string GetText(int field) => TextRecord(field)?.Value ?? "";
 
     /// <summary>
-    /// Sets the text of one of the box's fields, keeping its styles, as typing it into the box does: the box is
-    /// measured again and the chart laid out, and no box is selected after (docs/editing.md#typing-a-boxs-text).
+    /// Sets the text of one of the box's fields as typing over it in the box does: the text takes the styles of the
+    /// field's first character, the box is measured again and the chart laid out, and no box is selected after
+    /// (docs/editing.md#typing-a-boxs-text).
     /// </summary>
     public void SetText(int field, string text)
     {
@@ -74,7 +76,7 @@ public sealed class Box
 
     /// <summary>The pattern of the box's border lines. Setting it is Boxes &gt; Border Line Style with the box
     /// selected.</summary>
-    public BorderLineStyle BorderLine
+    public LinePattern BorderLine
     {
         get => ChartEdit.BorderLineOf(this);
         set => ChartEdit.Command(this, ChartEdit.BorderLine(value));
@@ -86,6 +88,64 @@ public sealed class Box
     {
         get => ChartEdit.FillOf(this);
         set => ChartEdit.Command(this, ChartEdit.Fill(value));
+    }
+
+    /// <summary>
+    /// The alignment of the box's text, as its first field has it. Setting it is Text &gt; Left, Right or Center with
+    /// the box selected, which aligns every field (docs/editing.md#text).
+    /// </summary>
+    public TextStyleRecord.TextAlignment TextAlignment
+    {
+        get => (TextStyleRecord.TextAlignment)(TextStyle(TextStyleRecord.TextStyleProperty.Alignment) ?? 1) switch
+        {
+            TextStyleRecord.TextAlignment.Center => TextStyleRecord.TextAlignment.Center,
+            TextStyleRecord.TextAlignment.Right => TextStyleRecord.TextAlignment.Right,
+            _ => TextStyleRecord.TextAlignment.Left,
+        };
+        set => ChartEdit.Command(this, ChartEdit.Alignment(value));
+    }
+
+    /// <summary>
+    /// The colour of the box's text, as its first field starts. Setting it is Text &gt; Color with the box selected,
+    /// which colours all the text of every field.
+    /// </summary>
+    public System.Drawing.Color TextColor
+    {
+        get
+        {
+            uint value = TextStyle(TextStyleRecord.TextStyleProperty.TextColor) ?? 0;
+            return System.Drawing.Color.FromArgb((int)(value & 0xFF), (int)(value >> 8 & 0xFF), (int)(value >> 16 & 0xFF));
+        }
+        set => ChartEdit.Command(this, ChartEdit.TextColour(value));
+    }
+
+    /// <summary>
+    /// Sets the font of all the text of every field, as Text &gt; Font does with the box selected: an installed face,
+    /// a size from 4 to 144 points, and a style of bold, italic, both or neither. A part left null keeps each run's
+    /// own, as the dialog does for a part the user doesn't pick. Underline, which the dialog doesn't offer, is kept.
+    /// </summary>
+    public void SetFont(string? face = null, int? points = null, TextStyleRecord.FontStyleFlags? style = null) =>
+        ChartEdit.Command(this, ChartEdit.Font(face, points, style));
+
+    // The value of a text property as the first field's style section gives it at its start, or null.
+    private uint? TextStyle(TextStyleRecord.TextStyleProperty property)
+    {
+        if (Texts() is not { } texts)
+            return null;
+        foreach (var record in texts.Records)
+        {
+            if (record is not OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles)
+                continue;
+            foreach (var style in styles.Records)
+            {
+                if (style is TextStyleRecord s && s.Property == property && s.CharacterPosition == 0)
+                    return s.Value;
+            }
+
+            return null;
+        }
+
+        return null;
     }
 
     /// <summary>The colour of the box's border. Setting it is Boxes &gt; Border Color with the box selected.</summary>
@@ -100,6 +160,59 @@ public sealed class Box
     /// chart is laid out again and the group's boxes are left selected (docs/editing.md#group-styles).
     /// </summary>
     public void SetGroupStyle(GroupStyle style) => ChartEdit.SetGroupStyle(this, style);
+
+    /// <summary>
+    /// Sets the style of the box alone, as the Styles menu does with only this box selected: its group is split round
+    /// it, the boxes before and after it each going into a group of their own, and the box's new group takes the style.
+    /// </summary>
+    public void SetStyle(GroupStyle style) => ChartEdit.SetBoxStyle(this, style);
+
+    /// <summary>Sets the thickness of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Thickness do. <see cref="LineThickness.None"/> hides them.</summary>
+    public void SetGroupLineThickness(LineThickness thickness) => ChartEdit.GroupLines(this, ChartEdit.Thickness(thickness));
+
+    /// <summary>Sets the pattern of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Style do. A hidden line is shown again.</summary>
+    public void SetGroupLinePattern(LinePattern pattern) => ChartEdit.GroupLines(this, ChartEdit.Pattern(pattern));
+
+    /// <summary>Sets the colour of the connecting lines of the box's group, as Select &gt; Group and then
+    /// Lines &gt; Color do.</summary>
+    public void SetGroupLineColor(System.Drawing.Color color) => ChartEdit.GroupLines(this, ChartEdit.LineColour(color));
+
+    /// <summary>Sets the border of every box of the box's group, as Select &gt; Group and then Boxes &gt; Border Style
+    /// do. A stack's boxes share one frame, which takes the border, and a text list's boxes have none
+    /// (docs/editing.md#box-styles).</summary>
+    public void SetGroupBorder(BorderRecord.BorderStyle border) => ChartEdit.GroupBoxes(this, ChartEdit.Border(border));
+
+    /// <summary>Sets the shadow of every box of the box's group, as Select &gt; Group and then Boxes &gt; Shadow
+    /// do.</summary>
+    public void SetGroupShadow(BoxShadow shadow) => ChartEdit.GroupBoxes(this, ChartEdit.Shadow(shadow));
+
+    /// <summary>Sets the pattern of the border lines of every box of the box's group, as Select &gt; Group and then
+    /// Boxes &gt; Border Line Style do.</summary>
+    public void SetGroupBorderLine(LinePattern pattern) => ChartEdit.GroupBoxes(this, ChartEdit.BorderLine(pattern));
+
+    /// <summary>Sets the fill of every box of the box's group, or the default fill for null, as Select &gt; Group and
+    /// then Boxes &gt; Box Color do.</summary>
+    public void SetGroupFill(System.Drawing.Color? color) => ChartEdit.GroupBoxes(this, ChartEdit.Fill(color));
+
+    /// <summary>Sets the border colour of every box of the box's group, as Select &gt; Group and then
+    /// Boxes &gt; Border Color do.</summary>
+    public void SetGroupBorderColor(System.Drawing.Color color) => ChartEdit.GroupBoxes(this, ChartEdit.BorderColour(color));
+
+    // Typing over a field's text, as the text control does with the field's text selected: the new text takes the
+    // format of the field's first character, so the styles from any later character are dropped.
+    internal void ReplaceText(int field, string text)
+    {
+        var record = TextRecord(field) ?? throw new ArgumentOutOfRangeException(nameof(field), field, "The box has no such field.");
+        record.Value = text;
+        var records = Texts()!.Records;
+        for (int i = records.IndexOf(record) + 1; i < records.Count && records[i] is not BoxTextPartIndexRecord; i++)
+        {
+            if (records[i] is OrganizationChartSubstream { Id: OrganizationChartRecordId.TextStyleSection } styles)
+                styles.Records.RemoveAll(r => r is TextStyleRecord { CharacterPosition: > 0 });
+        }
+    }
 
     internal TextRecord? TextRecord(int field)
     {
@@ -233,6 +346,37 @@ public sealed class Box
     public void Delete() => ChartEdit.Delete(this);
 
     /// <summary>
+    /// Edit &gt; Copy with the box selected: the box alone, its branch (Select &gt; Branch first) or its group
+    /// (Select &gt; Group first). The chart doesn't change (docs/editing.md#copy-cut-and-paste).
+    /// </summary>
+    public CopiedBoxes Copy(CopyScope scope = CopyScope.Box) => ChartEdit.Copy(this, scope);
+
+    /// <summary>A click on the box with the selection tool: the box is selected alone and becomes the current box.</summary>
+    public void Select() => ChartEdit.Select(this);
+
+    /// <summary>Edit &gt; Cut with the box selected alone: copies it, then takes it out as Edit &gt; Clear does.</summary>
+    public CopiedBoxes Cut()
+    {
+        var copied = ChartEdit.Copy(this, CopyScope.Box, cut: true);
+        Delete();
+        return copied;
+    }
+
+    /// <summary>
+    /// Edit &gt; Paste with the box selected alone: the copied boxes go last in the group below the box, or into a new
+    /// group below it, with their text, look and template. Returns the new boxes, the boxes of copied branches included.
+    /// The chart is laid out with <paramref name="fonts"/>, which should be the ones it is saved with: a paste that would
+    /// make it larger than 22 by 17 inches is refused, as the program refuses it, and leaves the chart as it was.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The paste would make the chart too large.</exception>
+    public IReadOnlyList<Box> Paste(CopiedBoxes copied, FontCatalog fonts)
+    {
+        ArgumentNullException.ThrowIfNull(copied);
+        ArgumentNullException.ThrowIfNull(fonts);
+        return ChartEdit.Paste(this, copied, fonts);
+    }
+
+    /// <summary>
     /// Moves the box, with the boxes below it, as dragging it with the selection tool and dropping it on
     /// <paramref name="target"/> does: before or after the target in its group, or below it as its subordinate
     /// (docs/editing.md#moving-a-box).
@@ -280,12 +424,27 @@ public enum BoxShadow
     TaperedUp,
 }
 
-/// <summary>The patterns of a box's border lines, as Boxes &gt; Border Line Style sets them.</summary>
-public enum BorderLineStyle
+/// <summary>The patterns of a line, as Boxes &gt; Border Line Style sets them for a box's border and Lines &gt; Style
+/// for connecting lines.</summary>
+public enum LinePattern
 {
     Solid,
     Dotted,
     Dashed,
+}
+
+/// <summary>The thicknesses of Lines &gt; Thickness, in view units (1/144 inch). None hides the lines and keeps their
+/// thickness.</summary>
+public enum LineThickness
+{
+    None = 0,
+    Hairline = 1,
+    OnePoint = 2,
+    TwoPoints = 4,
+    ThreePoints = 6,
+    FourPoints = 8,
+    FivePoints = 10,
+    SixPoints = 12,
 }
 
 /// <summary>The group styles of the Styles menu, by the code a file stores (docs/format/layout-styles.md).</summary>

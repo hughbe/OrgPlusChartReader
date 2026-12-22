@@ -6,8 +6,8 @@ namespace OrgPlusChartReader;
 /// <summary>
 /// The document OrgPlus 5 keeps in its <c>.opx</c> and <c>.opxt</c> files, compressed in the document section (0x4023),
 /// and in its own <c>.ovx</c> files: a header, then the chart as a stream of tagged properties. The rest of such a
-/// file is only a preview for older programs (docs/format/records/0x4023-embedded-document.md). This class unwraps the
-/// document; ❓ the property stream isn't decoded.
+/// file is only a preview for older programs (docs/format/records/0x4023-embedded-document.md). <see cref="Project"/> is
+/// the chart itself.
 /// </summary>
 public class OrgPlus5Document
 {
@@ -22,6 +22,12 @@ public class OrgPlus5Document
 
     /// <summary>The property stream, decompressed.</summary>
     public byte[] Body { get; }
+
+    private OrgPlus5Project? _project;
+
+    /// <summary>The chart: the objects of the property stream, read the first time it is asked for.</summary>
+    /// <exception cref="InvalidDataException">The property stream is damaged.</exception>
+    public OrgPlus5Project Project => _project ??= new OrgPlus5Project(Body);
 
     private const int HeaderLength = 52;
 

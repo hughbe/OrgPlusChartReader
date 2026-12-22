@@ -305,23 +305,24 @@ internal sealed partial class ChartEdit
     }
 
     // Puts the boxes of `source` into `target` (0x4191F5). A group that ends in a silent position keeps it last: the
-    // other group hangs below it. `target` may become `source`.
-    private void Merge(ref Group target, Group source, int index)
+    // other group hangs below it. `target` may become `source`. With `keepAnywhere` (Paste), a group with silent
+    // positions anywhere keeps them, and the other group hangs below a new silent position in it.
+    private void Merge(ref Group target, Group source, int index, bool keepAnywhere = false)
     {
         bool targetSilent = ProgramSave.EndsSilent(target.Style), sourceSilent = ProgramSave.EndsSilent(source.Style);
         if (!(targetSilent && sourceSilent))
         {
             if (targetSilent)
             {
-                HangBelowLast(target, source, atStart: false);
+                HangBelowLast(target, source, atStart: false, keepAnywhere);
             }
             else if (!sourceSilent)
             {
-                Join(ref target, source, index);
+                Join(ref target, source, index, keepAnywhere);
             }
             else
             {
-                HangBelowLast(source, target, atStart: true);
+                HangBelowLast(source, target, atStart: true, keepAnywhere);
                 target = source;
             }
 
@@ -336,7 +337,7 @@ internal sealed partial class ChartEdit
             Detach(source, source.Count - 1);
             var rest = Group(sourceLast)!;
             (rest.Parent, rest.ParentEntry) = (-1, 0);
-            HangBelowLast(target, rest, atStart: false);
+            HangBelowLast(target, rest, atStart: false, keepAnywhere);
         }
 
         AppendAssistants(target, source);
@@ -344,7 +345,7 @@ internal sealed partial class ChartEdit
 
     // Hangs `child` below the last entry of `group`, or puts its boxes into the group already there, first or last
     // (0x4190CC).
-    private void HangBelowLast(Group group, Group child, bool atStart)
+    private void HangBelowLast(Group group, Group child, bool atStart, bool keepAnywhere = false)
     {
         int last = group.Entries[^1].Below;
         if (last < 0)
@@ -354,7 +355,7 @@ internal sealed partial class ChartEdit
         }
 
         var below = Group(last)!;
-        Join(ref below, child, atStart ? 0 : -1);
+        Join(ref below, child, atStart ? 0 : -1, keepAnywhere);
     }
 
     // The boxes of `source`, except its silent position, before the silent position of `target` (0x419014).
@@ -365,13 +366,32 @@ internal sealed partial class ChartEdit
     }
 
     // Puts the boxes of `source` into `target` at `index`, or last (0x418BFB). Neither ends in a silent position. A
-    // group with silent positions anywhere and one without meet as groups without; co-managers stop being co-managers.
-    private void Join(ref Group target, Group source, int index)
+    // group with silent positions anywhere and one without meet as groups without, unless `keepAnywhere` (0x418BFB's
+    // fifth argument) hangs the one without below a new silent position (0x4289B6); co-managers stop being
+    // co-managers.
+    private void Join(ref Group target, Group source, int index, bool keepAnywhere = false)
     {
         if (ProgramSave.EndsSilent(target.Style) || ProgramSave.EndsSilent(source.Style))
             throw new InvalidOperationException("Boxes can't be moved into a group of assistants this way.");
         bool targetAnywhere = (target.Flags & GroupFlags.SilentAnywhere) != 0;
         bool sourceAnywhere = (source.Flags & GroupFlags.SilentAnywhere) != 0;
+        if (sourceAnywhere != targetAnywhere && keepAnywhere)
+        {
+            // The group without them hangs below a new silent position: last in the target, or first in the source,
+            // which takes the target's place.
+            if (targetAnywhere)
+            {
+                HangSilent(target, target.Count, source);
+            }
+            else
+            {
+                HangSilent(source, 0, target);
+                target = source;
+            }
+
+            return;
+        }
+
         if (sourceAnywhere != targetAnywhere)
         {
             if (!sourceAnywhere)

@@ -37,20 +37,30 @@ internal sealed partial class ChartEdit
         {
             if (group is null)
                 continue;
-            foreach (ref var entry in group.Entries.AsSpan())
+            for (int i = 0; i < group.Count; i++)
             {
+                ref var entry = ref group.Entries[i];
                 _tags.Add((group.Id, entry.Order));
+                _places.Add((group.Id, i));
                 entry.Order = _tags.Count;
             }
         }
     }
 
-    // What each tag stood for: the entry's group and number in the file.
+    // What each tag stood for: the entry's group and number in the file, and its group and place.
     private readonly List<(int Group, int Order)> _tags = [];
+    private readonly List<(int Group, int Index)> _places = [];
+
+    // Where the commit put each entry the edit began with, by its group and place then.
+    internal readonly Dictionary<(int Group, int Index), (int Group, int Index)> _moves = [];
 
     // The current box when nothing is selected: the place of the last box selected (0x43DB0F), which Clear leaves. The
     // window keeps its group's number as it was, though that group may since have gone or been numbered again.
     private (int Group, int Index)? _current;
+
+    // How many boxes the window has selected, when an edit selects boxes without counting them (Paste of a copy of the
+    // whole chart): the save writes the window's count.
+    private int? _selectionCount;
 
     // Set by Edit > Clear, which makes the selected boxes current as it ends (0x407230).
     private bool _walk;
@@ -87,6 +97,14 @@ internal sealed partial class ChartEdit
         (uint)entry.Record < (uint)_boxes.Count ? _boxes[entry.Record] : null;
 
     /// <summary>Where a box is: its group and its entry there.</summary>
+    // The box's group and its number there (the 0x0050 number), by which connectors and anchors name it.
+    internal static (int Group, int Number) Address(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        return (group.Id, group.Entries[index].Order);
+    }
+
     public (Group Group, int Index) Locate(Box box)
     {
         var record = box.Record ?? throw new InvalidOperationException("The box has been deleted.");
@@ -164,8 +182,12 @@ internal sealed partial class ChartEdit
                 continue;
             for (int i = 0; i < group.Count; i++)
             {
-                if (group.Entries[i].Order is > 0 and var tag && tag <= _tags.Count)
+                // A silent position a style command leaves where a box was keeps its number, but not the box.
+                if (group.Entries[i].Order is > 0 and var tag && tag <= _tags.Count && (group.Entries[i].Flags & EntryFlags.Silent) == 0)
+                {
                     moved.TryAdd(_tags[tag - 1], (group.Id, i));
+                    _moves.TryAdd(_places[tag - 1], (group.Id, i));
+                }
             }
         }
 
@@ -173,7 +195,7 @@ internal sealed partial class ChartEdit
         var layout = ProgramSave.SetDefaults(_canvas, groups);
         var (lines, flags) = ProgramSave.SetLineDefaults(_canvas, groups);
         var written = new List<(int Record, BoxRecord Written)>();
-        ProgramSave.WriteGroups(_canvas, groups, new ProgramSave.Defaults(layout, lines, flags), _boxes, written);
+        ProgramSave.WriteGroups(_canvas, groups, new ProgramSave.Defaults(layout, lines, flags, _canvas.Records.Any(static r => r.Id == OrganizationChartRecordId.ColorPalette)), _boxes, written);
 
         var records = new Dictionary<int, BoxRecord>();
         foreach (var (index, box) in written)
@@ -183,7 +205,7 @@ internal sealed partial class ChartEdit
                 _chart.MoveBox(old, box);
         }
 
-        Renumber(_canvas.Records, groups, moved);
+        Renumber(_canvas.Records, groups, moved, [.. _tags]);
         if (_canvas.Records.OfType<BodyInfoRecord>().FirstOrDefault() is { Payload.Length: >= 4 } body)
             BinaryPrimitives.WriteUInt16LittleEndian(body.Payload.Span[2..], (ushort)count);
         if (_info is not null)
@@ -194,7 +216,12 @@ internal sealed partial class ChartEdit
                 _chart.CurrentBoxIsSet = true;
             }
             SetSelection(_info, groups, _walk);
+            if (_selectionCount is { } selectedCount)
+                _info.SelectedBoxCount = (ushort)selectedCount;
+            _chart.SelectedBoxCount = _selectionCount;
         }
+
+        _selectionCount = null;
 
         _current = null;
         _walk = false;
@@ -203,23 +230,37 @@ internal sealed partial class ChartEdit
         _boxes.Clear();
         _boxes.AddRange(ProgramSave.FindBoxes(_canvas));
         _tags.Clear();
+        _places.Clear();
         return records;
     }
 
-    // Connectors and anchors name a box by its group and number, which follow the entry it was on.
-    private static void Renumber(List<OrganizationChartRecord> records, ChartGroups groups, Dictionary<(int Group, int Order), (int Group, int Index)> moved)
+    // Connectors and anchors name a box by its group and number, which follow the entry it was on. A connector to or
+    // from a box that was taken out goes with its line and arrowheads (docs/editing.md#connectors).
+    private static void Renumber(List<OrganizationChartRecord> records, ChartGroups groups, Dictionary<(int Group, int Order), (int Group, int Index)> moved,
+        HashSet<(int Group, int Order)> read)
     {
-        foreach (var record in records)
+        for (int k = 0; k < records.Count; k++)
         {
-            switch (record)
+            switch (records[k])
             {
                 case OrganizationChartSubstream section:
-                    Renumber(section.Records, groups, moved);
+                    Renumber(section.Records, groups, moved, read);
                     break;
                 case ConnectorRecord connector:
-                    if (moved.TryGetValue((connector.FromGroupId, connector.FromBoxIndex), out var from))
+                    (int, int) start = (connector.FromGroupId, connector.FromBoxIndex), end = (connector.ToGroupId, connector.ToBoxIndex);
+                    if (read.Contains(start) && !moved.ContainsKey(start) || read.Contains(end) && !moved.ContainsKey(end))
+                    {
+                        int next = k + 1;
+                        while (next < records.Count && records[next].Id is OrganizationChartRecordId.Line or OrganizationChartRecordId.Arrow)
+                            next++;
+                        records.RemoveRange(k, next - k);
+                        k--;
+                        break;
+                    }
+
+                    if (moved.TryGetValue(start, out var from))
                         (connector.FromGroupId, connector.FromBoxIndex) = ((ushort)from.Group, (ushort)groups.Groups[from.Group]!.Entries[from.Index].Order);
-                    if (moved.TryGetValue((connector.ToGroupId, connector.ToBoxIndex), out var to))
+                    if (moved.TryGetValue(end, out var to))
                         (connector.ToGroupId, connector.ToBoxIndex) = ((ushort)to.Group, (ushort)groups.Groups[to.Group]!.Entries[to.Index].Order);
                     break;
                 case AnchorRecord anchor when moved.TryGetValue((anchor.GroupId, anchor.BoxIndex), out var at):

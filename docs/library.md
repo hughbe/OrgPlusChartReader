@@ -186,7 +186,9 @@ OrgPlus 4's charts are this format with some records of its own, which the reade
 | Member | |
 |---|---|
 | `Background.Read(IEnumerable<BackgroundDataRecord>)` | A background from the `0x00A3` chunks of a `0x4020` section: its key, style, colours, gradient, file names and JPEG images ([backgrounds](format/records/0x4016-backgrounds.md)). `BackgroundKeyRecord`s refer to it by `Key`. |
-| `OrgPlus5Document.Read(OrganizationChart)` | OrgPlus 5's own document, joined and decompressed from the file's `0x4023` section, or null for a chart without one. `new OrgPlus5Document(byte[])` reads a `.ovx` file. It gives the signature, the header and the property stream, which isn't decoded ([embedded document](format/records/0x4023-embedded-document.md)). Throws `InvalidDataException` for an encrypted document. |
+| `OrgPlus5Document.Read(OrganizationChart)` | OrgPlus 5's own document, joined and decompressed from the file's `0x4023` section, or null for a chart without one. `new OrgPlus5Document(byte[])` reads a `.ovx` file. It gives the signature, the header, the property stream's bytes and `Project` ([embedded document](format/records/0x4023-embedded-document.md)). Throws `InvalidDataException` for an encrypted document. |
+| `OrgPlus5Document.Project` | The chart in the property stream ([the property stream](format/property-stream.md)): `Root`, `Objects`, `Find(class, id)` and `PersonOf(position)`. Each `OrgPlus5Object` has a `Class`, an `Id`, `Properties` and `Children`; each `OrgPlus5Property` has a `Key`, a `Name` and a value. Objects and properties are structs over two arrays, so walking them allocates nothing. |
+| `OrgPlus5Report.Read(OrganizationChart)` | The reports OrgPlus 5 keeps in a chart saved in OrgPlus 4's format ([reports](format/records/0x4022-reports.md)). |
 
 An OrgPlus 5 file read as a chart is only its preview: one box and a picture.
 
@@ -226,7 +228,7 @@ It lays the chart out with the fonts given, because the save writes where the op
 
 ## Editing a chart
 
-A chart's boxes can be added, removed, moved, typed into and styled as the 1995 build's tools, menus and mouse do ([editing](editing.md)). `ProgramSave.Apply` then gives the file the program would save after the same edits:
+A chart's boxes can be added, removed, moved, typed into and styled, and lines, shapes, text boxes and connectors drawn, as the 1995 build's tools, menus and mouse do ([editing](editing.md)). `ProgramSave.Apply` then gives the file the program would save after the same edits:
 
 ```csharp
 var chart = OrganizationChart.New();               // or OrganizationChart.Open("chart.opx")
@@ -252,10 +254,27 @@ chart.Save("edited.opx");
 | `MoveTo(target, placement)` | Drags the box onto `target` and drops it before or after it, or below it as a subordinate. Throws `InvalidOperationException` for a target that is the box or below it. |
 | `Border`, `Shadow`, `BorderLine`, `Fill`, `BorderColor` | The Boxes menu's commands. |
 | `SetGroupStyle(style)` | Select > Group, then a Styles menu command. Throws `InvalidOperationException` for the program's refusals, such as a row style on an assistant, after making the change the program makes instead. |
+| `TextAlignment`, `TextColor`, `SetFont(face, points, style)` | The Text menu's commands on the box. `SetFont` changes only the parts given, as the Font dialog does with a part left blank. |
+| `SetGroupLineThickness`, `SetGroupLinePattern`, `SetGroupLineColor` | Select > Group, then a Lines menu command. |
+| `SetGroupBorder`, `SetGroupShadow`, `SetGroupBorderLine`, `SetGroupFill`, `SetGroupBorderColor` | Select > Group, then a Boxes menu command. A stack's boxes share one frame, which takes the command; a text list's boxes take no border or shadow. |
+| `Copy(scope)`, `Cut()` | Edit > Copy with the box selected alone, with its branch (Select > Branch) or with its group (Select > Group), or Edit > Cut with the box selected. Returns the `CopiedBoxes`. |
+| `Paste(copied, fonts)` | Edit > Paste with the box selected, and returns the boxes it made. The chart is laid out with `fonts`, which should be the ones it is saved with: a paste that would make it larger than 22 by 17 inches throws `InvalidOperationException` and leaves the chart as it was. |
+| `Select()` | A click on the box: it is selected alone and becomes the current box. |
+| `SetStyle(style)` | A Styles menu command with only this box selected: its group is split round it and the box's new group takes the style, or for `GroupStyle.Assistants` the box stays and the others go below it. |
+
+| Member of `OrganizationChart` | What the program does |
+|---|---|
+| `SetLineThickness`, `SetLinePattern`, `SetLineColor` | Select > Connecting Lines, then a Lines menu command. |
+| `BackgroundColor` | Chart > Background Color. `null` is the dialog's default swatch. |
+| `DrawLine`, `DrawDiagonalLine`, `DrawRectangle` | Drags the drawing tool from one point to the other. Returns `false` when the program makes no shape, for a drag too short. |
+| `DrawText(at, text)` | Clicks the text tool at the point and types the text. Returns `false` where the program makes no text box. |
+| `Deselect()` | Clicks the selection tool on an empty part of the page: deselects every box and drawing object. |
+| `CopyAll()` | Select > All, then Edit > Copy: copies the whole chart and leaves every box and line selected. |
+| `DrawConnector(from, side, to, side)` | Drags the connector tool from a side of one box to a side of another. Returns `false` for a connector the program refuses: to the box itself, or a fifth on a box. |
 
 `OrganizationChart.New()` is the chart File > New makes when it finds no template. Each edit is logged on the chart, and `ProgramSave.Apply` plays the log again on the chart as the program laid it out, because the save depends on the sizes the program kept between edits.
 
-Every edit the harness makes in the program comes out byte for byte (`EditingTests`). One path isn't ported: a group style on a box that is itself in a group whose silent positions may stand anywhere, which no tool or sample makes. It throws `NotSupportedException`.
+Every edit the harness makes in the program comes out byte for byte (`EditingTests`). A Copy or Cut the program refuses throws `InvalidOperationException`, as the box tools' refusals do.
 
 ## Rendering
 
@@ -280,7 +299,7 @@ A drawing keeps its layout, and a layout the fonts it measured text with, so the
 | `FontCatalog`, `FontFace`, `FontSize` | Text measurement that matches GDI's, from TrueType files. | [text](rendering/text.md#fonts) |
 | `TrueType` | Reads the `head`, `hhea`, `hmtx`, `OS/2` and `cmap` tables. It chooses the character map in the order fontTools' `getBestCmap` does, as the harness does. | |
 | `ChartLayout` | `ChartLayout.Compute(chart, fonts, pageWidth, pageHeight, today)` lays the chart out as the program's open does, from an `OrganizationChart` or a `Chart` built from one: it reads the groups, sizes the boxes, lays the groups out and settles the pages, then places the boxes, drawing shapes and connectors. | [rendering](rendering/README.md), [groups](rendering/groups.md) |
-| `ChartDrawing` | `layout.Draw()` lists the primitives the program prints, in its order: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `layout.Draw(area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw and `Images` the bitmaps its image primitives draw, both by the primitive's `Item`. A picture is drawn as the program prints it: bitmaps by `StretchDIBits`' rules and frames round pictures in boxes, but no metafiles. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
+| `ChartDrawing` | `layout.Draw()` lists the primitives the program prints, in its order, and the metafile pictures it shows only on screen: the title, the shadows of the shapes and connectors, the walk of the groups' shadows, the shapes and connectors, and the walk of the groups' lines and boxes, each box's fields' text, labels and pictures included. `layout.Draw(area)` draws only what the program draws into that area, as it does for each printed page. `Texts` holds the strings its text primitives draw, `Images` the bitmaps its image primitives draw and `Metafiles` the metafiles its metafile primitives play, each by the primitive's `Item`. Bitmaps are drawn by `StretchDIBits`' rules, with frames round pictures in boxes. `layout.Draw(printed: true)` leaves the metafiles out, as the program's print does. | [drawing](rendering/drawing.md), [the walk](rendering/groups.md#drawing-the-groups) |
 | `ChartRaster` | `drawing.Rasterize(dpi)` paints the primitives by GDI's rules and gives the pixels; `ToPng()` encodes them. `drawing.ToPng(dpi)` does both. | [rasterising](rendering/rasterising.md) |
 | SVG | `drawing.WriteSvg(stream)` writes the primitives as an SVG document; `drawing.ToSvg()` returns it as a string. | [SVG](#svg) |
 | `ChartPicture`, `DrawnImage` | A picture as its records hold it: a packed bitmap, a bitmap with a palette in bands, or a metafile (`ChartShape.Picture` for a picture shape, `ChartGroups.Pictures` for pictures in boxes). A `DrawnImage` is one `StretchDIBits` call's bitmap; `ToRgb()` decodes it as Windows does: 1, 4, 8, 16, 24 and 32 bits a pixel, run-length encoded 4 and 8 bits, either way up. | [pictures](format/pictures.md), [drawing them](rendering/shapes.md#pictures) |
@@ -323,7 +342,7 @@ The layout is a port of the program's own routines, read from its decompiled cod
 
 ### What the drawing gives
 
-Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a rectangle's or polygon's outline; a string; or a bitmap stretched over a rectangle. A primitive may be clipped to a rectangle, and a shadow also has its box's rectangle cut out of what it draws.
+Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a line or arc with its pen width, colour and clip; a rectangle's or polygon's outline; a string; a bitmap stretched over a rectangle; or a metafile played over one. A primitive may be clipped to a rectangle, and a shadow also has its box's rectangle cut out of what it draws.
 
 ### SVG
 
@@ -332,9 +351,25 @@ Each primitive is one of: a filled rectangle, polygon or rounded rectangle; a li
 - Lines have round ends and joins, as GDI's pens do. A rectangle's outline is drawn inside its edges, as GDI's `Rectangle` draws it.
 - Each string is an SVG `text` element, so it can be selected and searched. Each character is placed at its GDI advance from the one before, measured with the fonts given, so the text takes the same width as in the program's picture even where the viewer substitutes a font. The font family names the face the chart asks for, then the face the catalog used for it, when that differs. An underline is a rectangle at the font's underline position and thickness, as the rasteriser draws it.
 - A bitmap is embedded as a PNG and stretched over its rectangle without smoothing, as `StretchDIBits` draws it.
+- A metafile is a group (`class="metafile"`) of the shapes, text and bitmaps it draws ([metafiles](#metafiles)).
 - Each clip rectangle is written once, as a `clipPath` after the drawing. A shadow's clip is the page with its box cut out.
 
 It writes UTF-8 straight to the stream through a pooled buffer.
+
+### Metafiles
+
+`MetafilePlayer` plays a metafile picture into the PNG or the SVG, in the window the program plays it in ([shapes](rendering/shapes.md#pictures)). It draws:
+
+- lines, polygons, polylines, sets of polygons, rectangles, rounded rectangles, ellipses, arcs, pies, chords and single pixels;
+- `TextOut` and `ExtTextOut`, with their alignment, background, clip and advances, in the catalog's fonts;
+- device-independent bitmaps copied or stretched, and `PatBlt` with a brush, black or white.
+
+It keeps the pens, brushes and fonts the metafile makes, its window, its clip rectangle and its saved states. These differ from what GDI draws, and the program's own screen hasn't been compared, because the harness doesn't paint what a metafile draws:
+
+- Pens are solid whatever their style, hatched brushes are solid, a pattern brush is grey and rotated text is level.
+- The mapping mode, the viewport, regions, palettes, flood fills, escapes, device-dependent bitmaps and raster operations other than copying are passed over.
+
+A damaged metafile draws as far as its records can be read.
 
 ### Fonts
 
@@ -344,7 +379,7 @@ The layout is only exact with the same fonts the program measured with.
 
 ### What is covered
 
-Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages, and pictures that are bitmaps. Pictures that are metafiles aren't drawn.
+Every layout style the 1995 build lays out: the eight [Microsoft's edition offers](format/layout-styles.md) and all the [Org Plus layout styles](format/layout-styles.md#the-org-plus-styles), as the 1995 build lays them out, with drawing shapes, connectors, text shadows, style runs, rounded and octagonal boxes, anchored shapes and fitting to pages, and pictures, both bitmaps and [metafiles](#metafiles).
 
 ## Tools
 

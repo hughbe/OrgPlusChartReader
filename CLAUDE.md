@@ -41,7 +41,7 @@ Rename or remove public API freely when a finding names a field or shows it unus
 | Path | What |
 |---|---|
 | `docs/README.md` | Where the documentation starts, and its conventions |
-| `docs/format` | The file format: container, structure, layout styles, name formats, pictures, clipboard, reading hazards, `versions.md` (what differs between programs), `org.md` (the older `.ORG` format) and `embedding.md` (charts inside Office documents) |
+| `docs/format` | The file format: container, structure, layout styles, name formats, pictures, clipboard, reading hazards, `versions.md` (what differs between programs), `org.md` (the older `.ORG` format), `property-stream.md` (OrgPlus 5's own form) and `embedding.md` (charts inside Office documents) |
 | `docs/format/records` | One page per record or record family, named `0xNNNN-name.md`; `README.md` indexes them |
 | `docs/rendering` | How the program lays out and draws a chart, one page per step |
 | `docs/writing.md`, `docs/library.md` | Rules for a writer; the C# API, tools and tests |

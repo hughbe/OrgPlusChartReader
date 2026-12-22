@@ -174,7 +174,7 @@ public struct BoxEntry
     /// <summary>Its width and height as its level shares them (<c>0x44050A</c>), or its own where it doesn't share.</summary>
     public int SharedWidth, SharedHeight;
 
-    /// <summary>Added before the box when it isn't the first.</summary>
+    /// <summary>Added before the box when it isn't the first (<c>+0x58</c>, <c>0x0051</c> offset 20). A group style clears it.</summary>
     public int GapBefore;
 
     /// <summary>The box's number in the file (<c>0x0050</c>): how a group below names its parent box.</summary>
@@ -479,7 +479,7 @@ public sealed class Group
 
     public int Count => Entries.Length;
 
-    /// <summary>How many of the last entries are not the group's own boxes (a chain's silent position, say).</summary>
+    /// <summary>How many of the last entries are not the group's own boxes (a chain's silent position, say): <c>+0x90</c>.</summary>
     public int Extra;
 
     /// <summary>How many levels the subtree goes down, and its contour: the first <see cref="ContourSlots"/> steps of

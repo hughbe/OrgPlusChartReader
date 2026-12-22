@@ -14,6 +14,7 @@ namespace OrgPlusChartReader.Rendering;
 /// differs.</item>
 /// <item>Bitmaps are embedded as PNG images, stretched over their rectangles without smoothing, as
 /// <c>StretchDIBits</c> draws them.</item>
+/// <item>A metafile picture is a group of the shapes, text and bitmaps it draws.</item>
 /// </list>
 /// </summary>
 internal static class ChartSvg
@@ -33,11 +34,12 @@ internal static class ChartSvg
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
-    private sealed class Document(Utf8Writer w, FontCatalog fonts, int width, int height)
+    private sealed class Document(Utf8Writer w, FontCatalog fonts, int width, int height) : IMetafileCanvas
     {
         // The clip and exclusion rectangles in use, each written once as a clipPath after the picture.
         private readonly Dictionary<(int, int, int, int), int> _clips = [];
         private readonly Dictionary<(int, int, int, int), int> _excludes = [];
+        private readonly Dictionary<MetafileClip, int> _metafileClips = [];
 
         public void Write(ChartDrawing drawing)
         {
@@ -157,7 +159,14 @@ internal static class ChartSvg
                     Text(drawing.Texts[p.Item]);
                     break;
                 case PrimitiveKind.Image:
-                    Image(drawing.Images[p.Item], p);
+                    Image(drawing.Images[p.Item], p.X1, p.Y1, p.X2, p.Y2);
+                    break;
+                case PrimitiveKind.Metafile:
+                    w.Raw("<g class=\"metafile\">"u8);
+                    // The primitive's own clip is round the group already.
+                    MetafilePlayer.Play(drawing.Metafiles[p.Item], p.X1, p.Y1, p.X2, p.Y2,
+                        new MetafileClip(0, 0, width, height), fonts, this);
+                    w.Raw("</g>"u8);
                     break;
             }
 
@@ -191,7 +200,7 @@ internal static class ChartSvg
         // Each clip is its rectangle; each exclusion the page with its rectangle cut out of it.
         private void Definitions()
         {
-            if (_clips.Count == 0 && _excludes.Count == 0)
+            if (_clips.Count == 0 && _excludes.Count == 0 && _metafileClips.Count == 0)
             {
                 return;
             }
@@ -217,6 +226,15 @@ internal static class ChartSvg
                 w.Raw("M"u8);
                 Rectangle(left, top, right, bottom);
                 w.Raw("\"/></clipPath>\n"u8);
+            }
+
+            foreach (var (clip, id) in _metafileClips)
+            {
+                w.Raw("<clipPath id=\"m"u8);
+                w.Int(id);
+                w.Raw("\"><rect"u8);
+                Corners(clip.Left, clip.Top, clip.Right, clip.Bottom);
+                w.Raw("/></clipPath>\n"u8);
             }
 
             w.Raw("</defs>\n"u8);
@@ -334,27 +352,7 @@ internal static class ChartSvg
         {
             var face = fonts.GetFace(text.Face, text.Bold, text.Italic);
             var size = face.AtHeight(text.Height);
-            w.Raw("<text xml:space=\"preserve\" font-family=\""u8);
-            w.Escaped(text.Face);
-            if (!string.Equals(face.Family, text.Face, StringComparison.OrdinalIgnoreCase))
-            {
-                w.Raw(", "u8);
-                w.Escaped(face.Family);
-            }
-
-            w.Raw("\" font-size=\""u8);
-            w.Number(size.Em);
-            w.Raw("\""u8);
-            if (text.Bold)
-            {
-                w.Raw(" font-weight=\"bold\""u8);
-            }
-
-            if (text.Italic)
-            {
-                w.Raw(" font-style=\"italic\""u8);
-            }
-
+            OpenText(text.Face, text.Bold, text.Italic, face, size);
             Fill(text.Colour);
             // Each character at its GDI advance from the last, on the baseline.
             w.Raw(" y=\""u8);
@@ -378,26 +376,49 @@ internal static class ChartSvg
 
             if (text.Underline)
             {
-                // The font's own underline, across the advances, as the rasteriser draws it.
-                var outlines = face.Outlines;
-                double unit = size.Em / face.UnitsPerEm;
-                double thickness = outlines != null ? Math.Max(1, outlines.UnderlineThickness * unit) : Math.Max(1, size.Em / 14);
-                double below = outlines != null ? -outlines.UnderlinePosition * unit : size.Em / 9;
-                w.Raw("<rect x=\""u8);
-                w.Int(text.X);
-                w.Raw("\" y=\""u8);
-                w.Number(text.Y + below - thickness / 2);
-                w.Raw("\" width=\""u8);
-                w.Int(x - text.X);
-                w.Raw("\" height=\""u8);
-                w.Number(thickness);
-                w.Raw("\""u8);
-                Fill(text.Colour);
-                w.Raw("/>"u8);
+                Underline(face, size, text.X, x, text.Y, text.Colour);
             }
         }
 
-        private void Image(in DrawnImage image, in Primitive p)
+        // A text element up to its font, the family asked for first and then the one its advances were measured with.
+        private void OpenText(string family, bool bold, bool italic, FontFace face, FontSize size)
+        {
+            w.Raw("<text xml:space=\"preserve\" font-family=\""u8);
+            w.Escaped(family);
+            if (!string.Equals(face.Family, family, StringComparison.OrdinalIgnoreCase))
+            {
+                w.Raw(", "u8);
+                w.Escaped(face.Family);
+            }
+
+            w.Raw("\" font-size=\""u8);
+            w.Number(size.Em);
+            w.Raw("\""u8);
+            if (bold)
+            {
+                w.Raw(" font-weight=\"bold\""u8);
+            }
+
+            if (italic)
+            {
+                w.Raw(" font-style=\"italic\""u8);
+            }
+        }
+
+        // The font's own underline, across the advances, as the rasteriser draws it.
+        private void Underline(FontFace face, FontSize size, double left, double right, double y, int colour)
+        {
+            var outlines = face.Outlines;
+            double unit = size.Em / face.UnitsPerEm;
+            double thickness = outlines != null ? Math.Max(1, outlines.UnderlineThickness * unit) : Math.Max(1, size.Em / 14);
+            double below = outlines != null ? -outlines.UnderlinePosition * unit : size.Em / 9;
+            w.Raw("<rect"u8);
+            Corners(left, y + below - thickness / 2, right, y + below + thickness / 2);
+            Fill(colour);
+            w.Raw("/>"u8);
+        }
+
+        private void Image(in DrawnImage image, double x1, double y1, double x2, double y2)
         {
             int across = image.Width, rows = Math.Abs(image.Height);
             if (across <= 0 || rows <= 0)
@@ -416,7 +437,7 @@ internal static class ChartSvg
 
                 byte[] png = Png.Encode(across, rows, pixels.AsSpan(0, across * rows));
                 w.Raw("<image preserveAspectRatio=\"none\" image-rendering=\"pixelated\""u8);
-                Box(Math.Min(p.X1, p.X2), Math.Min(p.Y1, p.Y2), Math.Abs(p.X2 - p.X1), Math.Abs(p.Y2 - p.Y1));
+                Corners(x1, y1, x2, y2);
                 w.Raw(" href=\"data:image/png;base64,"u8);
                 w.Base64(png);
                 w.Raw("\"/>"u8);
@@ -425,6 +446,147 @@ internal static class ChartSvg
             {
                 ArrayPool<uint>.Shared.Return(pixels);
             }
+        }
+
+        // The rectangle between two corners, as x, y, width and height.
+        private void Corners(double x1, double y1, double x2, double y2)
+        {
+            w.Raw(" x=\""u8);
+            w.Number(Math.Min(x1, x2));
+            w.Raw("\" y=\""u8);
+            w.Number(Math.Min(y1, y2));
+            w.Raw("\" width=\""u8);
+            w.Number(Math.Abs(x2 - x1));
+            w.Raw("\" height=\""u8);
+            w.Number(Math.Abs(y2 - y1));
+            w.Raw("\""u8);
+        }
+
+        // What a metafile draws. Each element names its clip, which the metafile may narrow as it goes; nothing is
+        // written when the clip is empty.
+        private bool Clipped(in MetafileClip clip)
+        {
+            if (clip.Right <= clip.Left || clip.Bottom <= clip.Top)
+            {
+                return false;
+            }
+
+            if (!_metafileClips.TryGetValue(clip, out int id))
+            {
+                id = _metafileClips.Count;
+                _metafileClips.Add(clip, id);
+            }
+
+            w.Raw("<g clip-path=\"url(#m"u8);
+            w.Int(id);
+            w.Raw(")\">"u8);
+            return true;
+        }
+
+        private void Path((double X, double Y)[] points, bool closed)
+        {
+            for (int i = 0; i < points.Length; i++)
+            {
+                w.Raw(i == 0 ? "M"u8 : "L"u8);
+                Point(points[i].X, points[i].Y);
+            }
+
+            if (closed && points.Length > 0)
+            {
+                w.Raw("Z"u8);
+            }
+        }
+
+        void IMetafileCanvas.Fill(List<(double X, double Y)[]> contours, int colour, bool winding, in MetafileClip clip)
+        {
+            if (!Clipped(clip))
+            {
+                return;
+            }
+
+            w.Raw("<path d=\""u8);
+            foreach (var contour in contours)
+            {
+                Path(contour, closed: true);
+            }
+
+            w.Raw(winding ? "\""u8 : "\" fill-rule=\"evenodd\""u8);
+            Fill(colour);
+            w.Raw("/></g>"u8);
+        }
+
+        void IMetafileCanvas.Stroke((double X, double Y)[] points, bool closed, double pen, int colour, in MetafileClip clip)
+        {
+            if (!Clipped(clip))
+            {
+                return;
+            }
+
+            w.Raw("<path fill=\"none\" d=\""u8);
+            Path(points, closed);
+            w.Raw("\" stroke=\""u8);
+            w.Colour(colour);
+            // A cosmetic pen stays one pixel wide at any scale.
+            w.Raw(pen > 0 ? "\" stroke-width=\""u8 : "\" vector-effect=\"non-scaling-stroke\" stroke-width=\""u8);
+            w.Number(pen > 0 ? pen : 1);
+            w.Raw("\"/></g>"u8);
+        }
+
+        void IMetafileCanvas.Text(string text, double[] x, double end, double y, in MetafileFont font, int colour, in MetafileClip clip)
+        {
+            if (!Clipped(clip))
+            {
+                return;
+            }
+
+            OpenText(font.Family, font.Bold, font.Italic, font.Face, font.Size);
+            Fill(colour);
+            w.Raw(" y=\""u8);
+            w.Number(y);
+            w.Raw("\" x=\""u8);
+            for (int i = 0; i < x.Length; i++)
+            {
+                if (i > 0)
+                {
+                    w.Raw(" "u8);
+                }
+
+                w.Number(x[i]);
+            }
+
+            w.Raw("\">"u8);
+            w.Escaped(text);
+            w.Raw("</text>"u8);
+            if (font.Underline)
+            {
+                Underline(font.Face, font.Size, x[0], end, y, colour);
+            }
+
+            w.Raw("</g>"u8);
+        }
+
+        void IMetafileCanvas.Image(in DrawnImage image, double left, double top, double right, double bottom, in MetafileClip clip)
+        {
+            if (!Clipped(clip))
+            {
+                return;
+            }
+
+            // An image element can't be mirrored by its size, so its group mirrors it about its middle.
+            bool mirrored = right < left, upended = bottom < top;
+            if (mirrored || upended)
+            {
+                w.Raw("<g transform=\"matrix("u8);
+                w.Raw(mirrored ? "-1 0 0 "u8 : "1 0 0 "u8);
+                w.Raw(upended ? "-1 "u8 : "1 "u8);
+                w.Number(mirrored ? left + right : 0);
+                w.Raw(" "u8);
+                w.Number(upended ? top + bottom : 0);
+                w.Raw(")\">"u8);
+            }
+
+            Image(image, left, top, right, bottom);
+            w.Raw(mirrored || upended ? "</g></g>"u8 : "</g>"u8);
         }
     }
 

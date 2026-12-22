@@ -44,6 +44,14 @@ def _sections(tree):
     return found
 
 
+def _flat(item):
+    """Every record and section below item, in file order."""
+    for child in item.children:
+        yield child
+        if child.is_section:
+            yield from _flat(child)
+
+
 def _insert_after(section, after_id, record_id, payload):
     index = next(i for i, child in enumerate(section.children) if child.id == after_id) + 1
     section.children.insert(index, opx.Item(id=record_id, offset=0, payload=bytearray(payload)))
@@ -407,13 +415,45 @@ def _paste_on_chart(chart, *formats):
 ])
 def test_chart_paste_ignores_a_metafile(chart, formats, records):
     """docs/format/pictures.md#where-pictures-come-from: Edit > Paste on the chart (0x46271C) never reads
-    CF_METAFILEPICT. With only a metafile it pastes nothing; with a bitmap too it pastes the bitmap."""
+    CF_METAFILEPICT. With only a metafile the Edit menu leaves Paste greyed; with a bitmap too it pastes the bitmap."""
     result = _paste_on_chart(chart, *formats)
     tree = opx.parse(result["saved"])
     assert {r.id for r, _ in tree.root.walk() if r.id in (0x0081, 0x0082, 0x0085)} == records
     if not records:
         assert not tree.find(0x0083)
-        assert result["messages"] == ["You must first select a single box.\nPress F1 for Help."]
+        assert result["refused"] == ["command 205 (&Paste\tCtrl+V) is greyed out"]
+
+
+def test_a_metafile_alone_leaves_paste_greyed_over_a_picture(chart):
+    """docs/format/clipboard.md#marker-formats: the Edit menu's update asks for CF_TEXT, CF_BITMAP, CF_DIB and the
+    program's three marker formats, never CF_METAFILEPICT, so a metafile alone can't be pasted over a box's picture
+    either."""
+    refused = []
+
+    def put(ui):
+        ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270)
+
+    def step(ui):
+        ui.actual_size()
+        left, top, right, bottom = ui.box_rects()[0]
+        for y in ((top + bottom) // 2, top + 20, top + 80):
+            ui.click(ui.chart_window, (left + right) // 2, y)
+        put(ui)
+        try:
+            ui.command(205)
+        except generate.CommandDisabled as exc:
+            refused.append(str(exc))
+    generate.make(chart, generate.Recipe("Picture/Box", "", [step], build=lambda: generate.box_picture()))
+    assert refused == ["command 205 (&Paste\tCtrl+V) is greyed out"]
+
+
+def _metafile_with_dib(data, mm=8, extents=(2540, 1270)):
+    """A metafile on the clipboard with a DIB beside it: the Edit menu enables Paste for CF_DIB but not for
+    CF_METAFILEPICT, and the paste over a picture takes the metafile first."""
+    def put(ui):
+        ui.set_clipboard_metafile(data, mm, *extents)
+        ui.set_clipboard(8, generate._dib(16, 8, 24))
+    return put
 
 
 def _paste_into_box(chart, put, size=(200, 100)):
@@ -444,7 +484,7 @@ def test_a_pasted_metafile_is_kind_1(chart, mm, extents, rect, shown):
     """docs/format/pictures.md#pasting-over-a-picture-in-a-box: a metafile pasted over a picture in a box is one
     0x0085 of kind 1 holding GetMetaFileBitsEx's bits, its rectangle the METAFILEPICT extents x 144 / 2540
     (0x4CDD43), and it is shown fitted inside the old picture's size."""
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, mm, *extents))
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF, mm, extents))
     [chunk] = [bytes(r.payload) for r in tree.find(0x0085)]
     assert struct.unpack_from("<HHHH4h", chunk) == (1, len(generate.SMALL_WMF), 1, 1, 0, 0, *rect)
     assert chunk[16:] == generate.SMALL_WMF
@@ -453,15 +493,14 @@ def test_a_pasted_metafile_is_kind_1(chart, mm, extents, rect, shown):
 
 @pytest.mark.parametrize("size, shown", [((100, 50), (100, 50)), ((400, 300), (400, 200))])
 def test_a_pasted_picture_fits_the_old_ones_size(chart, size, shown):
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270), size)
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF), size)
     assert _box_size(tree) == shown
     box = tree.find(0x0080)[-1].payload
     assert struct.unpack_from("<6I", box, 2) == (*shown, *shown, 0, 0)
 
 
 @pytest.mark.parametrize("formats, records", [
-    (("metafile",), [0x0085]), (("dib",), [0x0085]), (("bitmap",), [0x0081, 0x0082]),
-    (("metafile", "dib"), [0x0085]), (("dib", "bitmap"), [0x0085]), (("metafile", "bitmap"), [0x0085]),
+    (("dib",), [0x0085]), (("bitmap",), [0x0081, 0x0082]), (("metafile", "dib"), [0x0085]), (("dib", "bitmap"), [0x0085]), (("metafile", "bitmap"), [0x0085]),
 ])
 def test_box_paste_takes_a_metafile_first(chart, formats, records):
     """0x4CDEF7 takes CF_METAFILEPICT, else CF_DIB, else CF_BITMAP: a metafile is kind 1, a DIB kind 0."""
@@ -487,7 +526,7 @@ def test_a_pasted_metafile_of_32768_bytes_is_refused(chart, rects, accepted):
     data = generate.wmf([generate.wmf_record(0x020B, 0, 0), generate.wmf_record(0x020C, 500, 1000)] +
                         [generate.wmf_record(0x041B, 10, 20, 10, 10)] * rects)
     assert (len(data) < 32768) == accepted
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(data, 8, 2540, 1270))
+    tree = _paste_into_box(chart, _metafile_with_dib(data))
     verdict = chart.open(opx.serialize(tree))
     assert verdict.accepted == accepted
     if not accepted:
@@ -497,7 +536,7 @@ def test_a_pasted_metafile_of_32768_bytes_is_refused(chart, rects, accepted):
 def test_a_metafile_picture_is_played_into_the_shown_rectangle(chart):
     """docs/rendering/shapes.md#pictures: 0x4620B0 clips to the shown rectangle, sets the window extent to the
     0x0085 rectangle and plays the metafile."""
-    tree = _paste_into_box(chart, lambda ui: ui.set_clipboard_metafile(generate.SMALL_WMF, 8, 2540, 1270))
+    tree = _paste_into_box(chart, _metafile_with_dib(generate.SMALL_WMF))
     chart.open(opx.serialize(tree))
     emu = chart.emu
     emu.log_apis = True
@@ -588,11 +627,13 @@ def test_pictures_are_stretched_colour_on_colour(chart):
     """docs/rendering/rasterising.md: the program sets the COLORONCOLOR stretch mode (3) on the device context it
     draws a picture into."""
     emu = chart.emu
-    emu.log_apis = True
+    logging, emu.log_apis = emu.log_apis, True  # put back after: the metafile phase finds its metafiles in the log
     start = len(emu.api_log)
-    chart.open(read(os.path.join(PICTURE, "PasteBitmap8.opx")), metafile=True)
+    try:
+        chart.open(read(os.path.join(PICTURE, "PasteBitmap8.opx")), metafile=True)
+    finally:
+        emu.log_apis = logging
     log = emu.api_log[start:]
-    emu.log_apis = False
     for k, call in enumerate(log):
         if call.name == "StretchDIBits":
             mode = next(c for c in reversed(log[:k]) if c.name == "SetStretchBltMode" and c.args[0] == call.args[0])
@@ -7613,6 +7654,72 @@ def test_orgplus5_keeps_its_document_beside_a_preview():
 
 
 @_NO_ORGPLUS5
+def test_orgplus5_header_describes_the_import_a_chart_can_be_refreshed_from():
+    # docs/format/records/0x0004-document-header.md: the hierarchy's id, then the import, its unique field and two dates
+    imported = {}
+    for name, data in orgplus45.charts(5).items():
+        if not name.lower().endswith((".opx", ".opxt")):
+            continue
+        header = bytes(opx.parse(data).root.children[0].payload)
+        if len(header) < 48:
+            continue
+        hierarchy = struct.unpack_from("<q", header, 12)[0]
+        block = struct.unpack_from("<iidd", header, 24)
+        if hierarchy == -1:
+            assert block == (-1, -1, 0.0, 0.0), name
+        else:
+            imported[name.lower()] = block
+    assert set(imported) == {"infoquest.opx", "tutorial3.opx", "tutorial4.opx", "tutorial6.opx"}
+    for name, (source, field, first, last) in imported.items():
+        assert source >= 0 and field >= 0, name
+        assert (last == first) if name == "infoquest.opx" else (38 < (last - first) * 1440 < 39), name
+
+
+@_NO_ORGPLUS5
+def test_orgplus5_property_stream():
+    # docs/format/property-stream.md: every stream is read to its end; the header counts the offices and gives the
+    # project's kind; and the positions with no office are groups, which have no style for assistants (property 5)
+    POSITION, OFFICE, PERSON, PROJECT = -39, -9, -8, -48
+    groups = 0
+    for name, data in orgplus45.charts(5).items():
+        if not name.lower().endswith((".opx", ".opxt")):
+            continue
+        tree = opx.parse(data)
+        header = bytes(tree.root.children[0].payload)
+        (section,) = tree.find(0x4023)
+        signature, _, body = orgplus45.document(_joined(section, 0x00AA))
+        project, length = orgplus45.project(body)
+        assert length == len(body) or signature == b"ov5", name
+        assert (project.kind, project.id, project.get(2)) == (PROJECT, 0, struct.unpack_from("<I", header, 4)[0]), name
+        assert struct.unpack_from("<I", header, 8)[0] == 0x000101F2
+        items = list(project.walk())
+        offices = {o.id: o.get(1) for o in items if o.kind == OFFICE}
+        people = {o.id for o in items if o.kind == PERSON}
+        assert people.issuperset(p for p in offices.values() if p is not None and p != -1), name
+        if header[4] == 5:
+            assert struct.unpack_from("<i", header, 20)[0] == len(offices), name
+        for position in (o for o in items if o.kind == POSITION and o.id != -1):
+            assert (position.id in offices) == (position.get(5) is not None), (name, position.id)
+            groups += position.id not in offices
+    assert groups > 0
+
+
+def test_nothing_uses_the_picture_file_importers():
+    # docs/format/pictures.md: the .BMP importer and the routine that opens a .WMF have no call, jump, pointer or export
+    import pefile
+    from windowsharness import binary, disasm
+    image = pefile.PE(binary.path("ORGCHART.EXE"))
+    mapped = image.get_memory_mapped_image()
+    base = image.OPTIONAL_HEADER.ImageBase
+    exports = [e.address + base for e in image.DIRECTORY_ENTRY_EXPORT.symbols]
+    for importer in (0x461A24, 0x4CE1C1):
+        assert disasm.callers(importer) == []
+        assert struct.pack("<I", importer) not in mapped
+        assert importer not in exports
+    assert [disasm.function_start(c) for c in disasm.callers(0x44A49C)] == [0x4CE1C1]
+
+
+@_NO_ORGPLUS5
 def test_orgplus5_preview_opens_in_the_1995_build(chart):
     # The preview is a chart of the 1995 format: one box and a picture of the chart, which the program draws.
     verdict = chart.open(orgplus45.charts(5)["Tutorial1.opx"], metafile=True)
@@ -8836,3 +8943,367 @@ def test_the_assistants_style_saves_its_silent_position_at_a_size_it_never_set(c
     base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
     result = edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 325]])
     assert len(result["silent_sizes"]) == 1 and result["silent_sizes"][0] != [0, 0]
+
+
+def _connectors(saved):
+    return [item for item in opx.parse(saved).records() if item.id == 0x0055]
+
+
+def test_a_box_takes_at_most_four_connectors_and_none_to_itself(chart):
+    """docs/editing.md#connectors: the connector tool refuses a connector from a box to itself and a fifth on a box,
+    as its four slots (0x447452) are full, with message 0x28."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    itself = edits.run(chart, base, [["connect", "B02", "left", "B02", "right"]])
+    assert not _connectors(itself["saved"]) and any(m.startswith("Drag FROM") for m in itself["messages"])
+    five = [["connect", "B01", side, box, "top"] for side, box in
+            (("left", "B02"), ("right", "B03"), ("bottom", "B04"), ("top", "B05"), ("left", "B06"))]
+    result = edits.run(chart, base, five)
+    assert len(_connectors(result["saved"])) == 4 and any(m.startswith("Drag FROM") for m in result["messages"])
+
+
+def test_clear_takes_out_a_boxs_connectors_with_their_lines(chart):
+    """docs/editing.md#connectors: Edit > Clear takes out the connectors of the boxes it takes out, with the line
+    record after each."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    drawn = edits.run(chart, base, [["connect", "B02", "bottom", "B04", "bottom"]])["saved"]
+    cleared = edits.run(chart, base, [["connect", "B02", "bottom", "B04", "bottom"], ["select", "B04"],
+                                      ["command", 211]])["saved"]
+    lines = lambda data: sum(item.id == 0x0056 for item in opx.parse(data).records())
+    assert len(_connectors(drawn)) == 1 and not _connectors(cleared)
+    assert lines(drawn) == lines(cleared) + 1
+
+
+@pytest.mark.parametrize("sides, offsets", [
+    (("top", "top"), (18, 18, 18)),
+    (("bottom", "bottom"), (18, 18, 18)),
+])
+def test_a_drawn_connectors_unset_offsets_take_the_stub_from_the_groups_gap(chart, sides, offsets):
+    """docs/rendering/connectors.md#routing-sets-the-offsets: the router (0x44FFA1) sets each unset offset to the start
+    box's group's gap from the joining line to the boxes, 22, less 4; sides other than a left start with a right end
+    or a top start with a bottom end change nothing more."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["connect", "B02", sides[0], "B04", sides[1]]])["saved"]
+    (connector,) = _connectors(saved)
+    assert (_u32(connector, 14), _u32(connector, 18), _u32(connector, 22)) == offsets
+
+
+@pytest.mark.parametrize("start, end, offsets", [
+    ("B12", "B02", (553, 18, 18)),  # facing: B02 lies wholly left of B12, so the turn is half way across the gap
+    ("B07", "B02", (18, 81, 18)),  # apart: B02 overlaps B07 across but is a level above, so the crossing is half way
+])
+def test_a_left_start_with_a_right_end_sets_the_offset_its_route_sizes(chart, start, end, offsets):
+    """docs/rendering/connectors.md#routing-sets-the-offsets: from a box's left side to another's right side the router
+    (0x44FFA1) sets the first offset when the end box lies wholly beyond the start's side, and the second when the
+    boxes don't overlap the other way, to half the distance; the others take the stub of 18."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["connect", start, "left", end, "right"]])["saved"]
+    (connector,) = _connectors(saved)
+    assert (_u32(connector, 14), _u32(connector, 18), _u32(connector, 22)) == offsets
+
+
+@pytest.mark.parametrize("command, alignment", [(407, 0), (408, 2), (409, 1)])
+def test_the_text_menus_alignments_save_as_0_2_and_1(chart, command, alignment):
+    """docs/editing.md#text-styles: Text > Left, Right and Center (407, 408, 409) save the alignment 0, 2 and 1."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    saved = edits.run(chart, base, [["select", "B02"], ["command", command]])["saved"]
+    found = {_u32(item, 2) for item in opx.parse(saved).records() if item.id == 0x0061 and _u16(item, 0) == 7}
+    assert alignment in found  # 0x0061 property 7, the alignment
+
+
+def test_seven_styles_commands_are_disabled_for_good(chart):
+    """docs/editing.md#group-styles: the program builds the Styles menu from pictures at startup (0x4C1620) and
+    disables commands 307, 310, 311, 317, 320, 321 and 331; nothing enables them again."""
+    from orgharness.ui import UI
+
+    chart.open(read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx")))
+    disabled = {item.id for item in UI(chart).commands() if 300 <= item.id < 340 and not item.enabled}
+    assert disabled == {307, 310, 311, 317, 320, 321, 331}
+
+
+def test_nothing_in_the_program_reaches_the_hiding_routines(chart):
+    """docs/editing.md#hiding-boxes-and-branches: _PGShowPos, _PGShowBr and _PGShowPic are exported, but no call or
+    table in the image reaches them, while the menu dispatcher (0x406917) holds _PGSetBorder's and _PGSetLine's
+    addresses."""
+    from windowsharness import disasm
+
+    pe, base, img, _, _, (start, size) = disasm._image()
+    exports = {e.name.decode(): chart.emu.base + e.address for e in chart.emu.pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
+
+    def referenced(address):
+        code = img[start - base:start - base + size]
+        calls = any(code[i] == 0xE8 and struct.unpack_from("<i", code, i + 1)[0] == address - (start + i + 5)
+                    for i in range(len(code) - 5))
+        return calls or struct.pack("<I", address) in img
+
+    assert not any(referenced(exports[name]) for name in ("_PGShowPos", "_PGShowBr", "_PGShowPic"))
+    assert all(referenced(exports[name]) for name in ("_PGSetBorder", "_PGSetLine"))
+
+
+def test_a_drag_that_frees_a_text_block_goes_on_when_its_lock_fails(chart):
+    """docs/editing.md#moving-a-box: dragging B02 of SilentPositions.opx frees a block that 0x479491 then locks; the
+    lock gives NULL, as on Windows, and the move is saved."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "SilentPositions.opx"))
+    result = edits.run(chart, base, [["drag", "B02", "B04", "after"]])
+    assert "sha256" in result and result["drops"] == [12]
+
+
+def test_a_selected_box_moves_only_when_pressed_on_its_border(chart):
+    """docs/editing.md#selecting: a press inside a selected box's text area marks its text for editing, so a drag
+    from there moves nothing and selects more boxes; a drag from its border moves it (CHF_SelPos, 0x43ABCA)."""
+    from orgharness import edits
+    from orgharness.ui import UI
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+
+    def drag(inset):
+        chart.open(base)
+        ui = UI(chart)
+        edits.enlarge(ui)
+        box, onto = edits.box_point(ui, "B03", "rect"), edits.box_point(ui, "B05", "rect")
+        ui.tool(3001)
+        ui.click(ui.chart_window, (box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+        start = ((box[0] + box[2]) // 2, box[1] + inset if inset else (box[1] + box[3]) // 2)
+        ui.drag(ui.chart_window, start, (onto[0] + 3 * (onto[2] - onto[0]) // 4, onto[1] + (onto[3] - onto[1]) // 3))
+        # Each box's records in order: its 0x0051, a 0x0088 when it is selected, then its texts (0x0060).
+        names, selected, box = [], 0, None
+        for item in _flat(opx.parse(chart.save()).root):
+            if item.id == 0x0051:
+                box = "new"
+            elif item.id == 0x0088 and box == "new":
+                selected += 1
+            elif item.id == 0x0060 and box == "new":
+                names.append(bytes(item.payload).rstrip(b"\0").decode())
+                box = None
+        return names.index("B03") > names.index("B05"), selected
+
+    assert drag(None) == (False, 5)
+    assert drag(1) == (True, 1)
+
+
+def test_a_new_charts_save_leaves_out_templates_no_box_uses(chart):
+    """docs/editing.md#a-new-chart: typing a title into the box File > New makes moves it to template 3, and the
+    save then writes template 3 alone after template 0; the first field definition stays a text field."""
+    from orgharness import edits
+
+    edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx")),
+              [["command", 101], ["type", None, ["Ann Lee", "Sales"]]])
+    tree = opx.parse(chart.save())
+    templates = sorted(struct.unpack_from("<H", r.payload)[0] for r in tree.find(0x0023))
+    assert templates == [0, 3, 3]  # the template table, and the global section's template for new boxes
+    assert struct.unpack_from("<H", tree.find(0x0012)[0].payload)[0] == 2
+
+
+def test_an_edit_keeps_connectors_on_the_pages(chart):
+    """docs/rendering/connectors.md#kept-on-the-pages: after Styles 26 on B02's group the chart is one page wide, and
+    the connector from B12's left to B02's right would run out to -286. The program cuts its first offset by 288, to
+    265, and its second, whose segment starts there too, to 1."""
+    from orgharness import edits
+
+    edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "Connectors.opx")),
+              [["select", "B02"], ["command", 1106], ["command", 314]])
+    connectors = [struct.unpack_from("<7H3I", r.payload) for r in opx.parse(chart.save()).find(0x0055)]
+    assert [c[7:] for c in connectors] == [(265, 1, 18), (104, 18, 18), (18, 18, 18)]
+
+
+def test_typing_over_a_field_drops_its_later_styles(chart):
+    """docs/editing.md#typing-a-boxs-text: B02's name in Runs.opx has styles from characters 4, 8 and 9. Typed over,
+    it keeps only the styles at character 0."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Runs.opx"))
+    def positions(data):
+        return sorted({struct.unpack_from("<H", r.payload, 6)[0] for r in opx.parse(data).find(0x0061)})
+    assert positions(base) == [0, 4, 8, 9]
+    edits.run(chart, base, [["type", "B02", ["Jowain"]]])
+    assert positions(chart.save()) == [0]
+
+
+def test_a_text_lists_boxes_take_no_border(chart):
+    """docs/editing.md#box-styles: Border Style on a text list's group (internal style 13) changes nothing, so the
+    chart saves as it did after the style."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    styled = [["select", "B02"], ["command", 1106], ["command", 313]]
+    edits.run(chart, base, styled)
+    before = chart.save()
+    edits.run(chart, base, styled + [["command", 1582]])
+    assert chart.save() == before
+
+
+def test_no_border_keeps_a_single_lines_widths(chart):
+    """docs/editing.md#box-styles: Border Style None on B02, an assistant, keeps the widths (2, 0, 0) and marks it
+    borderless, so its room goes and it shrinks by 4 each way; Shadow 3 then clears the mark, makes the pen 1502 and
+    adds the widths and the shadow back."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    from orgharness import edits
+
+    def rd(u, a, n):
+        return struct.unpack(f"<{n}i", bytes(u.mem_read(a, 4 * n)))
+    calls, pending = [], []
+
+    def enter(u, addr, size, data):
+        sp = u.reg_read(UC_X86_REG_ESP)
+        pending.append((rd(u, sp, 1)[0] & 0xFFFFFFFF, rd(u, sp + 4, 1)[0]))
+
+    def back(u, addr, size, data):
+        for ret, entry in list(pending):
+            if addr == ret:
+                calls.append((rd(u, entry + 0x38, 2), rd(u, entry + 0x70, 4), rd(u, entry + 0x2C, 1)[0] & 0x2000))
+                pending.remove((ret, entry))
+
+    opened = chart.open
+
+    def open_and_hook(*a, **k):
+        result = opened(*a, **k)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, enter, begin=0x43ED30, end=0x43ED30)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, back)
+        return result
+
+    chart.open = open_and_hook
+    try:
+        edits.run(chart, read(os.path.join(REPO, "Samples", "Editing", "AssistantAndSubordinate.opx")),
+                  [["select", "B02"], ["command", 1500], ["command", 1603]])
+    finally:
+        chart.open = opened
+    assert calls == [((67, 49), (2, 0, 0, 1500), 0x2000), ((75, 57), (2, 0, 0, 1502), 0)]
+
+
+def test_paste_on_a_box_that_shows_nothing_fills_it(chart):
+    """docs/editing.md#copy-cut-and-paste: with one box copied, Paste on a box the Subordinate tool has just made, which
+    shows no text, gives that box the copied box's records instead of adding one below it."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    def boxes(data):
+        return len(opx.parse(data).find(0x0051))
+    made = [["select", "B02"], ["command", 203], ["tool", 3004, "B01"]]
+    edits.run(chart, base, made)
+    before = boxes(chart.save())
+    edits.run(chart, base, made + [["command", 205]])
+    after = chart.save()
+    assert boxes(after) == before
+    assert after.count(b"B02") == 2
+
+
+def test_a_paste_past_the_size_limit_changes_nothing(chart):
+    """docs/editing.md#copy-cut-and-paste: Select > All, Copy and Paste on B01 of Tree00 would pass 22 by 17 inches.
+    The program says so and saves the chart as it did before the paste, with B01 selected."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    picked = [["command", 1101], ["command", 203], ["deselect"], ["select", "B01"]]
+    edits.run(chart, base, picked)
+    before = chart.save()
+    edits.run(chart, base, picked + [["command", 205]])
+    assert chart.save() == before
+
+
+def test_a_group_style_leaves_boxes_beside_silent_positions_anywhere(chart):
+    """docs/editing.md#group-styles: B02 of Anywhere.opx stands beside a silent position in a group whose silent
+    positions may stand anywhere. _PGGroup never styles that group, so Select > Group and Styles > 23 save what
+    Select > Group alone saves."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    picked = [["select", "B02"], ["command", 1106]]
+    edits.run(chart, base, picked)
+    before = chart.save()
+    edits.run(chart, base, picked + [["command", 306]])
+    assert chart.save() == before
+
+
+def test_co_managers_refuse_a_group_with_a_hidden_branch(chart):
+    """docs/editing.md#co-managers: _PGSetBranchID refuses co-managers when a box of the group has its branch hidden,
+    and the group is saved as it was."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "HiddenBranch.opx"))
+    edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 334]])
+    assert any("hidden branch" in m for m in chart.emu.messages)
+    saved = opx.parse(chart.save())
+    assert [bytes(g.payload) for g in saved.find(0x0002)] == [bytes(g.payload) for g in opx.parse(base).find(0x0002)]
+
+
+def test_a_group_style_clears_space_before_and_offset_24(chart):
+    """docs/editing.md#group-styles: _PGSetBranchID clears each box's 0x0051 offsets 20 and 24."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Spaced.opx"))
+    assert any(struct.unpack_from("<II", b.payload, 20) != (0, 0) for b in opx.parse(base).find(0x0051))
+    edits.run(chart, base, [["select", "B02"], ["command", 1106], ["command", 306]])
+    saved = opx.parse(chart.save())
+    assert all(struct.unpack_from("<II", b.payload, 20) == (0, 0) for b in saved.find(0x0051))
+
+
+def test_a_style_on_one_box_splits_its_group(chart):
+    """docs/editing.md#group-styles: a column (306) on B04 alone, the middle of Tree00's group of five, splits the group
+    into three silent positions, with B02 and B03, B04, and B05 and B06 in groups below them."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Tree00.opx"))
+    edits.run(chart, base, [["select", "B04"], ["command", 306]])
+    saved = opx.parse(chart.save())
+    kinds = [struct.unpack_from("<H", bytes(b.payload), 2)[0] for b in saved.find(0x0051)]
+    assert kinds.count(4) == 3  # 0x0051 offset 2: a silent position
+    assert len(kinds) == len(opx.parse(base).find(0x0051)) + 3
+
+
+def test_cut_beside_silent_positions_anywhere_is_refused(chart):
+    """docs/editing.md#evidence: Cut of B02 in Anywhere.opx, which stands beside a silent position in a group whose
+    silent positions may stand anywhere, says the group would pass 100 boxes and takes nothing out."""
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    edits.run(chart, base, [["select", "B02"], ["command", 202]])
+    assert any("maximum number of boxes" in m for m in chart.emu.messages)
+    assert b"B02" in chart.save()
+
+
+def test_the_manager_tool_measures_the_box_below_the_new_box_in_the_same_pass(chart):
+    """docs/editing.md#the-box-tools: the Manager tool marks the new box's place as having boxes below it to measure
+    and counts the new box in its level again, unmeasured. On B03 of Anywhere.opx the first pass of the sizing
+    (0x43F494) shares the new box's width and then B03's before any level is worked out again (0x43F098)."""
+    import struct
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    from orgharness import edits
+
+    base = read(os.path.join(REPO, "Samples", "Editing", "Anywhere.opx"))
+    calls = []
+
+    def share(u, addr, size, data):
+        group, _, value, _, side, _ = struct.unpack("<6i", bytes(u.mem_read(u.reg_read(UC_X86_REG_ESP) + 4, 24)))
+        if side == 0:
+            calls.append(value)
+
+    open_ = chart.open
+
+    def opened(*args, **kwargs):
+        verdict = open_(*args, **kwargs)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, lambda *a: calls.append("driver"), begin=0x43F494, end=0x43F494)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, lambda *a: calls.append("reshare"), begin=0x43F098, end=0x43F098)
+        chart.emu.uc.hook_add(UC_HOOK_CODE, share, begin=0x44050A, end=0x44050A)
+        return verdict
+
+    chart.open = opened
+    try:
+        edits.run(chart, base, [["tool", 3007, "B03"]])
+    finally:
+        chart.open = open_
+    last = len(calls) - 1 - calls[::-1].index("driver")
+    first_pass = calls[last + 1:calls.index("reshare", last)]
+    assert first_pass == [180, 67]

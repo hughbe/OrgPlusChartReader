@@ -132,7 +132,7 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x485060` | `IACleanup`: removes the manager's fields | [text](../format/text.md#the-fields) |
 | `0x4D9D6A`, `0x4D992F` | store and remove a field definition | [text](../format/text.md#the-fields) |
 | `0x4BDACA` | the `)` test, for internal styles `0xE` and `0x21`, which no import has | `.ORG` |
-| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group | [`.ORG`](../format/org.md#assistants) |
+| `0x417E0C` | splits a group's assistants off: copies the group, takes the assistants out of the copy and the other boxes out of the group (`0x417C0F`), and hangs the copy below a silent position last | [`.ORG`](../format/org.md#assistants) |
 | `0x40C548` | takes an imported or converted chart's hidden boxes out, a group at a time after the groups below it; `0x408ED3` then moves the assistants of hidden boxes. Any error (`[ebp-0x34]`, such as `0xB` from looking up a lost group at `0x40CC22`) ends every group at once, deletes undone | [`.ORG`](../format/org.md#hidden-boxes) |
 | `0x4191F5` | puts a group's boxes into another group at a place (−1 for the end), with their lines | [`.ORG`](../format/org.md#moving-lines) |
 | `0x4294D2` | deletes a run of boxes from a group: moves its line segments, then resizes them | [`.ORG`](../format/org.md#moving-lines) |
@@ -341,7 +341,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns. Its last argument but one moves each end in by a unit; it takes a line whose x ends are equal as upright before it moves them | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
-| `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
+| `0x44A49C`, `0x4CE1C1` | the `.WMF` reader and its caller; nothing uses them | [pictures](../format/pictures.md) |
+| `0x461A24` | the `.BMP` importer; nothing uses it | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
 | `0x44B05E` | Edit > Paste on the chart: pastes boxes in the program's own formats, or a picture with `0x46271C` | [pictures](../format/pictures.md#where-pictures-come-from) |
 | `0x46271C` | pastes a picture shape from `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE`; never `CF_METAFILEPICT` | [pictures](../format/pictures.md#where-pictures-come-from) |
 | `0x4F61FC` | an Edit command (201–211) in a box's edit session; with no text control open it sends the command to `0x4F6170`, then `0x4CE5DA` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
@@ -380,21 +381,52 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x4C8E27` | typing into a selected box: opens its text for editing on the first character, which `0x49E2D9` passes on | [editing](../editing.md#typing-a-boxs-text) |
 | `0x48141B`, `0x4811B3` | the end of the typing: refuses a chart over 22 by 17 inches (string 21, `0x4AE776`) and puts the text back | [editing](../editing.md#typing-a-boxs-text) |
 | `0x41B63B` | the Styles menu: walks the groups (`0x401000`) with a callback; styles nothing, it sets the default with `0x41C995` | [editing](../editing.md#group-styles) |
+| `0x4C1620` | builds the menus' pictures at startup; disables Styles commands 307, 310, 311, 317, 320, 321 and 331 | [editing](../editing.md#group-styles) |
 | `0x41CA83` | refuses a style under 23 or co-managers for an assistant (message `0x1C`) | [editing](../editing.md#group-styles) |
 | `0x401000` | the Styles menu's walk: a group's callback runs after the groups below it, and sums their counts of selected boxes and lines into `+0x44` and `+0x48` | [editing](../editing.md#group-styles) |
-| `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`) | [editing](../editing.md#group-styles) |
+| `0x401D24` | `_PGGroup`: a group style on a group, or on the groups below the silent positions of a group whose silent positions may stand anywhere (`0x4173B8`, `0x417636`); returns at once for a group below such a silent position, and never styles the group with them | [editing](../editing.md#group-styles) |
+| `0x4173B8` | gathers the selected boxes of the groups below a group's silent positions into one group, below one silent position | [editing](../editing.md#group-styles) |
 | `0x40578C` | `_PGAsst`: the assistants' styles (325, 331); makes a group of assistants with `0x417E0C` | [editing](../editing.md#group-styles) |
-| `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above | [editing](../editing.md#group-styles) |
+| `0x405C9F` | `_PGSetBranchID`: sets a group's style, its lines and the box above, and clears each entry's `+0x58` and `+0x5C`; refuses co-managers (`0x6E`) when a box's branch is hidden | [editing](../editing.md#group-styles) |
 | `0x4DA77C` | sets the alignment of every field of a box's text | [editing](../editing.md#group-styles) |
 | `0x43A4CA` | `CHF_SelMsgL`: selects or deselects a group's lines; message `0x452` (Select > Group) selects them all | [editing](../editing.md#group-styles) |
-| `0x4194DC` | makes co-managers: a silent position last, and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
+| `0x4194DC` | makes co-managers: a silent position last (group `+0x90` counts the silent positions at the end), and the groups below gathered below it (`0x419774`) | [editing](../editing.md#co-managers) |
+| `0x417C0F` | takes each run of a group's entries that are selected, or that aren't, out of the group with `0x4294D2` | [editing](../editing.md#group-styles) |
 | `0x417636` | splits a group's entries into up to three copies, each below a silent position of the group, which then has silent positions anywhere | [editing](../editing.md#co-managers) |
-| `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers) |
+| `0x4289B6` | adds a silent position with a group below it | [editing](../editing.md#co-managers), [paste](../editing.md#copy-cut-and-paste) |
+| `0x43ABCA` | `CHF_SelPos`: a press on a box; selects it, or for a selected box marks it for text editing or lets it move | [editing](../editing.md#selecting) |
+| `0x43B28B` | `CHF_SelLine`: selects the lines under a selection rectangle | [editing](../editing.md#selecting) |
 | `0x4A5E36` | the selection tool's button release: ends a drag and calls `0x415177` | [editing](../editing.md#moving-a-box) |
 | `0x415177` | moves a box: within its group with `0x428CFF`, otherwise out with `0x4294D2` and in with `0x426DD1` or as a new group with `0x4281FA` | [editing](../editing.md#moving-a-box) |
 | `0x43B844` | `CHF_InvPos`: the drop zone under the mouse (11 before, 12 after, 13 and 14 in a column, 18 below) | [editing](../editing.md#moving-a-box) |
 | `0x429FB8` | marks the shared sizes a group set to be worked out again | [editing](../editing.md#moving-a-box) |
+| `0x40A649` | Edit > Copy (203) and the copy Cut (202) makes: with every box selected, Copy copies the whole document (`0x40A4FD`), and otherwise the selection (`0x409C2B`) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40FD93` | Edit > Paste (205) on a box: fills a box that shows nothing with the one box copied, and otherwise makes the copied groups (`0x40F279`) and joins them to the group below the box (`0x42932D`, `0x427FCA`, `0x4191F5`, `0x4281FA`) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40F279` | makes a paste's groups, each with the copied group's style, lines and gaps, and its boxes with their copied sizes | [editing](../editing.md#copy-cut-and-paste) |
+| `0x40EE23` | gives a pasted box its connector slots (`+0xC4`) and copies their connectors; marks the box to be measured (flag 2) | [editing](../editing.md#copy-cut-and-paste) |
+| `0x418BFB` | joins two groups; with its fifth argument (a paste's, through `0x4191F5` and `0x4190CC`) it keeps a group's silent positions that may stand anywhere by adding one with `0x4289B6` | [editing](../editing.md#copy-cut-and-paste) |
 | `0x4291AF` | takes a group's boxes, and the groups below them, out of their levels' shared sizes | [box size](../rendering/box-size.md#shared-sizes) |
+| `0x4F4910`, `0x4DF081` | Text > Font (401): fills the Font dialog with what the selected text has in common, then sets what it returns | [editing](../editing.md#text-styles) |
+| `0x404CFF` | `_PGSetLine`: a Lines command on a group's selected segments: thickness (`+0xA8`), None (flag `0x800`) or pattern | [editing](../editing.md#line-styles) |
+| `0x405340` | `_PGSetLineColor`: sets a group's line colour (`+0xAC`) when any of its segments is selected | [editing](../editing.md#line-styles) |
+| `0x43DB0F` | Select > Connecting Lines (1109, message `0x455`): selects every group's segments and no box | [editing](../editing.md#line-styles) |
+| `0x468EC0` | notes that the chart has a colour palette (`0x531670`), so the save writes every text run's and line's colour | [editing](../editing.md#colour-palettes) |
+| `0x4A57DC` | a drawing tool's button press: starts the drag, or for the connector tool takes the box and side | [editing](../editing.md#drawing-tools) |
+| `0x4A42B7` | keeps a drawing tool's drag inside the page's margins, scrolling the window | [editing](../editing.md#drawing-tools) |
+| `0x4A74B9` | the text tool's click: opens a text control at the point, or edits the box or title clicked | [editing](../editing.md#text-boxes) |
+| `0x47B10A`, `0x47BC30` | measure a text box's lines and make the text box when its typing ends | [editing](../editing.md#text-boxes) |
+| `0x446EFF`, `0x447452` | a box's four connector slots: gives a connector's end a free slot, or refuses it | [editing](../editing.md#connectors) |
+| `0x44F1E4` | paints the connectors, routing each first with the boxes' rectangles inset by their line room | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
+| `0x44FFA1` | routes a connector: fills unset offsets with a stub and sets the turn for facing or apart boxes | [connectors](../rendering/connectors.md#routing-sets-the-offsets) |
+| `0x453D28` | after an edit's layout, updates each connector's box rectangles one end at a time, routing after each, and keeps it on the pages | [connectors](../rendering/connectors.md#routing-after-an-edit) |
+| `0x406917` | a Boxes or Lines command: calls a `_PGSet*` routine on each group through `0x401000`, then lays the chart out | [box styles](../editing.md#box-styles) |
+| `0x40179D` | `_PGSetBorder`: a border style on the selected boxes, or on a stack's frame | [box styles](../editing.md#box-styles) |
+| `0x40142C` | `_PGSetShadow`: a shadow on the selected boxes, or on a stack's frame | [box styles](../editing.md#box-styles) |
+| `0x405523` | `_PGSetBorderColor`: a border colour, which also gives a borderless box or a frame a single line | [box styles](../editing.md#box-styles) |
+| `0x43ED30` | sets one entry's border widths, pen, shadow and borderless flag, and changes its size by the change in its room | [box styles](../editing.md#box-styles) |
+| `0x41A98D` | starts the status bar's progress meter for a layout (string 1003) | [box styles](../editing.md#box-styles) |
+| `0x4534E0` | cuts the offset of a connector segment that runs past the pages' margins | [connectors](../rendering/connectors.md#kept-on-the-pages) |
+| `0x46BC34` | writes the connectors: each one's record, then its line and line shadow where they differ from the defaults, its selection and its arrowheads | [editing](../editing.md#connectors) |
 
 ## Exported functions
 
@@ -411,7 +443,7 @@ The names give the original terminology. Those the other pages rely on:
 | `_PGSetBranchID` | sets a group's style, resetting its stored positions and its boxes' extra space |
 | `_PGSetSpace` | sets a group's spacing. No callers inside the program. |
 | `_PGSetShape` | sets a box's shape |
-| `_PGSetBorderPat` | sets a border's line style, the "border pattern" |
+| `_PGSetBorderPat` | sets a border's line style, the "border pattern"; a borderless box gets a single line |
 | `_PGSetArrow` | sets an arrowhead |
 | `_PGShowPos`, `_PGShowBr` | Hide and Show Box; Hide and Show Branch |
 | `_PGShowPic` | makes a box show a picture |
@@ -559,13 +591,26 @@ cd Harness && .venv/bin/python -c "from orgharness import orgplus45; print(orgpl
 | | `0x10006270` | writes a background's image, converted to JPEG |
 | | `0x10006510` | the `CArchive` writer of a background |
 | | `0x10006920` | `BGSCache_PersistMem` |
-| OrgPlus 5 `HCOpx5.dll` 5.0.137 | `0x1010BB10`, `0x1010C8C0` | write and read a packed integer of the property stream ([document](../format/records/0x4023-embedded-document.md#the-property-stream)) |
+| OrgPlus 5 `HCOpx5.dll` 5.0.137 | `0x1010BB10`, `0x1010C8C0` | write and read a packed integer of the [property stream](../format/property-stream.md) |
+| | `0x1010CF60`, `0x1010D5E0` | read and write a property |
+| | `0x1010AE70` | checks the document's format version |
 | | `0x1010E390` | `OV5::CWriter`: writes the document's header |
 | | `0x1011B920` | writes a record: id, data, length |
 | | `0x1011C960` | `OPX::CWriter` begin: the signature |
 | | `0x1011C9F0` | writes the embedded document: saves, compresses, encrypts with a password, writes `0x00AA` chunks |
 | | `0x1011CCD0` | `OPX::CWriter` end: the [writer note](../format/records/0x0d0b-writer-note.md) and the footer |
-| | `0x10141FD8` | writes record `0x00A7` ❓ |
+| | `0x100F95B0` | the project's header: the values of [`0x0004`](../format/records/0x0004-document-header.md) |
+| | `0x10124932`, `0x10124A2A` | read the reports' data and length |
+| | `0x10131350`, `0x101436D3` | add the version to the writer note |
+| | `0x10141EDA` | writes the [reports](../format/records/0x4022-reports.md) section |
+| OrgPlus 5 `OrgPlus5.exe` | `0x405D00` | the General page of the Properties dialog |
+| | `0x404960`, `0x407FE0` | the Summary page: its controls, and the chart style's properties they show |
+| | `0x471600`, `0x47918A` | the time now; sets it as the last refresh |
+| OrgPlus 5 `OPViewCtrl.dll` | `0x10049DD0`, `0x1004B4E0` | `CChartAppImpl::ConvertReports`: write and read the [reports](../format/records/0x4022-reports.md) |
+| OrgPlus 5 `HCOpml.dll` | `0x10013B10` | the names of the branch styles in OrgPlus's XML |
+| OrgPlus 5 `OP5Wizard.dll` | `0x100ADD70`, `0x100AE290` | `GetRefreshUniqueFieldId`, `GetRefreshableHierarchy` |
+| | `0x1002FF00` | finishes an import |
+| OrgPlus 5 `OPDatabase.dll` | `0x100046D0` | `CDbPidMgr::WriteRefresh`: saves an import's settings |
 
 The classes in `HCOpx5.dll` are named by their run-time type information: `OV5::CReader`, `OV5::CWriter` (vtable `0x101685A0`), `OPX::CReader`, `OPX::CWriter` (`0x10168AC0`) and `CUocfBackground`, which reads OrgPlus 4's backgrounds.
 

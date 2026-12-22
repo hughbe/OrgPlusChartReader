@@ -43,11 +43,7 @@ When the chart has a password the document is encrypted after compression, and t
 
 ## The property stream
 
-❓ The property stream isn't decoded. What is known:
-
-- It is a series of tagged values. Integers are packed by their first byte: `C0`–`FF` is one byte, −1 to −64 (`0xC0 | (−n − 1)`); `80`–`BF` starts two bytes, big-endian, 0 to `0x3FFF`; `00`–`3F` starts four bytes, big-endian, plus `0x4000`.
-- A stream starts `EF 80 00`; `EF` (−48) is a tag of its own.
-- Many values follow their tag as plain little-endian data: `EA` and an `i32`, `C6` and an `f64`. Which tag holds what depends on the class of the object being written, so decoding it means reading each class's writer.
+The chart itself: a tree of objects, from the project down to the text of each box. [The property stream](../property-stream.md) describes it. An `ov5` document can have bytes after the stream's end that nothing reads.
 
 ## Reading
 
@@ -63,7 +59,7 @@ OrgPlus 5 opens the document and ignores the preview. It decrypts and decompress
 ## Evidence
 
 - `HCOpx5.dll` 5.0.137 writes the section (`0x1011C9F0`): it saves the project to a stream on global memory in format 7 (through the project's virtual method at `+0x128`), compresses it with `_XCompressStream` from `HCOPsm.dll`, encrypts it with `_XProtectStream` when the chart's property `0x49C` is a string, and writes `0x00AA` records through the record writer `0x1011B920`.
-- The packed integers are written by `0x1010BB10` and read by `0x1010C8C0`; `0x1010CA00` reads one and adds `0x3F`. The classes are named by their run-time type information: `OV5::CWriter` (vtable `0x101685A0`), `OV5::CReader`, `OPX::CWriter` (`0x10168AC0`), `OPX::CReader`.
+- The classes are named by their run-time type information: `OV5::CWriter` (vtable `0x101685A0`), `OV5::CReader`, `OPX::CWriter` (`0x10168AC0`), `OPX::CReader`.
 - In every one of OrgPlus 5's 68 sample charts and templates the document decompresses, and in an `ovx` document the length at 48 is the rest of it: `test_orgplus5_keeps_its_document_beside_a_preview`, `OrgPlus5_Charts_HoldTheirDocument`. Six of them are `ov5` documents from builds without the note, and two from build 5.0.99. `Acme_Computers.opx`: 30952 bytes compressed, 65864 decompressed, a stream of 65812. `Infoquest.ovx`: 75882 bytes of gzip after its header.
 - `OPX::CReader` in `HCOpx5.dll` reads the section at `0x1011C540`, decrypting when the header's flag `0x10` is set and decompressing when `0x4000` is (`0x1011C5A4`–`0x1011C5DE`).
 - OrgPlus 4's `Opw32.exe` reads the records before `0x4002` at `0x4A0E16`, which handles `0x0001`–`0x0003` only and refuses a `0x0003` offset 2 above 1004 (error `0x5E4`, `0x4A0FA6`; OrgPlus 5 writes 1001). Its body loop (`0x4A0832`–`0x4A08FC`) reads every item until `0x6001` and acts on `0x4003` (`0x4A1226`) and `0x4005` (`0x4A1010`) only. Neither `OPOpx.dll` nor `dllopw.dll` has these ids.

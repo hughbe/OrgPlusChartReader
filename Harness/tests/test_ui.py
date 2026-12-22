@@ -127,14 +127,13 @@ def test_chart_window_keeps_its_own_dc(chart):
     assert gdi32.GetDC(chart.emu, hwnd) == gdi32.GetDC(chart.emu, hwnd)  # CS_OWNDC
 
 
-def test_same_side_connectors_only_run_outward(chart):
-    # docs/format/records/0x0055-connector.md: left to left only towards a box further left, right to right further right
-    for name in ("Connector/LeftToLeftRefused", "Connector/RightToRightRefused"):
-        recipe = next(r for r in generate.RECIPES if r.name == name)
-        result = generate.make(chart, recipe)
+def test_connectors_run_either_way_and_four_to_a_box(chart):
+    # docs/format/records/0x0055-connector.md: same sides either way; a box holds at most four, and none to itself
+    for name in ("Connector/LeftToLeftRightward", "Connector/RightToRightLeftward", "Connector/LeftToLeft"):
+        result = generate.make(chart, next(r for r in generate.RECIPES if r.name == name))
+        assert not result["messages"], name
+        assert len(opx.parse(result["saved"]).find(0x0055)) == 1, name
+    for name, made in (("Connector/ItselfRefused", 0), ("Connector/FifthRefused", 4)):
+        result = generate.make(chart, next(r for r in generate.RECIPES if r.name == name))
         assert result["messages"] and result["messages"][0].startswith("Drag FROM the edge"), name
-        assert opx.parse(result["saved"]).find(0x0055) == []
-    tree = _make(chart, "Connector/LeftToLeft")
-    (connector,) = tree.find(0x0055)
-    start, end = (int.from_bytes(connector.payload[i:i + 2], "little") for i in (2, 8))
-    assert start > end  # from the box on the right (5) to the one on the left (4)
+        assert len(opx.parse(result["saved"]).find(0x0055)) == made, name

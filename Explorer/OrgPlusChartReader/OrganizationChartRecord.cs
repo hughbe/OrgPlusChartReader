@@ -133,6 +133,8 @@ public class OrganizationChartRecord
             OrganizationChartRecordId.ChartBackgroundKey => new BackgroundKeyRecord(id, payload),
             OrganizationChartRecordId.BackgroundData => new BackgroundDataRecord(id, payload),
             OrganizationChartRecordId.BackgroundLength => new BackgroundLengthRecord(id, payload),
+            OrganizationChartRecordId.ReportsLength => new ReportsLengthRecord(id, payload),
+            OrganizationChartRecordId.ReportsData => new ReportsDataRecord(id, payload),
             _ when (ushort)id >= 0x4000 =>
                 throw new InvalidDataException($"0x{(ushort)id:X4} is a section marker, not a record."),
             OrganizationChartRecordId.CalculationOrder or OrganizationChartRecordId.CalculationOrder32

@@ -13,6 +13,12 @@ internal sealed partial class ChartEdit
     {
         var edit = Begin(source.Chart);
         var (group, index) = edit.Locate(source);
+        if (edit.RefusesTool(group, index, tool))
+        {
+            edit.SelectOnly(group, index);
+            throw new InvalidOperationException("Unable to complete operation. You may be out of memory or disk space.");
+        }
+
         edit.Log(tool, group, index);
         var (made, at) = edit.Add(group, index, tool);
         int record = made.Entries[at].Record;
@@ -20,9 +26,47 @@ internal sealed partial class ChartEdit
         return source.Chart.BoxFor(written[record]);
     }
 
+    // The Subordinate tool walks down past groups whose silent positions may stand anywhere to the group below the last
+    // of them. A group the program makes that way holds only silent positions, each with a group below; one whose
+    // records put a box last, with nothing below it, leaves the walk no group, and the program fails with "out of
+    // memory" and changes nothing (docs/editing.md#the-box-tools).
+    private bool RefusesTool(Group group, int index, BoxTool tool)
+    {
+        if (tool != BoxTool.Subordinate)
+            return false;
+        int offset = group.Style == 34 ? group.Count - 1 - index : 0;
+        for (var below = Group(group.Entries[index + offset].Below); below is not null;)
+        {
+            if ((below.Flags & GroupFlags.SilentAnywhere) == 0 && !ProgramSave.EndsSilent(below.Style))
+                return false;
+            int last = below.Entries[below.Count - 1].Below;
+            if (Group(last) is not { } next)
+                return (below.Flags & GroupFlags.SilentAnywhere) != 0 && (below.Entries[below.Count - 1].Flags & EntryFlags.Silent) == 0;
+            below = next;
+        }
+
+        return false;
+    }
+
+    public static void Select(Box box)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        edit.SelectOnly(group, index);
+    }
+
+    // A click on the box: it is selected alone and current, and nothing else changes.
+    internal void SelectOnly(Group group, int index)
+    {
+        Action<ChartEdit, Group, int> nothing = static (_, _, _) => { };
+        Log(null, group, index, change: nothing);
+        Command(group, index, nothing);
+        Commit();
+    }
+
     // What a new box takes from the box a tool was used on and from its group, and the window's settings for new
     // groups (0x41179E's first reads).
-    private struct Look
+    internal struct Look
     {
         public int Width, Height;
         public int BorderOuter, BorderGap, BorderInner, BorderStyle;
@@ -177,7 +221,15 @@ internal sealed partial class ChartEdit
                 ref var place = ref group.Entries[index];
                 place.Record = made;
                 place.Anchored = 0;
-                place.Kind |= EntryKind.Unsized;
+                // The new box is counted in its level again, unmeasured: a level the box had set is worked out again.
+                // Its place is marked as having boxes below it to measure, so the box is measured in the same pass.
+                place.Kind |= EntryKind.Unsized | EntryKind.UnsizedBelow;
+                if (_levels is not null && (place.Flags & (EntryFlags.SharesWidth | EntryFlags.SharesHeight)) != 0)
+                {
+                    _levels.Remove(group, ref place, index);
+                    place.Kind |= EntryKind.Unsized;
+                    _levels.Add(group, ref place, index);
+                }
                 // What names the box by its place goes with it (its connectors, +0xC4).
                 (moved.Order, place.Order) = (place.Order, 0);
                 place.Flags &= ~(EntryFlags.Hidden | EntryFlags.GroupsHidden);
@@ -237,7 +289,18 @@ internal sealed partial class ChartEdit
                 throw new ArgumentOutOfRangeException(nameof(tool), tool, null);
         }
 
-        // Each new box takes the box's look, with the size it was given.
+        TakeLook(target, at, look);
+        MarkUp(group);
+        if (tool != BoxTool.Manager)
+            selected = (target, at);
+        Select(selected.Group, selected.Index);
+        _current = (selected.Group.Id, selected.Index);
+        return (target, at);
+    }
+
+    // Each new box takes the box's look, with the size it was given.
+    private void TakeLook(Group target, int at, in Look look)
+    {
         ref var e = ref target.Entries[at];
         e.StoredHeight = look.Height;
         e.StoredWidth = look.Width;
@@ -256,13 +319,6 @@ internal sealed partial class ChartEdit
             _levels.Remove(target, ref e, at);
             _levels.Add(target, ref e, at);
         }
-
-        MarkUp(group);
-        if (tool != BoxTool.Manager)
-            selected = (target, at);
-        Select(selected.Group, selected.Index);
-        _current = (selected.Group.Id, selected.Index);
-        return (target, at);
     }
 
     // 0x4381F6 with flags 2 and 8: a group and each group above it are to be laid out again, and each entry a group
@@ -285,7 +341,7 @@ internal sealed partial class ChartEdit
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
         edit.Log(null, group, index, field, text, record.Value);
-        record.Value = text;
+        box.ReplaceText(field, text);
         edit.Typed(group, index);
         edit.Commit();
     }
@@ -321,6 +377,16 @@ internal sealed partial class ChartEdit
     // measured again.
     private void Command(Group group, int index, Action<ChartEdit, Group, int> change, bool whole = false)
     {
+        // A group command on a group a group command left selected acts on the selection as it stands, as the
+        // program's next command does: a group style rebuilds the group's lines unselected, and a Boxes command
+        // after it leaves them so.
+        if (whole && _info.CurrentBoxGroupId == -1 && WhollySelected(group))
+        {
+            change(this, group, index);
+            MarkUp(group);
+            return;
+        }
+
         Select(group, index);
         if (whole)
         {
@@ -339,9 +405,68 @@ internal sealed partial class ChartEdit
         // Select > Group unsets the current box's group (the document's +0x42 is -1) and keeps its place.
         _current = (whole ? -1 : group.Id, index);
         change(this, group, index);
-        if (!whole)
+        // A change can take the box out of the group, as a style on the box alone splits it (0x417636).
+        if (!whole && index < group.Count)
             group.Entries[index].Kind |= EntryKind.Unsized;
         MarkUp(group);
+    }
+
+    private static bool WhollySelected(Group group)
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if ((group.Entries[i].Flags & EntryFlags.Silent) == 0 && (group.Entries[i].Kind & EntryKind.Selected) == 0)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Deselects every box, as the text tool does before it opens its text control (0x454ABC, called from 0x4A74B9).
+    /// The current box stays.
+    /// </summary>
+    public static void DeselectBoxes(OrganizationChart chart)
+    {
+        var edit = Begin(chart);
+        if (!edit.Deselect())
+            return;
+        // The step is logged with the chart as it was before it, then made again on the chart.
+        edit = Begin(chart);
+        var log = chart.Edits ??= new EditLog(chart);
+        log.Steps.Add(new EditStep(null, -1, -1, Deselect: true));
+        edit.Deselect();
+        edit.Commit();
+    }
+
+    // Takes every box out of the selection; returns whether any was selected. The current box stays the one the
+    // program holds, which after the open is the last selected box its walk found (CurrentPlace).
+    private bool Deselect()
+    {
+        if (_current is null && _info is not null && !_chart.CurrentBoxIsSet)
+        {
+            short group = _info.CurrentBoxGroupId, position = group;
+            int selected = 0;
+            if (Group(RootId) is { } top)
+                ProgramSave.WalkSelection(_read with { Groups = [.. _groups], Root = RootId }, top, ref group, ref position, ref selected);
+            _current = (group, position);
+        }
+
+        bool any = false;
+        foreach (var g in _groups)
+        {
+            if (g is null)
+                continue;
+            foreach (ref var entry in g.Entries.AsSpan())
+            {
+                any |= (entry.Kind & EntryKind.Selected) != 0;
+                entry.Kind &= ~EntryKind.Selected;
+            }
+
+            any |= DeselectLines(g);
+        }
+
+        return any;
     }
 
     // The new box is selected alone (0x43DB0F with 0x457).
@@ -353,9 +478,23 @@ internal sealed partial class ChartEdit
                 continue;
             foreach (ref var entry in g.Entries.AsSpan())
                 entry.Kind &= ~EntryKind.Selected;
+            DeselectLines(g);
         }
 
         group.Entries[index].Kind |= EntryKind.Selected;
+    }
+
+    // A click on a box or on the page deselects the lines Select > Group selected (flag 0x100 of a segment).
+    private static bool DeselectLines(Group group)
+    {
+        bool any = false;
+        for (int s = 0; s < group.LineCount && s < group.Segments.Length; s++)
+        {
+            any |= (group.Segments[s].Flags & 0x100) != 0;
+            group.Segments[s].Flags &= ~0x100u;
+        }
+
+        return any;
     }
 
     // A copy of a box for a new one (0x4115D4): its records with every field's text cleared. Returns the new entry's

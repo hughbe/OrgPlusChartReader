@@ -67,7 +67,7 @@ Features Microsoft's edition has no command for (rounded boxes, arrowheads, anch
 | put a silent position anywhere but the end of an assistant group | "Illegal silent position found in file." |
 | give text to a Picture field in any box | the file is refused |
 | write run properties out of order of character position | later ones are ignored |
-| write a same-side connector that runs inward | the program never does, and refuses to draw one |
+| give a box more than four connectors, or connect a box to itself | the program refuses to draw them |
 
 ## Text
 

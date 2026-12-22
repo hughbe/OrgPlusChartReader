@@ -23,6 +23,57 @@ public static partial class ProgramSave
         _ => false,
     };
 
+    // Sizes the text boxes drawn since the chart was read, as the program does when the typing ends (0x47BC30): from
+    // 4 left of the point the text tool was clicked at and half a line above it, 8 wider than the widest line and 8
+    // taller than the lines. The tool makes no text box at a point outside the page's margins or within 72 of the
+    // right and bottom ones (0x4A74B9), so the save takes such a box out again (docs/editing.md#drawing-tools).
+    private static void SizeDrawnText(OrganizationChart chart, List<OrganizationChart.DrawnTextBox> boxes, Chart model,
+        ChartLayout layout, Pages pages)
+    {
+        for (int b = boxes.Count - 1; b >= 0; b--)
+        {
+            var (shape, at, before) = boxes[b];
+            bool opens = at.X >= pages.MarginLeft && at.Y >= pages.MarginTop && at.X < pages.SpanWidth - pages.MarginRight - 72 &&
+                at.Y < pages.SpanHeight - pages.MarginBottom - 72;
+            if (shape is null)
+            {
+                // Nothing was typed: where the control opened it deselected the drawing objects, unless one was
+                // drawn since.
+                if (opens && ReferenceEquals(chart.LastDrawn, before))
+                    chart.DeselectDrawings();
+                continue;
+            }
+
+            if (opens)
+            {
+                int index = Array.FindIndex(model.Shapes, s => ReferenceEquals(s.Record, shape));
+                var size = layout.ShapeFont(index);
+                int line = size.Height + 2, widest = 0, count = 0;
+                foreach (string text in model.Shapes[index].Text.Split('\r'))
+                {
+                    widest = Math.Max(widest, size.TextWidth(text));
+                    count++;
+                }
+
+                int left = at.X - 4, top = at.Y - line / 2 - 4;
+                (shape.Left, shape.Top, shape.Right, shape.Bottom) = ((uint)left, (uint)top, (uint)(left + widest + 8), (uint)(top + count * line + 8));
+                continue;
+            }
+
+            // The shape and the records after it that belong to it go, and the object drawn before it is the one
+            // drawn last.
+            var section = chart.EnumerateRecords().OfType<OrganizationChartSubstream>().First(s => s.Records.Contains(shape));
+            var records = section.Records;
+            int start = records.IndexOf(shape), end = start + 1;
+            while (end < records.Count && records[end].Id is not (OrganizationChartRecordId.Shape or OrganizationChartRecordId.Connector or OrganizationChartRecordId.Selected))
+                end++;
+            records.RemoveRange(start, end - start);
+            chart.Drawn?.Remove(shape);
+            if (ReferenceEquals(chart.LastDrawn, shape))
+                chart.LastDrawn = before;
+        }
+    }
+
     /// <summary>
     /// Changes the chart as the program's open and save would. The chart must be one the program opens; a chart
     /// from another edition is first converted (<see cref="OtherEditionConversion"/>).
@@ -50,8 +101,24 @@ public static partial class ProgramSave
         // edit put them, which can differ from an open of the same records (docs/editing.md#laying-out-after-an-edit).
         var replayed = chart.Edits is { } edits ? ChartEdit.Replay(edits, fonts) : default;
         if (replayed.Refused is { Count: > 0 } refused)
+        {
             ChartEdit.Undo(chart, refused);
+            // A refused paste put back the records as they were before it, which are read again.
+            if (refused.Exists(static r => r.BeforePaste is not null))
+            {
+                model = Chart.From(chart);
+                layout = ChartLayout.Compute(model, fonts);
+            }
+        }
         var pages = replayed.Pages ?? layout.Pages;
+        if (chart.DrawnText is { } drawnText)
+        {
+            SizeDrawnText(chart, drawnText, model, layout, pages);
+            chart.DrawnText = null;
+            model = Chart.From(chart);
+            layout = ChartLayout.Compute(model, fonts);
+        }
+
         bool converted = model.FromOtherEdition;
         if (converted)
         {
@@ -68,8 +135,8 @@ public static partial class ProgramSave
         DropUnread(root.Records);
         var global = Find(root, OrganizationChartRecordId.GlobalInfoSection);
         // The open reads the field definitions before it converts a chart from another edition, which then makes every
-        // field a text field.
-        if (global is not null && !converted)
+        // field a text field. A chart File > New made was never opened.
+        if (global is not null && !converted && !chart.IsNew)
         {
             ReadFieldDefinitions(global);
         }
@@ -78,7 +145,7 @@ public static partial class ProgramSave
         var groups = replayed.Groups ?? layout.Read;
         if (global?.Records.OfType<GlobalInfoRecord>().FirstOrDefault() is { } info)
         {
-            SetGlobalInfo(info, groups, chart.CurrentBoxIsSet);
+            SetGlobalInfo(info, groups, chart.CurrentBoxIsSet, chart.SelectedBoxCount);
             chart.CurrentBoxIsSet = false;
             if (info.Magnification < 0)
             {
@@ -91,34 +158,133 @@ public static partial class ProgramSave
             SetFonts(fontTable, groups.Faces);
         }
 
+        var keep = new HashSet<OrganizationChartRecord>();
         if (Find(root, OrganizationChartRecordId.CanvasSection) is { } canvas)
         {
-            SetTemplates(canvas, groups, global);
-            var fileNumbers = FileNumbers(groups);
+            SetTemplates(canvas, groups, global, chart.IsNew);
+            // Connectors and anchors hold the numbers the chart's records give its boxes, which after edits can differ
+            // from the numbers the replayed groups were read with.
+            var fileNumbers = FileNumbers(layout.Read);
             int boxCount = Renumber(groups);
             var layoutDefaults = SetDefaults(canvas, groups);
             // A shape's line, without its own, is the canvas's as the file gave it.
             var fileLine = canvas.Records.OfType<LineRecord>().FirstOrDefault();
             var fileLineShadow = canvas.Records.OfType<ShadowRecord>().FirstOrDefault(static r => r.Id == OrganizationChartRecordId.LineShadow);
             var (lines, lineFlags) = SetLineDefaults(canvas, groups);
-            var defaults = new Defaults(layoutDefaults, lines, lineFlags);
+            bool palette = canvas.Records.Any(static r => r.Id == OrganizationChartRecordId.ColorPalette);
+            var defaults = new Defaults(layoutDefaults, lines, lineFlags, palette);
             WriteGroups(canvas, groups, defaults);
-            SetShapes(canvas, model, layout, defaults, fileLine, fileLineShadow);
-            RenumberReferences(canvas, groups, fileNumbers.ToDictionary(n => n.Key, n => groups.Groups[n.Key.Group]!.Entries[n.Value].Order));
+            SetShapes(canvas, model, layout, defaults, fileLine, fileLineShadow, chart.Drawn, keep);
+            // A box the replayed groups don't have, such as one of a paste the program refused, keeps no reference.
+            var renumbered = new Dictionary<(int Group, int Order), int>(fileNumbers.Count);
+            foreach (var ((g, order), index) in fileNumbers)
+            {
+                if (groups.Groups.ElementAtOrDefault(g) is { } group && index < group.Count)
+                    renumbered[(g, order)] = group.Entries[index].Order;
+            }
+
+            RenumberReferences(canvas, groups, renumbered);
             if (canvas.Records.OfType<BodyInfoRecord>().FirstOrDefault() is { Payload.Length: >= 4 } body)
             {
                 // Offset 2 counts the boxes the save numbered (0x46FC48).
                 BinaryPrimitives.WriteUInt16LittleEndian(body.Payload.Span[2..], (ushort)boxCount);
             }
 
+            SetTextStyles(root, canvas, groups, palette);
+            WriteConnectorLines(canvas, defaults, fileLine, fileLineShadow);
             AddPrinterSettings(canvas);
             SetPageSetup(canvas, pages);
             AddCanvasRecords(canvas);
-            SelectLastDrawing(canvas);
+            SelectLastDrawing(canvas, chart.LastDrawn, chart.DrawingsDeselected);
         }
 
-        ClearUnreadBytes(root.Records);
+        // A connector drawn since the read keeps its line's colour as the program holds it (as the shapes do).
+        if (chart.DrawnLines is { } drawnLines)
+        {
+            foreach (var (line, high) in drawnLines)
+            {
+                line.ColorHighByte = high;
+                keep.Add(line);
+            }
+        }
+
+        ClearUnreadBytes(root.Records, keep);
+        chart.Drawn = null;
+        chart.DrawnLines = null;
+        chart.LastDrawn = null;
+        chart.DrawingsDeselected = false;
         FillFromBuffer(chart);
+    }
+
+    // The save writes every text's styles against defaults it takes from the top box (0x46EE16, 0x46DAD9;
+    // docs/format/records/0x0061-text-style.md#saving): the canvas's section is those defaults, and each other text
+    // is read against the canvas's defaults as the file has them and written again.
+    private static void SetTextStyles(OrganizationChartSubstream root, OrganizationChartSubstream canvas, ChartGroups groups, bool palette)
+    {
+        int viewUnits = canvas.Records.OfType<ViewUnitsRecord>().FirstOrDefault() is { } units
+            ? units.BaseUnits * units.Scale / 100 : 144;
+        if (canvas.Records.OfType<OrganizationChartSubstream>().FirstOrDefault(static s => s.Id == OrganizationChartRecordId.TextStyleSection) is not { } own)
+            return;
+        var read = TextStyles.CanvasDefaults(canvas, groups.Faces, viewUnits);
+        var write = TextStyles.SaveDefaults(groups, TopForDefaults(groups));
+        Restyle(root.Records);
+        TextStyles.WriteDefaults(own.Records, write);
+
+        void Restyle(List<OrganizationChartRecord> records)
+        {
+            foreach (var record in records)
+            {
+                if (record is not OrganizationChartSubstream section || ReferenceEquals(section, own))
+                    continue;
+                if (section.Id == OrganizationChartRecordId.TextStyleSection)
+                    TextStyles.Read(section.Records, read, groups.Faces, viewUnits).Write(section.Records, write, palette);
+                else
+                    Restyle(section.Records);
+            }
+        }
+    }
+
+    // The connector writer (0x46BC34) writes each connector's line and line shadow where they differ from the canvas
+    // defaults the save writes, as the shapes' and the groups' lines are (0x46F6D2, 0x46C147), and its line always
+    // with a palette. A connector without its own records has the canvas's as the file gave them. A record written
+    // as the connector had it is kept, with the colour's high byte the program holds.
+    private static void WriteConnectorLines(OrganizationChartSubstream canvas, Defaults defaults, LineRecord? fileLine, ShadowRecord? fileLineShadow)
+    {
+        if (Find(canvas, OrganizationChartRecordId.ConnectorsSection) is not { } section)
+            return;
+        var records = section.Records;
+        for (int i = 0; i < records.Count; i++)
+        {
+            if (records[i].Id != OrganizationChartRecordId.Connector)
+                continue;
+            int end = i + 1;
+            while (end < records.Count && records[end].Id is not (OrganizationChartRecordId.Connector or OrganizationChartRecordId.Shape))
+                end++;
+            var own = records.GetRange(i + 1, end - i - 1);
+            var ownLine = own.OfType<LineRecord>().FirstOrDefault(static r => r.Id == OrganizationChartRecordId.Line);
+            var ownShadow = own.OfType<ShadowRecord>().FirstOrDefault(static r => r.Id == OrganizationChartRecordId.LineShadow);
+            records.RemoveRange(i + 1, own.Count);
+            var written = new List<OrganizationChartRecord>();
+
+            var line = ownLine ?? fileLine;
+            int thickness = line?.Thickness ?? 2;
+            int colour = line is null ? 0 : Rgb(line.Color);
+            uint flags = line is null ? 0 : StyleFlags(line);
+            if (defaults.Palette || thickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
+                || colour != (defaults.Lines.Colour & 0xFFFFFF))
+            {
+                written.Add(ownLine ?? OrganizationChartRecord.Create(OrganizationChartRecordId.Line, LinePayload(LineStyle(flags), thickness, 0, colour)));
+            }
+
+            var shadow = (ownShadow ?? fileLineShadow) is { } held ? ShadowOf(held) : (0, 0, 0xFFFFFF, 0, 0);
+            if (shadow != defaults.Lines.Shadow)
+                written.Add(ownShadow ?? OrganizationChartRecord.Create(OrganizationChartRecordId.LineShadow, LineShadowPayload(shadow)));
+
+            // Its selection marker and arrowheads as they were.
+            written.AddRange(own.Where(static r => r.Id is not (OrganizationChartRecordId.Line or OrganizationChartRecordId.LineShadow)));
+            records.InsertRange(i + 1, written);
+            i += written.Count;
+        }
     }
 
     // The save writes the program's banner first, whatever the file had (docs/format/records/0x0d0a-banner.md).
@@ -207,6 +373,8 @@ public static partial class ProgramSave
         var records = canvas.Records;
         if (TopForDefaults(groups) is not { } top)
         {
+            // With no group to take them from, the defaults are kept, but new boxes get template 0.
+            SetDefaultTemplate(canvas, 0);
             return records.OfType<BoxLayoutRecord>().FirstOrDefault()?.Payload.ToArray() ?? [];
         }
 
@@ -219,13 +387,7 @@ public static partial class ProgramSave
         }
 
         // The template for new boxes is the top box's (0x4701BB).
-        int template = entry.Template;
-        if (records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxTemplate) is >= 0 and var at
-            && Find(canvas, OrganizationChartRecordId.BoxTemplateSection)?.Records.OfType<BoxTemplateRecord>()
-                .FirstOrDefault(t => t.TemplateId == template) is { } used)
-        {
-            records[at] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, used.Payload.ToArray());
-        }
+        SetDefaultTemplate(canvas, entry.Template);
 
         var defaults = Layout(entry, top, groups.SubtreeGap);
         int layout = records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxLayout);
@@ -242,6 +404,17 @@ public static partial class ProgramSave
         return defaults;
     }
 
+    private static void SetDefaultTemplate(OrganizationChartSubstream canvas, int template)
+    {
+        var records = canvas.Records;
+        if (records.FindIndex(static r => r.Id == OrganizationChartRecordId.BoxTemplate) is >= 0 and var at
+            && Find(canvas, OrganizationChartRecordId.BoxTemplateSection)?.Records.OfType<BoxTemplateRecord>()
+                .FirstOrDefault(t => t.TemplateId == template) is { } used)
+        {
+            records[at] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, used.Payload.ToArray());
+        }
+    }
+
     private static Group? TopForDefaults(ChartGroups groups)
     {
         if (Top(groups) is not { Count: > 0 } top)
@@ -249,7 +422,12 @@ public static partial class ProgramSave
             return null;
         }
 
-        return (top.Flags & GroupFlags.SilentAnywhere) != 0 && Below(groups, top.Entries[0]) is { Count: > 0 } next ? next : top;
+        // A top group whose silent positions may stand anywhere gives way to the group below its first entry. Only a
+        // chart's records put a box first in such a group, with nothing below it, and then there is no group to take
+        // the defaults from.
+        if ((top.Flags & GroupFlags.SilentAnywhere) == 0)
+            return top;
+        return Below(groups, top.Entries[0]) is { Count: > 0 } next ? next : null;
     }
 
     private static void Replace(List<OrganizationChartRecord> records, OrganizationChartRecordId id, byte[] payload)
@@ -283,7 +461,10 @@ public static partial class ProgramSave
     // fields that holds text (1 when none does), and makes the templates no chart has yet, one field to a line
     // (0x49BC3A). It reads the four fields from template 0's block as the layout left it, past its fields when it
     // has fewer (docs/format/records/0x0023-box-template.md#saving).
-    private static void SetTemplates(OrganizationChartSubstream canvas, ChartGroups groups, OrganizationChartSubstream? global)
+    // In a chart File > New made, the program holds each template only while a box uses it, and the save leaves out
+    // the rest but template 0; the templates a file gave it stay (docs/editing.md#a-new-chart).
+    private static void SetTemplates(OrganizationChartSubstream canvas, ChartGroups groups, OrganizationChartSubstream? global,
+        bool dropUnused)
     {
         if (!groups.Templates.TryGetValue((TemplateLayout.Class, 0), out var first))
         {
@@ -341,6 +522,17 @@ public static partial class ProgramSave
             if (templates[t] is BoxTemplateRecord template && Recompiled(template.Payload.Span, definitions) is { } payload)
             {
                 templates[t] = OrganizationChartRecord.Create(OrganizationChartRecordId.BoxTemplate, payload);
+            }
+        }
+
+        if (dropUnused)
+        {
+            for (int t = templates.Count - 1; t >= 0; t--)
+            {
+                if (templates[t] is BoxTemplateRecord { TemplateId: var id and not 0 } && (id >= used.Length || !used[id]))
+                {
+                    templates.RemoveAt(t);
+                }
             }
         }
 
@@ -704,8 +896,11 @@ public static partial class ProgramSave
     // for a rectangle, text box or picture its border, shadow and fill, read and written as a box's (0x46B07D,
     // 0x46B147), then its text or picture; for a line its own records; then its anchor, with the offsets it was drawn at
     // and its box's size now (0x46C217, docs/format/records/0x0097-anchor.md#saving).
+    // A shape drawn since the chart was read (drawn) has its line or border colour's high byte as the drawing tool set
+    // it, which the save writes (keep); the open doesn't read that byte (docs/editing.md#drawing-tools).
     private static void SetShapes(OrganizationChartSubstream canvas, Chart model, ChartLayout layout, Defaults defaults,
-        LineRecord? fileLine, ShadowRecord? fileLineShadow)
+        LineRecord? fileLine, ShadowRecord? fileLineShadow, Dictionary<ShapeRecord, byte>? drawn,
+        HashSet<OrganizationChartRecord> keep)
     {
         if (model.Shapes.Length == 0 || Find(canvas, OrganizationChartRecordId.ShapesSection) is not { } section)
         {
@@ -765,12 +960,15 @@ public static partial class ProgramSave
                 }
             }
 
-            (record.Left, record.Top, record.Right, record.Bottom) = ((uint)left, (uint)top, (uint)right, (uint)bottom);
+            // A shape drawn since the open is where the tool put it: only the open keeps shapes on the page.
+            if (drawn is null || !drawn.ContainsKey(record))
+                (record.Left, record.Top, record.Right, record.Bottom) = ((uint)left, (uint)top, (uint)right, (uint)bottom);
             if (shape.Type is not (ShapeRecord.ShapeType.FreeLine or ShapeRecord.ShapeType.DataPicture))
             {
                 record.DiagonalDirection = 0;
             }
 
+            int first = written.Count;
             written.Add(record);
             bool framed = shape.Type is ShapeRecord.ShapeType.Rectangle or ShapeRecord.ShapeType.Text
                 or ShapeRecord.ShapeType.BitmapPicture or ShapeRecord.ShapeType.DataPicture;
@@ -797,6 +995,24 @@ public static partial class ProgramSave
                 WriteShapeLine(written, shape, defaults, fileLine, fileLineShadow);
             }
 
+            if (drawn is not null && drawn.TryGetValue(record, out byte high))
+            {
+                for (int k = first; k < written.Count; k++)
+                {
+                    switch (written[k])
+                    {
+                        case LineRecord line when line.Id == OrganizationChartRecordId.Line:
+                            line.ColorHighByte = high;
+                            keep.Add(line);
+                            break;
+                        case BorderRecord border:
+                            border.ColorHighByte = high;
+                            keep.Add(border);
+                            break;
+                    }
+                }
+            }
+
             if (shape.Anchor is { } anchor)
             {
                 var now = layout.Anchors[s];
@@ -821,7 +1037,7 @@ public static partial class ProgramSave
         int thickness = line?.Thickness ?? 2;
         int colour = line is null ? 0 : Rgb(line.Color);
         uint flags = line is null ? 0 : StyleFlags(line);
-        if (thickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
+        if (defaults.Palette || thickness != defaults.Lines.Thickness || (flags & 0x1C00) != (defaults.LineFlags & 0x1C00)
             || colour != (defaults.Lines.Colour & 0xFFFFFF))
         {
             written.Add(OrganizationChartRecord.Create(OrganizationChartRecordId.Line, LinePayload(LineStyle(flags), thickness, 0, colour)));
@@ -845,8 +1061,9 @@ public static partial class ProgramSave
     }
 
     // The open selects the drawing object it read last, and no other: the last shape, or with none the last connector.
-    // The selection's value is its place among the connectors and shapes together (docs/format/records/0x0088-selected.md).
-    private static void SelectLastDrawing(OrganizationChartSubstream canvas)
+    // After drawing, the object drawn last is selected instead. The selection's value is its place among the
+    // connectors and shapes together (docs/format/records/0x0088-selected.md). After a click on a box none is.
+    private static void SelectLastDrawing(OrganizationChartSubstream canvas, OrganizationChartRecord? drawn, bool deselected)
     {
         var shapes = Find(canvas, OrganizationChartRecordId.ShapesSection);
         var connectors = Find(canvas, OrganizationChartRecordId.ConnectorsSection);
@@ -854,7 +1071,31 @@ public static partial class ProgramSave
         connectors?.Records.RemoveAll(static r => r.Id == OrganizationChartRecordId.Selected);
         int shapeCount = shapes?.Records.Count(static r => r.Id == OrganizationChartRecordId.Shape) ?? 0;
         int connectorCount = connectors?.Records.Count(static r => r.Id == OrganizationChartRecordId.Connector) ?? 0;
-        if (shapeCount + connectorCount > 0)
+        if (drawn is null && deselected)
+            return;
+        if (drawn is not null && (shapes?.Records.Contains(drawn) == true || connectors?.Records.Contains(drawn) == true))
+        {
+            // After the drawn object's records: a shape's up to the next shape, a connector's before its arrowheads.
+            bool shape = drawn.Id == OrganizationChartRecordId.Shape;
+            var records = shape ? shapes!.Records : connectors!.Records;
+            int index = records.IndexOf(drawn), place = 0;
+            for (int i = 0; i < index; i++)
+            {
+                if (records[i].Id == drawn.Id)
+                    place++;
+            }
+
+            if (shape)
+                place += connectorCount;
+            int at = index + 1;
+            while (at < records.Count && records[at].Id is not (OrganizationChartRecordId.Shape or OrganizationChartRecordId.Connector)
+                   && !(!shape && records[at].Id == OrganizationChartRecordId.Arrow))
+                at++;
+            var selected = new byte[2];
+            BinaryPrimitives.WriteUInt16LittleEndian(selected, (ushort)place);
+            records.Insert(at, OrganizationChartRecord.Create(OrganizationChartRecordId.Selected, selected));
+        }
+        else if (shapeCount + connectorCount > 0)
         {
             var value = new byte[2];
             BinaryPrimitives.WriteUInt16LittleEndian(value, (ushort)(shapeCount + connectorCount - 1));
@@ -887,6 +1128,8 @@ public static partial class ProgramSave
             or OrganizationChartRecordId.NumericValue or OrganizationChartRecordId.NumberFormat
             or OrganizationChartRecordId.FieldFlags or OrganizationChartRecordId.Link or OrganizationChartRecordId.LinkLength
             or >= OrganizationChartRecordId.BackgroundKey and <= OrganizationChartRecordId.BackgroundLength
+            or OrganizationChartRecordId.ReportsData or OrganizationChartRecordId.ReportsLength
+            or OrganizationChartRecordId.ReportsSection
             or OrganizationChartRecordId.EmbeddedDocumentData or OrganizationChartRecordId.BackgroundsSection
             or OrganizationChartRecordId.BackgroundSection or OrganizationChartRecordId.EmbeddedDocumentSection
             or >= (OrganizationChartRecordId)0x1000 and <= (OrganizationChartRecordId)0x13E7
@@ -950,7 +1193,7 @@ public static partial class ProgramSave
     }
 
     // docs/format/records/0x0ffd-global-info.md: what the open reads and the save writes back.
-    internal static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups, bool currentBoxIsSet = false)
+    internal static void SetGlobalInfo(GlobalInfoRecord info, ChartGroups groups, bool currentBoxIsSet = false, int? selectedCount = null)
     {
         info.Version = 4;
         info.IncludeTitleInExportedPictures = true;
@@ -968,7 +1211,7 @@ public static partial class ProgramSave
 
         if (!currentBoxIsSet)
             (info.CurrentBoxGroupId, info.CurrentBoxPosition) = (group, position);
-        info.SelectedBoxCount = (ushort)selected;
+        info.SelectedBoxCount = (ushort)(selectedCount ?? selected);
     }
 
     internal static void WalkSelection(ChartGroups groups, Group group, ref short current, ref short position, ref int selected)
@@ -994,10 +1237,12 @@ public static partial class ProgramSave
     // (docs/format/records/0x0056-line.md, docs/format/records/0x0053-border.md); and a bitmap's header, which the open
     // keeps in an object 44 bytes longer than its data and the save writes whole
     // (docs/format/records/0x0081-0x0082-bitmap.md).
-    private static void ClearUnreadBytes(List<OrganizationChartRecord> records)
+    private static void ClearUnreadBytes(List<OrganizationChartRecord> records, HashSet<OrganizationChartRecord> keep)
     {
         for (int i = 0; i < records.Count; i++)
         {
+            if (keep.Contains(records[i]))
+                continue;
             switch (records[i])
             {
                 case LineRecord line:
@@ -1013,7 +1258,7 @@ public static partial class ProgramSave
                     header.BitmapStart = longer;
                     break;
                 case OrganizationChartSubstream section:
-                    ClearUnreadBytes(section.Records);
+                    ClearUnreadBytes(section.Records, keep);
                     break;
             }
         }

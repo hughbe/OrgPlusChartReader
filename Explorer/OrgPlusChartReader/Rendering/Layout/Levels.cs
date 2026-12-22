@@ -47,6 +47,9 @@ public sealed class Levels(int count, int room)
 
     public LevelSize[] Height = new LevelSize[Math.Max(count, room)];
 
+    /// <summary>A copy of the table, its sizes copied too.</summary>
+    internal Levels Copy() => new(Count, 0) { Width = (LevelSize[])Width.Clone(), Height = (LevelSize[])Height.Clone() };
+
     /// <summary>How many levels the sizing looks at.</summary>
     public int Count { get; set; } = count;
 

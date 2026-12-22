@@ -150,16 +150,21 @@ public sealed partial class ChartLayout
     /// <summary>The fonts the text was measured with, which drawing it uses too.</summary>
     public FontCatalog Fonts => _fonts;
 
-    /// <summary>Draws the whole chart, every page of it, as the program prints it (docs/rendering/drawing.md).</summary>
+    /// <summary>
+    /// Draws the whole chart, every page of it, as the program prints it (docs/rendering/drawing.md), with its metafile
+    /// pictures played as the program shows them on screen. With <paramref name="printed"/> the metafiles are left
+    /// out, as the program's print leaves them out.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
-    public ChartDrawing Draw() => ChartDrawing.Draw(this, new Bounds(0, 0, PagesAcross * PageWidth, PagesDown * PageHeight));
+    public ChartDrawing Draw(bool printed = false) =>
+        ChartDrawing.Draw(this, new Bounds(0, 0, PagesAcross * PageWidth, PagesDown * PageHeight), printed);
 
     /// <summary>
     /// Draws what the program draws into <paramref name="area"/>, in page view units, as it does for each printed
-    /// page.
+    /// page, with metafile pictures unless <paramref name="printed"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">Another layout took this one's storage.</exception>
-    public ChartDrawing Draw(in Bounds area) => ChartDrawing.Draw(this, area);
+    public ChartDrawing Draw(in Bounds area, bool printed = false) => ChartDrawing.Draw(this, area, printed);
 
     /// <summary>The chart's groups as the program reads them.</summary>
     public ChartGroups Read { get; }
@@ -265,6 +270,21 @@ public sealed partial class ChartLayout
         layout.Texts = texts.ToArray();
         layout.Connectors = layout.PlaceConnectors();
         return layout;
+    }
+
+    // A layout of groups an edit laid out, with its boxes placed: what the program holds between edits.
+    internal static ChartLayout Placed(Chart chart, FontCatalog fonts, ChartGroups read, GroupLayout groups, Pages pages)
+    {
+        var layout = new ChartLayout(chart, fonts, read, groups, pages, null);
+        layout.PlaceBoxes();
+        return layout;
+    }
+
+    // The index in Chart.Boxes of the box at a group's entry.
+    internal int BoxAt(int group, int index)
+    {
+        int box = Read.Groups[group]!.Entries[index].Box;
+        return ChartBoxes is { } map ? map[box] : box;
     }
 
     /// <summary>Takes each box's placement from the group entry the walk finds it in.</summary>
@@ -406,6 +426,9 @@ public sealed partial class ChartLayout
     // ----- text ------------------------------------------------------------------------------------------------
 
     private readonly List<(int Font, int Points, bool Bold, bool Italic, FontSize Size)> _sizes = [];
+
+    // The font a shape's text is measured in.
+    internal FontSize ShapeFont(int shape) => FontFor(_chart.Shapes[shape].TextStyle);
 
     private FontSize FontFor(in TextStyle style)
     {

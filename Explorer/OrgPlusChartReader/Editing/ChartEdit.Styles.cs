@@ -37,8 +37,12 @@ internal sealed partial class ChartEdit
         int pen = Pen(style);
         return (_, group, index) =>
         {
-            ref var entry = ref group.Entries[index];
-            int outer = (pen - 1500) % 10, inner = (pen - 1500) / 10;
+            if (Outlineless(group))
+                return;
+            ref var entry = ref group.Entries[Framed(group) ? 0 : index];
+            // None keeps the widths of the single line (the menu's entry for it gives 2, 0, 0), which a shadow, border
+            // line or border colour brings back with the line.
+            int outer = pen == 1500 ? 2 : (pen - 1500) % 10, inner = (pen - 1500) / 10;
             entry.BorderStyle = pen;
             (entry.BorderOuter, entry.BorderGap, entry.BorderInner) = (outer, inner == 0 ? 0 : 2, inner);
             if (pen == 1500)
@@ -95,27 +99,72 @@ internal sealed partial class ChartEdit
             : throw new ArgumentOutOfRangeException(nameof(shadow), shadow, "Microsoft Organization Chart has no such shadow.");
         return (_, group, index) =>
         {
-            ref var entry = ref group.Entries[index];
+            if (Outlineless(group))
+                return;
+            bool framed = Framed(group);
+            ref var entry = ref group.Entries[framed ? 0 : index];
+            bool changed = entry.ShadowType != type || (entry.Kind & EntryKind.Borderless) != 0;
             (entry.ShadowType, entry.ShadowX, entry.ShadowY) = (type, x, y);
             entry.Shadow = GroupReader.ShadowRoom(type, x, y);
+            // The routine passes its own command where the border routine passes "none" (_PGSetShadow, 0x40142C), so
+            // the box keeps a border: a box without one gets it back, as a single line when it had none (0x43ED30).
+            if (framed)
+            {
+                entry.Kind = (entry.Kind & ~EntryKind.Borderless) | EntryKind.Unsized;
+            }
+            else if (changed)
+            {
+                if ((entry.Kind & EntryKind.Borderless) != 0 && entry.BorderStyle == 1500)
+                    entry.BorderStyle = 1502;
+                entry.Kind &= ~EntryKind.Borderless;
+            }
         };
     }
 
     // Boxes > Border Line Style: the pattern of the border's lines.
-    public static Action<ChartEdit, Group, int> BorderLine(BorderLineStyle style) => (_, group, index) =>
-        group.Entries[index].BorderPattern = style switch
+    // A box without a border that is given a border line or colour gets a single line (_PGSetBorderPat, 0x4050AB).
+    public static Action<ChartEdit, Group, int> BorderLine(LinePattern style)
+    {
+        int pattern = style switch
         {
-            BorderLineStyle.Solid => 1,
-            BorderLineStyle.Dotted => 2,
-            BorderLineStyle.Dashed => 3,
+            LinePattern.Solid => 1,
+            LinePattern.Dotted => 2,
+            LinePattern.Dashed => 3,
             _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Microsoft Organization Chart has no such line style."),
         };
+        return (_, group, index) =>
+        {
+            if (Outlineless(group))
+                return;
+            ref var entry = ref group.Entries[Framed(group) ? 0 : index];
+            if (entry.BorderPattern == pattern)
+                return;
+            entry.BorderPattern = pattern;
+            if ((entry.Kind & EntryKind.Borderless) != 0)
+                SingleBorder(ref entry);
+        };
+    }
 
-    public static BorderLineStyle BorderLineOf(Box box)
+    // The border Single1 gives, which the border line and colour commands give a box without one.
+    private static void SingleBorder(ref BoxEntry entry)
+    {
+        (entry.BorderOuter, entry.BorderGap, entry.BorderInner, entry.BorderStyle) = (2, 0, 0, 1502);
+        entry.Kind &= ~EntryKind.Borderless;
+    }
+
+    // The boxes of the stacks and of an assistants' stack share one frame, which the group's first entry holds, and
+    // the boxes of text lists and enclosed stacks have no outline: the Boxes menu's border, shadow, border line and
+    // border colour commands set the frame for the first, and do nothing for the second (_PGSetBorder, 0x40179D, and
+    // the others, on the group's internal style).
+    private static bool Framed(Group group) => group.Style is 4 or 9 or 14 or 33;
+
+    private static bool Outlineless(Group group) => group.Style is 13 or 18 or 19 or 28;
+
+    public static LinePattern BorderLineOf(Box box)
     {
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
-        return group.Entries[index].BorderPattern switch { 2 => BorderLineStyle.Dotted, 3 => BorderLineStyle.Dashed, _ => BorderLineStyle.Solid };
+        return group.Entries[index].BorderPattern switch { 2 => LinePattern.Dotted, 3 => LinePattern.Dashed, _ => LinePattern.Solid };
     }
 
     // Boxes > Box Color: the fill, or the default fill (the colour dialog's "default" swatch), which isn't painted.
@@ -131,8 +180,18 @@ internal sealed partial class ChartEdit
     }
 
     // Boxes > Border Color.
+    // A frame's border colour also gives it a single line: the routine compares the frame's border line with the
+    // command's code, 500, which no line has (_PGSetBorderColor, 0x405523).
     public static Action<ChartEdit, Group, int> BorderColour(Color colour) => (_, group, index) =>
-        group.Entries[index].BorderColour = GroupReader.ColourRef(colour);
+    {
+        if (Outlineless(group))
+            return;
+        bool framed = Framed(group);
+        ref var entry = ref group.Entries[framed ? 0 : index];
+        entry.BorderColour = GroupReader.ColourRef(colour);
+        if (framed || (entry.Kind & EntryKind.Borderless) != 0)
+            SingleBorder(ref entry);
+    };
 
     public static Color BorderColourOf(Box box)
     {
@@ -164,7 +223,42 @@ internal sealed partial class ChartEdit
         var edit = Begin(box.Chart);
         var (group, index) = edit.Locate(box);
         if ((group.Flags & GroupFlags.SilentAnywhere) != 0)
-            throw new NotSupportedException("A group style on a group whose silent positions may stand anywhere isn't ported yet.");
+        {
+            // _PGGroup styles only the groups below the silent positions of a group whose silent positions may stand
+            // anywhere, never the group itself, so a box beside them keeps its style. Co-managers refuse such a group
+            // (0x4194DC) and become the default style for new groups instead.
+            Action<ChartEdit, Group, int> nothing = style == GroupStyle.CoManagers
+                ? (e, _, _) => e.SetDefaultStyle(command - 300)
+                : (_, _, _) => { };
+            edit.Log(null, group, index, change: nothing, whole: true);
+            edit.Command(group, index, nothing, whole: true);
+            edit.Commit();
+            if (style == GroupStyle.CoManagers)
+                throw new InvalidOperationException("Co-managers must have the same manager and be adjacent within their own group.");
+            return;
+        }
+
+        // _PGSetBranchID refuses co-managers (error 0x6E, "You cannot perform this operation on a hidden branch") when
+        // any box of the group has its branch hidden, before 0x4194DC gathers the groups below. The group is left as it
+        // was and the default style isn't set, but the group's last selected box becomes the current box.
+        if (style == GroupStyle.CoManagers && group.Style != 34 && HasHiddenBranch(group))
+        {
+            Action<ChartEdit, Group, int> refused = (e, g, _) =>
+            {
+                for (int i = g.Count - 1; i >= 0; i--)
+                {
+                    if ((g.Entries[i].Kind & EntryKind.Selected) != 0)
+                    {
+                        e._current = (g.Id, i);
+                        break;
+                    }
+                }
+            };
+            edit.Log(null, group, index, change: refused, whole: true);
+            edit.Command(group, index, refused, whole: true);
+            edit.Commit();
+            throw new InvalidOperationException("You cannot perform this operation on a hidden branch.");
+        }
 
         // The Styles menu refuses a group style for an assistant (0x41CA83), and then makes it the default style for
         // new groups instead, as it does whenever it styles nothing (0x41B63B).
@@ -181,6 +275,46 @@ internal sealed partial class ChartEdit
         edit.Commit();
         if (assistants)
             throw new InvalidOperationException("You cannot change the style of an assistant position.");
+    }
+
+    private static bool HasHiddenBranch(Group group)
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if ((group.Entries[i].Flags & EntryFlags.GroupsHidden) != 0)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Sets the style of the box alone, as the Styles menu does with only the box selected: _PGGroup splits the box's
+    /// group round it (0x417636), so that the boxes before it, the box and the boxes after it each hang in a group of
+    /// their own below a silent position, and the box's group takes the style.
+    /// </summary>
+    public static void SetBoxStyle(Box box, GroupStyle style)
+    {
+        var edit = Begin(box.Chart);
+        var (group, index) = edit.Locate(box);
+        if (group.Count - group.Extra == 1 || (group.Flags & GroupFlags.SilentAnywhere) != 0 || ProgramSave.EndsSilent(group.Style))
+        {
+            SetGroupStyle(box, style);
+            return;
+        }
+
+        int internalStyle = StyleCommand(style) - 300;
+        Action<ChartEdit, Group, int> change = style == GroupStyle.Assistants
+            // _PGAsst keeps the box and moves the others below it (0x417E0C).
+            ? (e, g, _) => e.ApplyAssistantStyles(g, internalStyle)
+            : (e, g, i) =>
+        {
+            e.Split(g, i, i + 1, g.Count - g.Extra);
+            if (e.Group(g.Entries[i == 0 ? 0 : 1].Below) is { } alone)
+                e.ApplyGroupStyle(alone, internalStyle);
+        };
+        edit.Log(null, group, index, change: change);
+        edit.Command(group, index, change);
+        edit.Commit();
     }
 
     // The document's default styles (+0x1F6 and +0x1FE), which the save writes to 0x0FFD offsets 14 and 18.
@@ -250,8 +384,61 @@ internal sealed partial class ChartEdit
         }
         else
         {
-            MakeAssistants(group, style);
+            if (WhollySelected(group))
+                MakeAssistants(group, style);
+            else
+                MakeSomeAssistants(group, style);
             SetBranchStyle(group, style == 0x1F ? (group.Count < 3 ? 0x1D : 0x19) : style);
+        }
+    }
+
+    // 0x417E0C with some of the group's boxes selected: the selected boxes stay and become the assistants, and the
+    // others go into a copy of the group (0x417C0F takes each run out with 0x4294D2), which hangs below the silent
+    // position the group gets last.
+    private void MakeSomeAssistants(Group group, int style)
+    {
+        Forget(group);
+        if (Group(group.Parent) is { } parent)
+        {
+            bool parentAnywhere = (parent.Flags & GroupFlags.SilentAnywhere) != 0;
+            if (parentAnywhere)
+                parent.Flags |= JoinAnywhere;
+            if (parent.Count - 1 == group.ParentEntry && ProgramSave.EndsSilent(parent.Style))
+                parent.Flags |= JoinSilent;
+            else if (!parentAnywhere && style is 0x18 or 0x1A or 0x20)
+                parent.Entries[group.ParentEntry].Flags |= EntryFlags.ChainBelow;
+        }
+
+        var rest = group.CopyAs(NewGroupId());
+        AddGroup(rest);
+        rest.Parent = -1;
+        rest.ParentEntry = -1;
+        // Out of the copy go the selected boxes; out of the group the others and its silent positions.
+        TakeOutRuns(rest, static e => (e.Flags & EntryFlags.Silent) == 0 && (e.Kind & EntryKind.Selected) != 0);
+        group.Extra = 0;
+        TakeOutRuns(group, static e => (e.Flags & EntryFlags.Silent) != 0 || (e.Kind & EntryKind.Selected) == 0);
+        Reparent(rest, 0);
+        Insert(group, group.Count, -1, default, 0, EntryFlags.None);
+        MakeSilent(group, group.Count - 1, -1);
+        group.Extra = 1;
+        Attach(group, group.Count - 1, rest, keepBelow: false);
+    }
+
+    // 0x417C0F: each run of entries the test picks is taken out of the group (0x4294D2).
+    private void TakeOutRuns(Group group, Func<BoxEntry, bool> takeOut)
+    {
+        for (int i = 0; i < group.Count;)
+        {
+            if (!takeOut(group.Entries[i]))
+            {
+                i++;
+                continue;
+            }
+
+            int end = i + 1;
+            while (end < group.Count && takeOut(group.Entries[end]))
+                end++;
+            RemoveRun(group, i, end);
         }
     }
 
@@ -305,11 +492,8 @@ internal sealed partial class ChartEdit
         int old = group.Style;
         if (old == style && group.ParentOver == 0)
             return;
-        bool hidden = false;
-        for (int i = 0; i < group.Count; i++)
-            hidden |= (group.Entries[i].Flags & EntryFlags.GroupsHidden) != 0;
-        if (style == 34 && hidden)
-            throw new InvalidOperationException("Co-managers can't have their groups below hidden.");
+        if (style == 34 && HasHiddenBranch(group))
+            throw new InvalidOperationException("You cannot perform this operation on a hidden branch.");
 
         group.Style = style;
         group.StemOffset = 0;
@@ -326,6 +510,10 @@ internal sealed partial class ChartEdit
 
         for (int i = 0; i < group.Count; i++)
         {
+            // Each box's space before it and the value at 0x0051 offset 24 (+0x58 and +0x5C) are cleared.
+            group.Entries[i].GapBefore = 0;
+            if (RecordOf(group.Entries[i]) is { Payload.Length: >= 28 } record)
+                record.Payload.Span.Slice(24, 4).Clear();
             if (style is 13 or 18)
             {
                 group.Entries[i].Kind |= EntryKind.Unsized;

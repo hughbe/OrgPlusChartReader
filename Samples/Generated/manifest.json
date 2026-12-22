@@ -2162,6 +2162,34 @@
     "file": "Connector/EnclosedLeftToLeft.opx"
   },
   {
+    "name": "Connector/FifthRefused",
+    "base": "Samples/Lots.opx",
+    "note": "five connectors between two boxes: the program refuses the fifth",
+    "commands": [
+      "five connectors between two boxes"
+    ],
+    "refused": [],
+    "messages": [
+      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
+    ],
+    "dialogs": [],
+    "file": "Connector/FifthRefused.opx"
+  },
+  {
+    "name": "Connector/ItselfRefused",
+    "base": "Samples/Lots.opx",
+    "note": "a connector from a box to itself: the program refuses it",
+    "commands": [
+      "connector right to left between boxes ((0, 0),)"
+    ],
+    "refused": [],
+    "messages": [
+      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
+    ],
+    "dialogs": [],
+    "file": "Connector/ItselfRefused.opx"
+  },
+  {
     "name": "Connector/LeftToBottom",
     "base": "Samples/Lots.opx",
     "note": "a connector, left side to bottom side",
@@ -2186,18 +2214,16 @@
     "file": "Connector/LeftToLeft.opx"
   },
   {
-    "name": "Connector/LeftToLeftRefused",
+    "name": "Connector/LeftToLeftRightward",
     "base": "Samples/Lots.opx",
-    "note": "left side to left side towards a box further right: the program refuses it",
+    "note": "a connector, left side to left side, from the left box to the right one",
     "commands": [
       "connector left to left between boxes ((0, 1),)"
     ],
     "refused": [],
-    "messages": [
-      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
-    ],
+    "messages": [],
     "dialogs": [],
-    "file": "Connector/LeftToLeftRefused.opx"
+    "file": "Connector/LeftToLeftRightward.opx"
   },
   {
     "name": "Connector/LeftToRight",
@@ -2288,18 +2314,16 @@
     "file": "Connector/RightToRight.opx"
   },
   {
-    "name": "Connector/RightToRightRefused",
+    "name": "Connector/RightToRightLeftward",
     "base": "Samples/Lots.opx",
-    "note": "right side to right side towards a box further left: the program refuses it",
+    "note": "a connector, right side to right side, from the right box to the left one",
     "commands": [
       "connector right to right between boxes ((1, 0),)"
     ],
     "refused": [],
-    "messages": [
-      "Drag FROM the edge of one box TO the edge of another box BEFORE releasing the mouse button.\n\n(The maximum number of connecting lines per box is 4.)\nPress F1 for Help."
-    ],
+    "messages": [],
     "dialogs": [],
-    "file": "Connector/RightToRightRefused.opx"
+    "file": "Connector/RightToRightLeftward.opx"
   },
   {
     "name": "Connector/RightToTop",
@@ -6340,7 +6364,7 @@
     "base": "",
     "note": "a 1 x 0.5 inch metafile pasted over a 200 x 100 picture in a box: one 0x0085 of kind 1, 144 x 72",
     "commands": [
-      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270) over the box's picture"
+      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270), with a DIB, over the box's picture"
     ],
     "build": "orgharness.generate.box_picture()",
     "refused": [],
@@ -6353,7 +6377,7 @@
     "base": "",
     "note": "a 56 044-byte metafile pasted over a picture in a box: one chunk, which the program can't reopen",
     "commands": [
-      "paste a 56044-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270) over the box's picture"
+      "paste a 56044-byte metafile (CF_METAFILEPICT, mapping mode 8, extents 2540 x 1270), with a DIB, over the box's picture"
     ],
     "build": "orgharness.generate.box_picture()",
     "refused": [],
@@ -6366,7 +6390,7 @@
     "base": "",
     "note": "a metafile with no size (negative extents) pasted over a picture in a box: 50 x 50, shown 100 x 100",
     "commands": [
-      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 7, extents -2540 x -1270) over the box's picture"
+      "paste a 72-byte metafile (CF_METAFILEPICT, mapping mode 7, extents -2540 x -1270), with a DIB, over the box's picture"
     ],
     "build": "orgharness.generate.box_picture()",
     "refused": [],

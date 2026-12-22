@@ -232,6 +232,8 @@ static void Dump(OrganizationChartRecord record, int indent)
                 {
                     Console.WriteLine($"{padding}    Header: {Describe(document.Header)}");
                 }
+
+                Print(document.Project.Root, padding + "    ");
             }
             catch (InvalidDataException e)
             {
@@ -257,6 +259,26 @@ static string Fields(Background b) =>
     $"GradientType={b.GradientType}, GradientStyle={b.GradientStyle}, GradientVariant={b.GradientVariant}, " +
     $"TextureFile={b.TextureFile}, PictureFile={b.PictureFile}, AspectRatio={b.AspectRatio}, PatternColor={b.PatternColor}, " +
     $"Picture={(b.Picture is { } p ? Bytes(p) : "null")}, Texture={(b.Texture is { } t ? Bytes(t) : "null")}";
+
+// An OrgPlus 5 object, its properties and the objects inside it (docs/format/property-stream.md).
+static void Print(OrgPlus5Object item, string padding)
+{
+    Console.WriteLine($"{padding}{item}: {string.Join(", ", item.Properties.Select(property => $"{property.Name ?? $"{property.Key}"}={Value(property)}"))}");
+    foreach (var child in item.Children)
+    {
+        Print(child, padding + "  ");
+    }
+}
+
+static string Value(OrgPlus5Property property) => property.Type switch
+{
+    OrgPlus5PropertyType.Int64 => $"{property.Money}",
+    OrgPlus5PropertyType.Double => $"{property.Double}",
+    OrgPlus5PropertyType.Doubles => $"({string.Join(", ", property.Doubles)})",
+    OrgPlus5PropertyType.Empty => "",
+    _ when property.IsText => $"\"{string.Concat(property.Text!.Select(c => char.IsControl(c) ? $"\\x{(int)c:X2}" : $"{c}"))}\"",
+    _ => property.Int32?.ToString() ?? Bytes(property.Data.ToArray()),
+};
 
 static string Bytes(byte[] bytes) =>
     $"{bytes.Length} bytes: {Convert.ToHexString(bytes, 0, Math.Min(bytes.Length, 16))}{(bytes.Length > 16 ? "..." : "")}";

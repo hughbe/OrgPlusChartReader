@@ -76,153 +76,309 @@ public sealed partial class ChartLayout
                 (sa, sb) = (sb, sa);
             }
 
-            int d1 = Offset(r.Distance1), d2 = Offset(r.Distance2), d3 = Offset(r.Distance3);
-            var (x1, y1) = Anchor(a, sa);
-            var (x2, y2) = Anchor(b, sb);
-
-            var (ux1, uy1) = Out(sa);
-            var (ux2, uy2) = Out(sb);
-            bool v1 = uy1 != 0, v2 = uy2 != 0;
-            // Of two ends on the same kind of side, the outer one's stub is the first offset and the other's the third.
-            bool laterOuter = sa == sb && Outward(b, sb) > Outward(a, sa);
-            var pa = ConnectorEdges(a);
-            var pb = ConnectorEdges(b);
-            // Two tops or bottoms that don't face each other go round the boxes: two of a kind when the outer end is
-            // over the other box, round its right; a top and a bottom when the boxes overlap across, round the end's
-            // box's right, or its left when that would run through the start's box.
-            int roundSide = sa != sb && Within(pb.OutlineRight + d2, pa) ? -1 : 1;
-            bool roundAbout = v1 && v2 && !((y2 - y1) * uy1 > 0 && (y1 - y2) * uy2 > 0)
-                && (sa != sb ? pa.OutlineLeft < pb.OutlineRight && pb.OutlineLeft < pa.OutlineRight : laterOuter ? Over(x2, pa) : Over(x1, pb));
-
-            // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
-            // and the end drawn from also when its box's top is (docs/rendering/connectors.md); to the right, the way the route goes,
-            // when it goes round the right.
-            int e1 = laterOuter ? d3 : d1, e2 = laterOuter ? d1 : d3;
-            int sy1 = y1 + e1 * uy1;
-            bool corner = v1 && !v2 && (y2 - sy1) * uy1 >= 0 && (x1 - (x2 + e2 * ux2)) * ux2 >= 0;
-            int sideStub = SideStub(x2, ux2, d2, sy1, y2, pa);
-            bool startMoved = v1 && Taken(a, ConnectorRecord.Anchor.Top);
-            if (startMoved)
-            {
-                // The way the route first goes.
-                x1 += (roundAbout ? roundSide : Toward(x1, v2 || corner ? x2 : sideStub)) * TakenOffset;
-            }
-
-            if (v2 && Taken(b, sb))
-            {
-                x2 += (roundAbout ? roundSide : Toward(x2, x1)) * TakenOffset;
-            }
-
-            int sx1 = x1 + e1 * ux1;
-            int sx2 = x2 + e2 * ux2, sy2 = y2 + e2 * uy2;
-            bool facing = (x2 - x1) * ux1 + (y2 - y1) * uy1 > 0 && (x1 - x2) * ux2 + (y1 - y2) * uy2 > 0;
-            var points = new List<int>();
-            bool round = false;
-            bool above = pa.OutlineBottom < pb.OutlineTop || pb.OutlineBottom < pa.OutlineTop;
-            if (roundAbout)
-            {
-                int far = Side(sa != sb || laterOuter ? pb : pa, roundSide);
-                int xm = far + roundSide * (d2 + (startMoved ? TakenOffset : 0));
-                points.AddRange(new[] { x1, y1, x1, sy1, xm, sy1, xm, sy2, x2, sy2, x2, y2 });
-            }
-            else if (v1 && v2)
-            {
-                if (uy1 == uy2)
-                {
-                    // Joined across the first offset beyond the outer of the two.
-                    int y = (uy1 > 0 ? Math.Max(y1, y2) : Math.Min(y1, y2)) + d1 * uy1;
-                    points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
-                }
-                else if (facing)
-                {
-                    // A bottom above a top: across the first offset below the bottom, but at most 1 above the top.
-                    int y = Math.Min(y2 + d1, y1 - 1);
-                    points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
-                }
-                else
-                {
-                    int xm = x1 + Math.Sign(x2 - x1) * d2;
-                    points.AddRange(new[] { x1, y1, sx1, sy1, xm, sy1, xm, sy2, sx2, sy2, x2, y2 });
-                }
-            }
-            else if (v1)
-            {
-                if ((y2 - sy1) * uy1 >= 0 && (x1 - sx2) * ux2 >= 0)
-                {
-                    points.AddRange(new[] { x1, y1, x1, y2, x2, y2 });
-                }
-                else
-                {
-                    points.AddRange(new[] { x1, y1, sx1, sy1, sideStub, sy1, sideStub, y2, x2, y2 });
-                }
-            }
-            else if (y1 == y2 && (x2 - x1) * ux1 > 0 && (x1 - x2) * ux2 > 0)
-            {
-                // Straight across; 4 lower when either side is taken.
-                int y = Taken(a, sa) || Taken(b, sb) ? y1 + TakenOffset : y1;
-                points.AddRange(new[] { x1, y, x2, y });
-            }
-            else if (facing)
-            {
-                // Sides facing each other at different heights: the turn is the first offset out from the end.
-                int x = x2 + d1 * ux2;
-                points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
-            }
-            else if (laterOuter
-                ? (sx2 - x1) * ux1 >= 0 && (y1 < pb.OutlineTop || y1 > pb.OutlineBottom)
-                : (sx1 - x2) * ux2 >= 0 && (y2 < pa.OutlineTop || y2 > pa.OutlineBottom))
-            {
-                // One turn, at the outer end's stub, when the other end's height is clear of the outer box.
-                int x = laterOuter ? sx2 : sx1;
-                points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
-            }
-            else if (above)
-            {
-                // Sides of boxes one above another: across between them, the middle offset from the start (as moved
-                // aside, below) towards the other end.
-                int sign = Math.Sign(y2 - y1);
-                int y = y1 + sign * (d2 + (Taken(a, sa) ? TakenOffset : 0));
-                points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
-            }
-            else
-            {
-                // Round the boxes: below both, or above both when the end is higher than the start.
-                round = true;
-                int y = y2 < y1
-                    ? Math.Min(ConnectorEdges(a).OutlineTop, ConnectorEdges(b).OutlineTop) - d2
-                    : Math.Max(ConnectorEdges(a).OutlineBottom, ConnectorEdges(b).OutlineBottom) + d2;
-                points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
-            }
-
-            // A side end on a side taken by the box's lines is left 4 nearer the route's next turn, and a route round
-            // from such a start to the other kind of side is 4 further out.
-            bool straight = points.Count == 4;
-            bool outerA = !v1 && !straight && Taken(a, sa), outerB = !v2 && !straight && Taken(b, sb);
-            if (round && outerA && sa != sb)
-            {
-                int dy = Math.Sign(points[5] - points[1]) * TakenOffset;
-                points[5] += dy;
-                points[7] += dy;
-            }
-
-            if (outerA && points.Count >= 6)
-            {
-                int dy = Math.Sign(points[5] - points[1]) * TakenOffset;
-                points[1] += dy;
-                points[3] += dy;
-            }
-
-            int n = points.Count;
-            if (outerB && n >= 6)
-            {
-                int dy = Math.Sign(points[n - 5] - points[n - 1]) * TakenOffset;
-                points[n - 1] += dy;
-                points[n - 3] += dy;
-            }
+            var points = RawPath(a, sa, b, sb, Offset(r.Distance1), Offset(r.Distance2), Offset(r.Distance3));
             paths[c] = new ConnectorPath(c, Simplify(points), reversed, sa == sb && Outward(a, sa) > Outward(b, sb));
         }
 
         return paths;
+    }
+
+    /// <summary>
+    /// A connector's offsets once the program has routed it (<c>0x44FFA1</c>;
+    /// docs/rendering/connectors.md#routing-sets-the-offsets): an unset offset takes the stub of the start box's group,
+    /// and the offset the route sizes from the boxes is set to half their gap when any was unset, or else brought
+    /// within the gap. The boxes are indexes in <see cref="Chart.Boxes"/>; a connector just drawn has all three unset.
+    /// </summary>
+    internal (int D1, int D2, int D3) Route(int a, ConnectorRecord.Anchor sa, int b, ConnectorRecord.Anchor sb, int d1, int d2, int d3)
+        => Route(this, a, sa, this, b, sb, d1, d2, d3);
+
+    /// <summary>
+    /// As <see cref="Route(int, ConnectorRecord.Anchor, int, ConnectorRecord.Anchor, int, int, int)"/>, with each end's
+    /// box as a layout of its own placed it: the program keeps each end's rectangle in the connector, and after an edit
+    /// routes it once with only the start's updated (<c>0x453D28</c>).
+    /// </summary>
+    internal static (int D1, int D2, int D3) Route(ChartLayout la, int a, ConnectorRecord.Anchor sa, ChartLayout lb, int b, ConnectorRecord.Anchor sb,
+        int d1, int d2, int d3)
+    {
+        bool unset = d1 == 0 || d2 == 0 || d3 == 0;
+        if (unset)
+        {
+            // The line-to-box gap of the start box's group, 4 more when under 9 and else 4 less (0x44F1E4).
+            int gap = la.Read.Groups[la._chart.Groups[la.GroupOf(a)].Id]?.LineToBox ?? 22;
+            int stub = gap < 9 ? gap + 4 : gap - 4;
+            if (d1 == 0) d1 = stub;
+            if (d2 == 0) d2 = stub;
+            if (d3 == 0) d3 = stub;
+        }
+
+        if (Rank(sb) < Rank(sa))
+        {
+            (a, b) = (b, a);
+            (sa, sb) = (sb, sa);
+            (la, lb) = (lb, la);
+        }
+
+        var (s, e) = (la.RouterEdges(a), lb.RouterEdges(b));
+        int takenS = la.Taken(a, sa) ? TakenOffset : 0, takenE = lb.Taken(b, sb) ? TakenOffset : 0;
+        bool across = sa == ConnectorRecord.Anchor.Left && sb == ConnectorRecord.Anchor.Right;
+        if (!across && !(sa == ConnectorRecord.Anchor.Top && sb == ConnectorRecord.Anchor.Bottom))
+            return (d1, d2, d3);
+
+        // Along the sides' direction (x for left and right, y for top and bottom), and the other way.
+        int sNear = across ? s.Left : s.Top, eFar = across ? e.Right : e.Bottom;
+        int sMid = across ? s.Top + (s.Bottom - s.Top) / 2 : s.Left + (s.Right - s.Left) / 2;
+        int eMid = across ? e.Top + (e.Bottom - e.Top) / 2 : e.Left + (e.Right - e.Left) / 2;
+        if (eFar < sNear)
+        {
+            // Facing each other: a straight line when the ends are within 8 of level, else the turn half way across
+            // the gap (the start's middle moved 4 when either side is taken, for top and bottom alone).
+            int moved = !across && (takenS != 0 || takenE != 0) ? TakenOffset : 0;
+            if (Math.Abs(sMid + moved - eMid) < 8)
+                return (d1, d2, d3);
+            int half = (sNear - eFar) / 2;
+            if (unset)
+                d1 = half;
+            else if (d1 >= 2 * half)
+                d1 = 2 * half - 1;
+            else if (d1 <= 0)
+                d1 = half;
+            return (d1, d2, d3);
+        }
+
+        bool apart = across ? s.Bottom < e.Top || e.Bottom < s.Top : s.Right < e.Left || e.Right < s.Left;
+        if (apart)
+        {
+            // Beside each other: across half way between the ends, as moved off taken sides.
+            int sign = sMid < eMid ? 1 : -1;
+            int hs = (eMid - sign * takenE - (sMid + sign * takenS)) / 2;
+            int h = Math.Abs(hs);
+            if (unset)
+                d2 = h;
+            else if (d2 >= 2 * h)
+                d2 = 2 * h - 1;
+            else if (d2 <= 0 && hs < 1)
+                d2 = h;
+        }
+
+        return (d1, d2, d3);
+    }
+
+    // A connector's corners from end a's side sa to end b's sb, as the program's route (0x44FFA1) gives its segments:
+    // before corners that repeat or stand in a straight run are dropped.
+    private List<int> RawPath(int a, ConnectorRecord.Anchor sa, int b, ConnectorRecord.Anchor sb, int d1, int d2, int d3)
+    {
+        var (x1, y1) = Anchor(a, sa);
+        var (x2, y2) = Anchor(b, sb);
+
+        var (ux1, uy1) = Out(sa);
+        var (ux2, uy2) = Out(sb);
+        bool v1 = uy1 != 0, v2 = uy2 != 0;
+        // Of two ends on the same kind of side, the outer one's stub is the first offset and the other's the third.
+        bool laterOuter = sa == sb && Outward(b, sb) > Outward(a, sa);
+        var pa = ConnectorEdges(a);
+        var pb = ConnectorEdges(b);
+        // Two tops or bottoms that don't face each other go round the boxes: two of a kind when the outer end is
+        // over the other box, round its right; a top and a bottom when the boxes overlap across, round the end's
+        // box's right, or its left when that would run through the start's box.
+        int roundSide = sa != sb && Within(pb.OutlineRight + d2, pa) ? -1 : 1;
+        bool roundAbout = v1 && v2 && !((y2 - y1) * uy1 > 0 && (y1 - y2) * uy2 > 0)
+            && (sa != sb ? pa.OutlineLeft < pb.OutlineRight && pb.OutlineLeft < pa.OutlineRight : laterOuter ? Over(x2, pa) : Over(x1, pb));
+
+        // A top or bottom end is moved 4 towards the other end when its side is taken by the box's own lines,
+        // and the end drawn from also when its box's top is (docs/rendering/connectors.md); to the right, the way the route goes,
+        // when it goes round the right.
+        int e1 = laterOuter ? d3 : d1, e2 = laterOuter ? d1 : d3;
+        int sy1 = y1 + e1 * uy1;
+        bool corner = v1 && !v2 && (y2 - sy1) * uy1 >= 0 && (x1 - (x2 + e2 * ux2)) * ux2 >= 0;
+        int sideStub = SideStub(x2, ux2, d2, sy1, y2, pa);
+        bool startMoved = v1 && Taken(a, ConnectorRecord.Anchor.Top);
+        if (startMoved)
+        {
+            // The way the route first goes.
+            x1 += (roundAbout ? roundSide : Toward(x1, v2 || corner ? x2 : sideStub)) * TakenOffset;
+        }
+
+        if (v2 && Taken(b, sb))
+        {
+            x2 += (roundAbout ? roundSide : Toward(x2, x1)) * TakenOffset;
+        }
+
+        int sx1 = x1 + e1 * ux1;
+        int sx2 = x2 + e2 * ux2, sy2 = y2 + e2 * uy2;
+        bool facing = (x2 - x1) * ux1 + (y2 - y1) * uy1 > 0 && (x1 - x2) * ux2 + (y1 - y2) * uy2 > 0;
+        var points = new List<int>();
+        bool round = false;
+        bool above = pa.OutlineBottom < pb.OutlineTop || pb.OutlineBottom < pa.OutlineTop;
+        if (roundAbout)
+        {
+            int far = Side(sa != sb || laterOuter ? pb : pa, roundSide);
+            int xm = far + roundSide * (d2 + (startMoved ? TakenOffset : 0));
+            points.AddRange(new[] { x1, y1, x1, sy1, xm, sy1, xm, sy2, x2, sy2, x2, y2 });
+        }
+        else if (v1 && v2)
+        {
+            if (uy1 == uy2)
+            {
+                // Joined across the first offset beyond the outer of the two.
+                int y = (uy1 > 0 ? Math.Max(y1, y2) : Math.Min(y1, y2)) + d1 * uy1;
+                points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
+            }
+            else if (facing)
+            {
+                // A bottom above a top: across the first offset below the bottom, but at most 1 above the top.
+                int y = Math.Min(y2 + d1, y1 - 1);
+                points.AddRange(new[] { x1, y1, x1, y, x2, y, x2, y2 });
+            }
+            else
+            {
+                int xm = x1 + Math.Sign(x2 - x1) * d2;
+                points.AddRange(new[] { x1, y1, sx1, sy1, xm, sy1, xm, sy2, sx2, sy2, x2, y2 });
+            }
+        }
+        else if (v1)
+        {
+            if ((y2 - sy1) * uy1 >= 0 && (x1 - sx2) * ux2 >= 0)
+            {
+                points.AddRange(new[] { x1, y1, x1, y2, x2, y2 });
+            }
+            else
+            {
+                points.AddRange(new[] { x1, y1, sx1, sy1, sideStub, sy1, sideStub, y2, x2, y2 });
+            }
+        }
+        else if (y1 == y2 && (x2 - x1) * ux1 > 0 && (x1 - x2) * ux2 > 0)
+        {
+            // Straight across; 4 lower when either side is taken.
+            int y = Taken(a, sa) || Taken(b, sb) ? y1 + TakenOffset : y1;
+            points.AddRange(new[] { x1, y, x2, y });
+        }
+        else if (facing)
+        {
+            // Sides facing each other at different heights: the turn is the first offset out from the end.
+            int x = x2 + d1 * ux2;
+            points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
+        }
+        else if (laterOuter
+            ? (sx2 - x1) * ux1 >= 0 && (y1 < pb.OutlineTop || y1 > pb.OutlineBottom)
+            : (sx1 - x2) * ux2 >= 0 && (y2 < pa.OutlineTop || y2 > pa.OutlineBottom))
+        {
+            // One turn, at the outer end's stub, when the other end's height is clear of the outer box.
+            int x = laterOuter ? sx2 : sx1;
+            points.AddRange(new[] { x1, y1, x, y1, x, y2, x2, y2 });
+        }
+        else if (above)
+        {
+            // Sides of boxes one above another: across between them, the middle offset from the start (as moved
+            // aside, below) towards the other end.
+            int sign = Math.Sign(y2 - y1);
+            int y = y1 + sign * (d2 + (Taken(a, sa) ? TakenOffset : 0));
+            points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
+        }
+        else
+        {
+            // Round the boxes: below both, or above both when the end is higher than the start.
+            round = true;
+            int y = y2 < y1
+                ? Math.Min(ConnectorEdges(a).OutlineTop, ConnectorEdges(b).OutlineTop) - d2
+                : Math.Max(ConnectorEdges(a).OutlineBottom, ConnectorEdges(b).OutlineBottom) + d2;
+            points.AddRange(new[] { x1, y1, sx1, sy1, sx1, y, sx2, y, sx2, sy2, x2, y2 });
+        }
+
+        // A side end on a side taken by the box's lines is left 4 nearer the route's next turn, and a route round
+        // from such a start to the other kind of side is 4 further out.
+        bool straight = points.Count == 4;
+        bool outerA = !v1 && !straight && Taken(a, sa), outerB = !v2 && !straight && Taken(b, sb);
+        if (round && outerA && sa != sb)
+        {
+            int dy = Math.Sign(points[5] - points[1]) * TakenOffset;
+            points[5] += dy;
+            points[7] += dy;
+        }
+
+        if (outerA && points.Count >= 6)
+        {
+            int dy = Math.Sign(points[5] - points[1]) * TakenOffset;
+            points[1] += dy;
+            points[3] += dy;
+        }
+
+        int n = points.Count;
+        if (outerB && n >= 6)
+        {
+            int dy = Math.Sign(points[n - 5] - points[n - 1]) * TakenOffset;
+            points[n - 1] += dy;
+            points[n - 3] += dy;
+        }
+        return points;
+    }
+
+    /// <summary>
+    /// A routed connector's offsets once the program has kept it on the pages (<c>0x453D28</c>, <c>0x4534E0</c>;
+    /// docs/rendering/connectors.md#kept-on-the-pages): of a route of three, four or five segments, the first segment,
+    /// the fourth of four, and the third and fifth of five are checked against the area within the margins, and each
+    /// that runs past an edge has its offset (the first, second, second and third) cut by how far past it runs and 2
+    /// more, to at least 1. The program then routes it again.
+    /// </summary>
+    internal (int D1, int D2, int D3) KeepOnPages(int a, ConnectorRecord.Anchor sa, int b, ConnectorRecord.Anchor sb, int d1, int d2, int d3,
+        int left, int top, int right, int bottom)
+    {
+        var (ra, rsa, rb, rsb) = Rank(sb) < Rank(sa) ? (b, sb, a, sa) : (a, sa, b, sb);
+        var points = RawPath(ra, rsa, rb, rsb, d1, d2, d3);
+        int segments = points.Count / 2 - 1;
+        Span<int> offsets = stackalloc int[] { d1, d2, d3 };
+        bool changed = false;
+        foreach (int segment in segments switch { 3 => [0], 4 => [0, 3], 5 => [0, 2, 4], _ => Array.Empty<int>() })
+        {
+            int x1 = points[2 * segment], y1 = points[2 * segment + 1], x2 = points[2 * segment + 2], y2 = points[2 * segment + 3];
+            int past = 0;
+            if (y1 == y2)
+            {
+                if (Math.Min(x1, x2) < left)
+                    past = left - Math.Min(x1, x2) + 2;
+                else if (right < Math.Max(x1, x2))
+                    past = Math.Max(x1, x2) - right + 2;
+            }
+            else if (Math.Min(y1, y2) < top)
+            {
+                past = top - Math.Min(y1, y2) + 2;
+            }
+            else if (bottom < Math.Max(y1, y2))
+            {
+                past = Math.Max(y1, y2) - bottom + 2;
+            }
+
+            if (past == 0)
+                continue;
+            int which = segment switch { 0 => 0, 4 => 2, _ => 1 };
+            offsets[which] = Math.Max(1, offsets[which] - past);
+            changed = true;
+        }
+
+        return changed ? Route(a, sa, b, sb, offsets[0], offsets[1], offsets[2]) : (d1, d2, d3);
+    }
+
+    // The group entry a box stands at.
+    internal (int Group, int Index)? EntryOfBox(int box)
+    {
+        foreach (var group in Read.Groups)
+        {
+            if (group is null)
+                continue;
+            for (int i = 0; i < group.Count; i++)
+            {
+                if ((uint)group.Entries[i].Box < (uint)Boxes.Length && BoxAt(group.Id, i) == box && (group.Entries[i].Flags & Layout.EntryFlags.Silent) == 0)
+                    return (group.Id, i);
+            }
+        }
+
+        return null;
+    }
+
+    // A box's rectangle as the connector router holds it: its outline, or a box enclosing a group its own part.
+    private (int Left, int Top, int Right, int Bottom) RouterEdges(int box)
+    {
+        var p = ConnectorEdges(box);
+        return (p.OutlineLeft, p.OutlineTop, p.OutlineRight, p.Encloses ? p.OwnBottom - 1 : p.OutlineBottom);
     }
 
     /// <summary>A segment offset as drawn: 0 is drawn as 22 (docs/rendering/connectors.md#offsets).</summary>
