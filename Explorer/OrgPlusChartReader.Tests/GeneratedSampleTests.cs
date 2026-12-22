@@ -71,7 +71,7 @@ public class GeneratedSampleTests
             return;
         }
 
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         Assert.Equal((int)chart.PageSetup.AnchorX, layout.Pages.AnchorX);
     }
 
@@ -181,7 +181,7 @@ public class GeneratedSampleTests
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
         Assert.Equal("John Quincy Public, Jr.", chart.Boxes[0].Fields[0].Text); // stored as typed
-        Assert.Contains(Texts(ChartLayout.Compute(chart, FontCatalog.Mac())), t => t.Box == 0 && t.Text == shown);
+        Assert.Contains(Texts(ChartLayout.Compute(chart, FontCatalog.Installed)), t => t.Box == 0 && t.Text == shown);
     }
 
     [Theory]
@@ -192,7 +192,7 @@ public class GeneratedSampleTests
     public void ShapedWrappingRoot_WrapsAtTheWidthItsLevelHad(string name, string[] lines, int width, int height)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", name + ".opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         Assert.Equal(lines, Texts(layout).Where(t => t.Box == 0).OrderBy(t => t.Y).Select(t => t.Text));
         var root = layout.Boxes[0];
         Assert.Equal((width, height), (root.OutlineRight - root.OutlineLeft, root.OutlineBottom - root.OutlineTop));
@@ -602,7 +602,7 @@ public class GeneratedSampleTests
         // group out again as a row, and the program accepts the chart. The fills are the program's.
         var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", sample + ".opx")));
         Flatten(file.Records).OfType<GroupLayoutRecord>().ElementAt(2).Style = 33;
-        var layout = ChartLayout.Compute(file, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(file, FontCatalog.Installed);
         Assert.Equal(LayoutResult.Done, layout.Result);
         Assert.Equal(0, layout.Read.Groups[2]!.Style);
         var drawn = new List<string>();
@@ -624,7 +624,7 @@ public class GeneratedSampleTests
         var file = new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Style", "NestedEnclosuresWidenRoot.opx")));
         Flatten(file.Records).OfType<GroupLayoutRecord>().ElementAt(2).Style = 33;
         var chart = Chart.From(file);
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         int root = chart.Groups[chart.RootGroup].Boxes[0];
         int stacked = chart.Groups[chart.Boxes[root].ChildGroups[0]].Boxes[0];
         int enclosed = chart.Groups[chart.Boxes[stacked].ChildGroups[0]].Boxes[0];
@@ -648,7 +648,7 @@ public class GeneratedSampleTests
         }
 
         var chart = Chart.From(file);
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         Assert.Equal(575, layout.Boxes[chart.Groups[chart.RootGroup].Boxes[0]].OutlineLeft);
     }
 
@@ -1021,7 +1021,7 @@ public class GeneratedSampleTests
 
         Assert.True(replaced > 0);
         var chart = Chart.From(new OrganizationChart(data));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         var p = layout.Boxes[0];
         Assert.Equal((rules, width, height), (LinesInside(layout).Count(), p.OutlineRight - p.OutlineLeft, p.OutlineBottom - p.OutlineTop));
     }
@@ -1042,7 +1042,7 @@ public class GeneratedSampleTests
     private static (Chart Chart, ChartLayout Layout) Laid(string folder, string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", folder, $"{name}.opx"))));
-        return (chart, ChartLayout.Compute(chart, FontCatalog.Mac()));
+        return (chart, ChartLayout.Compute(chart, FontCatalog.Installed));
     }
 
     [Theory]
@@ -1053,7 +1053,7 @@ public class GeneratedSampleTests
         // docs/rendering/drawing.md#the-title: wrapped to the width between the margins less 4 each side, between
         // words or within a word too long on its own, and the chart starts below all its lines.
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", $"{name}.opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         Assert.Equal(lines, Texts(layout).Where(t => t.Box == -1).Select(t => t.Text));
         Assert.Equal(top, layout.Boxes[0].OutlineTop);
     }
@@ -1063,7 +1063,7 @@ public class GeneratedSampleTests
     {
         // A plain box holding only "x" (which shares its width and height, as boxes do by default): 18 + 16 wide.
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Text", "NarrowText.opx"))));
-        var box = ChartLayout.Compute(chart, FontCatalog.Mac()).Boxes[0];
+        var box = ChartLayout.Compute(chart, FontCatalog.Installed).Boxes[0];
         Assert.Equal(36, box.OutlineRight - box.OutlineLeft);
     }
 
@@ -1073,7 +1073,7 @@ public class GeneratedSampleTests
         // An octagonal box with only "x": its text counts as 18 wide, so the box is 34 + 2e wide with e = 4 (from 34, not
         // the 3 its text's own width gives), and the x is 4 down from its top inset: where the program prints it.
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Shape", "OctagonNarrowText.opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         var box = layout.Boxes[0];
         Assert.Equal((44, 59), (box.OutlineRight - box.OutlineLeft, box.OutlineBottom - box.OutlineTop));
         Assert.Equal(124, Assert.Single(Texts(layout), t => t.Box == 0).Y);
@@ -1090,7 +1090,7 @@ public class GeneratedSampleTests
         Assert.Equal((0, 1, offsetX, offsetY, 158, 152),
             (anchor.GroupId, anchor.BoxIndex, anchor.OffsetX, anchor.OffsetY, anchor.BoxWidth, anchor.BoxHeight));
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Draw", name + ".opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         var (box, shape) = (layout.Boxes[chart.Shapes[0].AnchorBox], layout.Shapes![0]);
         Assert.Equal(((box.Left + box.Right) / 2 + offsetX, (box.Top + box.Bottom) / 2 + offsetY),
             ((shape.Left + shape.Right) / 2, (shape.Top + shape.Bottom) / 2));
@@ -1116,7 +1116,7 @@ public class GeneratedSampleTests
         var thin = Chart.From(new OrganizationChart(data));
         var saved = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Draw", "LineThin.opx"))));
         Assert.Equal(303u, thin.Shapes[0].Record.Bottom);
-        var (a, b) = (ChartLayout.Compute(thin, FontCatalog.Mac()).Shapes![0], ChartLayout.Compute(saved, FontCatalog.Mac()).Shapes![0]);
+        var (a, b) = (ChartLayout.Compute(thin, FontCatalog.Installed).Shapes![0], ChartLayout.Compute(saved, FontCatalog.Installed).Shapes![0]);
         Assert.Equal((b.Left, b.Top, b.Right, b.Bottom), (a.Left, a.Top, a.Right, a.Bottom));
         Assert.Equal(10, a.Bottom - a.Top);
     }
@@ -1317,7 +1317,7 @@ public class GeneratedSampleTests
         // It stands in the row, its groups hanging from the lowest box's outline, and a column below it leaves its line
         // (docs/rendering/rows.md#silent-positions).
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPosition.opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         int silent = Array.FindIndex(chart.Boxes, b => b.Type == BoxRecord.BoxType.SilentPosition);
         int below = chart.Groups[chart.Boxes[silent].ChildGroups[0]].Boxes[0];
         int beside = chart.Groups[chart.Boxes[silent].Group].Boxes[0];
@@ -1336,7 +1336,7 @@ public class GeneratedSampleTests
         // its room, so the chart's top box starts at 86 (docs/rendering/drawing.md#the-title).
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "TextImport", "Tab.opx"))));
         Assert.Equal("Chart Title", chart.TitleParts.Single(p => p.Index == 1).Text);
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         Assert.DoesNotContain(Texts(layout), t => t.Text == "Chart Title");
         Assert.Equal(86, layout.Boxes.Min(b => b.OutlineTop));
     }
@@ -1387,8 +1387,8 @@ public class GeneratedSampleTests
 
         var chart = Chart.From(file);
         Assert.Contains(chart.Groups, g => g.Style == own && g.LaidOutStyle == saved);
-        var original = ChartLayout.Compute(new OrganizationChart(bytes), FontCatalog.Mac()).Draw();
-        var drawn = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+        var original = ChartLayout.Compute(new OrganizationChart(bytes), FontCatalog.Installed).Draw();
+        var drawn = ChartLayout.Compute(chart, FontCatalog.Installed).Draw();
         Assert.Equal(original.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)), drawn.Primitives.Select(p => (p.Kind, p.X1, p.Y1, p.X2, p.Y2)));
     }
 
@@ -1414,7 +1414,7 @@ public class GeneratedSampleTests
     private static HashSet<string> HiddenBoxLines(string name)
     {
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Layout", name + ".opx"))));
-        var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+        var drawing = ChartLayout.Compute(chart, FontCatalog.Installed).Draw();
         var lines = new HashSet<string>();
         foreach (var p in drawing.Primitives.Where(p => p.Kind == PrimitiveKind.Line))
         {
@@ -1461,7 +1461,7 @@ public class GeneratedSampleTests
         // Between two boxes of a column it takes a row with no height, offset 16 below the box above's outline, and the
         // next box stands offset 16 below what hangs from it (docs/rendering/rows.md#in-a-column).
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPositionInColumn.opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         int silent = Array.FindIndex(chart.Boxes, b => b.Type == BoxRecord.BoxType.SilentPosition);
         var column = chart.Groups[chart.Boxes[silent].Group].Boxes;
         int below = chart.Groups[chart.Boxes[silent].ChildGroups[0]].Boxes[0];
@@ -1477,7 +1477,7 @@ public class GeneratedSampleTests
         // The first silent position's column is packed box by box, so the second's line stands 23 from the column below
         // its middle box, which is beside the second's box rather than its line (docs/rendering/rows.md#silent-positions).
         var chart = Chart.From(new OrganizationChart(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "SilentPositionsBesideColumns.opx"))));
-        var layout = ChartLayout.Compute(chart, FontCatalog.Mac());
+        var layout = ChartLayout.Compute(chart, FontCatalog.Installed);
         var silents = Enumerable.Range(0, chart.Boxes.Length).Where(b => chart.Boxes[b].Type == BoxRecord.BoxType.SilentPosition).ToList();
         IEnumerable<int> Subtree(int b) => chart.Boxes[b].ChildGroups.SelectMany(g => chart.Groups[g].Boxes).SelectMany(c => Subtree(c).Prepend(c));
         Assert.Equal(23, layout.Boxes[silents[1]].Left - Subtree(silents[0]).Max(b => layout.Boxes[b].OutlineRight));
@@ -1796,7 +1796,7 @@ public class GeneratedSampleTests
     }
 
     private static ChartLayout Layout(string sample) => ChartLayout.Compute(new OrganizationChart(
-        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", sample + ".opx"))), FontCatalog.Mac());
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", sample + ".opx"))), FontCatalog.Installed);
 
     [Fact]
     public void GeneratedSample_HasTheProgramsHeaderAndSettings()

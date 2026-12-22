@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// and the title's parts are each one. An object is stored in place of the slot's last, the objects after it moved
 /// to make room, or else after the last object.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed class TextCollection
 {
     /// <summary>How many objects a collection has room for.</summary>

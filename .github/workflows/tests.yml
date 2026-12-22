@@ -13,7 +13,7 @@ concurrency:
 jobs:
   csharp:
     name: C# reader, layout and renderer
-    # The layout measures text with macOS's TrueType fonts (FontCatalog.Mac), as the goldens were made.
+    # The layout measures text with macOS's TrueType fonts, as the goldens were made.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +26,26 @@ jobs:
           dotnet build Explorer/OrgPlusChartReader.Benchmarks -v q
       - name: Test
         run: dotnet test Explorer/OrgPlusChartReader.Tests --logger "console;verbosity=minimal"
+      - name: Pack
+        run: dotnet pack Explorer/OrgPlusChartReader -c Release -o out
+
+  fonts:
+    name: Fonts (${{ matrix.os }})
+    # The rest of the tests compare text with macOS's fonts, so only the font lookup runs on the other systems.
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install the Liberation fonts
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fonts-liberation
+      - name: Test
+        run: dotnet test Explorer/OrgPlusChartReader.Tests --filter "FullyQualifiedName~FontCatalogTests|FullyQualifiedName~PublicApiTests" --logger "console;verbosity=minimal"
 
   explorer:
     name: Windows Forms explorer

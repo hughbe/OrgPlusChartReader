@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- The tests compare the layout engine with the program (docs/library.md#the-layout-engine). -->
+    <NoWarn>$(NoWarn);OPX1000</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

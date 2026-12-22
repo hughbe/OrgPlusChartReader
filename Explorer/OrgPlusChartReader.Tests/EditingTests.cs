@@ -21,7 +21,7 @@ public class EditingTests
         return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(stream)!;
     });
 
-    private static readonly FontCatalog Fonts = FontCatalog.Mac();
+    private static readonly FontCatalog Fonts = FontCatalog.Installed;
 
     // Whether the program said something containing the text while making the case.
     private static bool Says(JsonElement edit, string text) =>

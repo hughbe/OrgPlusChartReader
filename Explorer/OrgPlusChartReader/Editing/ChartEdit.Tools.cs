@@ -380,7 +380,7 @@ internal sealed partial class ChartEdit
         // A group command on a group a group command left selected acts on the selection as it stands, as the
         // program's next command does: a group style rebuilds the group's lines unselected, and a Boxes command
         // after it leaves them so.
-        if (whole && _info.CurrentBoxGroupId == -1 && WhollySelected(group))
+        if (whole && _info!.CurrentBoxGroupId == -1 && WhollySelected(group))
         {
             change(this, group, index);
             MarkUp(group);

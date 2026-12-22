@@ -21,7 +21,7 @@ public class GroupReaderTests
         var file = WithFonts(Lots, (0, "Helvetica"), (1, "Courier"), (2, "Nonesuch"), (4, "Symbol"), (5, "times new roman"));
         var read = GroupReader.Read(new OrganizationChart(file));
 
-        var families = FontCatalog.InstalledFamilies;
+        var families = FontCatalog.Families;
         Assert.Equal(new[] { "Arial", "Verdana", "Verdana", null, "Wingdings", "Times New Roman" },
             read.Faces.Select(f => f < 0 ? null : families[f]));
     }
@@ -42,7 +42,7 @@ public class GroupReaderTests
     {
         // docs/rendering/text-control.md#making-the-control: font 0 at 14 points, measured 32,000 wide.
         var read = GroupReader.Read(new OrganizationChart(Lots));
-        var layout = GroupLayout.Open(read, FontCatalog.Mac());
+        var layout = GroupLayout.Open(read, FontCatalog.Installed);
         layout.MakeControl();
 
         var blank = layout.Blank!.Value;

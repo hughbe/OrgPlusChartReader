@@ -24,7 +24,7 @@ public class TextControlTests
         return JsonDocument.Parse(stream).RootElement.EnumerateArray().Select(c => c.Clone()).ToArray();
     });
 
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
 
     [Fact]
     public void MatchesTheProgram()

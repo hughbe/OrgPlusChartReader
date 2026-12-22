@@ -42,7 +42,7 @@ foreach (var record in chart.Records)
     Console.WriteLine(record.Id);
 }
 
-var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+var drawing = ChartLayout.Compute(chart, FontCatalog.Installed).Draw();
 File.WriteAllBytes("chart.png", drawing.ToPng(dpi: 96));
 File.WriteAllText("chart.svg", drawing.ToSvg());
 ```

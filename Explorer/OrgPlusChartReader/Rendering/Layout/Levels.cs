@@ -1,7 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace OrgPlusChartReader.Rendering.Layout;
 
 /// <summary>Where a level's shared size stands in the sizing (docs/rendering/box-size.md#shared-sizes).</summary>
 [Flags]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum LevelFlags : uint
 {
     None = 0,
@@ -20,6 +23,7 @@ public enum LevelFlags : uint
 }
 
 /// <summary>One of a level's two shared sizes, its width or its height, and the box that set it.</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct LevelSize
 {
     /// <summary>❓ Nonzero for a level that takes part: mostly how many boxes the level has.</summary>
@@ -41,6 +45,7 @@ public struct LevelSize
 /// no levels but has room for one: its boxes share through it, but the sizing never measures them again, so each box
 /// takes only the sizes of the boxes measured before it (docs/rendering/box-size.md#a-chart-of-top-level-boxes-only).
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed class Levels(int count, int room)
 {
     public LevelSize[] Width = new LevelSize[Math.Max(count, room)];

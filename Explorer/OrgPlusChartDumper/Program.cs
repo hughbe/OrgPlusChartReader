@@ -93,7 +93,7 @@ try
     {
         // Lay the chart out and draw it as the program prints it (docs/library.md#rendering), measuring text with the
         // fonts macOS has; write it as SVG, as a PNG painted as GDI would, or both.
-        var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+        var drawing = ChartLayout.Compute(chart, FontCatalog.Installed).Draw();
         if (Option("--svg") is { } svgPath)
         {
             using (var file = File.Create(svgPath))

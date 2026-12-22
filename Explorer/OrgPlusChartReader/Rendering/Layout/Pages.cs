@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace OrgPlusChartReader.Rendering.Layout;
 
 /// <summary>
@@ -5,6 +7,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// (docs/rendering/page.md): the pagination across (<c>0x4D23C0</c>), the title layout (<c>0x4D3558</c>), which ends
 /// with the pagination down, then both again (<c>0x4D440A</c>). Its fields are the document's, at the offsets given.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed class Pages
 {
     /// <summary>The page the printer gives, and the strips along its edges it can't print (<c>+0x66</c>,

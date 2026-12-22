@@ -6,7 +6,29 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- The layout engine's types are marked experimental for the package's users (LayoutEngine.cs). -->
+    <NoWarn>$(NoWarn);OPX1000;CS1591;CS1573</NoWarn>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>OrgPlusChartReader</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Hugh Bellamy</Authors>
+    <Description>Reads, writes, edits, lays out and draws the .opx and .ops charts of Microsoft Organization Chart 2.0 and Banner Blue's Org Plus, in files of their own or inside Word, Excel and PowerPoint documents. Draws to PNG and SVG as the 1995 program prints.</Description>
+    <PackageTags>organization-chart;orgchart;org-plus;opx;ops;microsoft-office;file-format;svg;png</PackageTags>
+    <PackageProjectUrl>https://github.com/hughbe/OrgPlusChartReader</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/hughbe/OrgPlusChartReader</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Writes each record's field properties from their attributes (RecordFields.cs). -->

@@ -1,9 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace OrgPlusChartReader.Rendering.Layout;
 
 /// <summary>A step of a contour's side: a height, and how far the subtree reaches on that side over it.</summary>
 [StructLayout(LayoutKind.Sequential)]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct Step(int height, int reach)
 {
     public int Height = height;
@@ -14,6 +16,7 @@ public struct Step(int height, int reach)
 /// One side of a contour: a header, holding the side's total height and the last step in use, then its steps from
 /// the top. A view over the side's storage, header first.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public readonly ref struct ContourSide(Span<Step> slots)
 {
     private readonly Span<Step> _slots = slots;
@@ -43,6 +46,7 @@ public readonly ref struct ContourSide(Span<Step> slots)
 /// (<see cref="Merge"/>). Each side has fixed room, so steps that would pass it are folded into the last one, which
 /// keeps the larger reach.
 /// </remarks>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public readonly ref struct Contour
 {
     /// <summary>How far a contour may reach, the width of the program's page in view units; a reach past it is held

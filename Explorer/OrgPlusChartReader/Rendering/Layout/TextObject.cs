@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
@@ -5,6 +6,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 
 /// <summary>A text object's flags (<c>+0x20</c>).</summary>
 [Flags]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum TextFlags : uint
 {
     None = 0,
@@ -26,6 +28,7 @@ public enum TextFlags : uint
 /// lays them out, so a text can be stored, copied and compared whole. A view reads its collection's current bytes:
 /// storing another object in its slot changes what it shows.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public readonly struct TextObject : IEquatable<TextObject>
 {
     private const int LineSize = 0x30, RunSize = 0x50;
@@ -183,6 +186,7 @@ public readonly struct TextObject : IEquatable<TextObject>
 /// A line of a text object (<c>0x30</c> bytes), as the text control's wrapping (<c>0x4E7BE0</c>) writes it.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct TextLine
 {
     /// <summary>Its tallest run's ascent and height.</summary>
@@ -211,6 +215,7 @@ public struct TextLine
 /// (<c>0x4E794D</c>), where it is in the text, and its shadow.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct TextRun
 {
     /// <summary>Its face (an index into the document's fonts), its size in points and its style (1 bold, 2 italic,

@@ -291,9 +291,9 @@ public sealed partial class ChartDrawing
     /// </summary>
     private void PaintLabel(int box, int field, TextObject text, int x, int y, ClipRectangle within)
     {
-        if (_groups.Fields[field] is not { } definition)
+        if (_groups!.Fields![field] is not { } definition)
             return;
-        ref readonly var r = ref text.Runs[0];
+        ref readonly var r = ref text.Runs![0];
         Select(r);
         int length = Math.Min(definition.Length, LongestLabel);
         Span<byte> label = stackalloc byte[LongestLabel + 2];

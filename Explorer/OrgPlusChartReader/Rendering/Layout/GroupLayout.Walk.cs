@@ -1,9 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace OrgPlusChartReader.Rendering.Layout;
 
 /// <summary>
-/// What the paint walk (<see cref="GroupLayout.Walk{TPainter}"/>) calls: a group's lines and each of its boxes, with the
+/// What the paint walk (<see cref="GroupLayout.Walk{TPainter}(Group, int, int, in Bounds, ref TPainter)"/>) calls: a group's lines and each of its boxes, with the
 /// group's origin on the page. A group's rectangles and segments are measured from its origin.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public interface IGroupPainter
 {
     /// <summary>Draws a group's lines (<c>CHFDrawPGLines</c>, <c>0x4347A6</c>).</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 
 namespace OrgPlusChartReader.Rendering.Layout;
@@ -13,11 +14,12 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// name format.</param>
 /// <param name="Title">The title's parts by index (its object 100, <c>0x66</c>).</param>
 /// <param name="Faces">The document's face map: each font index's place in the installed fonts
-/// (<see cref="FontCatalog.InstalledFamilies"/>), or -1.</param>
+/// (<see cref="FontCatalog.Families"/>), or -1.</param>
 /// <param name="Templates">The compiled templates by class and id.</param>
 /// <param name="SilentPositions">Each silent position's group and entry, in the order of the file's box records. The
 /// groups number only the boxes that aren't silent positions (<see cref="BoxEntry.Box"/>), so this is how a silent
 /// position's entry is found from its record.</param>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int SubtreeGap, TextCollection[] Texts,
     TextCollection Fields, TextCollection Title, int[] Faces, Dictionary<(int Class, int Id), TemplateLayout> Templates,
     (int Group, int Entry)[] SilentPositions)
@@ -43,6 +45,7 @@ public sealed record ChartGroups(Group?[] Groups, Levels Levels, int Root, int S
 /// a chart Microsoft's edition wrote, every box takes template 0 (<c>0x49C325</c>). A chart from another edition is
 /// converted next (<c>0x498AE4</c>, <c>0x49A311</c>), which isn't ported.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public static partial class GroupReader
 {
     /// <summary>

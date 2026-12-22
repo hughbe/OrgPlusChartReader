@@ -23,7 +23,7 @@ internal static class Inputs
         if (CorpusFolder != null) yield return Corpus;
     }
 
-    public static FontCatalog Fonts { get; } = FontCatalog.Mac();
+    public static FontCatalog Fonts { get; } = FontCatalog.Installed;
 
     public static string Repo { get; } = FindRepo();
 

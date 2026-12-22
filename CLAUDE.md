@@ -36,6 +36,8 @@ Prefer the program's own behaviour as ground truth: make samples with its menus,
 
 Rename or remove public API freely when a finding names a field or shows it unused. Don't keep old names as aliases.
 
+The library is packed as the NuGet package `OrgPlusChartReader`; its version is in the project file and its README beside it. A new public type in `OrgPlusChartReader.Rendering.Layout` is marked `[Experimental(LayoutEngine.DiagnosticId, ...)]`, and no supported member takes or returns one (`PublicApiTests`).
+
 ## Layout
 
 | Path | What |
@@ -90,6 +92,7 @@ Details and evidence are in `docs/format`.
 cd Harness && .venv/bin/python -m pytest -q          # harness tests, about 2.5 minutes
 dotnet test Explorer/OrgPlusChartReader.Tests          # C# tests
 ORGPLUS_CORPUS=$PWD/Harness/.cache/corpus dotnet test Explorer/OrgPlusChartReader.Tests --filter CorpusTests   # layout against ~13,900 charts
+dotnet pack Explorer/OrgPlusChartReader -c Release -o out    # the NuGet package
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --png lots.png
 dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.svg

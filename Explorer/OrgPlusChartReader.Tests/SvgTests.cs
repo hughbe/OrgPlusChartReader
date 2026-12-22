@@ -6,7 +6,7 @@ namespace OrgPlusChartReader.Tests;
 /// <summary><see cref="ChartSvg"/>: every chart's SVG is well-formed and draws each of its primitives (docs/library.md#svg).</summary>
 public class SvgTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
     private static readonly XNamespace s_svg = "http://www.w3.org/2000/svg";
 
     private static (ChartLayout Layout, ChartDrawing Drawing, XDocument Svg) Load(string path)
