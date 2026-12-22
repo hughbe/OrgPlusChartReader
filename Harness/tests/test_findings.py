@@ -7654,6 +7654,43 @@ def test_orgplus5_keeps_its_document_beside_a_preview():
 
 
 @_NO_ORGPLUS5
+def test_orgplus5_header_describes_the_import_a_chart_can_be_refreshed_from():
+    # docs/format/records/0x0004-document-header.md: the hierarchy's id, then the import, its unique field and two dates
+    imported = {}
+    for name, data in orgplus45.charts(5).items():
+        if not name.lower().endswith((".opx", ".opxt")):
+            continue
+        header = bytes(opx.parse(data).root.children[0].payload)
+        if len(header) < 48:
+            continue
+        hierarchy = struct.unpack_from("<q", header, 12)[0]
+        block = struct.unpack_from("<iidd", header, 24)
+        if hierarchy == -1:
+            assert block == (-1, -1, 0.0, 0.0), name
+        else:
+            imported[name.lower()] = block
+    assert set(imported) == {"infoquest.opx", "tutorial3.opx", "tutorial4.opx", "tutorial6.opx"}
+    for name, (source, field, first, last) in imported.items():
+        assert source >= 0 and field >= 0, name
+        assert (last == first) if name == "infoquest.opx" else (38 < (last - first) * 1440 < 39), name
+
+
+def test_nothing_uses_the_picture_file_importers():
+    # docs/format/pictures.md: the .BMP importer and the routine that opens a .WMF have no call, jump, pointer or export
+    import pefile
+    from windowsharness import binary, disasm
+    image = pefile.PE(binary.path("ORGCHART.EXE"))
+    mapped = image.get_memory_mapped_image()
+    base = image.OPTIONAL_HEADER.ImageBase
+    exports = [e.address + base for e in image.DIRECTORY_ENTRY_EXPORT.symbols]
+    for importer in (0x461A24, 0x4CE1C1):
+        assert disasm.callers(importer) == []
+        assert struct.pack("<I", importer) not in mapped
+        assert importer not in exports
+    assert [disasm.function_start(c) for c in disasm.callers(0x44A49C)] == [0x4CE1C1]
+
+
+@_NO_ORGPLUS5
 def test_orgplus5_preview_opens_in_the_1995_build(chart):
     # The preview is a chart of the 1995 format: one box and a picture of the chart, which the program draws.
     verdict = chart.open(orgplus45.charts(5)["Tutorial1.opx"], metafile=True)

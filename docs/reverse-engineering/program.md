@@ -341,7 +341,8 @@ cd Harness && .venv/bin/python -m windowsharness.disasm --callers 0x48B920
 | `0x433DEB` | the segment painter: pulls a segment's ends in by its pen as its flags say | stacks |
 | `0x42C754` | the line painter, with the dash patterns. Its last argument but one moves each end in by a unit; it takes a line whose x ends are equal as upright before it moves them | [connecting lines](../rendering/connecting-lines.md#line-patterns) |
 | `0x458126` | the arrowhead | [connecting lines](../rendering/connecting-lines.md#arrowheads) |
-| `0x461A24` | the bitmap importer | [pictures](../format/pictures.md) |
+| `0x44A49C`, `0x4CE1C1` | the `.WMF` reader and its caller; nothing uses them | [pictures](../format/pictures.md) |
+| `0x461A24` | the `.BMP` importer; nothing uses it | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) |
 | `0x44B05E` | Edit > Paste on the chart: pastes boxes in the program's own formats, or a picture with `0x46271C` | [pictures](../format/pictures.md#where-pictures-come-from) |
 | `0x46271C` | pastes a picture shape from `CF_DIB`, else `CF_BITMAP` and `CF_PALETTE`; never `CF_METAFILEPICT` | [pictures](../format/pictures.md#where-pictures-come-from) |
 | `0x4F61FC` | an Edit command (201–211) in a box's edit session; with no text control open it sends the command to `0x4F6170`, then `0x4CE5DA` | [pictures](../format/pictures.md#pasting-over-a-picture-in-a-box) |
@@ -596,7 +597,16 @@ cd Harness && .venv/bin/python -c "from orgharness import orgplus45; print(orgpl
 | | `0x1011C960` | `OPX::CWriter` begin: the signature |
 | | `0x1011C9F0` | writes the embedded document: saves, compresses, encrypts with a password, writes `0x00AA` chunks |
 | | `0x1011CCD0` | `OPX::CWriter` end: the [writer note](../format/records/0x0d0b-writer-note.md) and the footer |
-| | `0x10141FD8` | writes record `0x00A7` ❓ |
+| | `0x100F95B0` | the project's header: the values of [`0x0004`](../format/records/0x0004-document-header.md) |
+| | `0x10124932`, `0x10124A2A` | read the reports' data and length |
+| | `0x10131350`, `0x101436D3` | add the version to the writer note |
+| | `0x10141EDA` | writes the [reports](../format/records/0x4022-reports.md) section |
+| OrgPlus 5 `OrgPlus5.exe` | `0x405D00` | the General page of the Properties dialog |
+| | `0x404960`, `0x407FE0` | the Summary page: its controls, and the chart style's properties they show |
+| | `0x471600`, `0x47918A` | the time now; sets it as the last refresh |
+| OrgPlus 5 `OP5Wizard.dll` | `0x100ADD70`, `0x100AE290` | `GetRefreshUniqueFieldId`, `GetRefreshableHierarchy` |
+| | `0x1002FF00` | finishes an import |
+| OrgPlus 5 `OPDatabase.dll` | `0x100046D0` | `CDbPidMgr::WriteRefresh`: saves an import's settings |
 
 The classes in `HCOpx5.dll` are named by their run-time type information: `OV5::CReader`, `OV5::CWriter` (vtable `0x101685A0`), `OPX::CReader`, `OPX::CWriter` (`0x10168AC0`) and `CUocfBackground`, which reads OrgPlus 4's backgrounds.
 

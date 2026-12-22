@@ -459,6 +459,8 @@ public static class OtherEditionConversion
                 or OrganizationChartRecordId.NumericValue or OrganizationChartRecordId.NumberFormat
                 or OrganizationChartRecordId.FieldFlags or OrganizationChartRecordId.Link or OrganizationChartRecordId.LinkLength
                 or >= OrganizationChartRecordId.BackgroundKey and <= OrganizationChartRecordId.BackgroundLength
+                or OrganizationChartRecordId.ReportsData or OrganizationChartRecordId.ReportsLength
+                or OrganizationChartRecordId.ReportsSection
                 or OrganizationChartRecordId.EmbeddedDocumentData or OrganizationChartRecordId.BackgroundsSection
                 or OrganizationChartRecordId.BackgroundSection or OrganizationChartRecordId.EmbeddedDocumentSection
                 or >= (OrganizationChartRecordId)0x1000 and <= (OrganizationChartRecordId)0x13E7

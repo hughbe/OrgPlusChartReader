@@ -32,7 +32,7 @@ The data, joined, is the background's key and then the background as OrgPlus 4 s
 | 16 | COLORREF | **solid colour** | red, green, blue, then a byte that is `FF` for **transparent** |
 | 20 | COLORREF | **gradient colour 1** | |
 | 24 | COLORREF | **gradient colour 2** | |
-| 28 | u32 | gradient type | 0 or 1 in the samples |
+| 28 | u32 | **gradient type** | how the colours were chosen: 0 one colour and a shade of it, 1 two colours, 2 a preset. 0 or 1 in the samples. It doesn't change the drawing. |
 | 32 | u32 | **gradient style** | 0 top to bottom, 1 left to right, 2 and 3 diagonal, 4 from a corner, 5 from the centre |
 | 36 | u32 | **gradient variant** | 0–3: see below |
 | 40 | string | **texture file** | an MFC string: a byte length, or `FF` and a `u16` length; Windows-1252 |
@@ -55,7 +55,7 @@ A background fills a box, a shape or the chart. It is drawn across a **frame**: 
 - A **texture** is tiled across the whole chart, whatever the box alignment, starting at the chart's origin. On screen a tile is drawn no larger than half the frame's height.
 - A **picture** is drawn once in the frame. With an aspect ratio of 0 it is stretched to fill it; otherwise it is scaled, larger or smaller, to fit inside it with its proportions kept, centred, and the rest of the frame is filled with the pattern colour. A picture with no image fills the frame with the pattern colour.
 - The file names are where the image was on the machine that saved the chart; the image itself is in the record, so the file isn't needed.
-- ❓ What the gradient type changes: OrgPlus 4 draws every type alike. Its export to Office makes a one-colour gradient of type 0, shaded by a degree taken from colour 2; a two-colour gradient of type 1; and a preset gradient of type 2.
+- The **gradient type** matters only to OrgPlus 4's export to Office, which makes a one-colour gradient of type 0, shaded by a degree taken from colour 2; a two-colour gradient of type 1; and a preset gradient of type 2. OrgPlus 4 draws every type alike.
 
 A box, shape or chart with no key record has no background of OrgPlus 4's, and is filled by the format's own records: a box's fill in [`0x0051`](0x0051-box.md), a shape's [`0x0084`](0x0084-fill.md) and the chart's [`0x0020`](0x0020-page-info.md).
 
@@ -70,7 +70,7 @@ The 1995 build skips all of these: its canvas reader handles neither section and
 | writes them | yes | not in a preview: only when it saves a chart in OrgPlus 4's format | no |
 | reads them | yes | yes: it turns each into a background of its own | no |
 
-OrgPlus 5 reads a background a little differently. It makes a solid background transparent only when its colour is exactly `FF000000`, and white when the fourth byte is set with any other colour. When a texture or picture has no image, it fills with the pattern colour. When OrgPlus 5 writes them, it puts the key in a `0x00A3` of its own, writes chunks of up to `0xFF00` bytes, and follows `0x6016` with a section `0x4022` of records `0x00A7` and `0x00A8`. ❓ What those hold: no sample has them.
+OrgPlus 5 reads a background a little differently. It makes a solid background transparent only when its colour is exactly `FF000000`, and white when the fourth byte is set with any other colour. When a texture or picture has no image, it fills with the pattern colour. When OrgPlus 5 writes them, it puts the key in a `0x00A3` of its own, writes chunks of up to `0xFF00` bytes, and follows `0x6016` with the chart's [reports](0x4022-reports.md).
 
 ## Evidence
 

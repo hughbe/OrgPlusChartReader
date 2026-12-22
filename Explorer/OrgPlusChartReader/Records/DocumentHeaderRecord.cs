@@ -29,57 +29,59 @@ public partial class DocumentHeaderRecord : OrganizationChartRecord
     [U32(8)]
     public partial uint Unknown8 { get; set; }
 
-    /// <summary>The id of the chart's current hierarchy, or -1 for none.</summary>
-    public long HierarchyId { get => (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32); set { WriteUInt32(12, (uint)value); WriteUInt32(16, (uint)((ulong)value >> 32)); } }
+    /// <summary>The id of the hierarchy that was imported from a data source and can be refreshed from it, or -1 for none.</summary>
+    public long RefreshableHierarchyId { get => (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32); set { WriteUInt32(12, (uint)value); WriteUInt32(16, (uint)((ulong)value >> 32)); } }
 
     /// <summary>The number of offices in the chart, over all its scenarios; 0 in a template.</summary>
     [I32(20)]
     public partial int OfficeCount { get; set; }
 
-    /// <summary>❓ The hierarchy's: -1, or 4 in charts whose dates are set.</summary>
-    public int Unknown24 { get => HasDates ? ReadInt32(24) : 0; set => WriteInt32(24, value); }
+    /// <summary>The import the refreshable hierarchy came from: its number on the computer that made the chart. -1 for none.</summary>
+    public int ImportId { get => HasImport ? ReadInt32(24) : -1; set => WriteInt32(24, value); }
 
-    /// <summary>❓ The hierarchy's: -1, or 1 or 4 in charts whose dates are set.</summary>
-    public int Unknown28 { get => HasDates ? ReadInt32(28) : 0; set => WriteInt32(28, value); }
+    /// <summary>The field that identifies a person when the chart is refreshed, or -1 for none.</summary>
+    public int UniqueFieldId { get => HasImport ? ReadInt32(28) : -1; set => WriteInt32(28, value); }
 
-    /// <summary>When the chart was created, or null when it isn't recorded.</summary>
-    public DateTime? Created { get => HasDates ? ReadDate(32) : null; set => WriteDouble(32, value?.ToOADate() ?? 0); }
+    /// <summary>When the refreshable hierarchy was imported, or null when there is none.</summary>
+    public DateTime? Imported { get => HasImport ? ReadDate(32) : null; set => WriteDouble(32, value?.ToOADate() ?? 0); }
 
-    /// <summary>When the chart was last changed, or null when it isn't recorded.</summary>
-    public DateTime? Modified { get => HasDates ? ReadDate(40) : null; set => WriteDouble(40, value?.ToOADate() ?? 0); }
+    /// <summary>When it was last refreshed: <see cref="Imported"/> until it has been. Null when there is none.</summary>
+    public DateTime? Refreshed { get => HasImport ? ReadDate(40) : null; set => WriteDouble(40, value?.ToOADate() ?? 0); }
 
-    /// <summary>
-    /// ❓ Five strings of the chart's style, only in the record, not in the document's header: the first four empty in
-    /// every sample, the fifth "Example" in four sample charts.
-    /// </summary>
-    public string[] Strings
+    /// <summary>The chart's title, from its Summary page. Only in the record, like the four strings after it, not in the document's header.</summary>
+    public string Title => ReadString(0);
+
+    /// <summary>The company, from the Summary page.</summary>
+    public string Company => ReadString(1);
+
+    /// <summary>The manager, from the Summary page.</summary>
+    public string Manager => ReadString(2);
+
+    /// <summary>The contact information, from the Summary page.</summary>
+    public string ContactInfo => ReadString(3);
+
+    /// <summary>The comments, from the Summary page.</summary>
+    public string Comments => ReadString(4);
+
+    // Each string is a count of UTF-16 units that includes a terminator, which isn't stored.
+    private string ReadString(int index)
     {
-        get
+        for (int position = 48; position + 2 <= RecordSize; index--)
         {
-            if (!HasDates)
+            int length = Math.Max(0, ReadUInt16(position) - 1) * 2;
+            if (index == 0)
             {
-                return [];
+                return Encoding.Unicode.GetString(PayloadSpan.Slice(position + 2, length));
             }
 
-            // Each string is a count of UTF-16 units that includes a terminator, which isn't stored.
-            var strings = new List<string>();
-            var bytes = PayloadSpan;
-            int position = 48;
-            while (strings.Count < 5 && position + 2 <= bytes.Length)
-            {
-                int count = ReadUInt16(position);
-                position += 2;
-                int length = Math.Max(0, count - 1) * 2;
-                strings.Add(Encoding.Unicode.GetString(bytes.Slice(position, length)));
-                position += length;
-            }
-
-            return strings.ToArray();
+            position += 2 + length;
         }
+
+        return "";
     }
 
     // The fields from offset 24 on are there only in a record of 48 bytes or more.
-    private bool HasDates => RecordSize >= 48;
+    private bool HasImport => RecordSize >= 48;
 
     internal DocumentHeaderRecord(OrganizationChartRecordId id, ArraySegment<byte> payload) : base(id, payload)
     {
@@ -140,12 +142,27 @@ public enum TemplateType : ushort
 /// <summary>What an OrgPlus 5 document is (<see cref="DocumentHeaderRecord.Kind"/>).</summary>
 public enum OrgPlus5DocumentKind : ushort
 {
+    /// <summary>A chart of OrgPlus 4: what OrgPlus 5 calls a file without this record.</summary>
+    OrgPlus4Chart = 1,
+
+    /// <summary>A template of OrgPlus 4.</summary>
+    OrgPlus4Template = 2,
+
+    /// <summary>A chart of OrgViewer 2.0.</summary>
+    OrgViewer2Chart = 3,
+
+    /// <summary>An XML chart of OrgViewer 2.0.</summary>
+    OrgViewer2XmlChart = 4,
+
     /// <summary>A chart, saved as <c>.opx</c>.</summary>
     Chart = 5,
 
     /// <summary>A template, saved as <c>.opxt</c>.</summary>
     Template = 6,
 
-    /// <summary>A chart saved as OrgPlus 5's own <c>.ovx</c> file.</summary>
+    /// <summary>A chart for OrgViewer 5.0, saved as <c>.ovx</c>.</summary>
     Ovx = 7,
+
+    /// <summary>An XML chart for OrgViewer 5.0.</summary>
+    OrgViewer5XmlChart = 8,
 }

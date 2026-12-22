@@ -261,11 +261,35 @@ public class OrgPlus45Tests
         Assert.Equal(OrgPlus5DocumentKind.Chart, header.Kind);
         Assert.Equal(TemplateType.Branch, header.TemplateType);
         Assert.Equal(0x000101F2u, header.Unknown8);
-        Assert.Equal(-1, header.HierarchyId);
+        Assert.Equal(-1, header.RefreshableHierarchyId);
+        Assert.Equal(-1, header.ImportId);
+        Assert.Equal(-1, header.UniqueFieldId);
         Assert.Equal(47, header.OfficeCount);
-        Assert.Equal(new DateTime(2004, 6, 13, 12, 0, 0), header.Created);
-        Assert.Null(header.Modified);
-        Assert.Equal(new[] { "", "", "", "", "Example" }, header.Strings);
+        Assert.Equal(new DateTime(2004, 6, 13, 12, 0, 0), header.Imported);
+        Assert.Null(header.Refreshed);
+        Assert.Equal(("", "", "", "", "Example"), (header.Title, header.Company, header.Manager, header.ContactInfo, header.Comments));
+    }
+
+    [Fact]
+    public void DocumentHeader_ReadsEachString()
+    {
+        var strings = new[] { "Chart", "", "Ann", "555", "Note" }
+            .SelectMany(s => BitConverter.GetBytes((ushort)(s.Length + 1)).Concat(Encoding.Unicode.GetBytes(s)));
+        var chart = new OrganizationChart(File(Record(0x0004, Header(5, 1, 0, "")[..48].Concat(strings).ToArray()), Section(0x4001)));
+        var header = Flatten(chart.Records).OfType<DocumentHeaderRecord>().Single();
+        Assert.Equal(("Chart", "", "Ann", "555", "Note"), (header.Title, header.Company, header.Manager, header.ContactInfo, header.Comments));
+    }
+
+    [Fact]
+    public void Reports_AreRecognised()
+    {
+        // docs/format/records/0x4022-reports.md
+        var chart = new OrganizationChart(File(Section(0x4001, Section(0x4002, Section(0x4003, Section(0x4022,
+            Record(0x00A8, U32(5)), Record(0x00A7, new byte[] { 1, 2, 3 }), Record(0x00A7, new byte[] { 4, 5 })))))));
+        var records = Flatten(chart.Records).ToList();
+        Assert.Contains(records, r => r.Id == OrganizationChartRecordId.ReportsSection);
+        Assert.Equal(5u, records.OfType<ReportsLengthRecord>().Single().Length);
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5 }, records.OfType<ReportsDataRecord>().SelectMany(r => r.Data.ToArray()).ToArray());
     }
 
     [Fact]
@@ -274,8 +298,9 @@ public class OrgPlus45Tests
         var chart = new OrganizationChart(File(Record(0x0004, Header(5, 3, 0, "")[..24]), Section(0x4001)));
         var header = Flatten(chart.Records).OfType<DocumentHeaderRecord>().Single();
         Assert.Equal(3, header.OfficeCount);
-        Assert.Null(header.Created);
-        Assert.Empty(header.Strings);
+        Assert.Equal(-1, header.ImportId);
+        Assert.Null(header.Imported);
+        Assert.Equal("", header.Comments);
     }
 
     private static byte[] Ovx(byte[] body)
@@ -513,7 +538,9 @@ public class OrgPlus45Tests
             Assert.Equal(DocumentFlags.Compressed | DocumentFlags.HasPreview, header.Flags);
             Assert.Equal(0x000101F2u, header.Unknown8);
             Assert.True(header.Kind == OrgPlus5DocumentKind.Template || header.TemplateType == TemplateType.Chart, path);
-            Assert.Equal(header.Payload.ToArray().Length > 48 ? 5 : 0, header.Strings.Length);
+            Assert.True(header.Comments is "" or "Example", path);
+            Assert.Equal(header.RefreshableHierarchyId == -1, header.Imported == null);
+            Assert.True(header.Refreshed >= header.Imported || header.Imported == null, path);
             if (document.Signature == "ovx")
             {
                 Assert.Equal(header.Kind, document.Header!.Kind);

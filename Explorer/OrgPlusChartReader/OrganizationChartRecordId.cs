@@ -65,6 +65,10 @@ public enum OrganizationChartRecordId : ushort
     BackgroundData = 0x00A3,
     /// <summary>OrgPlus 4: the length of a stored background, in <see cref="BackgroundSection"/>.</summary>
     BackgroundLength = 0x00A4,
+    /// <summary>OrgPlus 5: a chunk of the chart's reports, in <see cref="ReportsSection"/> (docs/format/records/0x4022-reports.md).</summary>
+    ReportsData = 0x00A7,
+    /// <summary>OrgPlus 5: the length of the chart's reports, in <see cref="ReportsSection"/>.</summary>
+    ReportsLength = 0x00A8,
     /// <summary>OrgPlus 5: a chunk of its own document, in <see cref="EmbeddedDocumentSection"/> (docs/format/records/0x4023-embedded-document.md).</summary>
     EmbeddedDocumentData = 0x00AA,
     Text = 0x0060,
@@ -117,6 +121,8 @@ public enum OrganizationChartRecordId : ushort
     BackgroundsSection = 0x4016,
     /// <summary>OrgPlus 4: one stored background.</summary>
     BackgroundSection = 0x4020,
+    /// <summary>OrgPlus 5: the chart's reports, in the canvas of a chart saved in OrgPlus 4's format.</summary>
+    ReportsSection = 0x4022,
     /// <summary>OrgPlus 5: its own document, compressed, in <see cref="EmbeddedDocumentData"/> chunks.</summary>
     EmbeddedDocumentSection = 0x4023,
 }

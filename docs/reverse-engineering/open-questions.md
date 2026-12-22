@@ -16,10 +16,7 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The objects inside an `.OPW` file, and the meaning of some of the store's header | [the `.OPW` format](../format/opw.md) | An `.OPW` file, from Org Plus for Windows 1.0 or 2.0. Org Plus for Windows 3.0's code shows that the file is its object store, but the objects are its internal structures. |
 | ❓ OrgPlus 5's property stream: the chart itself | [`0x4023`](../format/records/0x4023-embedded-document.md#the-property-stream) | Reading `OV5::CWriter` and each class's writer in `HCOpx5.dll`, against the stream of a chart whose contents are known. |
-| ❓ Offsets 8–31, 48–55 and the text of OrgPlus 5's document header | [`0x0004`](../format/records/0x0004-document-header.md) | The header writer `0x1010E390` in `HCOpx5.dll`, and the routine that writes `0x0004`, not yet found. |
-| ❓ What a background's box alignment, gradient type and variant, aspect ratio and pattern colour change | [`0x4016`](../format/records/0x4016-backgrounds.md) | Reading the drawing routine in OrgPlus 4's `Common.dll` (`0x10001530`). |
-| ❓ What the writer note's version and " Embeded ovx." say | [`0x0D0B`](../format/records/0x0d0b-writer-note.md) | Reading `OPX::CWriter`'s end routine (`0x1011CCD0`). |
-| ❓ Record `0x00A7`, which `HCOpx5.dll` writes (`0x10141FD8`) but no sample has | [OrgPlus 5](../format/versions.md#orgplus-4-and-orgplus-5) | Reading the routine that writes it. |
+| ❓ OrgPlus 5's reports, and which boxes have no office | [`0x4022`](../format/records/0x4022-reports.md), [`0x0004`](../format/records/0x0004-document-header.md) | For the reports, a chart with reports saved by OrgPlus 5 in OrgPlus 4's format, or reading `CChartAppImpl::ConvertReports` in `OrgPlus5.exe`. For the offices, decoding the property stream. |
 | ❓ What Microsoft Organization Chart 1.0 keeps in an embedded object's `\x01Ole10Native` stream | [embedded charts](../format/embedding.md#microsoft-organization-chart-10) | A Word 6 or Office 4.x document holding a 1.0 chart. Org Plus for Windows 3.0, which serves 1.0's class, accepts either a length and an OPX chart or an object store, so it is one of those. |
 
 ## Values the program stores but never uses
@@ -40,7 +37,6 @@ The harness's taint trace agrees: all four are saved but not used.
 |---|---|---|
 | 🟡 Whether the rasteriser's pixels are Windows's | [rasterising](../rendering/rasterising.md) | Playing the program's recorded GDI calls through real GDI to make bitmap goldens. |
 | 🟡 Whether a metafile picture looks as Windows plays it | [metafiles](../library.md#metafiles) | Playing metafiles through real GDI. The library's player follows the metafile format, and the harness records `PlayMetaFile` without painting what it draws. |
-| 🟡 Whether the `.BMP` importer can be reached, and whether it stores a picture's bands bottom first | [`0x0081`](../format/records/0x0081-0x0082-bitmap.md#the-order-of-the-chunks) | Finding what calls `0x461A24` (no direct call does), and importing a `.BMP` with it. |
 | ❓ What `ReleaseCapture` returns during the print-time-code conversion on a real Windows 95, which decides whether such a chart opens | [`0x0FFC`](../format/records/0x0ffc-print-time-code.md) | Opening such a chart on Windows 95. Org Plus for Windows 3.0 has the same flaw, under Windows 3.1, whose `ReleaseCapture` returns nothing. |
 
 ## Layout and drawing

@@ -64,6 +64,7 @@ Lengths are payload lengths in bytes. "Program only" means the program can write
 | [`0x2000`–`0x23E7`](0x1000-preserved.md) | Preserved record | var | OrgPlus 4's |
 | [`0x00A2`](0x4016-backgrounds.md) | ChartBackgroundKey | 4 | OrgPlus 4 only |
 | [`0x4016`](0x4016-backgrounds.md) | Backgrounds section | section | OrgPlus 4 only: `0x4020` sections of `0x00A4` and `0x00A3` |
+| [`0x4022`](0x4022-reports.md) | Reports section | section | OrgPlus 5 only: `0x00A8` and `0x00A7` |
 
 ### Groups and boxes (`0x4006`, `0x4007`)
 
@@ -151,7 +152,7 @@ Each section's reader handles only the ids listed and skips the rest.
 | `0x4012` | `0x0055`, `0x0056`, `0x0088`, `0x0093`, `0x0094` |
 | `0x400E` | `0x0053`, `0x0056`, `0x0060`, `0x0080`–`0x0085`, `0x0088`, `0x0092`–`0x0094`, `0x0097`, `0x4010` |
 
-So these are ignored wherever they appear: `0x0013`, `0x0070`, `0x0071`, `0x0099`, `0x0052`, `0x0D0A`, the canvas-level `0x0023`, `0x1000`–`0x13E7`, and the records and sections only OrgPlus 4 and 5 write: `0x0004`, `0x009D`, `0x009E`, `0x00A1`–`0x00A4`, `0x00AA`, `0x2000`–`0x23E7`, `0x4016`, `0x4020`, `0x4023`. The 1995 build never reads `0x0D0B`, after the root section.
+So these are ignored wherever they appear: `0x0013`, `0x0070`, `0x0071`, `0x0099`, `0x0052`, `0x0D0A`, the canvas-level `0x0023`, `0x1000`–`0x13E7`, and the records and sections only OrgPlus 4 and 5 write: `0x0004`, `0x009D`, `0x009E`, `0x00A1`–`0x00A4`, `0x00A7`, `0x00A8`, `0x00AA`, `0x2000`–`0x23E7`, `0x4016`, `0x4020`, `0x4022`, `0x4023`. The 1995 build never reads `0x0D0B`, after the root section.
 
 ## Names in the C# reader
 

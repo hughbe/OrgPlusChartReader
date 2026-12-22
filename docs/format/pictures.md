@@ -14,7 +14,7 @@ then     0x0080 PictureSize
 
 | Record | Holds |
 |---|---|
-| [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) | a bitmap imported from a `.BMP` file or pasted as `CF_BITMAP`: a header with a palette, then pixel rows in chunks of about 20 000 bytes |
+| [`0x0081`, `0x0082`](records/0x0081-0x0082-bitmap.md) | a bitmap pasted as `CF_BITMAP`: a header with a palette, then pixel rows in chunks of about 20 000 bytes |
 | [`0x0085`](records/0x0085-picture-data.md) | anything else, in chunks of up to 65 000 bytes |
 | [`0x0080`](records/0x0080-picture-size.md) | the size it is shown at and how it is scaled |
 
@@ -29,6 +29,8 @@ The order is fixed. A `0x0081` must be followed by its `0x0082`s, and each `0x00
 | a bitmap on the clipboard (`CF_DIB`) | – | `0x0085` chunks of kind 0 |
 | a device bitmap on the clipboard (`CF_BITMAP`), with no `CF_DIB` | – | `0x0081` / `0x0082` |
 | a metafile on the clipboard (`CF_METAFILEPICT`), pasted over a picture in a box | – | one `0x0085` of kind 1 |
+
+The program has the code for the two files, but nothing in it uses that code: a picture gets into a chart only from the clipboard.
 
 Edit > Paste on the chart takes `CF_DIB`, else `CF_BITMAP` with `CF_PALETTE`, and makes a picture shape. It never reads `CF_METAFILEPICT`. With only a metafile on the clipboard it pastes nothing and says "You must first select a single box." A metafile can be pasted only over a picture in a box ([below](#pasting-over-a-picture-in-a-box)).
 
@@ -121,7 +123,7 @@ A picture shape is drawn over its rectangle less an inset of 4, and a picture in
 
 ## Evidence
 
-- The bitmap importer is at `0x461A24`.
+- The `.BMP` importer is at `0x461A24`. The `.WMF` reader is at `0x44A49C`, called only by `0x4CE1C1`. Nothing calls, jumps to, points at or exports `0x461A24` or `0x4CE1C1`: `test_nothing_uses_the_picture_file_importers`.
 - `Samples/Generated/Picture` has pasted bitmaps of 1, 4, 8 and 24 bits, one large enough for two chunks and one the program scales down. `PasteBitmap1`, `PasteBitmap8`, `PasteBitmap24` and `PasteBitmapLarge` were pasted as `CF_BITMAP`, with the harness's `GetDIBits` giving the bitmap's pixels.
 - The Edit menu's update asks `IsClipboardFormatAvailable` for `CF_TEXT` (on the chart only), `CF_BITMAP`, `CF_DIB` and the three marker formats, and never for `CF_METAFILEPICT`. In the harness, a metafile put on the clipboard alone leaves Paste greyed both on the chart and over a picture.
 - Edit > Paste (command 205) on the chart goes to `0x44B05E`, which pastes a picture with `0x46271C`. That asks for the program's own format, then `CF_DIB` (8), then `CF_BITMAP` (2) and `CF_PALETTE` (9), and never for `CF_METAFILEPICT` (3). `0x460080` turns a bitmap and palette into the DIB. `test_paste_takes_cf_dib_before_cf_bitmap` pastes with both `CF_DIB` and `CF_BITMAP` on the clipboard and gets type 8 with `0x0085`; `test_chart_paste_ignores_a_metafile` pastes a metafile alone and gets no shape, and a metafile with `CF_DIB` or `CF_BITMAP` and gets the bitmap.
