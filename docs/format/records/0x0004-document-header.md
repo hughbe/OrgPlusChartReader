@@ -15,7 +15,7 @@ The first record of an OrgPlus 5 file: what the file is, and a copy of the heade
 | 0 | u32 | **flags** | `0x10` the document is protected by a password; `0x4000` it is compressed; `0x8000` the file has a preview picture. `0xC000` in every sample. The document's own header has its signature, `ovx` and a NUL, here. |
 | 4 | u16 | **kind** | what kind of file it is, [below](#what-the-values-mean): 5 a chart (`.opx`), 6 a template (`.opxt`), 7 an OrgViewer chart (`.ovx`) |
 | 6 | u16 | **template type** | for a template only, what it makes: 0 a whole chart's design, 1 a box and its staff, 2 a branch. 0 in anything else. |
-| 8 | u32 | ❓ | `0x000101F2` (498 and 1) in every file: a constant the writer stores |
+| 8 | u32 | **format version** | `0xF2`, then the minor and the major version: `0x000101F2`, version 1.1, in every file |
 | 12 | i64 | **refreshable hierarchy id** | the id of the hierarchy that was imported from a data source and can be refreshed from it; −1 for none |
 | 20 | i32 | **office count** | the number of offices in the chart, over all its scenarios; 0 in a template |
 | 24 | i32 | **import id** | which of the imports saved on the computer that made the chart it came from; −1 for none |
@@ -45,7 +45,9 @@ A file with this record is 5, 6 or 7.
 
 **Template types.** OrgPlus 5 calls them `ETemplateType`. It picks one from the folder a template is saved to: My Templates for a chart's design, its `Box` subfolder for a box and its `Branch` subfolder for a branch. Assistant, CEO, Manager and Staff are box templates; Tree and the _N_ Level ones are branch templates.
 
-**Offices** aren't boxes: a chart of 53 boxes from OrgPlus 4 records 47. ❓ Which boxes have no office of their own.
+**Offices** aren't boxes: a chart of 53 boxes from OrgPlus 4 records 47. The other positions are groups, most of them the assistants of a box, which draw no box, or a box that is there a second time at the top of its own sub-chart ([the chart](../property-stream.md#the-chart)).
+
+**Format version.** OrgPlus 5 refuses a document whose low byte isn't `0xF2`, or whose major version is above 1.
 
 **Refreshing.** OrgPlus 5's import wizard can keep an import so that the chart can be brought up to date from its data source later. Offsets 12 and 24–47 describe that import. A chart without one has −1, −1, −1 and no dates. The import's settings aren't in the file: the import id is the number of a record in OrgPlus's own database on that computer. OrgPlus can refresh a chart by itself when the time since **refreshed** passes an interval.
 
@@ -70,7 +72,7 @@ The 1995 build skips it: before `0x4002` it reads only `0x0001`–`0x0003` ([str
 - `HCOpx5.dll` writes this record at `0x10143879`–`0x10143BE1`, inside `0x10143710`, which `OPX::CWriter`'s end routine (`0x1011CCD0`) calls. Its values come from the project's header routine (`0x100F95B0`):
   - flags: `0x4000` always (`0x101438AC`), `0x8000` with a preview (`0x10143919`), `0x10` when the chart's property `0x49C`, its password, is a string (`0x100F9617`);
   - the template type only for kind 6 (`0x100F9627`–`0x100F963F`). `_XSaveProjectAsTemplate` (`0x10031490`) picks it from the folder (`0x1002B4B0`), and each type has its own builder (`CBoxDsnTemplateBuilder` `0x1002C550` sets type 1; `0x10031390` type 2; `0x1002D690` type 0). The folders are `OrgPlus5.exe`'s (`0x433E30`): My Templates, `Box` and `Branch`. `OP5Wizard.dll` reads the type back (`CApplyTemplateFile::GetTemplateType`, `0x10013F20`);
-  - `0x000101F2` at 8 (`0x100F9649`);
+  - `0x000101F2` at 8 (`0x100F9649`). The reader checks it at `0x1010AE70`, called at `0x1010CD5C`;
   - the id of the project's refreshable hierarchy (an `XChHierarchy`, at `+0x280` of the project) at 12 (`0x100F971F`–`0x100F975B`), and its 24-byte block (`+0x268`) at 24 (`0x100F975E`);
   - the office count, the sum over the project's scenarios (`CScenario`) of their offices (`COffice`), not of their positions (`CPosition`) (`0x100F9652`–`0x100F96FB`); 0 for a template (`0x100F965D`);
   - the five strings from the chart's style (`CProjectStyle`, properties `0x100`, `0x200`, `0x400`, `0x800` and `0x80`) (`0x100F99CD`–`0x100F9A7E`), written at `0x10143974`–`0x10143BA8`.
@@ -80,4 +82,5 @@ The 1995 build skips it: before `0x4002` it reads only `0x0001`–`0x0003` ([str
 - `OPX::CReader` reads it in its second pass (`0x1011BD9D`–`0x1011BE2E`). The defaults for a file without it are set at `0x1011BED2`–`0x1011BEFA`, and the block goes back to the hierarchy at `0x6001` (`0x1011BE60`–`0x1011BEAB`).
 - OrgPlus 4's `Opw32.exe` reads only `0x0001`–`0x0003` before `0x4002` (`0x4A0E16`).
 - Samples: only `Infoquest.opx` and `Tutorial3`, `4` and `6.opx` have a refreshable hierarchy. `Infoquest.opx` was imported on 13 June 2004 and never refreshed; the tutorials were imported on 6 April 2004 and refreshed 38 minutes later: `test_orgplus5_header_describes_the_import_a_chart_can_be_refreshed_from`.
+- The office count is the number of offices in the [property stream](../property-stream.md) of every sample: `test_orgplus5_property_stream`.
 - C#: `DocumentHeader_IsDecoded`, `DocumentHeader_Short_HasNoDates`, `OrgPlus5_Charts_HoldTheirDocument`.

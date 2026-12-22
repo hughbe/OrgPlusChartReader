@@ -45,7 +45,7 @@ How the three offsets become a route is in [connectors](../../rendering/connecto
 
 ## Drawing one
 
-The connector tool runs a connector from any side of one box to any side of another, both ways round. A box holds at most four connectors, whatever their sides, and a connector can't run from a box to itself: the program refuses those ("Drag FROM the edge of one box TO the edge of another box…"), so it never writes one. A new connector is routed as the program paints the chart, which sets its segment offsets ([connectors](../../rendering/connectors.md#routing-sets-the-offsets)). It is followed by a [`0x0056`](0x0056-line.md) line, dotted, 2 thick and black. With a [colour palette](0x0090-color-palette.md#drawing-shapes), the line takes the palette's third entry.
+The connector tool runs a connector from any side of one box to any side of another, both ways round. A box holds at most four connectors, whatever their sides, and a connector can't run from a box to itself: the program refuses those ("Drag FROM the edge of one box TO the edge of another box…"), so it never writes one. A new connector is routed as the program paints the chart, which sets its segment offsets ([connectors](../../rendering/connectors.md#routing-sets-the-offsets)). It is followed by a [`0x0056`](0x0056-line.md) line, dotted, 2 thick and black. With a [colour palette](0x0090-color-palette.md#when-it-is-written), the line takes the palette's third entry.
 
 ## Reading
 

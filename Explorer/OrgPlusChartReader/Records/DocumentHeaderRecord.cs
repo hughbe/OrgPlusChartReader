@@ -25,9 +25,12 @@ public partial class DocumentHeaderRecord : OrganizationChartRecord
     [U16(6)]
     public partial TemplateType TemplateType { get; set; }
 
-    /// <summary>❓ 0x000101F2, 498 and 1, in every file: a constant the writer stores.</summary>
+    /// <summary>
+    /// The version of the document's format: 0xF2 in the low byte, then the minor and the major version. 0x000101F2,
+    /// version 1.1, in every file. OrgPlus 5 refuses a document whose low byte isn't 0xF2 or whose major version is above 1.
+    /// </summary>
     [U32(8)]
-    public partial uint Unknown8 { get; set; }
+    public partial uint FormatVersion { get; set; }
 
     /// <summary>The id of the hierarchy that was imported from a data source and can be refreshed from it, or -1 for none.</summary>
     public long RefreshableHierarchyId { get => (long)((ulong)ReadUInt32(12) | (ulong)ReadUInt32(16) << 32); set { WriteUInt32(12, (uint)value); WriteUInt32(16, (uint)((ulong)value >> 32)); } }

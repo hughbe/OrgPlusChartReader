@@ -591,7 +591,9 @@ cd Harness && .venv/bin/python -c "from orgharness import orgplus45; print(orgpl
 | | `0x10006270` | writes a background's image, converted to JPEG |
 | | `0x10006510` | the `CArchive` writer of a background |
 | | `0x10006920` | `BGSCache_PersistMem` |
-| OrgPlus 5 `HCOpx5.dll` 5.0.137 | `0x1010BB10`, `0x1010C8C0` | write and read a packed integer of the property stream ([document](../format/records/0x4023-embedded-document.md#the-property-stream)) |
+| OrgPlus 5 `HCOpx5.dll` 5.0.137 | `0x1010BB10`, `0x1010C8C0` | write and read a packed integer of the [property stream](../format/property-stream.md) |
+| | `0x1010CF60`, `0x1010D5E0` | read and write a property |
+| | `0x1010AE70` | checks the document's format version |
 | | `0x1010E390` | `OV5::CWriter`: writes the document's header |
 | | `0x1011B920` | writes a record: id, data, length |
 | | `0x1011C960` | `OPX::CWriter` begin: the signature |
@@ -604,6 +606,8 @@ cd Harness && .venv/bin/python -c "from orgharness import orgplus45; print(orgpl
 | OrgPlus 5 `OrgPlus5.exe` | `0x405D00` | the General page of the Properties dialog |
 | | `0x404960`, `0x407FE0` | the Summary page: its controls, and the chart style's properties they show |
 | | `0x471600`, `0x47918A` | the time now; sets it as the last refresh |
+| OrgPlus 5 `OPViewCtrl.dll` | `0x10049DD0`, `0x1004B4E0` | `CChartAppImpl::ConvertReports`: write and read the [reports](../format/records/0x4022-reports.md) |
+| OrgPlus 5 `HCOpml.dll` | `0x10013B10` | the names of the branch styles in OrgPlus's XML |
 | OrgPlus 5 `OP5Wizard.dll` | `0x100ADD70`, `0x100AE290` | `GetRefreshUniqueFieldId`, `GetRefreshableHierarchy` |
 | | `0x1002FF00` | finishes an import |
 | OrgPlus 5 `OPDatabase.dll` | `0x100046D0` | `CDbPidMgr::WriteRefresh`: saves an import's settings |

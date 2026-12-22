@@ -186,7 +186,9 @@ OrgPlus 4's charts are this format with some records of its own, which the reade
 | Member | |
 |---|---|
 | `Background.Read(IEnumerable<BackgroundDataRecord>)` | A background from the `0x00A3` chunks of a `0x4020` section: its key, style, colours, gradient, file names and JPEG images ([backgrounds](format/records/0x4016-backgrounds.md)). `BackgroundKeyRecord`s refer to it by `Key`. |
-| `OrgPlus5Document.Read(OrganizationChart)` | OrgPlus 5's own document, joined and decompressed from the file's `0x4023` section, or null for a chart without one. `new OrgPlus5Document(byte[])` reads a `.ovx` file. It gives the signature, the header and the property stream, which isn't decoded ([embedded document](format/records/0x4023-embedded-document.md)). Throws `InvalidDataException` for an encrypted document. |
+| `OrgPlus5Document.Read(OrganizationChart)` | OrgPlus 5's own document, joined and decompressed from the file's `0x4023` section, or null for a chart without one. `new OrgPlus5Document(byte[])` reads a `.ovx` file. It gives the signature, the header, the property stream's bytes and `Project` ([embedded document](format/records/0x4023-embedded-document.md)). Throws `InvalidDataException` for an encrypted document. |
+| `OrgPlus5Document.Project` | The chart in the property stream ([the property stream](format/property-stream.md)): `Root`, `Objects`, `Find(class, id)` and `PersonOf(position)`. Each `OrgPlus5Object` has a `Class`, an `Id`, `Properties` and `Children`; each `OrgPlus5Property` has a `Key`, a `Name` and a value. Objects and properties are structs over two arrays, so walking them allocates nothing. |
+| `OrgPlus5Report.Read(OrganizationChart)` | The reports OrgPlus 5 keeps in a chart saved in OrgPlus 4's format ([reports](format/records/0x4022-reports.md)). |
 
 An OrgPlus 5 file read as a chart is only its preview: one box and a picture.
 

@@ -7675,6 +7675,35 @@ def test_orgplus5_header_describes_the_import_a_chart_can_be_refreshed_from():
         assert (last == first) if name == "infoquest.opx" else (38 < (last - first) * 1440 < 39), name
 
 
+@_NO_ORGPLUS5
+def test_orgplus5_property_stream():
+    # docs/format/property-stream.md: every stream is read to its end; the header counts the offices and gives the
+    # project's kind; and the positions with no office are groups, which have no style for assistants (property 5)
+    POSITION, OFFICE, PERSON, PROJECT = -39, -9, -8, -48
+    groups = 0
+    for name, data in orgplus45.charts(5).items():
+        if not name.lower().endswith((".opx", ".opxt")):
+            continue
+        tree = opx.parse(data)
+        header = bytes(tree.root.children[0].payload)
+        (section,) = tree.find(0x4023)
+        signature, _, body = orgplus45.document(_joined(section, 0x00AA))
+        project, length = orgplus45.project(body)
+        assert length == len(body) or signature == b"ov5", name
+        assert (project.kind, project.id, project.get(2)) == (PROJECT, 0, struct.unpack_from("<I", header, 4)[0]), name
+        assert struct.unpack_from("<I", header, 8)[0] == 0x000101F2
+        items = list(project.walk())
+        offices = {o.id: o.get(1) for o in items if o.kind == OFFICE}
+        people = {o.id for o in items if o.kind == PERSON}
+        assert people.issuperset(p for p in offices.values() if p is not None and p != -1), name
+        if header[4] == 5:
+            assert struct.unpack_from("<i", header, 20)[0] == len(offices), name
+        for position in (o for o in items if o.kind == POSITION and o.id != -1):
+            assert (position.id in offices) == (position.get(5) is not None), (name, position.id)
+            groups += position.id not in offices
+    assert groups > 0
+
+
 def test_nothing_uses_the_picture_file_importers():
     # docs/format/pictures.md: the .BMP importer and the routine that opens a .WMF have no call, jump, pointer or export
     import pefile

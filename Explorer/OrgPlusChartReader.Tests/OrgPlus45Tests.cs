@@ -260,7 +260,7 @@ public class OrgPlus45Tests
         Assert.Equal(DocumentFlags.Compressed | DocumentFlags.HasPreview, header.Flags);
         Assert.Equal(OrgPlus5DocumentKind.Chart, header.Kind);
         Assert.Equal(TemplateType.Branch, header.TemplateType);
-        Assert.Equal(0x000101F2u, header.Unknown8);
+        Assert.Equal(0x000101F2u, header.FormatVersion);
         Assert.Equal(-1, header.RefreshableHierarchyId);
         Assert.Equal(-1, header.ImportId);
         Assert.Equal(-1, header.UniqueFieldId);
@@ -290,6 +290,113 @@ public class OrgPlus45Tests
         Assert.Contains(records, r => r.Id == OrganizationChartRecordId.ReportsSection);
         Assert.Equal(5u, records.OfType<ReportsLengthRecord>().Single().Length);
         Assert.Equal(new byte[] { 1, 2, 3, 4, 5 }, records.OfType<ReportsDataRecord>().SelectMany(r => r.Data.ToArray()).ToArray());
+    }
+
+    [Fact]
+    public void Reports_AreDecoded()
+    {
+        // docs/format/records/0x4022-reports.md: made by hand from the writer's code, as no sample has reports.
+        var style = I32(-12, 0, 0, 0, 700).Concat(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 }).Concat(Padded("Arial", 32))
+            .Concat(I32(0x0000FF)).Concat(I32(0xFFFFFF)).ToArray();
+        byte[] styled = [0, .. style], plain = [1];
+        byte[] report =
+        [
+            0xFE, 0x06, 0x01, 0xFE, .. I32(5), .. Encoding.ASCII.GetBytes("Costs"),
+            .. I32(1), .. I32(3), .. styled, .. I32(2),
+            .. I32(2), .. I32(0), .. styled, .. I32(4), .. plain,
+            .. I32(1), 1, .. I32(4),
+            // A comparison of field 4 with a number, and field 0 with text.
+            .. I32(1, 1), .. I32(3, 5), .. I32(4, 4), .. I32(5), 5, 0, .. BitConverter.GetBytes(2.5),
+            .. I32(3, 0), .. I32(4, 0), .. I32(5), 8, 0, .. Encoding.Unicode.GetBytes("New\0"),
+            .. I32(1), .. I32(-1), .. I32(1, 4), .. styled, .. I32(0), .. plain, .. I32(2, 4, 5), .. plain, .. I32(0), .. plain, .. I32(0), .. plain,
+            0, 1, .. styled, .. plain, .. plain, .. plain, 1,
+        ];
+        byte[] data = [0xFD, 0x00, 0x01, 0xFD, .. I32(1, report.Length), .. report];
+        var chart = new OrganizationChart(File(Section(0x4001, Section(0x4002, Section(0x4003, Section(0x4022,
+            Record(0x00A8, U32((uint)data.Length)), Record(0x00A7, data[..50]), Record(0x00A7, data[50..])))))));
+
+        var found = Assert.Single(OrgPlus5Report.Read(chart));
+        Assert.Equal("Costs", found.Name);
+        var group = Assert.Single(found.Groups);
+        Assert.Equal((3, 2), (group.Field, group.Option));
+        Assert.Equal(new ReportTextStyle("Arial", -12, 700, true, false, false, System.Drawing.Color.FromArgb(255, 0, 0)), group.Style);
+        Assert.Equal([0, 4], found.Columns.Select(column => column.Field));
+        Assert.Null(found.Columns[1].Style);
+        Assert.Equal(new ReportSort(4, true), Assert.Single(found.SortedBy));
+        Assert.Equal(ReportConditionKind.Logical, found.Filter!.Kind);
+        Assert.Equal(4, found.Filter.Operands[0]!.Operands[0]!.Field);
+        Assert.Equal(2.5, found.Filter.Operands[0]!.Operands[1]!.Value);
+        Assert.Equal("New", found.Filter.Operands[1]!.Operands[1]!.Value);
+        var summary = Assert.Single(found.Summaries);
+        Assert.Null(summary.GroupField);
+        Assert.Equal([ReportSummaryKind.Total, ReportSummaryKind.Minimum], summary.Lines.Select(line => line.Kind));
+        Assert.Equal([4, 5], summary.Lines[1].Fields);
+        Assert.Equal([true, false, false, false], found.Styles.Select(part => part != null));
+
+        // Cut anywhere, the data is refused rather than misread.
+        for (int length = 0; length < data.Length; length++)
+        {
+            Assert.Throws<InvalidDataException>(() => OrgPlus5Report.Read(data.AsSpan(0, length)));
+        }
+
+        Assert.Empty(OrgPlus5Report.Read(new OrganizationChart(File(Section(0x4001)))));
+    }
+
+    private static byte[] I32(params int[] values) => values.SelectMany(BitConverter.GetBytes).ToArray();
+
+    private static byte[] Padded(string text, int length)
+    {
+        var bytes = new byte[length];
+        Encoding.ASCII.GetBytes(text, bytes);
+        return bytes;
+    }
+
+    [Fact]
+    public void PropertyStream_EveryType()
+    {
+        // docs/format/property-stream.md: a project (-48) holding one object of class 100 with a property of each type.
+        byte[] stream =
+        [
+            0xEF, 0x80, 0x00, Tag(1, 10), 0xBF, 0xFF, 0xFF, // LastUniqueId = 0x3FFF
+            0x80, 0x64, 0xC4, // class 100, id -5
+            Tag(0, 0), 7, Tag(0, 1), 0xC0 | 61, 1, 2, Tag(0, 2), 0xFE, 0xFF, Tag(0, 3), 0xC0 | 59, 0xAC, 0x20, 0x41, 0,
+            Tag(0, 4), 4, 3, 2, 1, Tag(0, 5), 0xC0 | 55, 1, 0, 0, 0, 2, 0, 0, 0, Tag(0, 6), 0x10, 0x27, 0, 0, 0, 0, 0, 0,
+            Tag(0, 8), .. BitConverter.GetBytes(1.5), Tag(0, 9), 0xC0 | 47, .. BitConverter.GetBytes(0.25), .. BitConverter.GetBytes(0.5),
+            Tag(0, 10), 0x00, 0x00, 0x00, 0x01, Tag(0, 11), 0xC0 | 60, (byte)'a', 0xE9, (byte)'b', Tag(0, 12), 0xFF,
+            0xC0, 0xC0, 0xC0, 0xC0, 9, 9, // the ends of both, and two bytes nothing reads
+        ];
+        var project = new OrgPlus5Project(stream);
+        Assert.Equal((2, stream.Length - 2), (project.Count, project.Length));
+        Assert.Equal(OrgPlus5Class.Project, project.Root.Class);
+        Assert.Equal("LastUniqueId", project.Root.Properties[0].Name);
+        Assert.Equal(0x3FFF, project.Root.Integer(1));
+        Assert.Null(project.Root.Parent);
+        var item = Assert.Single(project.Root.Children);
+        Assert.Equal(((OrgPlus5Class)100, -5, project.Root), (item.Class, item.Id, item.Parent!.Value));
+        var values = item.Properties;
+        Assert.Equal(12, values.Count);
+        Assert.Equal(7, values[0].Int32);
+        Assert.Equal(new byte[] { 1, 2 }, values[1].Data.ToArray());
+        Assert.Equal(-2, values[2].Int32);
+        Assert.Equal("€A", values[3].Text);
+        Assert.Equal(0x01020304, values[4].Int32);
+        Assert.Equal(8, values[5].Data.Length);
+        Assert.Equal(1m, values[6].Money);
+        Assert.Equal(1.5, values[7].Double);
+        Assert.Equal([0.25, 0.5], values[8].Doubles);
+        Assert.Equal(0x4001, values[9].Int32);
+        Assert.Equal((0x4001, "€A"), (item.UniqueId!.Value, item.Name));
+        Assert.Equal("aéb", values[10].Text);
+
+        for (int length = 0; length < stream.Length - 2; length++)
+        {
+            Assert.Throws<InvalidDataException>(() => new OrgPlus5Project(stream.AsMemory(0, length)));
+        }
+
+        Assert.Throws<InvalidDataException>(() => new OrgPlus5Project(new byte[] { 0xC0, 0xC0 }));
+
+        // Tags below 0x3F need a byte of 0xC0 or more, and these are all below it.
+        static byte Tag(int key, int type) => (byte)(0xC0 | -1 - ((key << 4 | type) - 63));
     }
 
     [Fact]
@@ -536,7 +643,7 @@ public class OrgPlus45Tests
             // Compressed, with a preview; a template's type only in a template; five strings in a long record
             // (docs/format/records/0x0004-document-header.md).
             Assert.Equal(DocumentFlags.Compressed | DocumentFlags.HasPreview, header.Flags);
-            Assert.Equal(0x000101F2u, header.Unknown8);
+            Assert.Equal(0x000101F2u, header.FormatVersion);
             Assert.True(header.Kind == OrgPlus5DocumentKind.Template || header.TemplateType == TemplateType.Chart, path);
             Assert.True(header.Comments is "" or "Example", path);
             Assert.Equal(header.RefreshableHierarchyId == -1, header.Imported == null);
@@ -553,12 +660,66 @@ public class OrgPlus45Tests
                 Assert.Null(document.Header);
             }
 
+            // docs/format/property-stream.md: the whole stream is read; the header counts the offices, and the
+            // positions without one are the groups and each sub-chart's own root.
+            var project = document.Project;
+            Assert.Equal(OrgPlus5Class.Project, project.Root.Class);
+            Assert.True(project.Length == document.Body.Length || document.Signature == "ov5", path);
+            var offices = project.Objects.Where(o => o.Class == OrgPlus5Class.Office).Select(o => o.Id).ToHashSet();
+            Assert.Equal(header.Kind == OrgPlus5DocumentKind.Template ? 0 : offices.Count, header.OfficeCount);
+            foreach (var position in project.Objects.Where(o => o.Class == OrgPlus5Class.Position && o.Id != -1))
+            {
+                Assert.Equal(offices.Contains(position.Id), position.Property(5) != null);
+            }
+
+            // What a property refers to exists.
+            foreach (var item in project.Objects.Where(o => o.Class is OrgPlus5Class.Office or OrgPlus5Class.Position))
+            {
+                if (item.Class == OrgPlus5Class.Position)
+                {
+                    Assert.NotNull(project.Find(OrgPlus5Class.Shadow, item.Integer(7)!.Value));
+                    Assert.NotNull(project.Find(OrgPlus5Class.Background, item.Integer(8)!.Value));
+                    Assert.NotNull(project.Find(OrgPlus5Class.BoxFormat, item.Integer(9)!.Value));
+                    Assert.NotNull(project.Find(OrgPlus5Class.BoxLayout, item.Integer(10)!.Value));
+                    Assert.NotNull(project.Find(OrgPlus5Class.Spacing, item.Integer(11)!.Value));
+                }
+                else if (item.Integer(1) is { } person)
+                {
+                    Assert.Equal(person, project.PersonOf(item)!.Value.Id);
+                }
+            }
+
             if (note != null)
             {
                 Assert.StartsWith(" Preview.", note.Text);
                 Assert.False(note.IsProtected);
             }
         }
+    }
+
+    [Fact]
+    public void OrgPlus5_Project_GivesTheChart()
+    {
+        // docs/format/property-stream.md: the boxes of the first tutorial's chart, with the names in them.
+        if (Installer(5) is not { } folder)
+        {
+            return;
+        }
+
+        var project = OrgPlus5Document.Read(OrganizationChart.Open(Path.Combine(folder, "Tutorial1.opx")))!.Project;
+        Assert.Equal(611, project.Count);
+        Assert.Equal("Name", project.Find(OrgPlus5Class.FieldDefinition, 0)!.Value.Name);
+        var root = project.Objects.Single(o => o.Class == OrgPlus5Class.Position && o.Id == -1);
+        var top = root.Children.Single(o => o.Class == OrgPlus5Class.Position);
+        Assert.Equal(2, top.Id);
+        Assert.Equal("(0.625, 0.125)", $"({string.Join(", ", top.Property(2)!.Value.Doubles)})");
+
+        // Below the top box: the assistants' group, which has no office, and four managers.
+        var below = top.Children.Where(o => o.Class == OrgPlus5Class.Position).ToList();
+        Assert.Equal([3, 5, 22, 9, 16], below.Select(o => o.Id));
+        Assert.Null(project.PersonOf(below[0]));
+        Assert.Equal(19, project.Objects.Where(o => o.Class == OrgPlus5Class.Position && project.PersonOf(o) is { } p && p.Field(0)?.Text(2) is { Length: > 0 })
+            .Select(o => o.Id).Distinct().Count());
     }
 
     [Fact]

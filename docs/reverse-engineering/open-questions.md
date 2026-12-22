@@ -15,8 +15,8 @@ Most of what is left can't be answered from the 1995 build, because it concerns 
 | 🟡 A picture's crop offset | [`0x0080`](../format/records/0x0080-picture-size.md) offset 18 | A file from an edition that crops pictures. |
 | ❓ Whether the later build lays out or draws anything differently | [versions](../format/versions.md#the-1995-build-and-the-later-build) | Identifying and running it. |
 | ❓ The objects inside an `.OPW` file, and the meaning of some of the store's header | [the `.OPW` format](../format/opw.md) | An `.OPW` file, from Org Plus for Windows 1.0 or 2.0. Org Plus for Windows 3.0's code shows that the file is its object store, but the objects are its internal structures. |
-| ❓ OrgPlus 5's property stream: the chart itself | [`0x4023`](../format/records/0x4023-embedded-document.md#the-property-stream) | Reading `OV5::CWriter` and each class's writer in `HCOpx5.dll`, against the stream of a chart whose contents are known. |
-| ❓ OrgPlus 5's reports, and which boxes have no office | [`0x4022`](../format/records/0x4022-reports.md), [`0x0004`](../format/records/0x0004-document-header.md) | For the reports, a chart with reports saved by OrgPlus 5 in OrgPlus 4's format, or reading `CChartAppImpl::ConvertReports` in `OrgPlus5.exe`. For the offices, decoding the property stream. |
+| ❓ The properties of OrgPlus 5's stream that have no name, and its conditions as bytes | [the property stream](../format/property-stream.md#properties) | Changing one setting at a time in OrgPlus 5 and comparing what it saves. |
+| 🟡 The form of OrgPlus 5's reports, and what four of their options choose | [`0x4022`](../format/records/0x4022-reports.md) | A chart with reports, saved by OrgPlus 5 in OrgPlus 4's format. The form is read from its code. |
 | ❓ What Microsoft Organization Chart 1.0 keeps in an embedded object's `\x01Ole10Native` stream | [embedded charts](../format/embedding.md#microsoft-organization-chart-10) | A Word 6 or Office 4.x document holding a 1.0 chart. Org Plus for Windows 3.0, which serves 1.0's class, accepts either a length and an OPX chart or an object store, so it is one of those. |
 
 ## Values the program stores but never uses
