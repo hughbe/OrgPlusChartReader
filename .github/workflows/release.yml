@@ -15,7 +15,9 @@ permissions:
 jobs:
   publish:
     name: Build, test and publish
-    runs-on: macos-latest   # the tests compare text with macOS's fonts
+    # GitHub's macOS runners can take longer to come free than a run may wait. The tests that compare text with macOS's
+    # fonts run on master instead (tests.yml), so check that they passed before pushing a tag.
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
@@ -28,8 +30,11 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Install the Liberation fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-liberation
+
       - name: Test
-        run: dotnet test Explorer/OrgPlusChartReader.Tests --configuration Release --logger "console;verbosity=minimal"
+        run: dotnet test Explorer/OrgPlusChartReader.Tests --configuration Release --filter "FullyQualifiedName~FontCatalogTests|FullyQualifiedName~PublicApiTests" --logger "console;verbosity=minimal"
 
       - name: Pack
         run: dotnet pack Explorer/OrgPlusChartReader --configuration Release --output packages -p:Version=${{ steps.version.outputs.version }} -p:ContinuousIntegrationBuild=true

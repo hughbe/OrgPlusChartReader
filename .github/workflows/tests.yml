@@ -26,8 +26,6 @@ jobs:
           dotnet build Explorer/OrgPlusChartReader.Benchmarks -v q
       - name: Test
         run: dotnet test Explorer/OrgPlusChartReader.Tests --logger "console;verbosity=minimal"
-      - name: Pack
-        run: dotnet pack Explorer/OrgPlusChartReader -c Release -o out
 
   fonts:
     name: Fonts (${{ matrix.os }})
@@ -46,6 +44,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fonts-liberation
       - name: Test
         run: dotnet test Explorer/OrgPlusChartReader.Tests --filter "FullyQualifiedName~FontCatalogTests|FullyQualifiedName~PublicApiTests" --logger "console;verbosity=minimal"
+      - name: Pack, as release.yml does
+        if: runner.os == 'Linux'
+        run: dotnet pack Explorer/OrgPlusChartReader --configuration Release --output packages -p:ContinuousIntegrationBuild=true
 
   explorer:
     name: Windows Forms explorer
