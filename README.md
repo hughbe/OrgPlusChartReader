@@ -42,7 +42,7 @@ foreach (var record in chart.Records)
     Console.WriteLine(record.Id);
 }
 
-var drawing = ChartLayout.Compute(chart, FontCatalog.Mac()).Draw();
+var drawing = ChartLayout.Compute(chart, FontCatalog.Installed).Draw();
 File.WriteAllBytes("chart.png", drawing.ToPng(dpi: 96));
 File.WriteAllText("chart.svg", drawing.ToSvg());
 ```
@@ -80,3 +80,7 @@ print(chart.records)
 ```
 
 The Swift tests need XCTest (a full Xcode install on macOS): `swift test`.
+
+## Licence
+
+[MIT](LICENSE). The licence covers this project's own code, documentation and generated samples. It doesn't cover Microsoft's installer (`Samples/msoc2.exe`) or the sample charts other people made.

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers.Binary;
 
 namespace OrgPlusChartReader.Rendering.Layout;
@@ -5,6 +6,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// <summary>A box's template as the program compiles it to measure the box: its insets, its fields and its rows
 /// (docs/format/records/0x0023-box-template.md). <see cref="Compile(ReadOnlySpan{byte})"/> makes it from a template
 /// record as the program does when it opens a chart.</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed class TemplateLayout(TemplateField[] fields, TemplateRow[] rows)
 {
     /// <summary>The space between the box's edge and its text.</summary>
@@ -623,6 +625,7 @@ public sealed class TemplateLayout(TemplateField[] fields, TemplateRow[] rows)
 }
 
 /// <summary>A field in a compiled template.</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct TemplateField
 {
     /// <summary>The gap after it across.</summary>
@@ -639,6 +642,7 @@ public struct TemplateField
 }
 
 /// <summary>A row of a compiled template's fields, and what measuring a box last left in it.</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct TemplateRow
 {
     /// <summary>The room under it, when it shows text.</summary>

@@ -2,6 +2,12 @@
 
 `OrgPlusChartReader` (.NET 10, in [`Explorer/OrgPlusChartReader`](../Explorer/OrgPlusChartReader)) reads a chart file, writes it back and renders it.
 
+It is packed as the NuGet package `OrgPlusChartReader`, with [its own README](../Explorer/OrgPlusChartReader/README.md) and its version in the project file:
+
+```bash
+dotnet pack Explorer/OrgPlusChartReader -c Release -o out
+```
+
 The API is pre-release: names change as findings name fields.
 
 ## Reading a file
@@ -220,7 +226,7 @@ The writer writes what the records hold. `ProgramSave.Apply(chart, fonts)` first
 
 ```csharp
 var chart = OrganizationChart.Open("chart.opx");
-ProgramSave.Apply(chart, FontCatalog.Mac());
+ProgramSave.Apply(chart, FontCatalog.Installed);
 chart.Save("saved.opx");
 ```
 
@@ -242,7 +248,7 @@ var amy = top.AddAssistant();
 sue.MoveTo(amy, Placement.Subordinate);
 bob.Border = BorderRecord.BorderStyle.Double1;
 bob.SetGroupStyle(GroupStyle.Column);
-ProgramSave.Apply(chart, FontCatalog.Mac());
+ProgramSave.Apply(chart, FontCatalog.Installed);
 chart.Save("edited.opx");
 ```
 
@@ -283,7 +289,7 @@ The namespace `OrgPlusChartReader.Rendering` lays a chart out and draws it:
 ```csharp
 using OrgPlusChartReader.Rendering;
 
-var fonts   = FontCatalog.Mac();                    // where to find TrueType files
+var fonts   = FontCatalog.Installed;                // the TrueType fonts on this computer
 var layout  = ChartLayout.Compute(chart, fonts);    // where everything goes
 var drawing = layout.Draw();                        // what to draw, in order
 
@@ -327,7 +333,9 @@ layout = ChartLayout.Compute(chart, fonts, reuse: layout);
 
 The new layout takes the old one's groups, entries, texts, field places, placements and text control, wherever they are the sizes it needs, and makes new ones where they aren't. It comes out the same as a layout made from nothing. The old layout is then marked `IsReused`: drawing it, or passing it as `reuse` again, throws, since its storage is now the new layout's.
 
-### How the layout is written
+### The layout engine
+
+The types in `OrgPlusChartReader.Rendering.Layout` are public so that the tests can compare them with the program's own routines. They aren't part of the supported API, and change without notice: using one gives the diagnostic `OPX1000`, as do the members of `ChartLayout` that show them (`Read`, `Groups` and `Pages`). A project that needs them anyway turns it off with `<NoWarn>$(NoWarn);OPX1000</NoWarn>`. No other public member takes or returns one (`PublicApiTests`).
 
 The layout is a port of the program's own routines, read from its decompiled code, and is in `Rendering/Layout`. [How the program goes through the groups](rendering/groups.md) describes them.
 
@@ -373,9 +381,21 @@ A damaged metafile draws as far as its records can be read.
 
 ### Fonts
 
-`FontCatalog.Mac()` finds the Microsoft core fonts where macOS keeps them. On another system, pass the directories that hold the TrueType files: `new FontCatalog(directories)`.
+`FontCatalog.Installed` finds the TrueType fonts on the computer. `new FontCatalog(directories)` finds them in the directories given instead.
 
-The layout is only exact with the same fonts the program measured with.
+| System | Where `Installed` looks |
+|---|---|
+| macOS | `/System/Library/Fonts/Supplemental`, `/Library/Fonts` and `/System/Library/Fonts` |
+| Windows | The Fonts folder, then the user's own (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`) |
+| Linux | `/usr/share/fonts`, `/usr/local/share/fonts`, `~/.local/share/fonts` and `~/.fonts`, with their subdirectories |
+
+A file is found by the name macOS, Windows or Linux's `ttf-mscorefonts-installer` gives it, in any case. When a family has no file:
+
+- the Liberation font made to its widths stands in for Arial, Arial Narrow, Times New Roman or Courier New;
+- Arial, or its stand-in, takes the place of any other family;
+- with none of those either, `GetFace` throws a `FileNotFoundException` that says where it looked.
+
+`MissingFamilies` lists the families without files of their own. The layout is only exact with the same fonts the program measured with. The goldens were measured with macOS's; the layout hasn't been compared with other versions of the fonts or with the Liberation fonts.
 
 ### What is covered
 
@@ -428,6 +448,8 @@ dotnet test Explorer/OrgPlusChartReader.Tests
 | `LayoutTests.cs` | the layout and drawing against what the program prints (`Data/layouts.json`, [the goldens](rendering/README.md#the-goldens)): every line, fill, outline and string. `GroupPicture_MatchesTheProgram` also checks the anchor against the one the program's walk started at (`Data/opened.json.gz`) |
 | `PaintedTests.cs` | the group painters against charts the program printed after `python -m orgharness.painted` changed their groups' drawing at random as the print's first walk started (`Data/painted.json.gz`): each chart is laid out, its group blocks are replaced by the ones the walk found, and the drawing is compared as `GroupPicture_MatchesTheProgram` compares it. 60 of the cases are charts of random texts from `Data/opened-fuzz.json.gz`, kept in their cases, for the text painter. `ORGPLUS_PAINTED` names another recording, `ORGPLUS_PAINTED_ONLY` runs one case and `ORGPLUS_SHOW` sets how many differences to list |
 | `RasterTests.cs` | the rasteriser's rules on known pixels |
+| `FontCatalogTests.cs` | each system's names for the font files, the stand-ins, and the error when there are no fonts |
+| `PublicApiTests.cs` | the layout engine's types are marked experimental, and no supported member shows one |
 | `SvgTests.cs` | every chart's SVG is well-formed and has an element for each primitive; text at its advances, clips, and embedded pictures |
 | `TextImportTests.cs` | `OrgPlusText` and `OrgPlusTextImport`: the reading rules byte by byte, the tree rules, the 13 samples in `Samples/Generated/TextImport` against the charts the program saved, and, when `ORGPLUS_TEXT_CORPUS` names a folder `Harness/orgharness/textcorpus.py` filled, a random corpus |
 | `WindowsCollationTests.cs` | `WindowsCollation` against the `CompareStringA` results Wine's tests check on Windows, and names that compare equal or not |

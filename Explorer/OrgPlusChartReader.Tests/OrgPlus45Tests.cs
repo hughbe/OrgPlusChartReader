@@ -522,7 +522,7 @@ public class OrgPlus45Tests
         // (Harness/tests/test_findings.py::test_missing_canvas_defaults_are_a_new_charts).
         byte[] original = System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Generated", "Structure", "CoManagers.opx"));
         byte[] stripped = WithoutCanvasRecords(original, 0x0053, 0x0054, 0x0056, 0x0092, 0x0093);
-        var fonts = FontCatalog.Mac();
+        var fonts = FontCatalog.Installed;
         var expected = ChartLayout.Compute(new OrganizationChart(original), fonts);
         var actual = ChartLayout.Compute(new OrganizationChart(stripped), fonts);
         Assert.Equal(expected.Boxes.Select(b => (b.OutlineLeft, b.OutlineTop, b.OutlineRight, b.OutlineBottom)),

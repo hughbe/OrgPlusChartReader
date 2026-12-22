@@ -662,8 +662,6 @@ public partial class GroupLayout
             (entry.TextFace, entry.TextSize, entry.TextStyle, entry.TextColour) = Format(none);
         }
         return refused && (previous?.Length ?? 0) == fields.Length ? LayoutResult.Refused : LayoutResult.Done;
-
-        static int ToIndex(int text, int formatted) => formatted >= 0 ? formatted : text;
     }
 
     private static void CopyKept(ref FieldPlace place, in FieldPlace from)

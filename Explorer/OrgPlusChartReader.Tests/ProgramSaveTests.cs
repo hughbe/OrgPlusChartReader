@@ -21,7 +21,7 @@ public class ProgramSaveTests
         return JsonSerializer.Deserialize<Dictionary<string, string?>>(stream)!;
     });
 
-    private static readonly FontCatalog Fonts = FontCatalog.Mac();
+    private static readonly FontCatalog Fonts = FontCatalog.Installed;
 
     public static IEnumerable<object[]> Samples() =>
         Saves.Value.Keys.Where(k => !k.StartsWith("corpus/", StringComparison.Ordinal))

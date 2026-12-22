@@ -13,7 +13,7 @@ namespace OrgPlusChartReader.Tests;
 public class OtherEditionTests
 {
     private static readonly string Generated = Path.Combine(AppContext.BaseDirectory, "Generated");
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
 
     public static IEnumerable<object[]> Samples()
     {

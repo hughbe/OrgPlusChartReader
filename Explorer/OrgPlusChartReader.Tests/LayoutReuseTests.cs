@@ -6,7 +6,7 @@ namespace OrgPlusChartReader.Tests;
 /// as a new one does.</summary>
 public class LayoutReuseTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
     private static readonly DateTime s_today = new(2026, 12, 18);
 
     private static Chart[] Samples() => OrganizationChartTests.SampleFiles()

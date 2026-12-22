@@ -37,7 +37,7 @@ public partial class GroupLayout
             // give, the program takes the bytes before the font list as the font: in the harness they name no
             // installed face, so GDI gives its stand-in for a proportional face.
             int at = (uint)face < (uint)faces.Length ? faces[face] : 0;
-            return at >= 0 ? FontCatalog.InstalledFamilies[at] : "";
+            return at >= 0 ? FontCatalog.Families[at] : "";
         };
 
         TextControl control;

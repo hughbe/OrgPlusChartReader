@@ -1,30 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace OrgPlusChartReader.Rendering.Layout;
-
-/// <summary>A rectangle in view units, kept as the program keeps one: its left, top, right and bottom.</summary>
-public struct Bounds(int left, int top, int right, int bottom)
-{
-    public int Left = left;
-    public int Top = top;
-    public int Right = right;
-    public int Bottom = bottom;
-
-    public readonly int Width => Right - Left;
-    public readonly int Height => Bottom - Top;
-
-    /// <summary>Moves the rectangle by (<paramref name="dx"/>, <paramref name="dy"/>).</summary>
-    public void Offset(int dx, int dy)
-    {
-        Left += dx;
-        Right += dx;
-        Top += dy;
-        Bottom += dy;
-    }
-
-    public override readonly string ToString() => $"({Left}, {Top}, {Right}, {Bottom})";
-}
 
 /// <summary>A group's state in the layout.</summary>
 [Flags]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum GroupFlags : uint
 {
     None = 0,
@@ -48,6 +28,7 @@ public enum GroupFlags : uint
 
 /// <summary>What a box entry is (its flags at <c>+0x2C</c>).</summary>
 [Flags]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum EntryKind : uint
 {
     None = 0,
@@ -88,6 +69,7 @@ public enum EntryKind : uint
 
 /// <summary>A box entry's state in the layout (its flags at <c>+0xF4</c>).</summary>
 [Flags]
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum EntryFlags : uint
 {
     None = 0,
@@ -118,6 +100,7 @@ public enum EntryFlags : uint
 }
 
 /// <summary>One of a group's line segments, from (<see cref="X1"/>, <see cref="Y1"/>) to (<see cref="X2"/>, <see cref="Y2"/>).</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct Segment
 {
     public int Y1;
@@ -135,6 +118,7 @@ public struct Segment
 /// A box's place in its group, as the layout keeps it: where the box is, the line out of it, and how far the
 /// subtree below it reaches.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct BoxEntry
 {
     /// <summary>The group below the box, or -1.</summary>
@@ -277,6 +261,7 @@ public struct BoxEntry
 }
 
 /// <summary>Where a box's field is placed, as the measure leaves it (<c>0x440DAD</c>).</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public struct FieldPlace
 {
     /// <summary>The field's left and top in the box.</summary>
@@ -306,6 +291,7 @@ public struct FieldPlace
 /// A group of boxes, laid out together in one of the layout styles: its boxes, the line segments that join them, and
 /// the contour of the subtree it heads (docs/rendering/contours.md).
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed class Group
 {
     public Group(int id, int count, int contourDepth, int segmentRoom)

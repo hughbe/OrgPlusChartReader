@@ -12,7 +12,7 @@ namespace OrgPlusChartReader.Tests;
 /// </summary>
 public class MetafileTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
     private static readonly XNamespace s_svg = "http://www.w3.org/2000/svg";
     private const uint White = 0xFFFFFFFF, Black = 0xFF000000, Red = 0xFFFF0000, Green = 0xFF00FF00, Blue = 0xFF0000FF;
 

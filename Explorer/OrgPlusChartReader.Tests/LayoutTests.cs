@@ -9,7 +9,7 @@ namespace OrgPlusChartReader.Tests;
 /// </summary>
 public class LayoutTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
 
     private static readonly Lazy<Dictionary<string, JsonElement>> s_goldens = new(() =>
     {
@@ -113,7 +113,7 @@ public class LayoutTests
     internal static (List<string> Expected, List<string> Actual) Pictures(Chart chart, JsonElement golden, ChartLayout layout)
     {
         // The program prints the whole chart, however many pages it takes.
-        var drawing = layout.Draw(new Rendering.Layout.Bounds(0, 0, 20 * 1224, 10 * 1584), printed: true);
+        var drawing = layout.Draw(new Rendering.Bounds(0, 0, 20 * 1224, 10 * 1584), printed: true);
 
         string Line(int x1, int y1, int x2, int y2, int width, int colour, string clip)
         {

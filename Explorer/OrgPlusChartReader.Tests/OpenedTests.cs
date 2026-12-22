@@ -88,7 +88,7 @@ public class OpenedTests
         return null;
     }
 
-    private static readonly Lazy<FontCatalog> s_fonts = new(FontCatalog.Mac);
+    private static readonly Lazy<FontCatalog> s_fonts = new(() => FontCatalog.Installed);
 
     /// <summary>The program's text with each run's font handles replaced by the C# text's, where both have one: the
     /// handles are the program's own, compared only as there or not.</summary>

@@ -151,7 +151,7 @@ internal sealed partial class ChartEdit
             _groups[id] = null;
     }
 
-    /// <summary>Records for a box this edit makes: a copy of <paramref name="from"/>'s box record and its texts. Returns
+    /// <summary>Records for a box this edit makes: a copy of <paramref name="box"/>'s box record and its texts. Returns
     /// the entry's <see cref="BoxEntry.Record"/>.</summary>
     public int AddBoxRecords(BoxRecord box, OrganizationChartSubstream? texts)
     {

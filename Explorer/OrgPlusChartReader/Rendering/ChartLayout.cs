@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader.Rendering;
@@ -140,7 +141,7 @@ public sealed partial class ChartLayout
         return old;
     }
 
-    /// <summary>Whether another layout took this one's storage (<see cref="Compute"/>'s <c>reuse</c>): its groups,
+    /// <summary>Whether another layout took this one's storage (<see cref="Compute(OrganizationChart, FontCatalog, int, int, DateTime?, ChartLayout?)"/>'s <c>reuse</c>): its groups,
     /// texts and placements are then that layout's.</summary>
     public bool IsReused { get; private set; }
 
@@ -167,12 +168,15 @@ public sealed partial class ChartLayout
     public ChartDrawing Draw(in Bounds area, bool printed = false) => ChartDrawing.Draw(this, area, printed);
 
     /// <summary>The chart's groups as the program reads them.</summary>
+    [Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
     public ChartGroups Read { get; }
 
     /// <summary>The groups laid out.</summary>
+    [Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
     public GroupLayout Groups { get; }
 
     /// <summary>The pages, the title's parts and the anchor the walk starts the top group at.</summary>
+    [Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
     public Pages Pages { get; }
 
     /// <summary>
@@ -463,7 +467,7 @@ public sealed partial class ChartLayout
         }
 
         // A face that isn't installed is replaced (docs/rendering/text.md).
-        return _fonts.HasFamily(face) ? face : _fonts.Substitute;
+        return FontCatalog.HasFamily(face) ? face : FontCatalog.Substitute;
     }
 
     /// <summary>

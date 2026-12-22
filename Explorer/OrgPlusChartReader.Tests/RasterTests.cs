@@ -9,7 +9,7 @@ namespace OrgPlusChartReader.Tests;
 /// </summary>
 public class RasterTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
 
     private static (Chart Chart, ChartLayout Layout, ChartDrawing Drawing) Load(string path)
     {

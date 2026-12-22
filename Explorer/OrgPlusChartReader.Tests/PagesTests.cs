@@ -6,7 +6,7 @@ namespace OrgPlusChartReader.Tests;
 /// <summary>The pagination and the title's layout (<see cref="Pages"/>) where the program never finishes.</summary>
 public class PagesTests
 {
-    private static readonly FontCatalog s_fonts = FontCatalog.Mac();
+    private static readonly FontCatalog s_fonts = FontCatalog.Installed;
 
     [Fact]
     public void TitleOfNegativeWidth_TakesACharacterALine()

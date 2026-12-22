@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using OrgPlusChartReader.Rendering;
 using OrgPlusChartReader.Rendering.Layout;
 
 namespace OrgPlusChartReader.Tests;

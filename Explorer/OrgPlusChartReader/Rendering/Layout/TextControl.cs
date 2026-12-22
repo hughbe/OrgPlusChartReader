@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
@@ -9,6 +10,7 @@ namespace OrgPlusChartReader.Rendering.Layout;
 /// back measured (docs/rendering/text-control.md). Its text is measured with <see cref="FontCatalog"/>'s faces, as the
 /// program's GDI measures it.
 /// </summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public sealed partial class TextControl
 {
     private const int Header = 0x50, LineSize = 0x30, RunSize = 0x50;
@@ -823,6 +825,7 @@ public sealed partial class TextControl
 }
 
 /// <summary>What became of a text the control was to store in a collection (<c>0x471</c>, then <c>0x4D9D6A</c>).</summary>
+[Experimental(LayoutEngine.DiagnosticId, UrlFormat = LayoutEngine.Url)]
 public enum Stored
 {
     /// <summary>The object is in the slot.</summary>
