@@ -523,7 +523,9 @@ It takes the same time as a new layout, or up to a fifth less on the large chart
 
 ## Releasing
 
-Pushing a version tag such as `v0.1.0` runs [`release.yml`](../.github/workflows/release.yml). It tests the library, packs it with the tag's version, and publishes the package and its symbols to NuGet with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no API key is stored. It needs a Trusted Publishing policy on nuget.org for this repository and `release.yml`, and the repository secret `NUGET_USER` set to the nuget.org account name.
+Pushing a version tag such as `v0.1.0` runs [`release.yml`](../.github/workflows/release.yml). It runs the font and public API tests on Linux, packs the library with the tag's version, and publishes the package and its symbols to NuGet with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no API key is stored. It needs a Trusted Publishing policy on nuget.org for this repository and `release.yml`, and the repository secret `NUGET_USER` set to the nuget.org account name.
+
+The release doesn't run the tests that need macOS's fonts, because GitHub's macOS runners can take too long to come free. Check that the Tests workflow has passed on master before pushing the tag:
 
 ```bash
 git tag v0.1.0 origin/master && git push origin v0.1.0
