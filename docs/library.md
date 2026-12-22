@@ -521,6 +521,16 @@ What a new layout still allocates is its model: each box's block of texts (about
 
 It takes the same time as a new layout, or up to a fifth less on the large charts. To make that possible, a group's contour may be kept in a longer array than its depth needs: `Group.ContourSlots` says how many of `ContourSteps` it takes.
 
+## Releasing
+
+Pushing a version tag such as `v0.1.0` runs [`release.yml`](../.github/workflows/release.yml). It tests the library, packs it with the tag's version, and publishes the package and its symbols to NuGet with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no API key is stored. It needs a Trusted Publishing policy on nuget.org for this repository and `release.yml`, and the repository secret `NUGET_USER` set to the nuget.org account name.
+
+```bash
+git tag v0.1.0 origin/master && git push origin v0.1.0
+```
+
+A version can't be replaced or deleted once it is published, only hidden. The version in the project file is the one `dotnet pack` gives a package built by hand.
+
 ## The Swift reader
 
 [`Sources`](../Sources) holds the original Swift reader. It builds, but isn't kept in step with the C# one and doesn't render.
