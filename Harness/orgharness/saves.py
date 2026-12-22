@@ -1,11 +1,12 @@
 """Record what the program writes when it opens a chart and saves it, as test data for the C# save.
 
-    python -m orgharness.saves OUT.json.gz [--corpus LIST] [--jobs N]
+    python -m orgharness.saves OUT.json.gz [--corpus LIST] [--missing] [--jobs N]
 
 For every sample chart (Samples/**/*.opx and *.ops) the program opens the chart and saves it, and the SHA-256 of the
 saved file is recorded, or null when the program refuses the chart. With --corpus, the charts listed in LIST (one
 path relative to the corpus folder, Harness/.cache/corpus, on each line) are recorded too, under "corpus/" and their
-path. The C# ProgramSaveTests apply ProgramSave.Apply to each chart and compare the hash of what it writes
+path. With --missing, only the charts OUT doesn't have yet are recorded, and the rest of OUT is kept. The C#
+ProgramSaveTests apply ProgramSave.Apply to each chart and compare the hash of what it writes
 (docs/writing.md#what-the-program-changes).
 """
 
@@ -47,6 +48,7 @@ def main(argv: Sequence[str] = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
     ap.add_argument("--corpus", help="a file listing corpus charts, relative to Harness/.cache/corpus")
+    ap.add_argument("--missing", action="store_true")
     ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args(argv)
 
@@ -56,6 +58,10 @@ def main(argv: Sequence[str] = None) -> int:
             items += [("corpus/" + line.strip(), os.path.join(CORPUS, line.strip())) for line in f if line.strip()]
 
     result: Dict[str, Optional[str]] = {}
+    if args.missing:
+        with gzip.open(args.out, "rt") as f:
+            result = json.load(f)
+        items = [item for item in items if item[0] not in result]
     step = max(1, len(items) // 20)
     if args.jobs > 1:
         from concurrent.futures import ProcessPoolExecutor

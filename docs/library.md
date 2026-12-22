@@ -532,7 +532,3 @@ git tag v0.1.0 origin/master && git push origin v0.1.0
 ```
 
 A version can't be replaced or deleted once it is published, only hidden. The version in the project file is the one `dotnet pack` gives a package built by hand.
-
-## The Swift reader
-
-[`Sources`](../Sources) holds the original Swift reader. It builds, but isn't kept in step with the C# one and doesn't render.

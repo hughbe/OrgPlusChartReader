@@ -1,6 +1,6 @@
 # OrgPlusChartReader
 
-Reverse-engineering the `.opx` / `.ops` chart format of Microsoft Organization Chart 2.0, the Office add-in built on Banner Blue's Org Plus, and reading it in C# (and, originally, Swift).
+Reverse-engineering the `.opx` / `.ops` chart format of Microsoft Organization Chart 2.0, the Office add-in built on Banner Blue's Org Plus, and reading it in C#.
 
 ## Aims
 
@@ -53,7 +53,6 @@ The library is packed as the NuGet package `OrgPlusChartReader`; its version is 
 | `Explorer/OrgPlusChartReader.Tests` | xUnit tests (.NET 10). `OrganizationChartTests.cs` runs over every sample; `GeneratedSampleTests.cs` checks the program-written samples; `LayoutTests.cs` checks the layout against what the program prints (`Data/layouts.json`) |
 | `Explorer/OrgPlusChartDumper` | Prints a file's records and fields |
 | `Explorer/OrgPlusChartExplorer` | Windows Forms viewer and differ (Windows only) |
-| `Sources`, `Tests` | The original Swift reader and its tests. Not kept in step with the C# reader |
 | `Harness` | Python tools (`orgharness`) that run the original program to run experiments, on the WindowsHarness library; see `Harness/README.md` |
 | `Samples` | Sample charts. Most were saved by a later build than the emulated one; `Samples/OPS` holds a style file |
 | `Samples/Generated` | Charts written by the emulated 1995 program, one feature each, with `manifest.json` saying how |

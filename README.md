@@ -27,7 +27,6 @@ Start at [docs](docs/README.md).
 | [`Explorer/OrgPlusChartExplorer`](Explorer/OrgPlusChartExplorer) | A Windows Forms viewer and differ (Windows only) |
 | [`Harness`](Harness/README.md) | Python tools that run the original program in an emulator, to experiment on it |
 | [`Samples`](Samples) | Sample charts; [`Samples/Generated`](Samples/Generated/README.md) holds charts the original program wrote in the harness |
-| [`Sources`](Sources), [`Tests`](Tests) | The original Swift reader. It builds, but isn't kept in step with the C# one and doesn't render. |
 
 ## Quick start
 
@@ -64,22 +63,6 @@ dotnet run --project Explorer/OrgPlusChartDumper -- Samples/Lots.opx --svg lots.
 ```bash
 dotnet test Explorer/OrgPlusChartReader.Tests
 ```
-
-## Swift
-
-```swift
-.package(url: "https://github.com/hughbe/OrgPlusChartReader", from: "1.0.0"),
-```
-
-```swift
-import OrgPlusChartReader
-
-let data = try Data(contentsOf: URL(fileURLWithPath: "chart.opx"))
-let chart = try OrganizationChart(data: data)
-print(chart.records)
-```
-
-The Swift tests need XCTest (a full Xcode install on macOS): `swift test`.
 
 ## Licence
 
